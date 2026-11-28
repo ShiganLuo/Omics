@@ -1,84 +1,75 @@
-# sccoda — cell-type differential abundance (scCODA)
+# sccoda — 细胞类型差异丰度（scCODA）
 
-Bayesian Dirichlet-Multinomial compositional analysis of cell-type
-abundance across two conditions (Büttner et al. 2021, Nat Comm;
-https://www.sc-best-practices.org/conditions/compositional/). One module
-per atomic analysis step: this module wraps `bin/sccoda.py` (pertpy
-scCODA) and is consumed by the scRNAseq subworkflow.
+对两个条件间的细胞类型丰度做贝叶斯 Dirichlet-Multinomial 组成分析
+（Büttner et al. 2021, Nat Comm;
+https://www.sc-best-practices.org/conditions/compositional/）。每个模块
+对应一个原子分析步骤：本模块封装 `bin/sccoda.py`（pertpy scCODA），
+由 scRNAseq 子工作流消费。
 
-## Inputs
+## 输入
 
-Per tissue x counter, one annotated h5ad with `obs['sample_id']` and
-`obs['cell_type']` — the `scanpy_auto` output:
+每个 tissue × counter 一份带注释的 h5ad，要求 `obs['sample_id']` 和
+`obs['cell_type']` —— 即 `scanpy_auto` 的输出：
 
 ```
 <outdir>/common/5_combine_h5ad/{tissue}/{tissue}_{counter}_auto.h5ad
 ```
 
-When cluster-annotation overrides are configured for the tissue
-(`Params.scanpy.<counter>.auto.cluster_annotations`), the rule also
-depends on the `*.auto.h5ad.reannotated` marker so it never reads a
-pre-override label set.
+当该 tissue 配置了聚类注释覆盖（`Params.scanpy.<counter>.auto.cluster_annotations`）时，
+本规则还会依赖 `*.auto.h5ad.reannotated` 标记文件，确保绝不会读到
+覆盖前的标签集。
 
-## Configuration (workflow config, `Params.sccoda.<counter>`)
+## 配置（工作流 config，`Params.sccoda.<counter>`）
 
-| key | default | meaning |
+| key | 默认 | 含义 |
 |---|---|---|
-| `enabled` | `false` | gate; node.py registers the report target only when enabled |
-| `compare` | `{}` | JSON design `{tissue: {contrast: entry}}`. `entry` = DESeq2 `group_pairs` keys (`control_group_name`, `experimental_group_name`, `control_samples`, `experimental_samples`) or an ordered `groups: [{name, samples}]` list for a multi-group contrast (first group = scCODA base level; each later group vs base; stacked barplot draws one consecutive bar per group and sums a group's samples into its bar). The contrast key names the outputs. **Empty = shared from `Params.scanpy.<counter>.scanpy_pseudobulk.compare`** (bare-sample string entries, converted to single-sample group_pairs); a hand-filled design wins |
-| `ref_celltype` | `automatic` | scCODA reference cell type |
-| `formula` | `condition` | design formula (must include `condition`) |
-| `credible_threshold` | `0.9` | posterior cutoff for `is_credible` |
-| `num_samples` | `2000` | NUTS posterior samples |
-| `num_warmup` | `500` | NUTS warmup samples |
-| `formats` | `["png"]` | plot output formats written simultaneously (matplotlib savefig set: png pdf svg ps eps tif tiff jpg jpeg pgf raw rgba); each plot is written per format as `da/{prefix}_<name>.<fmt>`. CLI `--format` (repeatable; `-f` is taken by `--formula`) |
+| `enabled` | `false` | 开关；仅当启用时 node.py 才注册报告目标 |
+| `compare` | `{}` | JSON 设计 `{tissue: {contrast: entry}}`。`entry` = DESeq2 `group_pairs` 的键（`control_group_name`、`experimental_group_name`、`control_samples`、`experimental_samples`），或多组对比的有序 `groups: [{name, samples}]` 列表（第一组 = scCODA 基准水平；其后每组与基准比较；堆叠图每组画一根连续的柱，该组样本累加进柱中）。contrast 键即输出文件名。**为空 = 共享 `Params.scanpy.<counter>.scanpy_pseudobulk.compare`**（裸样本名字符串条目，转成单样本 group_pairs）；手填设计优先 |
+| `ref_celltype` | `automatic` | scCODA 参考细胞类型 |
+| `formula` | `condition` | 设计公式（必须含 `condition`） |
+| `credible_threshold` | `0.9` | `is_credible` 的后验阈值 |
+| `num_samples` | `2000` | NUTS 后验采样数 |
+| `num_warmup` | `500` | NUTS 预热采样数 |
+| `formats` | `["png"]` | 同时写出的图片格式（matplotlib savefig 支持集：png pdf svg ps eps tif tiff jpg jpeg pgf raw rgba）；每张图按格式写为 `da/{prefix}_<name>.<fmt>`。CLI `--format`（可重复；`-f` 被 `--formula` 占用） |
 
-A report target is registered per tissue only when the counter block is
-enabled AND at least one compare entry carries that tissue prefix.
+仅当 counter 块启用、且至少一个 compare 条目带该 tissue 前缀时，
+才注册该 tissue 的报告目标。
 
-## Outputs
+## 输出
 
 ```
 <outdir>/diff/abundance/{tissue}/{counter}/
-  compare_design.json                        design slice this run consumed
-  sccoda_report.html                          summary report (declared output)
-  da/da_sccoda_{contrast}_da.csv              per-cell-type log2FC + final_prob
+  compare_design.json                        本次运行消费的设计切片
+  sccoda_report.html                         汇总报告（声明产物）
+  da/da_sccoda_{contrast}_da.csv              每细胞类型的 log2FC + final_prob
   da/da_sccoda_{contrast}_effects_barplot.png
   da/da_sccoda_{contrast}_stacked_barplot.png
 ```
 
-`{contrast}` is the design's contrast key. Effects are
-log2FC = log2(group / control); the CSV covariate column tags non-base
-groups with `[T.]`.
+`{contrast}` 即设计中的 contrast 键。效应为 log2FC = log2(group / control)；
+CSV 的 covariate 列用 `[T.]` 标记非基准组。
 
 `final_prob`（报告里写作 prob）= scCODA 的 Inclusion probability（纳入概率）：NUTS 后验样本中该细胞类型效应非零（占比确实发生变化）的后验概率，由 `get_effect_df()` 的 `Inclusion probability` 列重命名而来（bin/sccoda.py）。升降方向看 `log2FC` 的符号，`final_prob` 只度量"变没变"的置信度。判定：`is_credible = final_prob >= credible_threshold`（默认 0.9）；低于阈值只算趋势，不算 credible。
 
-Figure conventions:
+图表约定：
 
-- **stacked barplot** — no title; one bar per group (samples of a group
-  summed), x ticks labeled with the group names. DA status: the `↑`/`↓`
-  arrows sit DIRECTLY AFTER each cell-type legend name (centered on the
-  name's row, so every arrow unambiguously belongs to its cell type),
-  one glyph per comparison, in that comparison's color (e.g. a blue `↓`
-  = youth vs aged — color, not position, identifies the comparison, so
-  multi-group contrasts stay unambiguous). Below, a DA key legend maps
-  each color to its meaning: one row per comparison, the `↑↓` glyph pair
-  in that color as the handle (leftmost, left-aligned with the cell-type
-  swatches) and the meaning as the label (`ctrl vs exp`; ↑ = higher in
-  the experimental group, ↓ = lower in it).
-- **effects barplot** — no title; one panel per compared group in group
-  order, sorted by log2FC per panel. The x label spells out the
-  direction (`log2-fold change (youth vs aged)`, control FIRST); both
-  axis ends are annotated relative to the EXPERIMENTAL group
-  (`← lower in aged` / `higher in aged →`). No per-cell-type arrow
-  marks — the bars' side already shows the direction. A panel whose
-  effects are all zero carries an explicit grey note ("all effects are
-  zero (nothing selected)") instead of rendering blank.
+- **堆叠图（stacked barplot）** —— 无标题；每组一根柱（组内样本累加），
+  x 轴刻度标组名。DA 状态：`↑`/`↓` 箭头紧跟在每个细胞类型图例名之后
+  （居中于名字所在行，每个箭头无歧义地属于其细胞类型），
+  每次比较一个字形，用该次比较的颜色（如蓝色 `↓` = youth vs aged ——
+  靠颜色而非位置区分比较，多组对比保持无歧义）。下方 DA 图例把每种颜色
+  映射到含义：每次比较一行，用该色的 `↑↓` 字形对作图例句柄（最左，
+  与细胞类型色块左对齐），标签为含义（`ctrl vs exp`；↑ = 实验组中更高，
+  ↓ = 实验组中更低）。
+- **效应图（effects barplot）** —— 无标题；按组顺序每个被比较组一个面板，
+  面板内按 log2FC 排序。x 轴标签写明方向（`log2-fold change (youth vs aged)`，
+  对照在前）；轴两端标注都相对实验组（`← lower in aged` / `higher in aged →`）。
+  不画每细胞类型箭头标记 —— 柱子所在的侧已表明方向。效应全为零的面板
+  用显式灰色注记（"all effects are zero (nothing selected)"）代替留白。
 
-The report is written on every code path, including zero-credible-effect
-runs.
+报告在所有代码路径上都会写出，包括零 credible 效应的运行。
 
-## CLI (standalone)
+## CLI（独立运行）
 
 ```bash
 python modules/sccoda/bin/sccoda.py \
@@ -89,7 +80,7 @@ python modules/sccoda/bin/sccoda.py \
   --credible-threshold 0.9 --num-samples 2000 --num-warmup 500
 ```
 
-`compare_design.json` (pairwise + multi-group contrast in one design):
+`compare_design.json`（两两对比与多组对比放在同一个设计里）：
 
 ```json
 {
@@ -110,12 +101,11 @@ python modules/sccoda/bin/sccoda.py \
 }
 ```
 
-Run inside the module env: `apptainer exec --bind /data/16T:/data/16T
-/data/16T/Database/env/sccoda/sccoda.sif python .../sccoda.py ...`.
+在模块环境内运行：`apptainer exec --bind /data/16T:/data/16T
+/data/16T/Database/env/sccoda/sccoda.sif python .../sccoda.py ...`。
 
-## Environment
+## 环境
 
-`sccoda.yaml` (python 3.11, scanpy, pertpy, jax, numpyro) — built once as
-`/data/16T/Database/env/sccoda/sccoda.sif` and registered in the workflow
-config `env` map as `"sccoda"`. The scanpy SIF does NOT carry pertpy, so
-this module needs its own image.
+`sccoda.yaml`（python 3.11、scanpy、pertpy、jax、numpyro）—— 一次性构建为
+`/data/16T/Database/env/sccoda/sccoda.sif`，并在工作流 config 的 `env` 映射中
+注册为 `"sccoda"`。scanpy 的 SIF 不含 pertpy，因此本模块需要独立镜像。

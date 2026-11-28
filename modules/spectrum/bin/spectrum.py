@@ -243,7 +243,8 @@ def build_group_dataframe(per_sample_mat, sample_groups: Dict[str, str], sample_
 
 
 def plot_stacked_bar(tri_df, out_base: str,
-                     image_formats: Optional[List[PlotFormat]] = None) -> None:
+                     image_formats: Optional[List[PlotFormat]] = None,
+                     dpi: int = 300) -> None:
     """Render the per-group trinucleotide mutation spectrum as a stacked bar plot.
 
     Parameters
@@ -275,13 +276,14 @@ def plot_stacked_bar(tri_df, out_base: str,
     fig = plt.gcf()
     for fmt in image_formats:
         out_path = f"{out_base}.{fmt}"
-        fig.savefig(out_path, dpi=300, bbox_inches="tight")
+        fig.savefig(out_path, dpi=dpi, bbox_inches="tight")
         logger.info(f"Saved {out_path}")
     plt.close(fig)
 
 
 def plot_heatmap(tri_df, out_base: str,
-                 image_formats: Optional[List[PlotFormat]] = None) -> None:
+                 image_formats: Optional[List[PlotFormat]] = None,
+                 dpi: int = 300) -> None:
     """Render the context-by-group counts as a heatmap.
 
     Parameters
@@ -314,7 +316,7 @@ def plot_heatmap(tri_df, out_base: str,
     fig = plt.gcf()
     for fmt in image_formats:
         out_path = f"{out_base}.{fmt}"
-        fig.savefig(out_path, dpi=300, bbox_inches="tight")
+        fig.savefig(out_path, dpi=dpi, bbox_inches="tight")
         logger.info(f"Saved {out_path}")
     plt.close(fig)
 
@@ -342,7 +344,8 @@ def write_sample_stats(stats: Dict[str, Dict[str, object]], sample_groups: Dict[
 def mutation_spectrum_analysis(vcf_files: Dict[str, str], sample_groups: Dict[str, str],
                                ref_fasta: str, output_prefix: str,
                                pass_only: bool = True,
-                               image_formats: Optional[List[PlotFormat]] = None) -> None:
+                               image_formats: Optional[List[PlotFormat]] = None,
+                               dpi: int = 300) -> None:
     """Run the full spectrum analysis and write per-sample + per-group outputs.
 
     Parameters
@@ -373,8 +376,8 @@ def mutation_spectrum_analysis(vcf_files: Dict[str, str], sample_groups: Dict[st
 
     tri_df = build_group_dataframe(per_sample_mat, sample_groups, sample_order)
     tri_df.to_csv(f"{output_prefix}.csv")
-    plot_stacked_bar(tri_df, f"{output_prefix}_stacked_bar", image_formats)
-    plot_heatmap(tri_df, f"{output_prefix}_heatmap", image_formats)
+    plot_stacked_bar(tri_df, f"{output_prefix}_stacked_bar", image_formats, dpi=dpi)
+    plot_heatmap(tri_df, f"{output_prefix}_heatmap", image_formats, dpi=dpi)
     fig_files = [f"{output_prefix}_stacked_bar.{fmt}" for fmt in image_formats] + \
                 [f"{output_prefix}_heatmap.{fmt}" for fmt in image_formats]
     logger.info(
@@ -415,6 +418,8 @@ def parse_args():
                              "record (default: PASS)")
     parser.add_argument("-f", "--format", action="append", dest="formats", metavar="FMT",
                         help="Image format (png/pdf/svg/...). Repeatable. Default: png.")
+    parser.add_argument("--dpi", type=int, default=300,
+                        help="Image resolution in dots per inch (default: 300)")
     parser.add_argument("-l", "--log", default=None,
                         help="Optional log file (in addition to stdout)")
     return parser.parse_args()
@@ -438,7 +443,8 @@ def main():
         )
     mutation_spectrum_analysis(vcf_files, sample_groups, args.ref_fasta,
                                args.output_prefix, pass_only=(args.filter == "PASS"),
-                               image_formats=args.formats if args.formats else ["png"])
+                               image_formats=args.formats if args.formats else ["png"],
+                               dpi=args.dpi)
 
 
 if __name__ == "__main__":

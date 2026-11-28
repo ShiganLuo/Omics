@@ -2067,7 +2067,12 @@ def main() -> None:
                         help="save one image per ecDNA cycle "
                              "(<out-prefix>_circ<id>.<fmt>) instead of a "
                              "combined grid page")
+    parser.add_argument("--dpi", type=int, default=300,
+                        help="image resolution in dots per inch (default: 300)")
     args = parser.parse_args()
+
+    global DPI
+    DPI = args.dpi
 
     image_formats = args.formats or ["png"]
     bad = [f for f in image_formats if f not in VALID_FORMATS]

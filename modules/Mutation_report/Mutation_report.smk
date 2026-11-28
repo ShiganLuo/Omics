@@ -19,6 +19,8 @@ REPORT_SCRIPT = os.path.join(ROOT_DIR, "modules", "Mutation_report", "bin", "gen
 _formats = config.get("Params", {}).get("report", {}).get("generate_report", {}).get("formats") or ["png"]
 if isinstance(_formats, str):
     _formats = [_formats]
+_dpi = (config.get("Params", {}).get("report", {}).get("generate_report", {}).get("dpi")
+        or config.get("Params", {}).get("report", {}).get("dpi", 300))
 
 
 def _report_anchors():
@@ -69,6 +71,7 @@ rule generate_report:
         genome = config.get("Params", {}).get("report", {}).get("generate_report", {}).get("genome") or "",
         date = config.get("Params", {}).get("report", {}).get("generate_report", {}).get("date") or "",
         formats = _formats,
+        dpi = _dpi,
         pairs = [
             (rec.get("experimental"), rec.get("control"))
             for rec in paired_design
@@ -107,6 +110,7 @@ rule generate_report:
                 cmd += ["--pair", f"{tumor}:{normal}"]
             for fmt in params.formats:
                 cmd += ["--format", str(fmt)]
+            cmd += ["--dpi", str(params.dpi)]
 
             script = receipt_script(f"generate_report_{current_time}.sh")
             os.makedirs(os.path.dirname(script), exist_ok=True)

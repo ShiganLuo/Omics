@@ -75,7 +75,7 @@ def publish_search_table(windows_tsv: str, declared_tsv: str) -> None:
 
 
 def render_figure(declared_tsv: str, sample: str, out_base: str,
-                  formats: List[str]) -> None:
+                  formats: List[str], dpi: int = 300) -> None:
     """Render the per-contig telomere figure from the published TSV.
 
     Placeholder content renders as the "no parsable data" figure.
@@ -85,9 +85,11 @@ def render_figure(declared_tsv: str, sample: str, out_base: str,
         sample: sample id for the figure title.
         out_base: figure output base path (no extension).
         formats: output figure formats.
+        dpi: figure dpi for raster formats.
     """
     contig_col, value_col, rows = parse_tidk_tsv(Path(declared_tsv))
-    for path in plot_tidk(contig_col, value_col, rows, sample, out_base, formats):
+    for path in plot_tidk(contig_col, value_col, rows, sample, out_base,
+                          formats, dpi=dpi):
         logger.info(f"Wrote: {path}")
 
 
@@ -109,6 +111,8 @@ def main() -> None:
     parser.add_argument("-F", "--format", dest="formats", action="append",
                         default=None,
                         help="Figure format, repeatable (default: png)")
+    parser.add_argument("--dpi", type=int, default=300,
+                        help="Figure dpi for raster formats (default: 300)")
     args = parser.parse_args()
     formats = args.formats or ["png"]
 
@@ -118,7 +122,8 @@ def main() -> None:
     windows_tsv = run_tidk_search(args.tidk, args.motif, args.sample,
                                   args.outdir, args.fasta)
     publish_search_table(windows_tsv, declared_tsv)
-    render_figure(declared_tsv, args.sample, out_base, formats)
+    render_figure(declared_tsv, args.sample, out_base, formats,
+                  dpi=args.dpi)
 
 
 if __name__ == "__main__":

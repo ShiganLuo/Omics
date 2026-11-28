@@ -157,6 +157,7 @@ rule msi_plot:
         rscript = config.get("Procedure", {}).get("Rscript") or "Rscript",
         bar_plot = BAR_PLOT,
         formats = _formats_msi_plot,
+        dpi = config.get("Params", {}).get("msi", {}).get("msi_plot", {}).get("dpi", 300),
     conda:
         "msi.yaml"
     container:
@@ -184,6 +185,7 @@ rule msi_plot:
                 params.rscript, params.bar_plot,
                 "-i", str(output.bar_input),
                 "-o", os.path.splitext(str(output.barplot[0]))[0],
+                "--dpi", str(params.dpi),
             ]
             for fmt in params.formats:
                 cmd += ["--format", str(fmt)]

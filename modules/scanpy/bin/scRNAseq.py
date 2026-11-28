@@ -37,6 +37,7 @@ VALID_FORMATS = ("png", "pdf", "svg", "ps", "eps", "tif", "tiff", "jpg",
                  "jpeg", "pgf", "raw", "rgba")
 
 _IMAGE_FORMATS: Optional[List[str]] = None
+_DPI: int = 300
 
 
 def _get_plotter():
@@ -83,7 +84,7 @@ def _make_plotter(plot_dir: str):
     if not plot_dir:
         return None
     cls = _get_plotter()
-    return cls(plot_dir, image_formats=_IMAGE_FORMATS)
+    return cls(plot_dir, dpi=_DPI, image_formats=_IMAGE_FORMATS)
 
 
 def is_outlier(adata: ad.AnnData, metric: str, nmads: int) -> np.ndarray:
@@ -5463,6 +5464,8 @@ def _add_common_args(p: argparse.ArgumentParser) -> None:
     p.add_argument("--format", action="append", dest="formats",
                    metavar="FMT",
                    help="Image format (png/pdf/svg/...). Repeatable. Default: png.")
+    p.add_argument("--dpi", type=int, default=300,
+                   help="Output resolution for raster formats (default: 300)")
 
 
 def _add_cluster_args(p: argparse.ArgumentParser, with_markers: bool = True) -> None:
@@ -5643,10 +5646,11 @@ def build_parser() -> argparse.ArgumentParser:
 
 def main():
     """Parse CLI arguments and dispatch to the requested mode function."""
-    global _IMAGE_FORMATS
+    global _IMAGE_FORMATS, _DPI
     args = build_parser().parse_args()
 
     _IMAGE_FORMATS = list(args.formats) if args.formats else ["png"]
+    _DPI = args.dpi
     bad = [f for f in _IMAGE_FORMATS if f not in VALID_FORMATS]
     if bad:
         raise SystemExit(

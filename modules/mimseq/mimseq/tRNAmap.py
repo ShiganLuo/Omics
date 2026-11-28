@@ -77,8 +77,14 @@ def mainAlign(sampleData, experiment_name, genome_index_path, genome_index_name,
 	_bad = [f for f in _plot_formats if f not in _plot_valid]
 	if _bad:
 		raise ValueError("Unsupported image format(s): {}; valid: {}".format(", ".join(_bad), " ".join(_plot_valid)))
+	try:
+		_plot_dpi = int(os.environ.get("MIMSEQ_PLOT_DPI", "300"))
+	except ValueError:
+		_plot_dpi = 300
+	if _plot_dpi <= 0:
+		_plot_dpi = 300
 	for _fmt in _plot_formats:
-		fig.savefig(out_dir + alignstats_version + "alignstats." + _fmt)
+		fig.savefig(out_dir + alignstats_version + "alignstats." + _fmt, dpi=_plot_dpi)
 	plt.close(fig)
 
 	log.info('Alignment statistics and plot saved to {}align/mapping_stats.txt'.format(out_dir))

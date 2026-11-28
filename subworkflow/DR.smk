@@ -386,6 +386,9 @@ fragment_size_config = {
     "samples": dna_paired_samples + dna_single_samples,
     "Procedure": {
         "samtools": config.get("Procedure", {}).get("samtools")
+    },
+    "Params": {
+        "fragment_size": config.get("Params", {}).get("fragment_size", {}),
     }
 }
 module fragment_size:
@@ -1090,7 +1093,8 @@ rna_arriba_config = {
             "d": config.get('Params', {}).get('arriba', {}).get('d'),
             "E": config.get('Params', {}).get('arriba', {}).get('E'),
             "p": config.get('Params', {}).get('arriba', {}).get('p'),
-            "formats": config.get('Params', {}).get('arriba', {}).get('formats')
+            "formats": config.get('Params', {}).get('arriba', {}).get('formats'),
+            "dpi": config.get('Params', {}).get('arriba', {}).get('dpi')
         }
     },
     "Procedure": {

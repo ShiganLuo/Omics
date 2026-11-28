@@ -117,7 +117,8 @@ def run_deg(
 
 def plot_volcano(df: pd.DataFrame, title: str, out_base: Path,
                  top_n: int = 5,
-                 image_formats: Optional[List[PlotFormat]] = None):
+                 image_formats: Optional[List[PlotFormat]] = None,
+                 dpi: int = 300):
     """Volcano plot with top N up/down gene labels.
 
     Save formats. Default ``["png"]``.
@@ -206,7 +207,7 @@ def plot_volcano(df: pd.DataFrame, title: str, out_base: Path,
     plt.tight_layout()
     for fmt in image_formats:
         out_path = f"{out_base}.{fmt}"
-        fig.savefig(out_path, dpi=300, bbox_inches="tight")
+        fig.savefig(out_path, dpi=dpi, bbox_inches="tight")
         print(f"    -> {out_path}")
     plt.close(fig)
 
@@ -224,6 +225,8 @@ def main():
                    help="Random seed for pseudo-replicate splitting")
     p.add_argument("--top-n", type=int, default=5,
                    help="Number of top up/down genes to label on volcano plot (default: 5)")
+    p.add_argument("--dpi", type=int, default=300,
+                   help="Figure resolution in dpi (default: 300)")
     p.add_argument("-f", "--format", action="append", dest="formats", metavar="FMT",
                    help="Image format (png/pdf/svg/...). Repeatable. "
                         "Default: png.")
@@ -310,7 +313,7 @@ def main():
 
                 out_base = comp_dir / f"{ct}_{comp_name}_volcano"
                 title = f"{ct} — {comp_name} ({counter})"
-                plot_volcano(res, title, out_base, args.top_n, image_formats)
+                plot_volcano(res, title, out_base, args.top_n, image_formats, dpi=args.dpi)
 
         adata.file.close()
 

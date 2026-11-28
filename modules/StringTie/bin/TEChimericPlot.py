@@ -479,7 +479,8 @@ def plot_group_proportions(
 	plt.close(fig)
 
 def plot_te_type_top(out_base: str, te_rows: List[Dict[str, str]], top_n: int,
-					 image_formats: Optional[List[PlotFormat]] = None) -> None:
+				 image_formats: Optional[List[PlotFormat]] = None,
+				 dpi: int = 300) -> None:
 	"""Plot overall top TE types with 5'/3' counts.
 
 	Parameters
@@ -534,7 +535,7 @@ def plot_te_type_top(out_base: str, te_rows: List[Dict[str, str]], top_n: int,
 	plt.tight_layout()
 	for fmt in image_formats:
 		out_path = f"{out_base}.{fmt}"
-		fig.savefig(out_path, dpi=150)
+		fig.savefig(out_path, dpi=dpi)
 		logger.info(f"Saved {out_path}")
 	plt.close(fig)
 
@@ -544,6 +545,7 @@ def plot_te_type_grouped(
 	group_te_counts: Dict[str, Dict[str, Dict[str, int]]],
 	ordered_te: List[str],
 	image_formats: Optional[List[PlotFormat]] = None,
+	dpi: int = 300,
 ) -> None:
 	"""Plot multi-group TE type 5'/3' counts with shared TE ordering.
 
@@ -603,7 +605,7 @@ def plot_te_type_grouped(
 	plt.tight_layout()
 	for fmt in image_formats:
 		out_path = f"{out_base}.{fmt}"
-		fig.savefig(out_path, dpi=150)
+		fig.savefig(out_path, dpi=dpi)
 		logger.info(f"Saved {out_path}")
 	plt.close(fig)
 
@@ -621,7 +623,9 @@ def main() -> None:
 	parser.add_argument('--te-type-top', type=int, default=20, help='Top N TE types to plot (overall)')
 	parser.add_argument('--no-group-plot', action='store_true', help='Skip multi-group TE type plot')
 	parser.add_argument('-f', '--format', action='append', dest='formats', metavar='FMT',
-						help='Image format (png/pdf/svg/...). Repeatable. Default: png.')
+					help='Image format (png/pdf/svg/...). Repeatable. Default: png.')
+	parser.add_argument('--dpi', type=int, default=300,
+					help='Raster figure resolution in DPI (vector formats ignore it). Default: 300.')
 	args = parser.parse_args()
 
 	group_rows = read_group_table(args.group_table)
@@ -725,15 +729,17 @@ def main() -> None:
 			f'{args.out_prefix}_group_stacked',
 			group_te_counts=group_rows_out,
 			image_formats=image_formats,
+			dpi=args.dpi,
 		)
 		plot_te_type_top(f'{args.out_prefix}_te_type_top', overall_rows,
-						 args.te_type_top, image_formats=image_formats)
+						 args.te_type_top, image_formats=image_formats, dpi=args.dpi)
 		if not args.no_group_plot:
 			plot_te_type_grouped(
 				f'{args.out_prefix}_te_type_by_group',
 				group_te_counts,
 				ordered_te,
 				image_formats=image_formats,
+				dpi=args.dpi,
 			)
 
 

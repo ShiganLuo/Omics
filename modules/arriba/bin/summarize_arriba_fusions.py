@@ -469,14 +469,11 @@ def generate_html_report(
 
 
 
-def _setup_matplotlib(fmt: str):
-    """Configure matplotlib for headless rendering; return (plt, Figure, ...)."""
+def _setup_matplotlib(dpi: int = 300):
+    """Configure matplotlib for headless rendering at ``dpi``; return plt."""
     import matplotlib
     matplotlib.use("Agg")
     import matplotlib.pyplot as plt
-
-    dpi_map = {"png": 300, "tiff": 300, "jpg": 300, "jpeg": 300}
-    dpi = dpi_map.get(fmt, 300)
 
     plt.rcParams.update({
         "font.family": "sans-serif",
@@ -754,6 +751,7 @@ def generate_figures(
     inframe: List[Dict[str, str]],
     outdir: str,
     formats: List[str],
+    dpi: int = 300,
 ) -> None:
     """Generate all figures in the requested formats."""
     for fmt in formats:
@@ -761,7 +759,7 @@ def generate_figures(
         fig_dir = os.path.join(outdir, "figures")
         os.makedirs(fig_dir, exist_ok=True)
 
-        plt = _setup_matplotlib(fmt)
+        plt = _setup_matplotlib(dpi)
 
         plot_per_sample_counts(per_sample, fig_dir, fmt, plt)
         plot_fusion_type_distribution(per_sample, fig_dir, fmt, plt)
@@ -993,6 +991,11 @@ def main() -> None:
             "Default: png. Example: -f png pdf svg"
         ),
     )
+    parser.add_argument(
+        "--dpi", type=int, default=300,
+        help="Raster figure resolution in DPI (vector formats ignore it). "
+             "Default: 300.",
+    )
     args = parser.parse_args()
 
     fmts = [f.lower().lstrip(".") for f in args.format]
@@ -1063,7 +1066,8 @@ def main() -> None:
     )
 
     try:
-        generate_figures(per_sample_stats_map, recurrent, inframe, args.outdir, fmts)
+        generate_figures(per_sample_stats_map, recurrent, inframe, args.outdir, fmts,
+                         dpi=args.dpi)
     except ImportError as exc:
         logger.warning(f"Skipping figures: {exc}. Install matplotlib to enable plotting.")
 

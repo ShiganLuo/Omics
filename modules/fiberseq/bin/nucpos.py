@@ -174,7 +174,8 @@ def run(args: argparse.Namespace) -> int:
               summary_rows)
 
     _plot(args, summary_rows,
-          image_formats=args.formats if args.formats else ["pdf"])
+          image_formats=args.formats if args.formats else ["pdf"],
+          dpi=args.dpi)
     logger.info(f"Anchors used: {len(anchor_counts)}; wrote {per_anchor_tsv}, {summary_tsv}")
     return 0
 
@@ -250,6 +251,8 @@ def parse_args(argv: Optional[Sequence[str]] = None) -> argparse.Namespace:
                    metavar="FMT",
                    help="Image format (png/pdf/svg/...). Repeatable. "
                         "Default: pdf.")
+    p.add_argument("--dpi", type=int, default=300,
+                   help="figure dpi (raster formats only)")
     p.add_argument("-l", "--log", type=Path, default=None,
                    help="log file path (default: log to stdout)")
     p.add_argument("-n", "--dry-run", action="store_true", help="only log the plan")

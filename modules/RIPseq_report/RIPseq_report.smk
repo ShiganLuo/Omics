@@ -20,6 +20,7 @@ heatmap_dir = outdir + "/results/heatmap"
 _formats = config.get("Params", {}).get("report", {}).get("generate_report", {}).get("formats") or ["png"]
 if isinstance(_formats, str):
     _formats = [_formats]
+_dpi = config.get("Params", {}).get("report", {}).get("generate_report", {}).get("dpi", 300)
 
 _RASTER_FMT_ORDER = ("png", "jpg", "jpeg", "tif", "tiff")
 
@@ -100,6 +101,7 @@ rule generate_report:
         top_n = config.get("Params", {}).get("report", {}).get("generate_report", {}).get("top_n") or 5,
         sample_ip_input_map = sample_ip_input_map,
         formats = _formats,
+        dpi = _dpi,
         img_dir = outdir + "/figures",
     run:
         log_path = str(log)
@@ -142,6 +144,7 @@ rule generate_report:
             ]
             for fmt in params.formats:
                 cmd += ["--format", str(fmt)]
+            cmd += ["--dpi", str(params.dpi)]
 
             script = receipt_script(f"generate_report_{current_time}.sh")
             os.makedirs(os.path.dirname(script), exist_ok=True)

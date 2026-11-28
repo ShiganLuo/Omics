@@ -324,7 +324,12 @@ def main():
                    help="Generate a single combined plot instead of separate per-pair plots")
     p.add_argument("-f", "--format", action="append", dest="formats", metavar="FMT",
                    help="Image format (png/pdf/svg/...). Repeatable. Default: png.")
+    p.add_argument("--dpi", type=int, default=300,
+                   help="Image resolution in dots per inch (default: 300)")
     args = p.parse_args()
+
+    global DPI
+    DPI = args.dpi
 
     tsv_paths = [p.strip() for p in args.tsvs.split(",") if p.strip()]
     logger.info(f"Loading {len(tsv_paths)} TSV files")

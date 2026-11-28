@@ -116,6 +116,7 @@ rule function_go_kegg:
         p_cut = lambda wildcards: config.get("Params", {}).get("function", {}).get(wildcards.genome, {}).get("function_go_kegg", {}).get("p_cut", 0.05) or 0.05,
         top = lambda wildcards: config.get("Params", {}).get("function", {}).get(wildcards.genome, {}).get("function_go_kegg", {}).get("top", 10) or 10,
         formats = _go_kegg_formats,
+        dpi = lambda wildcards: config.get("Params", {}).get("function", {}).get(wildcards.genome, {}).get("function_go_kegg", {}).get("dpi", 300),
     conda:
         "../function.yaml"
     container:
@@ -152,6 +153,7 @@ rule function_go_kegg:
             ]
             for fmt in params.formats:
                 cmd += ["--format", str(fmt)]
+            cmd += ["--dpi", str(params.dpi)]
 
             script = receipt_script(f"go_kegg_{wildcards.genome}_{current_time}.sh")
             os.makedirs(os.path.dirname(script), exist_ok=True)
@@ -200,6 +202,7 @@ rule function_gsea:
     params:
         gsea_script = ROOT_DIR + "/modules/function/bin/gsea.r",
         formats = _gsea_formats,
+        dpi = lambda wildcards: config.get("Params", {}).get("function", {}).get(wildcards.genome, {}).get("function_gsea", {}).get("dpi", 300),
     conda:
         "../function.yaml"
     container:
@@ -236,6 +239,7 @@ rule function_gsea:
             ]
             for fmt in params.formats:
                 cmd += ["--format", str(fmt)]
+            cmd += ["--dpi", str(params.dpi)]
 
             with open(script, 'w') as f:
                 f.write("#!/bin/bash\nset -euo pipefail\n")
@@ -301,6 +305,7 @@ rule function_gsva:
         gsva_script = ROOT_DIR + "/modules/function/bin/gsva.py",
         species = lambda wildcards: config.get("Params", {}).get("function", {}).get(wildcards.genome, {}).get("function_gsva", {}).get("species", "mouse") or "mouse",
         formats = _gsva_formats,
+        dpi = lambda wildcards: config.get("Params", {}).get("function", {}).get(wildcards.genome, {}).get("function_gsva", {}).get("dpi", 300),
     conda:
         "../function.yaml"
     container:
@@ -335,6 +340,7 @@ rule function_gsva:
             ]
             for fmt in params.formats:
                 gsva_cmd += ["--format", str(fmt)]
+            gsva_cmd += ["--dpi", str(params.dpi)]
             script = receipt_script(f"gsva_{wildcards.genome}_{current_time}.sh")
             os.makedirs(os.path.dirname(script), exist_ok=True)
             plain_script = os.path.join(gsva_outdir, f"gsva.sh")

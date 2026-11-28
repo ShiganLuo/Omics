@@ -20,7 +20,8 @@ VALID_FORMATS = ("png", "pdf", "svg", "ps", "eps", "tif", "tiff", "jpg",
 
 def Double_bar(df: pd.DataFrame, out_base: str,
                image_formats: Optional[List[PlotFormat]] = None,
-               fig_width: float = 12, fig_height: float = 7):
+               fig_width: float = 12, fig_height: float = 7,
+               dpi: int = 300):
     """
     Plot gene and TE counts as double bar plot
     df: columns = feature, count, group
@@ -86,7 +87,7 @@ def Double_bar(df: pd.DataFrame, out_base: str,
     plt.tight_layout()
     for fmt in image_formats:
         out_path = f"{out_base}.{fmt}"
-        plt.savefig(out_path, dpi=300)
+        plt.savefig(out_path, dpi=dpi)
         logger.info(f"Saved {out_path}")
     plt.close()
 
@@ -145,8 +146,9 @@ def prepare_data(
         top_n:int=10,
         mode:Literal["TEcount","TElocal"]="TEcount",
         level:Literal["loci","subfamily","family","class"]="subfamily",
-        image_formats:Optional[List[PlotFormat]]=None
-    ):
+        image_formats:Optional[List[PlotFormat]]=None,
+        dpi:int=300
+        ):
     """
     Function: prepare data for plotting, save intermediate files, call plotting function
      - infile1: TEtranscripts output file for genome1
@@ -205,14 +207,14 @@ def prepare_data(
         outfile1 = os.path.join(outdir, f"{genome1}_2_{genome2}.data.csv")
         df_plot1.to_csv(outfile1, index=False)
         out_base1 = os.path.join(outdir, f"{genome1}_2_{genome2}")
-        Double_bar(df_plot1, out_base1, image_formats=image_formats)
+        Double_bar(df_plot1, out_base1, image_formats=image_formats, dpi=dpi)
 
     if genome2_samples:
         df_plot2 = process_group(df1, genome2_samples, min_count, top_n, extract_te_index)
         outfile2 = os.path.join(outdir, f"{genome2}_2_{genome1}.data.csv")
         df_plot2.to_csv(outfile2, index=False)
         out_base2 = os.path.join(outdir, f"{genome2}_2_{genome1}")
-        Double_bar(df_plot2, out_base2, image_formats=image_formats)
+        Double_bar(df_plot2, out_base2, image_formats=image_formats, dpi=dpi)
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description="Plot gene and TE counts")
@@ -225,6 +227,8 @@ if __name__ == "__main__":
     parser.add_argument("--top", type=int, default=10, help="Number of top features to display")
     parser.add_argument("-m","--mode", choices=["TEcount","TElocal"], default="TEcount", help="Type of TEtranscripts output file")
     parser.add_argument("-l", "--level", choices=["loci","subfamily","family","class"], default="subfamily", help="TE classification level to extract for plotting")
+    parser.add_argument("--dpi", type=int, default=300,
+                        help="Figure resolution in dpi (default: 300)")
     parser.add_argument("-f", "--format", action="append", dest="formats",
                         metavar="FMT",
                         help="Image format (png/pdf/svg/...). Repeatable. "
@@ -232,4 +236,4 @@ if __name__ == "__main__":
     args = parser.parse_args()
 
     prepare_data(args.infile1, args.infile2, args.outdir, args.genome1_samples, args.genome2_samples, args.min_count, args.top,
-                 image_formats=args.formats if args.formats else ["png"])
+                 image_formats=args.formats if args.formats else ["png"], dpi=args.dpi)

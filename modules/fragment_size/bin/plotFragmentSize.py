@@ -15,7 +15,8 @@ VALID_FORMATS = ("png", "pdf", "svg", "ps", "eps", "tif", "tiff", "jpg",
 
 def plot_fragment_size(input_file: str, out_base: str,
                        image_formats: Optional[List[PlotFormat]] = None,
-                       highlight_size: int = 167) -> None:
+                       highlight_size: int = 167,
+                       dpi: int = 300) -> None:
     """Plot fragment size distribution.
     
     Args:
@@ -54,7 +55,7 @@ def plot_fragment_size(input_file: str, out_base: str,
     plt.tight_layout()
     for fmt in image_formats:
         out_path = f"{out_base}.{fmt}"
-        fig.savefig(out_path, dpi=300, bbox_inches="tight")
+        fig.savefig(out_path, dpi=dpi, bbox_inches="tight")
         print(f"Saved: {out_path}")
     plt.close(fig)
 
@@ -68,7 +69,10 @@ if __name__ == '__main__':
     parser.add_argument('--highlight', type=int, default=167, help='Fragment size to highlight (default: 167)')
     parser.add_argument('-f', '--format', action='append', dest='formats', metavar='FMT',
                         help='Image format (png/pdf/svg/...). Repeatable. Default: png.')
+    parser.add_argument('--dpi', type=int, default=300,
+                        help='Image resolution in dots per inch (default: 300)')
     args = parser.parse_args()
     plot_fragment_size(args.input, args.output,
                        image_formats=args.formats if args.formats else ["png"],
-                       highlight_size=args.highlight)
+                       highlight_size=args.highlight,
+                       dpi=args.dpi)

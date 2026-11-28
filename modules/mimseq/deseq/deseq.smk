@@ -7,6 +7,7 @@ logdir = config.get("logdir", "log")
 _plot_formats_mimseq_deseq = config.get("Params", {}).get("mimseq", {}).get("mimseq_deseq", {}).get("formats") or ["pdf"]
 if isinstance(_plot_formats_mimseq_deseq, str):
     _plot_formats_mimseq_deseq = [_plot_formats_mimseq_deseq]
+_dpi_mimseq_deseq = int(config.get("Params", {}).get("mimseq", {}).get("mimseq_deseq", {}).get("dpi") or 300)
 
 rule mimseq_deseq:
     """Run DESeq2 differential expression analysis."""
@@ -21,6 +22,7 @@ rule mimseq_deseq:
         control_cond = config.get("Params", {}).get("mimseq", {}).get("mimseq_deseq", {}).get("control_cond", ""),
         p_adj = config.get("Params", {}).get("mimseq", {}).get("mimseq_deseq", {}).get("p_adj", 0.05),
         formats = _plot_formats_mimseq_deseq,
+        dpi = _dpi_mimseq_deseq,
         mito_trnas = config.get("genome", {}).get("mito_trnas", ""),
     threads: rule_res("mimseq_deseq").get("threads", 4)
     benchmark: logdir + "/mimseq_deseq.benchmark.tsv",
@@ -51,6 +53,7 @@ rule mimseq_deseq:
                 cmd += ["--mito-trnas", params.mito_trnas]
             for fmt in params.formats:
                 cmd += ["--format", str(fmt)]
+            cmd += ["--dpi", str(params.dpi)]
 
             with open(script_path, "w") as f:
                 f.write("#!/usr/bin/env bash\nset -euo pipefail\n")

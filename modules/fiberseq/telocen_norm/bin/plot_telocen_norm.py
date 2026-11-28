@@ -14,7 +14,7 @@ Usage:
   python plot_telocen_norm.py \
       --input region_normalized.tsv \
       --group youth=youth --group aged=aged \
-      --out-base out/telocen_normalized --format png --dpi 200
+      --out-base out/telocen_normalized --format png --dpi 300
 """
 import argparse
 import csv
@@ -59,7 +59,7 @@ def main():
     ap.add_argument("--out-base", required=True, help="extension-less figure base")
     ap.add_argument("--format", action="append", default=None,
                     help="output format (repeatable, default png)")
-    ap.add_argument("--dpi", type=int, default=200)
+    ap.add_argument("--dpi", type=int, default=300)
     args = ap.parse_args()
     fmts = args.format or ["png"]
 

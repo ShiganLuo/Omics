@@ -123,6 +123,7 @@ rule function_pseudobulk_go:
         p_cut=pseudobulk_go_params.get("p_cut", 0.05),
         top=pseudobulk_go_params.get("top", 10),
         formats=formats,
+        dpi=pseudobulk_go_params.get("dpi", 300),
     run:
         log_path = str(log)
         open(log_path, "w").close()
@@ -149,6 +150,7 @@ rule function_pseudobulk_go:
             ]
             for fmt in params.formats:
                 cmd += ["--format", str(fmt)]
+            cmd += ["--dpi", str(params.dpi)]
             script = receipt_script(
                 f"function_pseudobulk_go_{wildcards.counter}_{wildcards.mode}_"
                 f"{wildcards.tissue}_{wildcards.contrast}_"

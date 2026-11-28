@@ -20,6 +20,8 @@ if isinstance(_formats_heatmap, str):
 _formats_heatmap_gene = config.get("Params", {}).get("plotHeatmap", {}).get("heatmap_gene", {}).get("formats", ["png"])
 if isinstance(_formats_heatmap_gene, str):
     _formats_heatmap_gene = [_formats_heatmap_gene]
+_dpi_heatmap = config.get("Params", {}).get("plotHeatmap", {}).get("heatmap", {}).get("dpi") or 300
+_dpi_heatmap_gene = config.get("Params", {}).get("plotHeatmap", {}).get("heatmap_gene", {}).get("dpi") or 300
 _formats_deeptools_heatmap_result = config.get("Params", {}).get("plotHeatmap", {}).get("heatmap", {}).get("formats", ["png"])
 if isinstance(_formats_deeptools_heatmap_result, str):
     _formats_deeptools_heatmap_result = [_formats_deeptools_heatmap_result]
@@ -213,6 +215,7 @@ rule heatmap:
             attempt=attempt).get("mem_mb", 16000),
     params:
         formats = _formats_heatmap,
+        dpi = _dpi_heatmap,
         out_base = outdir + "/{sample_id}/{sample_id}_" + HEATMAP_SUFFIX + "_heatmap",
     conda: "deeptools.yaml"
     container: sif("deeptools.yaml", "heatmap")
@@ -230,6 +233,7 @@ rule heatmap:
             cmd = _build_heatmap_cmd(wildcards, input, params.out_base, threads, title)
             for fmt in params.formats:
                 cmd += ["--format", str(fmt)]
+            cmd += ["--dpi", str(params.dpi)]
             script = receipt_script(f"heatmap_{wildcards.sample_id}_{current_time}.sh")
             os.makedirs(os.path.dirname(script), exist_ok=True)
             plain_script = os.path.join(sample_outdir, f"heatmap_{wildcards.sample_id}.sh")
@@ -262,6 +266,7 @@ rule heatmap_gene:
             attempt=attempt).get("mem_mb", 16000),
     params:
         formats = _formats_heatmap_gene,
+        dpi = _dpi_heatmap_gene,
         out_base = outdir + "/{sample_id}/{sample_id}_{gene_name}_heatmap",
     conda: "deeptools.yaml"
     container: sif("deeptools.yaml", "heatmap_gene")
@@ -281,6 +286,7 @@ rule heatmap_gene:
             cmd = _build_heatmap_cmd(wildcards, input, params.out_base, threads, title, gene_names=[wildcards.gene_name])
             for fmt in params.formats:
                 cmd += ["--format", str(fmt)]
+            cmd += ["--dpi", str(params.dpi)]
             script = receipt_script(f"heatmap_gene_{wildcards.sample_id}_{wildcards.gene_name}_{current_time}.sh")
             os.makedirs(os.path.dirname(script), exist_ok=True)
             plain_script = os.path.join(sample_outdir, f"heatmap_gene_{wildcards.sample_id}_{wildcards.gene_name}.sh")

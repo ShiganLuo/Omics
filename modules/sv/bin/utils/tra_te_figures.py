@@ -37,7 +37,7 @@ def parse_key(k):
     return (m[0][0], int(m[0][1])), (m[1][0], int(m[1][1]))
 
 
-def fig1_enrichment(s1, outdir, n_ev=None, n_rep=2000, seed=42):
+def fig1_enrichment(s1, outdir, n_ev=None, n_rep=2000, seed=42, dpi=300):
     """Observed TE-hit rates vs background / permutation null.
 
     The right panel's null histogram is a binomial reconstruction
@@ -83,11 +83,11 @@ def fig1_enrichment(s1, outdir, n_ev=None, n_rep=2000, seed=42):
     ax.set_ylabel('permutation count')
     ax.legend(frameon=False, fontsize=8)
 
-    fig.savefig(os.path.join(outdir, 'fig1_stage1_enrichment.png'))
+    fig.savefig(os.path.join(outdir, 'fig1_stage1_enrichment.png'), dpi=dpi)
     plt.close(fig)
 
 
-def fig2_pairs(s2, outdir):
+def fig2_pairs(s2, outdir, dpi=300):
     """Family pair obs vs shuffle expectation (only pairs with exp>=1,
     per method doc 6.4: exp<1 ratios are unstable, reference only)."""
     d = s2[s2['exp_under_shuffle'] >= 1].sort_values(
@@ -116,11 +116,11 @@ def fig2_pairs(s2, outdir):
     ax.set_xlabel('both-TE events')
     ax.set_title('TE family pairing (obs vs expectation, exp>=1 only)')
     ax.legend(frameon=False, fontsize=8, loc='lower right')
-    fig.savefig(os.path.join(outdir, 'fig2_stage2_family_pairs.png'))
+    fig.savefig(os.path.join(outdir, 'fig2_stage2_family_pairs.png'), dpi=dpi)
     plt.close(fig)
 
 
-def fig3_homology(s3, outdir):
+def fig3_homology(s3, outdir, dpi=300):
     """Tiers by group + ident vs hsp_len scatter."""
     h = s3.copy()
     h['nahr'] = (h.ident >= 90) & (h.hsp_len >= 100)
@@ -164,11 +164,11 @@ def fig3_homology(s3, outdir):
     ax.set_title('TE-copy homology per event')
     ax.legend(frameon=False, fontsize=8)
 
-    fig.savefig(os.path.join(outdir, 'fig3_stage3_homology.png'))
+    fig.savefig(os.path.join(outdir, 'fig3_stage3_homology.png'), dpi=dpi)
     plt.close(fig)
 
 
-def fig4_panorama(ev, s3, outdir, fai=None):
+def fig4_panorama(ev, s3, outdir, fai=None, dpi=300):
     """Circos-style panorama with cubic Bezier links (circlize-like).
 
     Chromosomes sized by real length (from .fai when given), arc length
@@ -282,7 +282,7 @@ def fig4_panorama(ev, s3, outdir, fai=None):
     ax.set_title('TRA panorama: inter-chromosomal events\n'
                  f'(n={len(ev)} links; red = NAHR-grade homology)',
                  fontsize=11, pad=18)
-    fig.savefig(os.path.join(outdir, 'fig4_tra_panorama.png'))
+    fig.savefig(os.path.join(outdir, 'fig4_tra_panorama.png'), dpi=dpi)
     plt.close(fig)
 
 
@@ -292,15 +292,17 @@ def main():
     ap.add_argument('--outdir', default=None)
     ap.add_argument('--fai', default=None,
                     help='reference .fai for real chromosome lengths in fig4')
+    ap.add_argument('--dpi', type=int, default=300,
+                    help='figure resolution in dots per inch (default: 300)')
     args = ap.parse_args()
     outdir = args.outdir or os.path.join(args.indir, 'figs')
     os.makedirs(outdir, exist_ok=True)
 
     d = load(args.indir)
-    fig1_enrichment(d['s1'], outdir)
-    fig2_pairs(d['s2'], outdir)
-    fig3_homology(d['s3'], outdir)
-    fig4_panorama(d['ev'], d['s3'], outdir, fai=args.fai)
+    fig1_enrichment(d['s1'], outdir, dpi=args.dpi)
+    fig2_pairs(d['s2'], outdir, dpi=args.dpi)
+    fig3_homology(d['s3'], outdir, dpi=args.dpi)
+    fig4_panorama(d['ev'], d['s3'], outdir, fai=args.fai, dpi=args.dpi)
     print('[done] figures in', outdir)
 
 

@@ -147,7 +147,7 @@ rule fiberseq_epi_drift_fig:
     params:
         script = ROOT_DIR + "/modules/fiberseq/epi_drift/bin/epi_drift_plot.py",
         formats = _formats_fig,
-        dpi = _p.get("fiberseq_epi_drift_fig", {}).get("dpi", 200),
+        dpi = _p.get("fiberseq_epi_drift_fig", {}).get("dpi", 300),
     run:
         log_path = str(log)
         open(log_path, "a").close()

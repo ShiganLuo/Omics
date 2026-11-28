@@ -47,7 +47,8 @@ def enrich_go_kegg_analysis(gene_list: List[str], organism: Literal['human', 'mo
     return results_dict
 
 def plot_enrichment_bar(df: pd.DataFrame, out_base: str, top_n=10, kind='GO',
-                        title=None, image_formats: Optional[List[PlotFormat]] = None):
+                        title=None, image_formats: Optional[List[PlotFormat]] = None,
+                        dpi: int = 300):
     """
     只负责绘制GO/KEGG富集柱状图,每种请求格式输出一份 "{out_base}.{fmt}"。
 
@@ -65,6 +66,8 @@ def plot_enrichment_bar(df: pd.DataFrame, out_base: str, top_n=10, kind='GO',
         图标题;None 时用 ``{kind} Top {top_n} Enrichment``。
     image_formats : List[str], optional
         Save formats. Default ``["png"]``.
+    dpi : int
+        Output resolution (raster formats; vector formats ignore it).
     """
     if image_formats is None:
         image_formats = ["png"]
@@ -99,7 +102,7 @@ def plot_enrichment_bar(df: pd.DataFrame, out_base: str, top_n=10, kind='GO',
     plt.tight_layout()
     for fmt in image_formats:
         out_path = f"{out_base}.{fmt}"
-        plt.savefig(out_path, dpi=150)
+        plt.savefig(out_path, dpi=dpi)
         print(f"Saved {out_path}")
     plt.close()
 

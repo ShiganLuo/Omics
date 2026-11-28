@@ -49,7 +49,8 @@ rule scanpy_qc:
         scrublet=lambda wildcards: config.get("Params", {}).get("scanpy", {}).get(wildcards.counter, {}).get("scanpy_qc", {}).get("scrublet", True),
         doublet_rate=lambda wildcards: config.get("Params", {}).get("scanpy", {}).get(wildcards.counter, {}).get("scanpy_qc", {}).get("doublet_rate", 0.06),
         formats=lambda wildcards: (lambda fmts: [fmts] if isinstance(fmts, str) else [str(f) for f in fmts])(
-            config.get("Params", {}).get("scanpy", {}).get(wildcards.counter, {}).get("scanpy_qc", {}).get("formats") or ["png"])
+            config.get("Params", {}).get("scanpy", {}).get(wildcards.counter, {}).get("scanpy_qc", {}).get("formats") or ["png"]),
+        dpi=lambda wildcards: config.get("Params", {}).get("scanpy", {}).get(wildcards.counter, {}).get("scanpy_qc", {}).get("dpi", 300),
     run:
         log_path = str(log)
         open(log_path, "a").close()
@@ -73,6 +74,7 @@ rule scanpy_qc:
             cmd += ["-p", str(output.plot_dir)]
             for fmt in params.formats:
                 cmd += ["--format", str(fmt)]
+            cmd += ["--dpi", str(params.dpi)]
             if params.use_mad:
                 cmd += ["-M"]
             if params.scrublet:
@@ -123,7 +125,8 @@ rule scanpy_merge:
         te_bed=te_bed,
         gene_tsv=gene_tsv,
         formats=lambda wildcards: (lambda fmts: [fmts] if isinstance(fmts, str) else [str(f) for f in fmts])(
-            config.get("Params", {}).get("scanpy", {}).get(wildcards.counter, {}).get("scanpy_merge", {}).get("formats") or ["png"])
+            config.get("Params", {}).get("scanpy", {}).get(wildcards.counter, {}).get("scanpy_merge", {}).get("formats") or ["png"]),
+        dpi=lambda wildcards: config.get("Params", {}).get("scanpy", {}).get(wildcards.counter, {}).get("scanpy_merge", {}).get("dpi", 300),
     run:
         log_path = str(log)
         open(log_path, "a").close()
@@ -142,6 +145,7 @@ rule scanpy_merge:
             cmd += ["-p", str(output.plot_dir)]
             for fmt in params.formats:
                 cmd += ["--format", str(fmt)]
+            cmd += ["--dpi", str(params.dpi)]
             if params.te_bed and params.gene_tsv:
                 cmd += ["-b", params.te_bed, "-G", params.gene_tsv]
             with open(script, "w") as f:
@@ -207,7 +211,8 @@ rule scanpy_auto:
         exclude_from_deg=lambda wildcards: bool(config.get("Params", {}).get("scanpy", {}).get(wildcards.counter, {}).get("scanpy_auto", {}).get("exclude_from_deg", False)),
         formats=lambda wildcards: (lambda fmts: [fmts] if isinstance(fmts, str) else [str(f) for f in fmts])(
             config.get("Params", {}).get("scanpy", {}).get(wildcards.counter, {}).get("scanpy_auto", {}).get("formats") or ["png"]),
-        species=species
+        species=species,
+        dpi=lambda wildcards: config.get("Params", {}).get("scanpy", {}).get(wildcards.counter, {}).get("scanpy_auto", {}).get("dpi", 300),
     run:
         log_path = str(log)
         open(log_path, "a").close()
@@ -235,6 +240,7 @@ rule scanpy_auto:
                    "-K", params.batch_key]
             for fmt in params.formats:
                 cmd += ["--format", str(fmt)]
+            cmd += ["--dpi", str(params.dpi)]
             if params.species:
                 cmd += ["-S", params.species]
             if params.llm_method:
@@ -351,6 +357,7 @@ rule scanpy_reannotate:
         marker_supplement=lambda wildcards: (config.get("Params", {}).get("scanpy", {}).get(wildcards.counter, {}).get("scanpy_reannotate", {}).get("marker_supplement", {}) or {}).get(wildcards.tissue, ""),
         formats=lambda wildcards: (lambda fmts: [fmts] if isinstance(fmts, str) else [str(f) for f in fmts])(
             config.get("Params", {}).get("scanpy", {}).get(wildcards.counter, {}).get("scanpy_reannotate", {}).get("formats") or ["png"]),
+        dpi=lambda wildcards: config.get("Params", {}).get("scanpy", {}).get(wildcards.counter, {}).get("scanpy_reannotate", {}).get("dpi", 300),
     run:
         log_path = str(log)
         open(log_path, "a").close()
@@ -369,6 +376,7 @@ rule scanpy_reannotate:
                    "-T", wildcards.tissue]
             for fmt in params.formats:
                 cmd += ["--format", str(fmt)]
+            cmd += ["--dpi", str(params.dpi)]
             if params.marker_supplement:
                 cmd += ["-X", str(params.marker_supplement)]
             with open(script, "w") as f:
@@ -417,7 +425,8 @@ rule scanpy_advanced:
         gtf=lambda wildcards: config.get("Params", {}).get("scanpy", {}).get(wildcards.counter, {}).get("scanpy_advanced", {}).get("gtf", ""),
         cnv_reference=lambda wildcards: config.get("Params", {}).get("scanpy", {}).get(wildcards.counter, {}).get("scanpy_advanced", {}).get("cnv_reference", ""),
         formats=lambda wildcards: (lambda fmts: [fmts] if isinstance(fmts, str) else [str(f) for f in fmts])(
-            config.get("Params", {}).get("scanpy", {}).get(wildcards.counter, {}).get("scanpy_advanced", {}).get("formats") or ["png"])
+            config.get("Params", {}).get("scanpy", {}).get(wildcards.counter, {}).get("scanpy_advanced", {}).get("formats") or ["png"]),
+        dpi=lambda wildcards: config.get("Params", {}).get("scanpy", {}).get(wildcards.counter, {}).get("scanpy_advanced", {}).get("dpi", 300),
     run:
         log_path = str(log)
         open(log_path, "a").close()
@@ -451,6 +460,7 @@ rule scanpy_advanced:
             cmd += ["-p", str(output.plot_dir)]
             for fmt in params.formats:
                 cmd += ["--format", str(fmt)]
+            cmd += ["--dpi", str(params.dpi)]
             with open(script, "w") as f:
                 f.write("#!/bin/bash\nset -euo pipefail\n")
                 f.write(f"export OMP_NUM_THREADS={threads}\n")
@@ -502,6 +512,7 @@ rule scanpy_pseudobulk:
         pb_deg_mode=lambda wildcards: config.get("Params", {}).get("scanpy", {}).get(wildcards.counter, {}).get("scanpy_pseudobulk", {}).get("deg_mode", ["all"]),
         formats=lambda wildcards: (lambda fmts: [fmts] if isinstance(fmts, str) else [str(f) for f in fmts])(
             config.get("Params", {}).get("scanpy", {}).get(wildcards.counter, {}).get("scanpy_pseudobulk", {}).get("formats") or ["png"]),
+        dpi=lambda wildcards: config.get("Params", {}).get("scanpy", {}).get(wildcards.counter, {}).get("scanpy_pseudobulk", {}).get("dpi", 300),
         python = python,
         script = os.path.join(ROOT_DIR, "modules", "scanpy", "bin", "pseudobulk.py"),
     run:
@@ -538,6 +549,7 @@ rule scanpy_pseudobulk:
             cmd += ["--deg-mode"] + [str(m) for m in (params.pb_deg_mode or ["all"])]
             for fmt in params.formats:
                 cmd += ["--format", str(fmt)]
+            cmd += ["--dpi", str(params.dpi)]
             with open(script, "w") as f:
                 f.write("#!/bin/bash\nset -euo pipefail\n")
                 f.write(f"export OMP_NUM_THREADS={threads}\n")

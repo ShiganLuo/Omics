@@ -847,6 +847,8 @@ def build_arg_parser() -> argparse.ArgumentParser:
                     metavar="FMT",
                     help="Image format (png/pdf/svg/...). Repeatable. "
                          "Default: png.")
+    ap.add_argument("--dpi", type=int, default=300,
+                    help="figure resolution in dots per inch (default: 300)")
     ap.add_argument("--skip-plot", action="store_true",
                     help="skip the figure stage (utils/mei_plot.py)")
     ap.add_argument("--force-rerun", action="store_true",
@@ -1204,6 +1206,7 @@ def run_figures(args: argparse.Namespace) -> None:
             plot_cmd += ["--exp-name", args.exp_name]
         for fmt in (args.formats or ["png"]):
             plot_cmd += ["--format", str(fmt)]
+        plot_cmd += ["--dpi", str(args.dpi)]
         logger.info("figures -> " + " ".join(plot_cmd))
         subprocess.run(plot_cmd, check=True)
 

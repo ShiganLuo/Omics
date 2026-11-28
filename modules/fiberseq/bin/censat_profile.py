@@ -225,7 +225,8 @@ def run(args: argparse.Namespace) -> int:
               ["region_class", "region_start", "region_end", "position",
                "accessibility", "mcpg"], prof_rows)
     _plot(args, prof_rows,
-          image_formats=args.formats if args.formats else ["pdf"])
+          image_formats=args.formats if args.formats else ["pdf"],
+          dpi=args.dpi)
     logger.info(f"Wrote censat tables and plot to {args.outdir}")
     return 0
 
@@ -296,6 +297,8 @@ def parse_args(argv: Optional[Sequence[str]] = None) -> argparse.Namespace:
                    metavar="FMT",
                    help="Image format (png/pdf/svg/...). Repeatable. "
                         "Default: pdf.")
+    p.add_argument("--dpi", type=int, default=300,
+                   help="figure dpi (raster formats only)")
     p.add_argument("-l", "--log", type=Path, default=None, help="log file")
     p.add_argument("-n", "--dry-run", action="store_true", help="only log the plan")
     return p.parse_args(argv)

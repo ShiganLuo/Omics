@@ -78,6 +78,7 @@ rule sv_exp_specific:
         te_lib = config.get("genome", {}).get("te_lib", ""),
         dist = config.get("Params", {}).get("sv", {}).get("exp_specific", {}).get("dist", 500),
         formats = _formats_sv_exp_specific,
+        dpi = config.get("Params", {}).get("sv", {}).get("sv_exp_specific", {}).get("dpi", 300),
     conda:
         "sv.yaml"
     container:
@@ -107,6 +108,7 @@ rule sv_exp_specific:
                 "--species", params.species,
                 "--assembly", params.assembly,
                 "--annotate_format", "tab",
+                "--dpi", str(params.dpi),
             ] + fmt_args
             if params.custom_gtf:
                 cmd += ["--custom_gtf", params.custom_gtf]
@@ -158,6 +160,7 @@ rule sv_exp_circos:
         cytoband = config.get("Params", {}).get("sv", {}).get("circos", {}).get("cytoband", ""),
         ins_bin_size = config.get("Params", {}).get("sv", {}).get("circos", {}).get("ins_bin_size", 100000),
         formats = _formats_sv_exp_circos,
+        dpi = config.get("Params", {}).get("sv", {}).get("sv_exp_circos", {}).get("dpi", 300),
     conda:
         "sv.yaml"
     container:
@@ -183,6 +186,7 @@ rule sv_exp_circos:
                 "--outdir", circos_outdir,
                 "--genome", params.genome,
                 "--ins_bin_size", str(params.ins_bin_size),
+                "--dpi", str(params.dpi),
             ] + fmt_args
             if params.cytoband:
                 cmd += ["--cytoband", params.cytoband]
@@ -227,6 +231,7 @@ rule sv_gene_model:
         script = os.path.join(ROOT_DIR, "modules/sv/bin/utils/gene_model.py"),
         genes = _genes_sv_gene_model,
         formats = _formats_sv_gene_model,
+        dpi = config.get("Params", {}).get("sv", {}).get("sv_gene_model", {}).get("dpi", 300),
     conda:
         "sv.yaml"
     container:
@@ -255,6 +260,7 @@ rule sv_gene_model:
                 "-m", input.specific_vcf,
                 "-o", gene_outdir,
                 "-j", str(threads),
+                "--dpi", str(params.dpi),
             ] + fmt_args
             with open(script, "w") as f:
                 f.write("#!/bin/bash\nset -euo pipefail\n")
@@ -296,6 +302,7 @@ rule sv_diff_analysis:
         large_sv_threshold = config.get("Params", {}).get("sv", {}).get("diff_analysis", {}).get("large_sv_threshold", 10000),
         comparison_names = comparison_names,
         formats = _formats_sv_diff_analysis,
+        dpi = config.get("Params", {}).get("sv", {}).get("sv_diff_analysis", {}).get("dpi", 300),
     conda:
         "sv.yaml"
     container:
@@ -320,6 +327,7 @@ rule sv_diff_analysis:
                 "-o", diff_outdir,
                 "-s", str(params.large_sv_threshold),
                 "--groups-json", json.dumps(groups, ensure_ascii=False),
+                "--dpi", str(params.dpi),
             ] + fmt_args
             with open(script, "w") as f:
                 f.write("#!/bin/bash\nset -euo pipefail\n")
@@ -363,6 +371,7 @@ rule sv_oncoprint:
         deseq2_files = config.get("Params", {}).get("sv", {}).get("oncoprint", {}).get("deseq2_files", {}),
         comparison_names = comparison_names,
         formats = _formats_sv_oncoprint,
+        dpi = config.get("Params", {}).get("sv", {}).get("sv_oncoprint", {}).get("dpi", 300),
     conda:
         "sv.yaml"
     container:
@@ -388,6 +397,7 @@ rule sv_oncoprint:
                 "-o", oncoprint_outdir,
                 "--groups-json", json.dumps(groups, ensure_ascii=False),
                 "--deseq2-json", json.dumps(params.deseq2_files, ensure_ascii=False),
+                "--dpi", str(params.dpi),
             ] + fmt_args
             with open(script, "w") as f:
                 f.write("#!/bin/bash\nset -euo pipefail\n")
@@ -464,6 +474,7 @@ rule sv_mei:
         mei = config.get("Params", {}).get("sv", {}).get("mei", {}) or {},
         te_lib = config.get("genome", {}).get("te_lib") or "",
         formats = _formats_sv_mei,
+        dpi = config.get("Params", {}).get("sv", {}).get("sv_mei", {}).get("dpi", 300),
         ctrl_name = lambda wildcards: (comparisons.get(wildcards.comparison, {}) or {}).get("control_group_name") or "",
         exp_name = lambda wildcards: (comparisons.get(wildcards.comparison, {}) or {}).get("experimental_group_name") or "",
     conda:
@@ -514,6 +525,7 @@ rule sv_mei:
                     cmd += [flag, str(val)]
             for fmt in params.formats:
                 cmd += ["-f", str(fmt)]
+            cmd += ["--dpi", str(params.dpi)]
             with open(script, "w") as f:
                 f.write("#!/bin/bash\nset -euo pipefail\n")
                 f.write(f"export OMP_NUM_THREADS={threads}\n")

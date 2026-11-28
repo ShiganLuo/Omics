@@ -136,7 +136,8 @@ def _style(ax, ylog: bool = False) -> None:
 
 def plot_per_method(pairs: List[Tuple[str, str]], col: str, method: str,
                     out_base: str, formats: Optional[Sequence[str]],
-                    design: Optional[Dict] = None) -> List[str]:
+                    design: Optional[Dict] = None,
+                    dpi: int = 300) -> List[str]:
     """Combined figure: density histogram + violin/box of `col` across samples."""
     pairs = _order_by_design(pairs, design)
     order, group_of, role_of = _design_sample_map(design)
@@ -206,13 +207,14 @@ def plot_per_method(pairs: List[Tuple[str, str]], col: str, method: str,
                    loc="upper center", ncol=max(1, len(labels)), frameon=False,
                    bbox_to_anchor=(0.5, 1.0))
         fig.tight_layout(rect=(0, 0, 1, 0.92))
-        written = save_fig(fig, out_base, formats)
+        written = save_fig(fig, out_base, formats, dpi=dpi)
     plt.close(fig)
     return written
 
 
 def plot_overview(pairs: List[Tuple[str, str]], out_base: str,
-                  formats: Optional[Sequence[str]]) -> List[str]:
+                  formats: Optional[Sequence[str]],
+                  dpi: int = 300) -> List[str]:
     """Cross-method overview: one summary value per method per sample."""
     methods = []
     vals = []
@@ -252,7 +254,7 @@ def plot_overview(pairs: List[Tuple[str, str]], out_base: str,
         ax.set_ylabel("mean value")
         ax.set_ylim(0, max(vals) * 1.15 if vals else 1)
         fig.tight_layout()
-        written = save_fig(fig, out_base, formats)
+        written = save_fig(fig, out_base, formats, dpi=dpi)
     plt.close(fig)
     return written
 
@@ -282,6 +284,8 @@ def main() -> None:
     p.add_argument("-b", "--out_base", default="")
     p.add_argument("-F", "--format", action="append", dest="formats", metavar="FMT",
                    help="output figure format(s), repeatable (default png)")
+    p.add_argument("--dpi", type=int, default=300,
+                   help="figure dpi for raster formats")
     p.add_argument("-l", "--log", default="")
     args = p.parse_args()
 
@@ -308,10 +312,10 @@ def main() -> None:
                              else "combined_overview")
     out_base = str(out / base)
     if args.method == "overview":
-        written = plot_overview(pairs, out_base, args.formats)
+        written = plot_overview(pairs, out_base, args.formats, dpi=args.dpi)
     else:
         written = plot_per_method(pairs, args.col, args.method, out_base,
-                                  args.formats, design)
+                                  args.formats, design, dpi=args.dpi)
     for w in written:
         log.info(f"Wrote: {w}")
 

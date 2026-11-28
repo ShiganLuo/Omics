@@ -20,6 +20,7 @@ def run_cricos_pipeline(
         ins_plot_type: Literal["points","bar"] = "bar",
         genome: str = "mm39",
         cytoband_file: str = "/data/pub/zhousha/Reference/mouse/GENCODE/GRCm39/mm39.cytoBand.txt",
+        dpi: int = 300,
 ):
     """Run the SV Circos plotting pipeline.
 
@@ -94,6 +95,7 @@ def run_cricos_pipeline(
             "--genome", genome,
             "--ins_bin_size", str(ins_bin_size),
             "--ins_plot_type", ins_plot_type,
+            "--res", str(dpi),
         ]
         if cytoband_file:
             circos_cmd += ["--cytoband", str(cytoband_file)]
@@ -125,6 +127,7 @@ def parse_args():
     parser.add_argument("--genome", default="mm39", help="Genome assembly identifier (used only when no local karyotype/cytoband is available)")
     parser.add_argument("--ins_bin_size", type=int, default=100000, help="Bin size (bp) for the INS bar plot")
     parser.add_argument("--cytoband", default="", help="Path to a local cytoband file (overrides genome lookup)")
+    parser.add_argument("--dpi", type=int, default=300, help="Image resolution in dots per inch (default: 300)")
     return parser.parse_args()
 if __name__ == "__main__":
     args = parse_args()
@@ -143,5 +146,6 @@ if __name__ == "__main__":
         ins_bin_size=args.ins_bin_size,
         genome=args.genome,
         cytoband_file=args.cytoband or None,
+        dpi=args.dpi,
     )
 

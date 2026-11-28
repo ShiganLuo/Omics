@@ -256,6 +256,7 @@ rule decoil_plot:
     params:
         plot_script = os.path.join(ROOT_DIR, "modules", "decoil", "bin", "decoil_plot.py"),
         formats     = _plot_formats,
+        dpi         = decoil_params.get("plot", {}).get("dpi", 300),
     run:
         log_path = str(log)
         rule_logger = setup_logger(logger_name="decoil_plot", log_file=log_path)
@@ -274,6 +275,7 @@ rule decoil_plot:
                 "--sample", f"{wildcards.sample_id}:{input.summary}",
                 "--ecdna-bed", f"{wildcards.sample_id}:{input.reconstruct_filtered}",
                 "-o", os.path.join(sample_vis_dir, "decoil_stats"),
+                "--dpi", str(params.dpi),
             ]
             for fmt in params.formats:
                 cmd += ["-f", str(fmt)]
@@ -320,6 +322,7 @@ rule decoil_compare:
     params:
         plot_script = os.path.join(ROOT_DIR, "modules", "decoil", "bin", "decoil_plot.py"),
         formats     = _compare_formats,
+        dpi         = decoil_params.get("compare", {}).get("dpi", 300),
     run:
         log_path = str(log)
         rule_logger = setup_logger(logger_name="decoil_compare", log_file=log_path)
@@ -343,6 +346,7 @@ rule decoil_compare:
             cmd += ["-o", os.path.join(compare_dir, "decoil_compare")]
             for fmt in params.formats:
                 cmd += ["-f", str(fmt)]
+            cmd += ["--dpi", str(params.dpi)]
             with open(script, "w") as f:
                 f.write("#!/usr/bin/env bash\nset -euo pipefail\n")
                 f.write(" ".join(cmd) + "\n")
@@ -389,6 +393,7 @@ rule decoil_structure:
     params:
         structure_script = os.path.join(ROOT_DIR, "modules", "decoil", "bin", "decoil_structure.py"),
         formats          = _structure_formats,
+        dpi              = decoil_params.get("structure", {}).get("dpi", 300),
         max_per_fig      = decoil_params.get("structure", {}).get("max_per_fig", 12),
         one_per_cycle    = decoil_params.get("structure", {}).get("one_file_per_cycle", True),
     run:
@@ -412,6 +417,7 @@ rule decoil_structure:
                 "--bw", input.bw,
                 "-o", os.path.join(sample_vis_dir, "decoil_structure"),
                 "--max-per-fig", str(params.max_per_fig),
+                "--dpi", str(params.dpi),
             ]
             if params.one_per_cycle:
                 cmd.append("--one-file-per-cycle")

@@ -43,6 +43,7 @@ open_device <- function(path, fmt, width_in, height_in, res = 300) {
 #' @param xlab_line Line offset for the x-axis title to avoid collisions with tick labels.
 bar <- function(vec, out_base,
         formats = "jpg",
+        dpi = 300,
         base_width_mm = 150,
         base_height_mm = 120,
         width_per_sample = 20,
@@ -69,7 +70,7 @@ bar <- function(vec, out_base,
 
     for (fmt in formats) {
         outfile <- sprintf("%s.%s", out_base, fmt)
-        open_device(outfile, fmt, width_in, height_in, res = 300)
+        open_device(outfile, fmt, width_in, height_in, res = dpi)
         bottom_mar <- max(5, 2 + max_label_len * 0.3)
         par(mar = c(bottom_mar, 4, 2, 1))
         colors <- grDevices::rainbow(max(3, n))[seq_len(n)]
@@ -97,6 +98,8 @@ if (sys.nframe() == 0) {
     parser$add_argument("-y","--ylab", default = "MSI", help = "Y-axis label")
     parser$add_argument("-f","--format", action = "append", dest = "formats",
                         help = "Output image format, repeatable (default: jpg); valid: png pdf svg ps eps tif tiff jpg jpeg")
+    parser$add_argument("--dpi", type = "integer", default = 300,
+                        help = "Raster resolution in dots per inch (default: 300)")
 
     args <- parser$parse_args()
 
@@ -113,5 +116,5 @@ if (sys.nframe() == 0) {
     names(vec) <- df[[args$sample_col]]
     out_base <- sub("\\.(png|pdf|svg|ps|eps|tif|tiff|jpg|jpeg)$", "", args$output)
     formats <- if (is.null(args$formats)) "jpg" else as.character(unlist(args$formats))
-    bar(vec, out_base = out_base, formats = formats, xlab = args$xlab, ylab = args$ylab)
+    bar(vec, out_base = out_base, formats = formats, dpi = args$dpi, xlab = args$xlab, ylab = args$ylab)
 }

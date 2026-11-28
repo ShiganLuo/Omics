@@ -235,11 +235,14 @@ def build_tables(g1: str, g2: str,
 
 
 def savefig(fig, outbase: Path,
-            image_formats: Optional[List[PlotFormat]] = None) -> None:
+            image_formats: Optional[List[PlotFormat]] = None,
+            dpi: int = 300) -> None:
     """Save one figure under each requested format.
 
     image_formats : List[str], optional
         Save formats. Default ``["png", "svg"]``.
+    dpi : int
+        Figure dpi for raster formats.
     """
     if image_formats is None:
         image_formats = ["png", "svg"]
@@ -250,14 +253,15 @@ def savefig(fig, outbase: Path,
             f"valid formats: {', '.join(VALID_FORMATS)}")
     for fmt in image_formats:
         out_path = outbase.with_suffix(f".{fmt}")
-        fig.savefig(out_path, dpi=300, facecolor="white",
+        fig.savefig(out_path, dpi=dpi, facecolor="white",
                     bbox_inches="tight", pad_inches=0.3)
         logger.info(f"Saved {out_path}")
 
 
 def fig_class_metrics(per_class_metric: Dict, keys: List[Tuple], g1: str,
                       g2: str, outdir: Path,
-                      image_formats: Optional[List[PlotFormat]] = None) -> None:
+                      image_formats: Optional[List[PlotFormat]] = None,
+                      dpi: int = 300) -> None:
     import matplotlib
     matplotlib.use("Agg")
     import matplotlib.pyplot as plt
@@ -295,13 +299,15 @@ def fig_class_metrics(per_class_metric: Dict, keys: List[Tuple], g1: str,
     fig.suptitle("Telomere/centromere region modifications by class\n"
                  f"({g1} vs {g2})", fontsize=12, y=1.02)
     fig.tight_layout()
-    savefig(fig, outdir / "fig_class_metrics", image_formats=image_formats)
+    savefig(fig, outdir / "fig_class_metrics", image_formats=image_formats,
+            dpi=dpi)
     plt.close(fig)
 
 
 def fig_region_scatter(quant: Dict, censat: Dict, samples_by_group: Dict,
                        keys: List[Tuple], g1: str, g2: str, outdir: Path,
-                       image_formats: Optional[List[PlotFormat]] = None) -> None:
+                       image_formats: Optional[List[PlotFormat]] = None,
+                       dpi: int = 300) -> None:
     import matplotlib
     matplotlib.use("Agg")
     import matplotlib.pyplot as plt
@@ -346,13 +352,15 @@ def fig_region_scatter(quant: Dict, censat: Dict, samples_by_group: Dict,
     fig.suptitle(f"Per-region {g1} vs {g2} concordance by class", fontsize=12,
                  y=1.01)
     fig.tight_layout()
-    savefig(fig, outdir / "fig_region_scatter", image_formats=image_formats)
+    savefig(fig, outdir / "fig_region_scatter", image_formats=image_formats,
+            dpi=dpi)
     plt.close(fig)
 
 
 def fig_profiles(profiles: Dict[str, Dict], samples_by_group: Dict, keys,
                  g1: str, g2: str, outdir: Path,
-                 image_formats: Optional[List[PlotFormat]] = None) -> None:
+                 image_formats: Optional[List[PlotFormat]] = None,
+                 dpi: int = 300) -> None:
     import matplotlib
     matplotlib.use("Agg")
     import matplotlib.pyplot as plt
@@ -391,7 +399,7 @@ def fig_profiles(profiles: Dict[str, Dict], samples_by_group: Dict, keys,
         fig.suptitle(f"Region-class {metric_name} profiles\n({g1} vs {g2})",
                      fontsize=12, y=1.02)
         fig.tight_layout()
-        savefig(fig, outdir / fname, image_formats=image_formats)
+        savefig(fig, outdir / fname, image_formats=image_formats, dpi=dpi)
         plt.close(fig)
 
 
@@ -414,6 +422,8 @@ def parse_args(argv: Optional[Sequence[str]] = None) -> argparse.Namespace:
                    metavar="FMT",
                    help="Image format (png/pdf/svg/...). Repeatable. "
                         "Default: png,svg.")
+    p.add_argument("--dpi", type=int, default=300,
+                   help="figure dpi (raster formats only)")
     p.add_argument("-o", "--outdir", type=Path, required=True)
     p.add_argument("-l", "--log", type=Path, default=None)
     return p.parse_args(argv)
@@ -448,12 +458,13 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
     _, keys, per_class_metric = build_tables(
         args.g1, args.g2, samples_by_group, quant, censat, args.outdir)
     fig_class_metrics(per_class_metric, keys, args.g1, args.g2, args.outdir,
-                      image_formats=image_formats)
+                      image_formats=image_formats, dpi=args.dpi)
     fig_region_scatter(quant, censat, samples_by_group, keys, args.g1,
-                       args.g2, args.outdir, image_formats=image_formats)
+                       args.g2, args.outdir, image_formats=image_formats,
+                       dpi=args.dpi)
     if profiles:
         fig_profiles(profiles, samples_by_group, keys, args.g1, args.g2,
-                     args.outdir, image_formats=image_formats)
+                     args.outdir, image_formats=image_formats, dpi=args.dpi)
     logger.info(f"All comparison outputs written to {args.outdir}")
     return 0
 

@@ -53,6 +53,7 @@ plot_sv_circos_from_files <- function(
   outImg = "sv_circos.png",
   ins_plot_type = "points" , # "points" or "bar"
   bin_size = 1e6,
+  res = 300,
   input_dir = dirname(file_list[[1]])
   ) {
   
@@ -62,9 +63,9 @@ plot_sv_circos_from_files <- function(
       ext,
       png = png(
           filename = outImg,
-          width = 2400,
-          height = 2400,
-          res = 300
+          width = 8 * res,
+          height = 8 * res,
+          res = res
       ),
       pdf = pdf(
           file = outImg,
@@ -307,7 +308,8 @@ main <- function() {
     show_legend = !args$no_legend,
     outImg = args$output,
     ins_plot_type = args$ins_plot_type,
-    bin_size = args$ins_bin_size
+    bin_size = args$ins_bin_size,
+    res = args$res
   )
 }
 main()

@@ -21,7 +21,8 @@
         "right_tracks": "fire,lnk,nuc",
         "cache_dir": "",
         "channel": "msp",
-        "k": 0
+        "k": 0,
+        "dpi": 300
       },
       "fiber_report": {}
     }

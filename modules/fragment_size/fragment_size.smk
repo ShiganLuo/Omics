@@ -120,6 +120,8 @@ rule plotFragmentSize:
     params:
         script = os.path.join(ROOT_DIR, "modules/fragment_size/bin/plotFragmentSize.py"),
         formats = _formats_plotFragmentSize,
+        dpi = (config.get("Params", {}).get("fragment_size", {}).get("plotFragmentSize", {}).get("dpi")
+               or config.get("Params", {}).get("fragment_size", {}).get("dpi") or 300),
         out_base = outdir + "/fragment/FragmentSize",
     conda:
         "fragment_size.yaml"
@@ -139,7 +141,7 @@ rule plotFragmentSize:
             fmt_args = " ".join(f"--format {fmt}" for fmt in params.formats)
             with open(script, "w") as f:
                 f.write("#!/usr/bin/env bash\nset -euo pipefail\n")
-                f.write(f"python {params.script} --input {input.hist} --output {params.out_base} {fmt_args}\n")
+                f.write(f"python {params.script} --input {input.hist} --output {params.out_base} --dpi {params.dpi} {fmt_args}\n")
                 f.write(f'echo "script completed successfully"\n')
             shutil.copyfile(script, plain_script)
             if SCRIPT_ONLY:

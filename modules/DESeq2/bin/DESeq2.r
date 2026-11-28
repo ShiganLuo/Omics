@@ -261,7 +261,7 @@ ScreenFeature <- function(res_df, upfile = NULL, downfile = NULL, updownfile = N
 #'
 #' @return None. Saves one image per requested format to \code{<out_base>.<fmt>}.
 #' @export
-updown_heatmap <- function(res_df, out_base, coldata = NULL, brewer_palette = "RdBu", formats = "png"){
+updown_heatmap <- function(res_df, out_base, coldata = NULL, brewer_palette = "RdBu", formats = "png", dpi = 300){
   
   if (!is.data.frame(res_df)) {
     log_msg("ERROR","The res_df must be dataframe", quit = TRUE)
@@ -278,7 +278,7 @@ updown_heatmap <- function(res_df, out_base, coldata = NULL, brewer_palette = "R
   show_rows <- n_genes <=50
   for (fmt in formats) {
     outfile <- sprintf("%s.%s", out_base, fmt)
-    open_image_device(outfile, fmt, width_in = 10, height_in = 7.5, res = 200)
+    open_image_device(outfile, fmt, width_in = 10, height_in = 7.5, res = dpi)
     pheatmap::pheatmap(heatmat, color = ramp, scale = "row",
                        annotation_col = if(!is.null(coldata)) coldata else NA,
                        fontsize_col = 10,
@@ -368,7 +368,7 @@ updown_heatmap <- function(res_df, out_base, coldata = NULL, brewer_palette = "R
 #' @export
 plot_volcano <- function(res_df, out_base, mode = c("gene","TE"), geneAnnotation = NULL,
                          lfc_cut = 0.58, padj_cut = 0.05, nlabel = 10, label.by = c("padj","log2FoldChange"),
-                         formats = "png"){
+                         formats = "png", dpi = 300){
   mode <- match.arg(mode)
   label.by <- match.arg(label.by)
   res <- .add_gene_name(res_df, mode = mode, geneAnnotation = geneAnnotation)
@@ -410,7 +410,7 @@ plot_volcano <- function(res_df, out_base, mode = c("gene","TE"), geneAnnotation
   ensure_dir(dirname(out_base))
   for (fmt in formats) {
     outfile <- sprintf("%s.%s", out_base, fmt)
-    ggsave(outfile, plot = p, width = 8, height = 6, dpi = 300)
+    ggsave(outfile, plot = p, width = 8, height = 6, dpi = dpi)
     log_msg("INFO","Volcano plot saved to:", outfile)
   }
 }
@@ -448,7 +448,7 @@ plot_volcano <- function(res_df, out_base, mode = c("gene","TE"), geneAnnotation
 #' @export
 plot_MA <- function(res_df, out_base, mode = c("gene","TE"), geneAnnotation = NULL,
                     lfc_cut = 0.58, padj_cut = 0.05, nlabel = 10, label.by = c("padj","log2FoldChange"),
-                    formats = "png"){
+                    formats = "png", dpi = 300){
   mode <- match.arg(mode)
   label.by <- match.arg(label.by)
   res <- .add_gene_name(res_df, mode = mode, geneAnnotation = geneAnnotation)
@@ -489,7 +489,7 @@ plot_MA <- function(res_df, out_base, mode = c("gene","TE"), geneAnnotation = NU
   ensure_dir(dirname(out_base))
   for (fmt in formats) {
     outfile <- sprintf("%s.%s", out_base, fmt)
-    ggsave(outfile, plot = p, width = 8, height = 6, dpi = 300)
+    ggsave(outfile, plot = p, width = 8, height = 6, dpi = dpi)
     log_msg("INFO","MA plot saved to:", outfile)
   }
 }
@@ -660,6 +660,8 @@ count_read <- function(infile, control, experiment, min_mean = 5) {
 #'     because \code{-f} is taken by \code{--figure}. Valid: png pdf svg ps eps
 #'     tif tiff jpg jpeg (pgf/raw/rgba are matplotlib-only and fail fast).
 #'     Default is \code{png}.
+#'   \item \bold{--dpi}: \emph{Integer}. Output resolution in dpi for raster
+#'     formats. Default is \code{300}.
 #' }
 parser <- ArgumentParser(description = 'DESeq2 analysis for TEcount and TElocal')
 parser$add_argument('-m', '--mode', type = 'character', required = TRUE, choices = c("TEcount", "TElocal", "Count"))
@@ -678,8 +680,11 @@ parser$add_argument('-Tcm', '--TEcountMode', type = 'character', nargs = "+",
                     choices = c("all","Gene_TE","TE","Gene"), default = "all")
 parser$add_argument('--format', type = 'character', action = 'append',
                     help = 'output image format, repeatable (default: png); valid: png pdf svg ps eps tif tiff jpg jpeg')
+parser$add_argument('--dpi', type = 'integer', default = 300,
+                    help = 'output resolution in dpi for raster formats (default: 300)')
 args <- parser$parse_args()
 fmts <- check_formats(if (is.null(args$format)) "png" else as.character(unlist(args$format)))
+dpi <- as.integer(args$dpi)
 
 df_group <- read.csv(args$group, sep = "\t", header = TRUE, stringsAsFactors = FALSE)
 if(!all(c("sample","group") %in% colnames(df_group))){
@@ -736,7 +741,7 @@ if(args$mode %in% c("TEcount", "TElocal")){
       theme_minimal()
     for (fmt in fmts) {
       out_file <- sprintf("%s.%s", pca_out, fmt)
-      ggsave(out_file, plot = p, width = 8, height = 6, dpi = 300)
+      ggsave(out_file, plot = p, width = 8, height = 6, dpi = dpi)
       log_msg("INFO","PCA saved to:", out_file)
     }
   }
@@ -767,15 +772,15 @@ if(args$mode %in% c("TEcount", "TElocal")){
                           updownfile = file.path(outdir,"upDown",paste0(prefix,".",mode_tag,"_",dataType,"_updown.tsv")))
       if(nrow(sf$up) >= 2){
         up_file <- file.path(heat_dir, paste0(prefix,".", mode_tag, "_", dataType, "_up"))
-        updown_heatmap(sf$up, up_file, coldata = sample_anno, formats = fmts)
+        updown_heatmap(sf$up, up_file, coldata = sample_anno, formats = fmts, dpi = dpi)
       } else log_msg("INFO","Less than 2 up genes; skip heatmap for up.")
       if(nrow(sf$down) >= 2){
         down_file <- file.path(heat_dir, paste0(prefix,".", mode_tag, "_", dataType, "_down"))
-        updown_heatmap(sf$down, down_file, coldata = sample_anno, formats = fmts)
+        updown_heatmap(sf$down, down_file, coldata = sample_anno, formats = fmts, dpi = dpi)
       } else log_msg("INFO","Less than 2 down genes; skip heatmap for down.")
       if(nrow(rbind(sf$up, sf$down)) >= 2){
         all_file <- file.path(heat_dir, paste0(prefix,".", mode_tag, "_", dataType, "_updown"))
-        updown_heatmap(rbind(sf$up, sf$down), all_file, coldata = sample_anno, formats = fmts)
+        updown_heatmap(rbind(sf$up, sf$down), all_file, coldata = sample_anno, formats = fmts, dpi = dpi)
       } else log_msg("INFO","Less than 2 dysregulated genes; skip combined heatmap.")
     }
 
@@ -786,13 +791,13 @@ if(args$mode %in% c("TEcount", "TElocal")){
       if(is_gene_mode){
         vol_out <- file.path(vol_dir, paste0(prefix,".",mode_tag,"_", dataType, "_volcano"))
         ma_out <- file.path(vol_dir, paste0(prefix,".",mode_tag,"_", dataType, "_MA"))
-        plot_volcano(res_comb_TE, vol_out, mode = "gene", geneAnnotation = args$annotation, formats = fmts)
-        plot_MA(res_comb_TE, ma_out, mode = "gene", geneAnnotation = args$annotation, formats = fmts)
+        plot_volcano(res_comb_TE, vol_out, mode = "gene", geneAnnotation = args$annotation, formats = fmts, dpi = dpi)
+        plot_MA(res_comb_TE, ma_out, mode = "gene", geneAnnotation = args$annotation, formats = fmts, dpi = dpi)
       } else {
         vol_out <- file.path(vol_dir, paste0(prefix,".",mode_tag,"_", dataType, "_volcano"))
         ma_out <- file.path(vol_dir, paste0(prefix,".",mode_tag,"_", dataType, "_MA"))
-        plot_volcano(res_comb_TE, vol_out, mode = "TE", formats = fmts)
-        plot_MA(res_comb_TE, ma_out, mode = "TE", formats = fmts)
+        plot_volcano(res_comb_TE, vol_out, mode = "TE", formats = fmts, dpi = dpi)
+        plot_MA(res_comb_TE, ma_out, mode = "TE", formats = fmts, dpi = dpi)
       }
     }
   }
@@ -809,14 +814,14 @@ if(args$mode %in% c("TEcount", "TElocal")){
                         upfile = file.path(outdir,"upDown",paste0(prefix,".Count_up.tsv")),
                         downfile = file.path(outdir,"upDown",paste0(prefix,".Count_down.tsv")),
                         updownfile = file.path(outdir,"upDown",paste0(prefix,".Count_updown.tsv")))
-    if(nrow(sf$up) >= 2) updown_heatmap(sf$up, file.path(plot_dir, paste0(prefix, ".Count_up")), coldata = sample_anno, formats = fmts)
-    if(nrow(sf$down) >= 2) updown_heatmap(sf$down, file.path(plot_dir, paste0(prefix, ".Count_down")), coldata = sample_anno, formats = fmts)
+    if(nrow(sf$up) >= 2) updown_heatmap(sf$up, file.path(plot_dir, paste0(prefix, ".Count_up")), coldata = sample_anno, formats = fmts, dpi = dpi)
+    if(nrow(sf$down) >= 2) updown_heatmap(sf$down, file.path(plot_dir, paste0(prefix, ".Count_down")), coldata = sample_anno, formats = fmts, dpi = dpi)
   }
   if("volcano" %in% args$figure){
     vol_dir <- file.path(outdir, "volcano")
     ensure_dir(vol_dir)
-    plot_volcano(res_comb, file.path(vol_dir, paste0(prefix, ".Count_volcano")), mode = "gene", formats = fmts)
-    plot_MA(res_comb, file.path(vol_dir, paste0(prefix, ".Count_MA")), mode = "gene", formats = fmts)
+    plot_volcano(res_comb, file.path(vol_dir, paste0(prefix, ".Count_volcano")), mode = "gene", formats = fmts, dpi = dpi)
+    plot_MA(res_comb, file.path(vol_dir, paste0(prefix, ".Count_MA")), mode = "gene", formats = fmts, dpi = dpi)
   }
 } else {
   log_msg("ERROR","Unsupported mode:", args$mode, quit = TRUE)

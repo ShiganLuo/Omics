@@ -24,7 +24,8 @@ def plot_sv_type_barplot(
     figsize: tuple = (6, 4),
     pivot_index: str = "svtype",
     pivot_columns: str = "group",
-    pivot_values: str = "count"
+    pivot_values: str = "count",
+    dpi: int = 300,
 ):
     """
     Plot a grouped bar chart of SV type distribution (wide layout).
@@ -75,7 +76,7 @@ def plot_sv_type_barplot(
     ax.grid(axis="y", linestyle="--", alpha=0.4)
 
     plt.tight_layout()
-    plt.savefig(outpng, dpi=300)
+    plt.savefig(outpng, dpi=dpi)
     plt.close(fig)
 
 
@@ -100,6 +101,7 @@ def plot_stacking_bar(
     show_total_counts: bool = False,
     block_count_fmt: str = "{count}",
     total_count_fmt: str = "n={total}",
+    dpi: int = 300,
 ):
     """
     Plot a stacked bar chart of mutation distribution (proportions).
@@ -302,7 +304,7 @@ def plot_stacking_bar(
     if save_path:
         save_path = Path(save_path)
         save_path.parent.mkdir(parents=True, exist_ok=True)
-        plt.savefig(save_path, dpi=300)
+        plt.savefig(save_path, dpi=dpi)
         plt.close(fig)
     else:
         plt.show()
@@ -317,6 +319,7 @@ def plot_sv_length_boxplot(
     jitter_width: float = 0.08,
     point_alpha: float = 0.6,
     large_sv_threshold: int = 10_000,
+    dpi: int = 300,
 ):
     """
     Plot grouped boxplots of SV lengths with jittered points and significance brackets.
@@ -433,7 +436,7 @@ def plot_sv_length_boxplot(
     ax.grid(axis="y", linestyle="--", alpha=0.4)
 
     plt.tight_layout()
-    plt.savefig(outpng, dpi=300)
+    plt.savefig(outpng, dpi=dpi)
     plt.close(fig)
 
 
@@ -446,6 +449,7 @@ def plot_large_sv_barplot(
     title: str,
     ylabel: str,
     figsize: tuple = (6, 4),
+    dpi: int = 300,
 ):
     """
     Plot a grouped bar chart of SV counts filtered by a size threshold.
@@ -489,7 +493,7 @@ def plot_large_sv_barplot(
     ax.grid(axis="y", linestyle="--", alpha=0.4)
 
     plt.tight_layout()
-    plt.savefig(outpng, dpi=300)
+    plt.savefig(outpng, dpi=dpi)
     plt.close(fig)
 
 
@@ -750,7 +754,8 @@ def plot_multi_smooth_curves(
         y_label: str = "Proportion",
         title: str = "SV Length Distribution",
         smooth_sigma: float = 2.0,
-        highlight_x_values: List[float] = None
+        highlight_x_values: List[float] = None,
+        dpi: int = 300,
 ) -> plt.Figure:
     """
     Plot multiple smoothed SV length distribution curves on a log-scale x-axis.
@@ -828,7 +833,7 @@ def plot_multi_smooth_curves(
     plt.tight_layout()
     
     if outfig:
-        plt.savefig(outfig, dpi=300, bbox_inches='tight')
+        plt.savefig(outfig, dpi=dpi, bbox_inches='tight')
     
     plt.show()
     return fig

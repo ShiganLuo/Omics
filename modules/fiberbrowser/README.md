@@ -48,7 +48,7 @@ config 位于 `Params.fiberbrowser` 下,与引擎 CLI 一一对应:
 | `zoom_center_mode` | `--zoom-center-mode` | — | `zoom_center` 为空时的自动选心规则:`diff-fire` = 两组间 FIRE score 差值最大处;`diff-cpg` = 两组间 m5CpG 差值最大处(恰好需要两个分组;算法见 §3.7) |
 | `sample_order` | `--sample-order` | — | 逗号分隔 sample_id,固定样本自上而下显示顺序(如 `s_youth,s_aged`);未列出的样本按输入序排在所列样本之后 |
 | `formats` | `--format`(可重复) | png, svg | 输出格式(png pdf svg ps eps tif tiff jpg jpeg pgf raw rgba) |
-| `dpi` | `--dpi` | 200 | 光栅格式分辨率;矢量格式忽略 |
+| `dpi` | `--dpi` | 300 | 光栅格式分辨率;矢量格式忽略 |
 
 直接调用示例(脱离流程,config 原生 JSON 直传):
 

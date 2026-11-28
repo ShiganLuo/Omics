@@ -41,6 +41,8 @@ def main():
                              "files are written as <output>.<format>")
     parser.add_argument("-f", "--format", action="append", dest="formats", metavar="FMT",
                         help="Image format (png/pdf/svg/...). Repeatable. Default: png.")
+    parser.add_argument("--dpi", type=int, default=300,
+                        help="Image resolution in dots per inch (default: 300)")
     args = parser.parse_args()
 
     image_formats: List[PlotFormat] = (
@@ -87,7 +89,7 @@ def main():
     fig.suptitle("MACS3 Peak Count Trends Across Score Cutoffs", fontsize=14, fontweight="bold")
     for fmt in image_formats:
         out_path = f"{args.output}.{fmt}"
-        fig.savefig(out_path, dpi=200, bbox_inches="tight")
+        fig.savefig(out_path, dpi=args.dpi, bbox_inches="tight")
         print(f"Saved: {out_path}")
 
 

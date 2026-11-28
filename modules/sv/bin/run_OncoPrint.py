@@ -530,6 +530,7 @@ def parser_args(
              "(e.g. '{\"Tumor\": \"tumor_deseq2.csv\"}')",
     )
     parser.add_argument("-f", "--image_format", action="append", dest="image_format", metavar="FMT", help="Image output format (png, pdf, svg, ...). Can be specified multiple times. Default: png.")
+    parser.add_argument("--dpi", type=int, default=300, help="Image resolution in dots per inch (default: 300)")
     return parser.parse_args()
 
 def main():
@@ -563,6 +564,7 @@ def main():
         matrix=oncoprint_matrix,
         out_prefix=os.path.join(outdir, "oncoprint"),
         image_formats=image_formats,
+        dpi=args.dpi,
     )
 
     condition_files = json.loads(args.deseq2_json)
@@ -592,6 +594,7 @@ def main():
             type_order=result_df["SYMBOL"].tolist(),
             figsize=(15, max(5, int(len(result_df) * 0.3))),
             ylabel="Fold Change (2^log2FC)",
+            dpi=args.dpi,
             do_test=False,
             use_broken_axis=False,
         )

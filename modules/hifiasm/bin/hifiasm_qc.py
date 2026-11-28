@@ -368,7 +368,8 @@ def write_telomere_summary(qc_rows: List[ContigQC], sample_name: str,
 
 def plot_assembly_overview(records: List[ContigRecord], stats: dict,
                            sample_name: str, out_base: str,
-                           formats: Optional[List[str]] = None) -> List[str]:
+                           formats: Optional[List[str]] = None,
+                           dpi: int = 300) -> List[str]:
     """4-panel assembly overview figure (multi-format).
 
     Panels: (1) contig length distribution; (2) Nx curve; (3) GC vs length;
@@ -431,7 +432,7 @@ def plot_assembly_overview(records: List[ContigRecord], stats: dict,
 
     fig.suptitle(f"Assembly quality overview — {sample_name}", fontsize=13)
     fig.tight_layout(rect=(0, 0, 1, 0.96))
-    written = save_fig(fig, out_base, formats)
+    written = save_fig(fig, out_base, formats, dpi=dpi)
     plt.close(fig)
     return written
 
@@ -439,7 +440,8 @@ def plot_assembly_overview(records: List[ContigRecord], stats: dict,
 def plot_telomere_qc(qc_rows: List[ContigQC], sample_name: str,
                      min_tel_len: int, end_margin: int,
                      expected_chrom_ends: Optional[int], out_base: str,
-                     formats: Optional[List[str]] = None) -> List[str]:
+                     formats: Optional[List[str]] = None,
+                     dpi: int = 300) -> List[str]:
     """4-panel telomere-region assembly quality figure (multi-format).
 
     Panels: (1) contig terminal status counts; (2) captured telomere length
@@ -518,14 +520,15 @@ def plot_telomere_qc(qc_rows: List[ContigQC], sample_name: str,
 
     fig.suptitle(f"Telomere-region assembly quality — {sample_name}", fontsize=13)
     fig.tight_layout(rect=(0, 0, 1, 0.96))
-    written = save_fig(fig, out_base, formats)
+    written = save_fig(fig, out_base, formats, dpi=dpi)
     plt.close(fig)
     return written
 
 
 def plot_telomere_map(qc_rows: List[ContigQC], sample_name: str,
                       top_contigs: int, out_base: str,
-                      formats: Optional[List[str]] = None) -> List[str]:
+                      formats: Optional[List[str]] = None,
+                      dpi: int = 300) -> List[str]:
     """Telomere capture map: top contigs as bars with colored end caps.
 
     Green caps mark captured terminal telomeres (with length labels); red
@@ -536,7 +539,7 @@ def plot_telomere_map(qc_rows: List[ContigQC], sample_name: str,
         fig, ax = plt.subplots(figsize=(8, 3))
         ax.text(0.5, 0.5, "no contigs to draw", ha="center", va="center")
         ax.set_axis_off()
-        written = save_fig(fig, out_base, formats)
+        written = save_fig(fig, out_base, formats, dpi=dpi)
         plt.close(fig)
         return written
 
@@ -580,7 +583,7 @@ def plot_telomere_map(qc_rows: List[ContigQC], sample_name: str,
                        Patch(color="#D6E0F0", label="contig body")],
               fontsize=8, loc="lower right")
     fig.tight_layout()
-    written = save_fig(fig, out_base, formats)
+    written = save_fig(fig, out_base, formats, dpi=dpi)
     plt.close(fig)
     return written
 
@@ -631,6 +634,8 @@ def main() -> None:
     parser.add_argument("-F", "--format", action="append", dest="formats",
                         metavar="FMT",
                         help="Output figure format(s), repeatable (default: png)")
+    parser.add_argument("--dpi", type=int, default=300,
+                        help="Figure dpi for raster formats (default: 300)")
     args = parser.parse_args()
 
     if args.log:
@@ -664,16 +669,19 @@ def main() -> None:
 
     for path in plot_assembly_overview(
             records, stats, args.sample_name,
-            str(output_dir / f"{args.sample_name}_assembly_overview"), formats):
+            str(output_dir / f"{args.sample_name}_assembly_overview"), formats,
+            dpi=args.dpi):
         logger.info(f"Wrote: {path}")
     for path in plot_telomere_qc(
             qc_rows, args.sample_name, args.min_tel_len, args.end_margin,
             args.expected_chrom_ends or None,
-            str(output_dir / f"{args.sample_name}_telomere_qc"), formats):
+            str(output_dir / f"{args.sample_name}_telomere_qc"), formats,
+            dpi=args.dpi):
         logger.info(f"Wrote: {path}")
     for path in plot_telomere_map(
             qc_rows, args.sample_name, args.top_contigs,
-            str(output_dir / f"{args.sample_name}_telomere_map"), formats):
+            str(output_dir / f"{args.sample_name}_telomere_map"), formats,
+            dpi=args.dpi):
         logger.info(f"Wrote: {path}")
 
 

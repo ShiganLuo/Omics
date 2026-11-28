@@ -23,6 +23,7 @@ genome_label = config.get("genome_label") or config.get("Params", {}).get("repor
 _formats = config.get("Params", {}).get("report", {}).get("generate_report", {}).get("formats") or ["png"]
 if isinstance(_formats, str):
     _formats = [_formats]
+_dpi = config.get("Params", {}).get("report", {}).get("generate_report", {}).get("dpi", 300)
 
 REPORT_SCRIPT = os.path.join(ROOT_DIR, "modules", "DR_report", "bin", "generate_report.py")
 
@@ -86,6 +87,7 @@ rule generate_report:
         date = config.get("Params", {}).get("report", {}).get("generate_report", {}).get("date") or "",
         lang = config.get("Params", {}).get("report", {}).get("generate_report", {}).get("lang") or "zh",
         formats = _formats,
+        dpi = _dpi,
         img_dir = outdir + "/figures",
         script = REPORT_SCRIPT,
     run:
@@ -142,6 +144,7 @@ rule generate_report:
                 cmd.extend(["--pair", str(pair)])
             for fmt in params.formats:
                 cmd += ["--format", str(fmt)]
+            cmd += ["--dpi", str(params.dpi)]
             with open(script_path, "w") as f:
                 f.write("#!/bin/bash\nset -euo pipefail\n")
                 f.write(" ".join([shlex.quote(str(x)) for x in cmd]) + "\n")

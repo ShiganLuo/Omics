@@ -156,6 +156,7 @@ rule hifiasm_qc:
         script = os.path.join(ROOT_DIR, "modules/hifiasm/bin/hifiasm_qc.py"),
         python = config.get("Procedure", {}).get("python") or "python",
         formats = formats,
+        dpi = config.get("Params", {}).get("hifiasm", {}).get("qc", {}).get("dpi", 300),
         scan_length = (config.get("Params", {}).get("hifiasm", {})
                        .get("qc", {}).get("scan_length") or 100000),
         min_tel_len = (config.get("Params", {}).get("hifiasm", {})
@@ -191,6 +192,7 @@ rule hifiasm_qc:
                 cmd += ["--expected-chrom-ends", str(params.expected_chrom_ends)]
             for _f in params.formats:
                 cmd += ["-F", _f]
+            cmd += ["--dpi", str(params.dpi)]
             cmd_str = " ".join(shlex.quote(str(x)) for x in cmd)
             with open(script, "w") as f:
                 f.write("#!/bin/bash\nset -euo pipefail\n")

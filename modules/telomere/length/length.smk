@@ -25,6 +25,7 @@ bam_substring = config.get("bam_substring") or ""
 assembly_dir = config.get("assembly_dir", "")
 inputs = config.get("inputs", {}) or {}
 formats = config.get("Params", {}).get("telomere", {}).get("formats") or ["png"]
+dpi = config.get("Params", {}).get("telomere", {}).get("dpi", 300)
 
 
 def get_telogator2_ref():
@@ -216,7 +217,8 @@ rule assembly_telomere_scan:
         output_dir = os.path.join(outdir, "assembly_scan", "{sample_id}"),
         scan_length = (config.get("Params", {}).get("telomere", {})
                        .get("assembly_scan", {}).get("assembly_scan_length") or 50000),
-        formats = formats
+        formats = formats,
+        dpi = dpi
     threads: rule_res("assembly_telomere_scan").get("threads", 1)
     benchmark: logdir + "/{sample_id}/assembly_telomere_scan.benchmark.tsv",
     resources:
@@ -244,6 +246,7 @@ rule assembly_telomere_scan:
             ]
             for _f in params.formats:
                 cmd += ["-F", _f]
+            cmd += ["--dpi", str(params.dpi)]
             with open(script, "w") as f:
                 f.write("#!/bin/bash\nset -euo pipefail\n")
                 f.write(f"export OMP_NUM_THREADS={threads}\n")
@@ -285,7 +288,8 @@ rule read_density_telomere:
         output_dir = os.path.join(outdir, "read_density", "{sample_id}"),
         n_chrom_arms = (config.get("Params", {}).get("telomere", {})
                         .get("read_density") or {}).get("n_chrom_arms") or 40,
-        formats = formats
+        formats = formats,
+        dpi = dpi
     threads: rule_res("read_density_telomere").get("threads", 1)
     benchmark: logdir + "/{sample_id}/read_density_telomere.benchmark.tsv",
     resources:
@@ -316,6 +320,7 @@ rule read_density_telomere:
             ]
             for _f in params.formats:
                 cmd += ["-F", _f]
+            cmd += ["--dpi", str(params.dpi)]
             with open(script, "w") as f:
                 f.write("#!/bin/bash\nset -euo pipefail\n")
                 f.write(f"export OMP_NUM_THREADS={threads}\n")
@@ -408,7 +413,8 @@ rule tidk_scan:
         tidk = config.get("Procedure", {}).get("tidk") or "tidk",
         motif = "TTAGGG",
         out_base = "{sample_id}_tidk_telomeres",
-        formats = formats
+        formats = formats,
+        dpi = dpi
     threads: rule_res("tidk_scan").get("threads", 1)
     benchmark: logdir + "/{sample_id}/tidk_scan.benchmark.tsv",
     resources:
@@ -441,6 +447,7 @@ rule tidk_scan:
             ]
             for _f in params.formats:
                 cmd += ["-F", _f]
+            cmd += ["--dpi", str(params.dpi)]
             with open(script, "w") as f:
                 f.write("#!/bin/bash\nset -euo pipefail\n")
                 f.write(f"export OMP_NUM_THREADS={threads}\n")
@@ -493,6 +500,7 @@ rule read_density_combined:
         python = config.get("Procedure", {}).get("python") or "python",
         output_dir = os.path.join(outdir, "read_density"),
         formats = formats,
+        dpi = dpi,
     threads: 1
     conda: "../telomere.yaml"
     container:
@@ -519,6 +527,7 @@ rule read_density_combined:
                 cmd += ["--design", json.dumps(comparisons, ensure_ascii=False)]
             for _f in params.formats:
                 cmd += ["-F", _f]
+            cmd += ["--dpi", str(params.dpi)]
             with open(script, "w") as f:
                 f.write("#!/bin/bash\nset -euo pipefail\n")
                 f.write(f"export OMP_NUM_THREADS={threads}\n")
@@ -552,6 +561,7 @@ rule telomere_method_overview:
         python = config.get("Procedure", {}).get("python") or "python",
         output_dir = outdir,
         formats = formats,
+        dpi = dpi,
     threads: 1
     conda: "../telomere.yaml"
     container:
@@ -574,6 +584,7 @@ rule telomere_method_overview:
                 cmd += ["-s", f"read_density={st}"]
             for _f in params.formats:
                 cmd += ["-F", _f]
+            cmd += ["--dpi", str(params.dpi)]
             with open(script, "w") as f:
                 f.write("#!/bin/bash\nset -euo pipefail\n")
                 f.write(f"export OMP_NUM_THREADS={threads}\n")
@@ -610,6 +621,7 @@ rule telomere_depth_qc:
         output_dir = os.path.join(outdir, "depth_qc", "{sample_id}"),
         control = (config.get("Params", {}).get("telomere", {})
                    .get("depth_qc", {}).get("control", "")),
+        dpi = dpi,
     threads: 1
     conda: "../telomere.yaml"
     container:
@@ -630,6 +642,7 @@ rule telomere_depth_qc:
                    "-s", wildcards.sample_id, "-o", params.output_dir]
             if params.control:
                 cmd += ["-c", params.control]
+            cmd += ["--dpi", str(params.dpi)]
             with open(script, "w") as f:
                 f.write("#!/bin/bash\nset -euo pipefail\n")
                 f.write(f"export OMP_NUM_THREADS={threads}\n")

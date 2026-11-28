@@ -15,6 +15,7 @@ REPORT_SCRIPT = os.path.join(ROOT_DIR, "modules", "ncRNAseq_report", "bin", "gen
 _formats = (config.get("Params", {}).get("report", {}) or {}).get("formats") or ["png"]
 if isinstance(_formats, str):
     _formats = [_formats]
+_dpi = (config.get("Params", {}).get("report", {}) or {}).get("dpi", 300)
 
 has_per_gene = (aligner == "star_3pass_gene")
 has_3pass = aligner in ("star_3pass", "star_3pass_gene")
@@ -68,6 +69,7 @@ rule generate_report:
         lang = config.get("Params", {}).get("report", {}).get("lang") or "zh",
         img_dir = outdir + "/ppt_results",
         formats = _formats,
+        dpi = _dpi,
         script = REPORT_SCRIPT,
     run:
         log_path = str(log)
@@ -107,6 +109,7 @@ rule generate_report:
                 cmd.extend(["--short-names", _json.dumps(params.short_names)])
             for fmt in params.formats:
                 cmd += ["--format", str(fmt)]
+            cmd += ["--dpi", str(params.dpi)]
             with open(script_path, "w") as fh:
                 fh.write("#!/bin/bash\n")
                 fh.write("set -euo pipefail\n")

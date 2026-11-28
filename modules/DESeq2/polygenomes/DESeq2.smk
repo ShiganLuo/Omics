@@ -12,6 +12,8 @@ if isinstance(_formats_TEcount, str):
 _formats_TElocal = config.get("Params", {}).get("DESeq2", {}).get("DESeq2_TElocal", {}).get("formats") or ["png"]
 if isinstance(_formats_TElocal, str):
     _formats_TElocal = [_formats_TElocal]
+_dpi_TEcount = config.get("Params", {}).get("DESeq2", {}).get("DESeq2_TEcount", {}).get("dpi", 300)
+_dpi_TElocal = config.get("Params", {}).get("DESeq2", {}).get("DESeq2_TElocal", {}).get("dpi", 300)
 
 def get_input_for_DESeq2_TEcount(wildcards):
     """Dynamically determines the input count matrix for DESeq2 TEcount based on the contrast."""
@@ -62,6 +64,7 @@ rule DESeq2_TEcount:
         write_group_script = ROOT_DIR + "/modules/DESeq2/bin/write_group_tsv.py",
         annotation_script = ROOT_DIR + "/modules/DESeq2/bin/gene_id2name.py",
         formats = _formats_TEcount,
+        dpi = _dpi_TEcount,
     conda:
         "../DESeq2.yaml"
     container:
@@ -114,6 +117,7 @@ rule DESeq2_TEcount:
             ]
             for fmt in params.formats:
                 cmd2 += ["--format", str(fmt)]
+            cmd2 += ["--dpi", str(params.dpi)]
             cmd3 = [
                 "python", params.annotation_script,
                 "-i",
@@ -189,6 +193,7 @@ rule DESeq2_TElocal:
         write_group_script = ROOT_DIR + "/modules/DESeq2/bin/write_group_tsv.py",
         annotation_script = ROOT_DIR + "/modules/DESeq2/bin/gene_id2name.py",
         formats = _formats_TElocal,
+        dpi = _dpi_TElocal,
     conda:
         "../DESeq2.yaml"
     container:
@@ -241,6 +246,7 @@ rule DESeq2_TElocal:
             ]
             for fmt in params.formats:
                 cmd2 += ["--format", str(fmt)]
+            cmd2 += ["--dpi", str(params.dpi)]
             cmd3 = [
                 "python", params.annotation_script,
                 "-i",
@@ -278,6 +284,9 @@ if isinstance(_locus_box_formats, str):
 _subfamily_bar_formats = config.get("Params", {}).get("DESeq2", {}).get("DESeq2_TElocal_subfamily_bar", {}).get("formats") or ["png"]
 if isinstance(_subfamily_bar_formats, str):
     _subfamily_bar_formats = [_subfamily_bar_formats]
+_manhattan_dpi = config.get("Params", {}).get("DESeq2", {}).get("DESeq2_TElocal_manhattan", {}).get("dpi", 300)
+_locus_box_dpi = config.get("Params", {}).get("DESeq2", {}).get("DESeq2_TElocal_locus_boxplot", {}).get("dpi", 300)
+_subfamily_bar_dpi = config.get("Params", {}).get("DESeq2", {}).get("DESeq2_TElocal_subfamily_bar", {}).get("dpi", 300)
 
 
 def get_TElocal_TEind(wildcards):
@@ -309,6 +318,7 @@ rule DESeq2_TElocal_manhattan:
         label_top = config.get("Params", {}).get("DESeq2", {}).get("DESeq2_TElocal_manhattan", {}).get("label_top", 10),
         ylabel = config.get("Params", {}).get("DESeq2", {}).get("DESeq2_TElocal_manhattan", {}).get("ylabel", "log2(1+|delta TPM|)"),
         formats = _manhattan_formats,
+        dpi = _manhattan_dpi,
     conda:
         "../tefig.yaml"
     container:
@@ -344,6 +354,7 @@ rule DESeq2_TElocal_manhattan:
                 "--hline", "0",
                 "-o", fig_outdir,
                 "--out-prefix", f"{wildcards.contrast}.manhattan",
+                "--dpi", str(params.dpi),
             ]
             for fmt in params.formats:
                 cmd += ["--format", str(fmt)]
@@ -385,6 +396,7 @@ rule DESeq2_TElocal_locus_boxplot:
         normalize = config.get("Params", {}).get("DESeq2", {}).get("DESeq2_TElocal_locus_boxplot", {}).get("normalize", "log2tpm"),
         kind = config.get("Params", {}).get("DESeq2", {}).get("DESeq2_TElocal_locus_boxplot", {}).get("kind", "box"),
         formats = _locus_box_formats,
+        dpi = _locus_box_dpi,
     conda:
         "../tefig.yaml"
     container:
@@ -422,6 +434,7 @@ rule DESeq2_TElocal_locus_boxplot:
                 "--loci-tsv", input.loci,
                 "-o", fig_outdir,
                 "--out-prefix", f"{wildcards.contrast}.locus_box",
+                "--dpi", str(params.dpi),
             ]
             for fmt in params.formats:
                 cmd += ["--format", str(fmt)]
@@ -465,6 +478,7 @@ rule DESeq2_TElocal_subfamily_bar:
         yscale = config.get("Params", {}).get("DESeq2", {}).get("DESeq2_TElocal_subfamily_bar", {}).get("yscale", "linear"),
         ylabel = config.get("Params", {}).get("DESeq2", {}).get("DESeq2_TElocal_subfamily_bar", {}).get("ylabel", "TPM"),
         formats = _subfamily_bar_formats,
+        dpi = _subfamily_bar_dpi,
     conda:
         "../tefig.yaml"
     container:
@@ -504,6 +518,7 @@ rule DESeq2_TElocal_subfamily_bar:
                 "--ylabel", params.ylabel,
                 "-o", fig_outdir,
                 "--out-prefix", f"{wildcards.contrast}.subfamily_bar",
+                "--dpi", str(params.dpi),
             ]
             for fmt in params.formats:
                 cmd += ["--format", str(fmt)]

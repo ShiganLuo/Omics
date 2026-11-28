@@ -10,6 +10,7 @@ genome_single_samples = config.get("genome_single_samples", {})
 _formats = config.get("Params", {}).get("report", {}).get("generate_report", {}).get("formats") or ["png"]
 if isinstance(_formats, str):
     _formats = [_formats]
+_dpi = config.get("Params", {}).get("report", {}).get("generate_report", {}).get("dpi", 300)
 
 _RASTER_FMT_ORDER = ("png", "jpg", "jpeg", "tif", "tiff")
 
@@ -130,6 +131,7 @@ rule generate_report:
         date = config.get("Params", {}).get("report", {}).get("generate_report", {}).get("date") or "",
         lang = config.get("Params", {}).get("report", {}).get("generate_report", {}).get("lang") or "zh",
         formats = _formats,
+        dpi = _dpi,
         img_dir = lambda wildcards: outdir + f"/{wildcards.genome}/figures",
         script = REPORT_SCRIPT,
     run:
@@ -182,6 +184,7 @@ rule generate_report:
                 cmd.extend(["--contrasts", *params.contrasts])
             for fmt in params.formats:
                 cmd += ["--format", str(fmt)]
+            cmd += ["--dpi", str(params.dpi)]
             with open(script_path, "w") as f:
                 f.write("#!/bin/bash\nset -euo pipefail\n")
                 f.write(" ".join([shlex.quote(str(x)) for x in cmd]) + "\n")

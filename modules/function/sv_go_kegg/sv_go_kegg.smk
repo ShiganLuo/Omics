@@ -40,6 +40,7 @@ rule sv_go_kegg:
         impact=config.get("Params", {}).get("function", {}).get("sv_go_kegg", {}).get("impact", "HIGH,MODERATE,LOW") or "HIGH,MODERATE,LOW",
         top=config.get("Params", {}).get("function", {}).get("sv_go_kegg", {}).get("top", 10),
         formats=sg_formats,
+        dpi=config.get("Params", {}).get("function", {}).get("sv_go_kegg", {}).get("dpi", 300),
     run:
         log_path = str(log)
         open(log_path, "a").close()
@@ -71,6 +72,7 @@ rule sv_go_kegg:
             ]
             for fmt in params.formats:
                 cmd += ["--format", str(fmt)]
+            cmd += ["--dpi", str(params.dpi)]
             script = receipt_script(f"sv_go_kegg_{wildcards.comparison}_{current_time}.sh")
             plain_script = os.path.join(sample_outdir, "sv_go_kegg.sh")
             with open(script, "w") as f:

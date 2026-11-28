@@ -538,7 +538,7 @@ def draw_gene_track(ax, genes: List[dict], start: int, end: int, span: int
 
 
 def plot_locus(locus, samples, out_base, image_formats=None,
-               max_fibers=12, dpi=200, zoom=False, zoom_bp=2100, gtf=None,
+               max_fibers=12, dpi=300, zoom=False, zoom_bp=2100, gtf=None,
                zoom_center=None, zoom_center_mode=None, group_labels=None):
     """Render the paper-style locus figure (Fig 2H scheme) to disk.
 
@@ -911,7 +911,7 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
                    help="comma-separated sample_ids fixing the display order "
                         "top to bottom (e.g. 's_youth,s_aged'); samples not "
                         "listed keep their input order below the listed ones")
-    p.add_argument("--dpi", type=int, default=200)
+    p.add_argument("--dpi", type=int, default=300)
     args = p.parse_args(argv)
     m = re.match(r"(\S+):(\d+)-(\d+)\|(.+)", args.locus)
     if not m:

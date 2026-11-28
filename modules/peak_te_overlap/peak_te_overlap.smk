@@ -196,6 +196,7 @@ rule peak_te_overlap_fig:
         top_n = config.get("Params", {}).get("peak_te_overlap", {}).get("top_n", 30),
         combine = config.get("Params", {}).get("peak_te_overlap", {}).get("combine", False),
         formats = _formats_peak_te_overlap_fig,
+        dpi = config.get("Params", {}).get("peak_te_overlap", {}).get("peak_te_overlap_fig", {}).get("dpi", 300),
         chart_base = outdir + "/te_subfamily_overlap_combined",
     run:
         log_path = str(log)
@@ -221,6 +222,7 @@ rule peak_te_overlap_fig:
                 "--method", params.method,
                 "--sort-by", params.sort_by,
                 "--top-n", str(params.top_n),
+                "--dpi", str(params.dpi),
             ]
             for fmt in params.formats:
                 cmd += ["--format", str(fmt)]

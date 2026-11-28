@@ -12,6 +12,7 @@ gene_map = config.get('genome',{}).get('gene_map')
 _formats = config.get("Params", {}).get("DESeq2", {}).get("DESeq2_TEcount", {}).get("formats") or ["png"]
 if isinstance(_formats, str):
     _formats = [_formats]
+_dpi = config.get("Params", {}).get("DESeq2", {}).get("DESeq2_TEcount", {}).get("dpi", 300)
 
 rule DESeq2_TEcount:
     input:
@@ -46,6 +47,7 @@ rule DESeq2_TEcount:
         gtf = gtf,
         gene_map = gene_map,
         formats = _formats,
+        dpi = _dpi,
 
     conda:
         "DESeq2.yaml"
@@ -95,6 +97,7 @@ rule DESeq2_TEcount:
             ]
             for fmt in params.formats:
                 cmd2 += ["--format", str(fmt)]
+            cmd2 += ["--dpi", str(params.dpi)]
             cmd3 = [
                 "python", params.annotation_script,
                 "-i",

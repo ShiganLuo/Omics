@@ -157,7 +157,8 @@ def analyze_reads(bam_path: str, min_read_length: int,
 def plot_telomere_content(results: list[ReadTelStats], sample_name: str,
                           out_base: str, total_all_bp: int,
                           n_chrom_arms: int,
-                          formats: Optional[List[str]] = None) -> List[str]:
+                          formats: Optional[List[str]] = None,
+                          dpi: int = 300) -> List[str]:
     """Figure 1: telomere content / length distribution (multi-format).
 
     Panels: (1) per-read telomeric bp distribution (length proxy);
@@ -198,7 +199,7 @@ def plot_telomere_content(results: list[ReadTelStats], sample_name: str,
 
     fig.suptitle(f"Telomere content & length — {sample_name}", fontsize=12)
     fig.tight_layout(rect=(0, 0, 1, 0.95))
-    written = save_fig(fig, out_base, formats)
+    written = save_fig(fig, out_base, formats, dpi=dpi)
     plt.close(fig)
     return written
 
@@ -206,7 +207,8 @@ def plot_telomere_content(results: list[ReadTelStats], sample_name: str,
 def write_results(results: list[ReadTelStats], sample_name: str,
                   output_dir: Path, n_chrom_arms: int,
                   total_all_bp: int = 0,
-                  formats: Optional[List[str]] = None):
+                  formats: Optional[List[str]] = None,
+                  dpi: int = 300):
     """Write results to TSV and summary files."""
     output_dir.mkdir(parents=True, exist_ok=True)
 
@@ -291,7 +293,8 @@ def write_results(results: list[ReadTelStats], sample_name: str,
 
     plot_base = str(output_dir / f"{sample_name}_read_telomere_content")
     for _p in plot_telomere_content(results, sample_name, plot_base,
-                                    total_all_bp, n_chrom_arms, formats):
+                                    total_all_bp, n_chrom_arms, formats,
+                                    dpi=dpi):
         logger.info(f"Wrote: {_p}")
 
 
@@ -316,6 +319,8 @@ def main():
     parser.add_argument("-F", "--format", action="append", dest="formats", metavar="FMT",
                         help="Output figure format(s), repeatable (default: png). "
                              "e.g. -f png -f pdf -f svg")
+    parser.add_argument("--dpi", type=int, default=300,
+                        help="Figure dpi for raster formats (default: 300)")
     args = parser.parse_args()
 
     if args.log:
@@ -328,7 +333,8 @@ def main():
         min_tel_kmers=args.min_tel_kmers
     )
     write_results(results, args.sample_name, Path(args.output_dir),
-                  args.n_chrom_arms, total_all_bp, args.formats)
+                  args.n_chrom_arms, total_all_bp, args.formats,
+                  dpi=args.dpi)
 
 
 if __name__ == "__main__":

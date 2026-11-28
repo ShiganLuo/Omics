@@ -11,7 +11,8 @@
       "n_boot": 200,
       "seed": 0,
       "contrasts": [],
-      "compare": {}
+      "compare": {},
+      "dpi": 300
     }
   },
   "env": {}

@@ -384,6 +384,9 @@ fragment_size_config = {
     "samples": paired_samples + single_samples,
     "Procedure": {
         "samtools": config.get("Procedure", {}).get("samtools")
+    },
+    "Params": {
+        "fragment_size": config.get("Params", {}).get("fragment_size", {}),
     }
 }
 module fragment_size:

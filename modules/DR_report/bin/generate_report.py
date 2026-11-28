@@ -316,7 +316,7 @@ _FIG_MANIFEST: List[Tuple[str, str]] = []
 
 
 def save_fig(fig, name: str, image_formats: Optional[List[PlotFormat]] = None,
-             dpi: int = 200) -> str:
+             dpi: int = 300) -> str:
     """Save one report figure as ``figures/<name>.<fmt>`` for each requested
     format (standalone deliverable) and return the raster copy embedded in
     the PPTX (the png variant when produced, else a tempfile).
@@ -551,7 +551,7 @@ def collect_func_top_terms(func_dir: str, csv_name: str, top: int = 3) -> List[s
 
 def plot_somatic_counts(rows: List[List[str]],
                         image_formats: Optional[List[PlotFormat]] = None,
-                        dpi: int = 200) -> Optional[str]:
+                        dpi: int = 300) -> Optional[str]:
     """Bar chart of filtered somatic calls per tumor/normal pair."""
     if not image_formats:
         return None
@@ -574,7 +574,7 @@ def plot_somatic_counts(rows: List[List[str]],
 
 def plot_burden_overview(df: pd.DataFrame,
                          image_formats: Optional[List[PlotFormat]] = None,
-                         dpi: int = 200) -> Optional[str]:
+                         dpi: int = 300) -> Optional[str]:
     """Three-panel per-sample bars: SNV/InDel, SV, CNV altered segments."""
     if df is None or df.empty or not image_formats:
         return None
@@ -601,7 +601,7 @@ def plot_burden_overview(df: pd.DataFrame,
 
 def plot_drclass_labels(df: pd.DataFrame,
                         image_formats: Optional[List[PlotFormat]] = None,
-                        dpi: int = 200) -> Optional[str]:
+                        dpi: int = 300) -> Optional[str]:
     """Stacked bar of D×R label counts per DRclass sample."""
     if df is None or df.empty or not image_formats:
         return None
@@ -630,7 +630,7 @@ def plot_drclass_labels(df: pd.DataFrame,
 
 def plot_de_updown(rows: List[List[str]],
                    image_formats: Optional[List[PlotFormat]] = None,
-                   dpi: int = 200) -> Optional[str]:
+                   dpi: int = 300) -> Optional[str]:
     """Grouped bars of up/down gene counts per contrast."""
     if not image_formats:
         return None
@@ -813,7 +813,7 @@ def build_report(args: argparse.Namespace) -> None:
         header = [["pair", "tumor", "normal", "filtered_snv_indel"]] + somatic_rows
         _table(s, MARGIN_L, CONTENT_TOP + 0.1, CONTENT_W * 0.55,
                min(2.2, 0.3 * len(header)), header, font_size=9)
-        img = plot_somatic_counts(somatic_rows, args.formats)
+        img = plot_somatic_counts(somatic_rows, args.formats, dpi=args.dpi)
         if img:
             _add_picture(s, img, MARGIN_L + CONTENT_W * 0.58, CONTENT_TOP + 0.1,
                          CONTENT_W * 0.4, 2.4)
@@ -853,7 +853,7 @@ def build_report(args: argparse.Namespace) -> None:
         _table(s, MARGIN_L, CONTENT_TOP + 0.1, CONTENT_W * 0.98,
                min(2.3, 0.28 * (min(len(bdf), 12) + 1)), df_to_table_rows(bdf, max_cols=10),
                font_size=8)
-        img = plot_burden_overview(bdf, args.formats)
+        img = plot_burden_overview(bdf, args.formats, dpi=args.dpi)
         if img:
             _add_picture(s, img, MARGIN_L + CONTENT_W * 0.1,
                          CONTENT_TOP + 2.5, CONTENT_W * 0.8, 1.9)
@@ -884,7 +884,7 @@ def build_report(args: argparse.Namespace) -> None:
                min(2.4, 0.28 * (len(de_rows) + 1)),
                [[_t("contrast", lang), _t("up", lang), _t("down", lang)]] + de_rows,
                font_size=9)
-        img = plot_de_updown(de_rows, args.formats)
+        img = plot_de_updown(de_rows, args.formats, dpi=args.dpi)
         if img:
             _add_picture(s, img, MARGIN_L + CONTENT_W * 0.52, CONTENT_TOP + 0.1,
                          CONTENT_W * 0.46, 2.6)
@@ -934,7 +934,7 @@ def build_report(args: argparse.Namespace) -> None:
         _table(s, MARGIN_L, CONTENT_TOP + 0.1, CONTENT_W * 0.98,
                min(2.2, 0.26 * (min(len(ddf), 10) + 1)),
                df_to_table_rows(ddf, max_cols=10), font_size=7)
-        img = plot_drclass_labels(ddf, args.formats)
+        img = plot_drclass_labels(ddf, args.formats, dpi=args.dpi)
         if img:
             _add_picture(s, img, MARGIN_L + CONTENT_W * 0.12, CONTENT_TOP + 2.4,
                          CONTENT_W * 0.76, 2.0)
@@ -1100,6 +1100,8 @@ def parse_args(argv: Optional[List[str]] = None) -> argparse.Namespace:
                    help="Report language (default: zh)")
     p.add_argument("-m", "--log", default=None,
                    help="Optional log file path (also logs to stdout)")
+    p.add_argument("--dpi", type=int, default=300,
+                   help="Figure resolution in dpi (default: 300)")
     p.add_argument("-f", "--format", action="append", dest="formats", metavar="FMT",
                    help="Image format (png/pdf/svg/...). Repeatable. Default: png. "
                         "Own figures are exported as <img-dir>/<name>.<fmt>.")

@@ -145,6 +145,7 @@ rule macs3_cutoff_plot:
         sif("../macs3.yaml", "macs3_cutoff_plot")
     params:
         formats = _formats_macs3_cutoff_plot,
+        dpi = config.get("Params", {}).get("macs3", {}).get("macs3_cutoff_plot", {}).get("dpi", 300),
         out_base = lambda wildcards: outdir + f"/{wildcards.genome}/cutoff_analysis",
     run:
         log_path = str(log)
@@ -158,6 +159,7 @@ rule macs3_cutoff_plot:
             for path, name in zip(input.cutoffs, ip_samples):
                 cmd += ["--input-files", path, "--sample-names", name]
             cmd += ["--output", params.out_base]
+            cmd += ["--dpi", str(params.dpi)]
             for fmt in params.formats:
                 cmd += ["--format", str(fmt)]
 

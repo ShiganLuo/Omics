@@ -160,6 +160,8 @@ def main():
                     metavar="FMT",
                     help="Image format (png/pdf/svg/...). Repeatable. "
                          "Default: png.")
+    ap.add_argument("--dpi", type=int, default=300,
+                    help="image resolution in dots per inch (default: 300)")
     args = ap.parse_args()
 
     image_formats = args.formats if args.formats else ["png"]
@@ -271,6 +273,7 @@ def main():
         out = f"{out_base}.{fmt}"
         fig.savefig(
             out,
+            dpi=args.dpi,
             facecolor="white",
             edgecolor="white",
             transparent=False,

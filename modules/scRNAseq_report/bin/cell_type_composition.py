@@ -51,7 +51,8 @@ def compute_composition(obs: pd.DataFrame) -> tuple:
 
 
 def plot_stacked_bar(pct_df: pd.DataFrame, title: str, out_base: Path,
-                     image_formats: Optional[List[PlotFormat]] = None):
+                     image_formats: Optional[List[PlotFormat]] = None,
+                     dpi: int = 300):
     """每个 cell_type 一个 bar，stacked by sample。
 
     Save formats. Default ``["png"]``.
@@ -90,13 +91,14 @@ def plot_stacked_bar(pct_df: pd.DataFrame, title: str, out_base: Path,
     plt.tight_layout()
     for fmt in image_formats:
         out_path = f"{out_base}.{fmt}"
-        fig.savefig(out_path, dpi=300, bbox_inches="tight")
+        fig.savefig(out_path, dpi=dpi, bbox_inches="tight")
         print(f"  -> {out_path}")
     plt.close(fig)
 
 
 def run_one(h5ad_path: str, out_dir: Path,
-            image_formats: Optional[List[PlotFormat]] = None):
+            image_formats: Optional[List[PlotFormat]] = None,
+            dpi: int = 300):
     path = Path(h5ad_path)
     name = path.stem.replace("_annotated", "").replace("_v2", "").replace("_v3", "")
     label = path.stem
@@ -121,7 +123,7 @@ def run_one(h5ad_path: str, out_dir: Path,
     tissue = "Ovary" if "ovaries" in label.lower() else "Uterus"
     counter = "Cell Ranger" if "cellranger" in label.lower() else "scTE"
     title = f"{tissue} ({counter}) — Cell type sample composition"
-    plot_stacked_bar(pct_df, title, out_base, image_formats)
+    plot_stacked_bar(pct_df, title, out_base, image_formats, dpi=dpi)
 
 
 def main():
@@ -131,6 +133,8 @@ def main():
                    help="Annotated h5ad files")
     p.add_argument("--output-dir", required=True,
                    help="Output directory for tables and plots")
+    p.add_argument("--dpi", type=int, default=300,
+                   help="Figure resolution in dpi (default: 300)")
     p.add_argument("-f", "--format", action="append", dest="formats", metavar="FMT",
                    help="Image format (png/pdf/svg/...). Repeatable. "
                         "Default: png.")
@@ -141,7 +145,7 @@ def main():
     image_formats = args.formats if args.formats else ["png"]
 
     for h5ad_path in args.input:
-        run_one(h5ad_path, out_dir, image_formats)
+        run_one(h5ad_path, out_dir, image_formats, dpi=args.dpi)
 
     print(f"\nAll done. Results in: {out_dir}")
 

@@ -10,6 +10,7 @@ bam_substring = config.get("bam_substring") or ""
 _formats = config.get("Params", {}).get("arriba", {}).get("formats") or ["png"]
 if isinstance(_formats, str):
     _formats = [_formats]
+_dpi_arriba = int(config.get("Params", {}).get("arriba", {}).get("dpi") or 300)
 FUSION_FIG_BASES = [
     "fig1_per_sample_counts",
     "fig2_fusion_type_distribution",
@@ -140,6 +141,7 @@ rule arriba_report:
     params:
         summary_script = os.path.join(ROOT_DIR, "modules/arriba/bin/summarize_arriba_fusions.py"),
         formats = _formats,
+        dpi = _dpi_arriba,
     conda:
         "../arriba.yaml"
     container:
@@ -161,6 +163,7 @@ rule arriba_report:
                 "-o", outdir + f"/{wildcards.genome}/arriba_report"
             ]
             cmd += ["--format"] + [str(fmt) for fmt in params.formats]
+            cmd += ["--dpi", str(params.dpi)]
             with open(script, "w") as f:
                 f.write("#!/usr/bin/env bash\nset -euo pipefail\n")
                 f.write(" ".join(cmd) + "\n")

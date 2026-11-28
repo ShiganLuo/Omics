@@ -203,7 +203,8 @@ def scan_assembly(fasta_path: str, scan_length: int,
 
 def plot_telomere_length(results: list[ContigTelomere], sample_name: str,
                          out_base: str,
-                         formats: Optional[List[str]] = None) -> List[str]:
+                         formats: Optional[List[str]] = None,
+                         dpi: int = 300) -> List[str]:
     """Figure 2: assembly contig-end telomere length distribution (multi-format).
 
     Panels: (1) histogram of telomere length across contig ends; (2) per-contig
@@ -216,7 +217,7 @@ def plot_telomere_length(results: list[ContigTelomere], sample_name: str,
                 ha="center", va="center")
         ax.set_axis_off()
         fig.suptitle(f"Assembly telomere length — {sample_name}", fontsize=12)
-        written = save_fig(fig, out_base, formats)
+        written = save_fig(fig, out_base, formats, dpi=dpi)
         plt.close(fig)
         return written
     sig = [r for r in results if r.tel_length >= 1000]
@@ -248,14 +249,15 @@ def plot_telomere_length(results: list[ContigTelomere], sample_name: str,
 
     fig.suptitle(f"Assembly telomere length — {sample_name}", fontsize=12)
     fig.tight_layout(rect=(0, 0, 1, 0.94))
-    written = save_fig(fig, out_base, formats)
+    written = save_fig(fig, out_base, formats, dpi=dpi)
     plt.close(fig)
     return written
 
 
 def write_results(results: list[ContigTelomere], sample_name: str,
                   output_dir: Path, scan_length: int,
-                  formats: Optional[List[str]] = None):
+                  formats: Optional[List[str]] = None,
+                  dpi: int = 300):
     """Write results to TSV and summary files."""
     output_dir.mkdir(parents=True, exist_ok=True)
 
@@ -337,7 +339,8 @@ def write_results(results: list[ContigTelomere], sample_name: str,
         logger.info(f.read())
 
     plot_base = str(output_dir / f"{sample_name}_assembly_telomere_length")
-    for _p in plot_telomere_length(results, sample_name, plot_base, formats):
+    for _p in plot_telomere_length(results, sample_name, plot_base, formats,
+                                   dpi=dpi):
         logger.info(f"Wrote: {_p}")
 
 
@@ -363,6 +366,8 @@ def main():
                         help="Optional log file path (default: log to stdout only)")
     parser.add_argument("-F", "--format", action="append", dest="formats", metavar="FMT",
                         help="Output figure format(s), repeatable (default: png)")
+    parser.add_argument("--dpi", type=int, default=300,
+                        help="Figure dpi for raster formats (default: 300)")
     args = parser.parse_args()
 
     if args.log:
@@ -377,7 +382,7 @@ def main():
         min_tel_frac=args.min_tel_frac
     )
     write_results(results, args.sample_name, Path(args.output_dir),
-                  args.scan_length, args.formats)
+                  args.scan_length, args.formats, dpi=args.dpi)
 
 
 if __name__ == "__main__":

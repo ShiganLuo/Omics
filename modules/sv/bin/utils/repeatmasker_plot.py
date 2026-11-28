@@ -3,7 +3,7 @@ import seaborn as sns
 import numpy as np
 import pandas as pd
 
-def plot_enrichment(df:pd.DataFrame,outpng:str, top_n:int=15):
+def plot_enrichment(df:pd.DataFrame,outpng:str, top_n:int=15, dpi:int=300):
     """
     Plot a horizontal bar chart of top enriched repeat subfamilies.
 
@@ -36,7 +36,7 @@ def plot_enrichment(df:pd.DataFrame,outpng:str, top_n:int=15):
     plt.ylabel('Repeat Subfamily', fontsize=12)
     plt.grid(axis='x', linestyle=':', alpha=0.7)
     plt.tight_layout()
-    plt.savefig(outpng)
+    plt.savefig(outpng, dpi=dpi)
 
 if __name__ == "__main__":
     df = pd.read_csv("/disk5/luosg/Totipotent20251031/a.csv",sep="\t")

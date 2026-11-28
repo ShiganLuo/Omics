@@ -11,6 +11,7 @@ report_title = config.get("Params", {}).get("qc_summary", {}).get("title") or "Q
 _formats = (config.get("Params", {}).get("qc_summary", {}) or {}).get("formats") or ["png"]
 if isinstance(_formats, str):
     _formats = [_formats]
+_dpi = (config.get("Params", {}).get("qc_summary", {}) or {}).get("dpi", 300)
 
 QC_SCRIPT = os.path.join(ROOT_DIR, "modules", "qc_summary", "bin", "qc_summary.py")
 
@@ -64,6 +65,7 @@ rule qc_summary:
         script = QC_SCRIPT,
         title = report_title,
         formats = _formats,
+        dpi = _dpi,
     run:
         log_path = str(log)
         open(log_path, "a").close()
@@ -85,6 +87,7 @@ rule qc_summary:
                 cmd += ["--qc-dir", f"{stage}={stage_dir}"]
             for fmt in params.formats:
                 cmd += ["--format", str(fmt)]
+            cmd += ["--dpi", str(params.dpi)]
             cmd += ["--log", log_path]
 
             script = receipt_script(f"qc_summary_{current_time}.sh")

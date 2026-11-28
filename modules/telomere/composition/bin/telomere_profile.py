@@ -193,7 +193,7 @@ def summarize(rows: List[dict]) -> List[dict]:
 
 
 def plot_lengths(rows: List[dict], outdir: Path, formats: Sequence[str],
-                 cap: int) -> None:
+                 cap: int, dpi: int = 300) -> None:
     import matplotlib
     matplotlib.use("Agg")
     import matplotlib.pyplot as plt
@@ -214,7 +214,7 @@ def plot_lengths(rows: List[dict], outdir: Path, formats: Sequence[str],
     ax.set_title("Telomere length by sample")
     fig.tight_layout()
     for fmt in formats:
-        fig.savefig(outdir / f"telomere_length_violin.{fmt}", dpi=300)
+        fig.savefig(outdir / f"telomere_length_violin.{fmt}", dpi=dpi)
     plt.close(fig)
 
 
@@ -235,6 +235,8 @@ def parse_args(argv: Optional[Sequence[str]] = None) -> argparse.Namespace:
     p.add_argument("--no-plot", action="store_true")
     p.add_argument("-f", "--formats", nargs="+", default=["png"],
                    choices=["png", "pdf", "svg", "eps"])
+    p.add_argument("--dpi", type=int, default=300,
+                   help="figure dpi for raster formats")
     p.add_argument("-l", "--log", type=Path, default=None)
     return p.parse_args(argv)
 
@@ -270,7 +272,7 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
               ["sample", "motif", "fraction"], comp_rows)
 
     if not args.no_plot and rows:
-        plot_lengths(rows, args.outdir, args.formats, args.cap)
+        plot_lengths(rows, args.outdir, args.formats, args.cap, dpi=args.dpi)
     logger.info(f"done -> {args.outdir}")
     return 0
 

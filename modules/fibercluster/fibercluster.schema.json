@@ -146,6 +146,11 @@
                 "required": false,
                 "default": "",
                 "description": "extraction cache dir (-y); empty = no cache (tabix jump still applies)"
+              },
+              "dpi": {
+                "type": "int",
+                "required": false,
+                "default": 300
               }
             }
           },

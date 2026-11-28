@@ -16,6 +16,9 @@ _group_dict = config.get("Params", {}).get("regionplot", {}).get("regionplot", {
 _formats_regionplot = config.get("Params", {}).get("regionplot", {}).get("regionplot", {}).get("formats", None) or ["png", "svg"]
 if isinstance(_formats_regionplot, str):
     _formats_regionplot = [_formats_regionplot]
+_regionplot_params = config.get("Params", {}).get("regionplot", {}) or {}
+_regionplot_block = _regionplot_params.get("regionplot") or _regionplot_params
+_dpi_regionplot = int(_regionplot_block.get("dpi") or 300)
 _regions_regionplot_result = config.get("Params", {}).get("regionplot", {}).get("regionplot", {}).get("regions", None)
 _formats_regionplot_result = config.get("Params", {}).get("regionplot", {}).get("regionplot", {}).get("formats", None) or ["png", "svg"]
 if isinstance(_formats_regionplot_result, str):
@@ -118,6 +121,7 @@ rule regionplot:
         sample_order = _sample_order,
         group_dict = _group_dict,
         formats = _formats_regionplot,
+        dpi = _dpi_regionplot,
         gtf_track = config.get("Params", {}).get("regionplot", {}).get("gtf_track", True),
         track_height = config.get("Params", {}).get("regionplot", {}).get("plot_height_per_track", 1.5),
         width = config.get("Params", {}).get("regionplot", {}).get("plot_width", 12),
@@ -163,6 +167,7 @@ rule regionplot:
                 "-t", track_tsv,
                 "-o", panel_outdir,
                 "--formats", *params.formats,
+                "--dpi", str(params.dpi),
                 "--track-height", str(params.track_height),
                 "--width", str(params.width),
                 "-l", log_path,

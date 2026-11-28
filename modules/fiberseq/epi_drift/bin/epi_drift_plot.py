@@ -12,7 +12,7 @@ Usage:
   python epi_drift_plot.py \
       --windows epigenetic_drift_windows.tsv \
       --summary epigenetic_drift.json \
-      --out-base out/epigenetic_drift --format png --dpi 200
+      --out-base out/epigenetic_drift --format png --dpi 300
 """
 import argparse
 import csv
@@ -31,7 +31,7 @@ def main():
     ap.add_argument("--summary", required=True)
     ap.add_argument("--out-base", required=True)
     ap.add_argument("--format", action="append", default=None)
-    ap.add_argument("--dpi", type=int, default=200)
+    ap.add_argument("--dpi", type=int, default=300)
     args = ap.parse_args()
     fmts = args.format or ["png"]
 

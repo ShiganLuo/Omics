@@ -63,6 +63,8 @@ plt.rcParams.update({
     "axes.spines.right": False,
 })
 
+DPI = 300
+
 GROUP_ORDER = ["ctrl_specific", "exp_specific", "shared"]
 GROUP_BASE = None
 GROUP_LABEL = {"ctrl_specific": "ctrl-specific",
@@ -231,7 +233,7 @@ def fig2_length_family(df, out, fams=None):
     ax.text(6300, ax.get_ylim()[1] * 0.85, "full-length L1\n(>=6kb)",
             fontsize=8)
     fig.tight_layout()
-    fig.savefig(out)
+    fig.savefig(out, dpi=DPI)
     plt.close(fig)
 
 
@@ -286,7 +288,7 @@ def fig3_context(df, out, fams=None):
                fontsize=9, bbox_to_anchor=(0.5, 1.00))
     fig.suptitle("insertions by genomic context", fontweight="bold", y=1.08)
     fig.tight_layout(rect=(0, 0, 1, 0.94))
-    fig.savefig(out, bbox_inches="tight")
+    fig.savefig(out, dpi=DPI, bbox_inches="tight")
     plt.close(fig)
 
 
@@ -346,7 +348,7 @@ def fig5_full_length_l1(df, out, fl_file):
             ax.set_xticks([]); ax.set_yticks([])
         fig.suptitle("full-length L1 candidates", fontweight="bold")
         fig.tight_layout()
-        fig.savefig(out, bbox_inches="tight")
+        fig.savefig(out, dpi=DPI, bbox_inches="tight")
         plt.close(fig)
         return
     axes[0].hist([fl.loc[fl.group == g, "svlen"] for g in groups],
@@ -368,7 +370,7 @@ def fig5_full_length_l1(df, out, fl_file):
     axes[1].set_ylim(0, max(counts) * 1.18 if counts else 1)
     axes[1].set_title("B  per-group counts")
     fig.tight_layout()
-    fig.savefig(out)
+    fig.savefig(out, dpi=DPI)
     plt.close(fig)
 
 
@@ -397,7 +399,7 @@ def fig6_polya_tsd(df, out, fams=None):
     fig.suptitle("MEI fingerprints (L1-mediated insertion hallmarks)",
                  fontweight="bold")
     fig.tight_layout(rect=(0, 0, 1, 0.96))
-    fig.savefig(out)
+    fig.savefig(out, dpi=DPI)
     plt.close(fig)
 
 
@@ -731,7 +733,7 @@ def _save(fig, out):
         logger.debug("layout audit %s: %d text collision(s) remain: %s",
                      os.path.basename(out), len(hits),
                      "; ".join(f"[{a!r} vs {b!r}]" for a, b in hits[:6]))
-    fig.savefig(out)
+    fig.savefig(out, dpi=DPI)
     plt.close(fig)
 
 
@@ -750,7 +752,12 @@ def main():
                     metavar="FMT",
                     help="Image format (png/pdf/svg/...). Repeatable. "
                          "Default: png.")
+    ap.add_argument("--dpi", type=int, default=300,
+                    help="figure resolution in dots per inch (default: 300)")
     args = ap.parse_args()
+
+    global DPI
+    DPI = args.dpi
 
     image_formats = args.formats if args.formats else ["png"]
     bad = [f for f in image_formats if f not in VALID_FORMATS]

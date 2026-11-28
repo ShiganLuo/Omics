@@ -42,7 +42,7 @@ def normalize_formats(formats: Optional[Sequence[str]]) -> List[str]:
 
 
 def save_fig(fig, out_base: str, formats: Optional[Sequence[str]] = None,
-             dpi: int = 150) -> List[str]:
+             dpi: int = 300) -> List[str]:
     """Save ``fig`` to ``out_base.<fmt>`` for each format; return written paths.
 
     dpi is applied only to raster formats; vector formats ignore it (规范 #9).

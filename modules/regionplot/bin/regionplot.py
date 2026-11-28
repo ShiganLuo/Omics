@@ -319,7 +319,8 @@ def assign_group_colors(rows: List[Dict[str, str]], group_map: Dict[str, str]) -
     return group_colors, track_colors
 
 
-def write_legend(group_colors: Dict[str, str], out_png: Path, out_svg: Optional[Path]) -> None:
+def write_legend(group_colors: Dict[str, str], out_png: Path, out_svg: Optional[Path],
+                 dpi: int = 300) -> None:
     """Write the group color legend as a standalone figure.
 
     The legend is composed on top of the pyGenomeTracks figure by the
@@ -337,7 +338,7 @@ def write_legend(group_colors: Dict[str, str], out_png: Path, out_svg: Optional[
     ]
     ax.legend(handles=handles, loc="center left", frameon=False,
               title="Groups", title_fontsize=10, fontsize=9)
-    fig.savefig(out_png, dpi=150, bbox_inches="tight")
+    fig.savefig(out_png, dpi=dpi, bbox_inches="tight")
     if out_svg:
         fig.savefig(out_svg, bbox_inches="tight")
     plt.close(fig)
@@ -396,7 +397,7 @@ def build_ini(rows: List[Dict[str, str]], group_map: Dict[str, str],
 
 def render_panel(outdir: Path, region: Tuple[str, int, int, str], rows: List[Dict[str, str]],
                  group_map: Dict[str, str], gtf: Optional[Path], formats: List[str],
-                 track_height: float, width_in: float) -> List[Path]:
+                 track_height: float, width_in: float, dpi: int = 300) -> List[Path]:
     """Render one region panel.
 
     Parameters
@@ -438,7 +439,8 @@ def render_panel(outdir: Path, region: Tuple[str, int, int, str], rows: List[Dic
                 fh.write(f"{sid}\t{group_map[sid]}\n")
         written.append(gm)
         legend_png = outdir / "group_legend.png"
-        write_legend(group_colors, legend_png, outdir / "group_legend.svg" if "svg" in formats else None)
+        write_legend(group_colors, legend_png, outdir / "group_legend.svg" if "svg" in formats else None,
+                     dpi=dpi)
         written.append(legend_png)
         if "svg" in formats:
             written.append(outdir / "group_legend.svg")
@@ -450,7 +452,7 @@ def render_panel(outdir: Path, region: Tuple[str, int, int, str], rows: List[Dic
         cmd = [exe, "--tracks", str(ini), "--region", region_str,
                "--outFileName", str(img),
                "--width", str(width_in),
-               "--dpi", "150",
+               "--dpi", str(dpi),
                "--trackLabelFraction", "0.22"]
         res = subprocess.run(cmd, capture_output=True, text=True)
         if res.returncode != 0:
@@ -482,7 +484,7 @@ def run(args: argparse.Namespace) -> int:
     for region in regions:
         render_panel(args.outdir, region, rows, group_map,
                      Path(args.gtf) if args.gtf and args.gtf_track else None,
-                     list(args.formats), args.track_height, args.width)
+                     list(args.formats), args.track_height, args.width, args.dpi)
     logger.info(f"rendered {len(regions)} panel(s) into {args.outdir}")
     return 0
 
@@ -513,6 +515,8 @@ def parse_args(argv: Optional[Sequence[str]] = None) -> argparse.Namespace:
     p.add_argument("--track-height", type=float, default=1.5,
                    help="track height in inches per sample track")
     p.add_argument("--width", type=float, default=12, help="figure width in inches")
+    p.add_argument("--dpi", type=int, default=300,
+                   help="raster resolution in DPI (vector formats ignore it)")
     p.add_argument("-l", "--log", type=Path, default=None, help="log file")
     return p.parse_args(argv)
 

@@ -107,6 +107,7 @@ rule fiber_cluster:
                 "method": "-e", "min_fibers": "-n", "min_span_frac": "-s",
                 "bin_threshold": "-t", "max_fibers": "-a",
                 "right_tracks": "-T", "fire_fdr": "-q", "seed": "-x",
+                "dpi": "--dpi",
             }
             for key, flag in _opt_flags.items():
                 val = params.p.get(key)
@@ -206,6 +207,7 @@ rule fiber_report:
             for label in params.settings:
                 cmd += ["-r", f"{label}={outdir}/{label}"]
             cmd += ["-S", ",".join(params.samples)]
+            cmd += ["--dpi", str(params.p.get("dpi", 300))]
             with open(script, "w") as f:
                 f.write("#!/bin/bash\nset -euo pipefail\n")
                 f.write(" ".join(shlex.quote(str(x)) for x in cmd) + "\n")

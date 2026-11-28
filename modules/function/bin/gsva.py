@@ -199,6 +199,7 @@ def plot_heatmap(
     row_scale: bool = True,
     label_wrap: int = 40,
     sample_wrap: int = 12,
+    dpi: int = 300,
 ) -> None:
     """Plot heatmap of enrichment scores with a symmetric color scale.
 
@@ -223,6 +224,8 @@ def plot_heatmap(
         Max characters per line for wrapped gene-set (y) labels.
     sample_wrap : int
         Max characters per line for wrapped sample (x) labels.
+    dpi : int
+        Output resolution (raster formats; vector formats ignore it).
 
     Notes
     -----
@@ -290,7 +293,7 @@ def plot_heatmap(
     fig.colorbar(im, ax=ax, shrink=0.8, label=value_label)
     for fmt in image_formats:
         out_path = f"{out_base}.{fmt}"
-        fig.savefig(out_path, dpi=300)
+        fig.savefig(out_path, dpi=dpi)
         logger.info(f"Heatmap saved to {out_path}")
     plt.close(fig)
 
@@ -317,6 +320,8 @@ def main() -> None:
                    metavar="FMT",
                    help="Image format (png/pdf/svg/...). Repeatable. "
                         "Default: png.")
+    p.add_argument("--dpi", type=int, default=300,
+                   help="Output resolution for raster formats (default: 300)")
     args = p.parse_args()
 
     os.makedirs(args.outdir, exist_ok=True)
@@ -354,6 +359,7 @@ def main() -> None:
         image_formats=args.formats if args.formats else ["png"],
         title=args.title,
         value_label=value_label,
+        dpi=args.dpi,
     )
 
     logger.info("GSVA analysis completed successfully")

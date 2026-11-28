@@ -140,7 +140,7 @@ rule fiberseq_telocen_norm_fig:
         script = ROOT_DIR + "/modules/fiberseq/telocen_norm/bin/plot_telocen_norm.py",
         group_args = lambda wildcards: _group_cli(),
         formats = _formats_fig,
-        dpi = _p.get("fiberseq_telocen_norm_fig", {}).get("dpi", 200),
+        dpi = _p.get("fiberseq_telocen_norm_fig", {}).get("dpi", 300),
     run:
         log_path = str(log)
         open(log_path, "a").close()

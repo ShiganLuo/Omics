@@ -46,6 +46,7 @@ rule composition_run:
         outdir = outdir,
         samples = samples,
         formats = _tel_formats,
+        dpi = _tel.get("dpi", 300),
         min_read_len = _comp.get("min_read_len") or 5000,
         max_reads = _comp.get("max_reads") or 2_000_000,
     threads: rule_res("composition_run").get("threads", 1)
@@ -71,6 +72,7 @@ rule composition_run:
                     cmd += ["-s", f"{s}={per[s]}"]
             for _f in params.formats:
                 cmd += ["-f", _f]
+            cmd += ["--dpi", str(params.dpi)]
             with open(script, "w") as f:
                 f.write("#!/bin/bash\nset -euo pipefail\n")
                 f.write(f"export OMP_NUM_THREADS={threads}\n")

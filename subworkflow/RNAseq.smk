@@ -527,7 +527,8 @@ arriba_config = {
                 "d": config.get('Params',{}).get('arriba',{}).get('d'),
                 "E": config.get('Params',{}).get('arriba',{}).get('E'),
                 "p": config.get('Params',{}).get('arriba',{}).get('p'),
-                "formats": config.get('Params',{}).get('arriba',{}).get('formats')
+                "formats": config.get('Params',{}).get('arriba',{}).get('formats'),
+                "dpi": config.get('Params',{}).get('arriba',{}).get('dpi')
             }
         },
         "Procedure": {

@@ -66,6 +66,7 @@ rule sccoda_run:
         tissue_samples=lambda wildcards: config.get("tissue_samples", {}) or {},
         formats=lambda wildcards: (lambda fmts: [fmts] if isinstance(fmts, str) else [str(f) for f in fmts])(
             config.get("Params", {}).get("sccoda", {}).get(wildcards.counter, {}).get("sccoda_run", {}).get("formats") or ["png"]),
+        dpi=lambda wildcards: config.get("Params", {}).get("sccoda", {}).get(wildcards.counter, {}).get("sccoda_run", {}).get("dpi", 300),
     run:
         log_path = str(log)
         open(log_path, "a").close()
@@ -93,6 +94,7 @@ rule sccoda_run:
             cmd += ["--compare-json", design_json]
             for fmt in params.formats:
                 cmd += ["--format", str(fmt)]
+            cmd += ["--dpi", str(params.dpi)]
             with open(script, "w") as f:
                 f.write("#!/bin/bash\nset -euo pipefail\n")
                 f.write(f"export OMP_NUM_THREADS={threads}\n")

@@ -108,7 +108,8 @@ def load_bed(path: Path) -> list[tuple[str, int, int, str]]:
 
 def plot_depth_diagnostic(depths: list, class_mean: dict, control_depth,
                           tel_class, sample_name: str, out_base: str,
-                          formats: Optional[List[str]] = None) -> List[str]:
+                          formats: Optional[List[str]] = None,
+                          dpi: int = 300) -> List[str]:
     """Figure 4: aligned depth by region class + recovery (diagnostic QC).
 
     Panel 1 bars mean aligned depth per region class (+ euchromatic control);
@@ -145,7 +146,7 @@ def plot_depth_diagnostic(depths: list, class_mean: dict, control_depth,
 
     fig.suptitle(f"Alignment-bias diagnostic — {sample_name}", fontsize=12)
     fig.tight_layout(rect=(0, 0, 1, 0.93))
-    written = save_fig(fig, out_base, formats)
+    written = save_fig(fig, out_base, formats, dpi=dpi)
     plt.close(fig)
     return written
 
@@ -171,6 +172,8 @@ def main() -> None:
                         help="Optional log file path (default: log to stdout only)")
     parser.add_argument("-F", "--format", action="append", dest="formats", metavar="FMT",
                         help="Output figure format(s), repeatable (default: png)")
+    parser.add_argument("--dpi", type=int, default=300,
+                        help="Figure dpi for raster formats (default: 300)")
     args = parser.parse_args()
 
     log = logger
@@ -255,7 +258,8 @@ def main() -> None:
     stats.write_text("\n".join(lines) + "\n")
     _pb = str(out / f"{args.sample_name}_telomere_region_depth_diagnostic")
     for _p in plot_depth_diagnostic(depths, class_mean, control_depth, tel_class,
-                                    args.sample_name, _pb, args.formats):
+                                    args.sample_name, _pb, args.formats,
+                                    dpi=args.dpi):
         log.info(f"Wrote: {_p}")
 
 

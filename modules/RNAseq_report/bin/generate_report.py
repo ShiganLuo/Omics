@@ -203,8 +203,10 @@ class TempImageStore:
     """
 
     def __init__(self, img_dir: str = "",
-                 image_formats: Optional[List[PlotFormat]] = None):
+                 image_formats: Optional[List[PlotFormat]] = None,
+                 dpi: int = DPI):
         self.img_dir = img_dir
+        self.dpi = dpi
         if image_formats is None:
             image_formats = ["png"]
         bad = [f for f in image_formats if f not in VALID_FORMATS]
@@ -223,14 +225,14 @@ class TempImageStore:
         if self.img_dir:
             for fmt in self.image_formats:
                 out_path = os.path.join(self.img_dir, f"{stem}.{fmt}")
-                fig.savefig(out_path, dpi=DPI, bbox_inches="tight")
+                fig.savefig(out_path, dpi=self.dpi, bbox_inches="tight")
                 self.manifest.append((stem, f"{stem}.{fmt}"))
             if "png" in self.image_formats:
                 plt.close(fig)
                 return os.path.join(self.img_dir, f"{stem}.png")
         fd, tmp_path = tempfile.mkstemp(prefix=f"{stem}_", suffix=".png")
         os.close(fd)
-        fig.savefig(tmp_path, dpi=DPI, bbox_inches="tight")
+        fig.savefig(tmp_path, dpi=self.dpi, bbox_inches="tight")
         plt.close(fig)
         self.paths.append(tmp_path)
         return tmp_path
@@ -1260,6 +1262,8 @@ def main():
     ap.add_argument("--img-dir", default="")
     ap.add_argument("--file-inventory", default="",
                     help="If set, write all input file paths to this Excel file")
+    ap.add_argument("--dpi", type=int, default=300,
+                    help="Figure resolution in dpi (default: 300)")
     ap.add_argument("-f", "--format", action="append", dest="formats", metavar="FMT",
                     help="Image format (png/pdf/svg/...). Repeatable. "
                          "Default: png.")
@@ -1298,7 +1302,8 @@ def main():
     subtitle = " | ".join(subtitle_parts)
 
     image_formats = args.formats if args.formats else ["png"]
-    img_store = TempImageStore(args.img_dir, image_formats=image_formats)
+    img_store = TempImageStore(args.img_dir, image_formats=image_formats,
+                               dpi=args.dpi)
     prs = Presentation()
     prs.slide_width = Inches(SLIDE_W)
     prs.slide_height = Inches(SLIDE_H)

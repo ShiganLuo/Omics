@@ -319,7 +319,7 @@
       "dpi": {
         "type": "int",
         "required": false,
-        "default": 200,
+        "default": 300,
         "description": "Raster resolution; vector formats ignore it."
       }
     },
@@ -2350,7 +2350,7 @@
           "dpi": {
             "type": "int",
             "required": false,
-            "default": 200
+            "default": 300
           }
         }
       }
@@ -2446,7 +2446,7 @@
           "dpi": {
             "type": "int",
             "required": false,
-            "default": 200
+            "default": 300
           }
         }
       }

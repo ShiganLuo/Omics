@@ -100,7 +100,8 @@ def parse_tidk_tsv(path: Path) -> Tuple[Optional[str], Optional[str], dict]:
 
 def plot_tidk(contig_col: Optional[str], value_col: Optional[str], rows: dict,
               sample_name: str, out_base: str,
-              formats: Optional[List[str]] = None) -> List[str]:
+              formats: Optional[List[str]] = None,
+              dpi: int = 300) -> List[str]:
     """Figure 3: telomere repeat length distribution + per-contig (multi-format)."""
     fig, axes = plt.subplots(1, 2, figsize=(12, 4.6))
     all_vals = [v for vs in rows.values() for v in vs]
@@ -127,7 +128,7 @@ def plot_tidk(contig_col: Optional[str], value_col: Optional[str], rows: dict,
 
     fig.suptitle(f"tidk telomere repeats — {sample_name}", fontsize=12)
     fig.tight_layout(rect=(0, 0, 1, 0.93))
-    written = save_fig(fig, out_base, formats)
+    written = save_fig(fig, out_base, formats, dpi=dpi)
     plt.close(fig)
     return written
 
@@ -146,6 +147,8 @@ def main() -> None:
                         help="Output figure base name (default: <sample>_tidk_telomeres)")
     parser.add_argument("-F", "--format", action="append", dest="formats", metavar="FMT",
                         help="Output figure format(s), repeatable (default: png)")
+    parser.add_argument("--dpi", type=int, default=300,
+                        help="Figure dpi for raster formats (default: 300)")
     parser.add_argument("-l", "--log", default="",
                         help="Optional log file path (default: log to stdout only)")
     args = parser.parse_args()
@@ -163,7 +166,7 @@ def main() -> None:
     base = args.out_base or f"{args.sample_name}_tidk_telomeres"
     out_base = str(out / base)
     written = plot_tidk(contig_col, value_col, rows, args.sample_name,
-                        out_base, args.formats)
+                        out_base, args.formats, dpi=args.dpi)
     for p in written:
         log.info(f"Wrote: {p}")
 

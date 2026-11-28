@@ -308,7 +308,7 @@ def run_refit(counts, sig, args,
     fig = plt.gcf()
     for fmt in image_formats:
         out_path = f"{args.output_prefix}_exposure_stacked_bar.{fmt}"
-        fig.savefig(out_path, dpi=300, bbox_inches="tight")
+        fig.savefig(out_path, dpi=args.dpi, bbox_inches="tight")
         logger.info(f"Saved {out_path}")
     plt.close(fig)
 
@@ -325,7 +325,7 @@ def run_refit(counts, sig, args,
         fig = plt.gcf()
         for fmt in image_formats:
             out_path = f"{args.output_prefix}_exposure_heatmap.{fmt}"
-            fig.savefig(out_path, dpi=300, bbox_inches="tight")
+            fig.savefig(out_path, dpi=args.dpi, bbox_inches="tight")
             logger.info(f"Saved {out_path}")
         plt.close(fig)
 
@@ -348,7 +348,7 @@ def run_refit(counts, sig, args,
         fig = plt.gcf()
         for fmt in image_formats:
             out_path = f"{args.output_prefix}_signature_cosine.{fmt}"
-            fig.savefig(out_path, dpi=300, bbox_inches="tight")
+            fig.savefig(out_path, dpi=args.dpi, bbox_inches="tight")
             logger.info(f"Saved {out_path}")
         plt.close(fig)
 
@@ -387,6 +387,8 @@ def parse_args():
     parser.add_argument("--format", action="append", dest="formats", metavar="FMT",
                         help="Image format (png/pdf/svg/...). Repeatable. "
                              "Default: png. (-f is taken by --family-map)")
+    parser.add_argument("--dpi", type=int, default=300,
+                        help="Image resolution in dots per inch (default: 300)")
     parser.add_argument("-l", "--log", default=None,
                         help="Optional log file (in addition to stdout)")
     return parser.parse_args()

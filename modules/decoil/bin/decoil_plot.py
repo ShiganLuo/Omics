@@ -377,7 +377,12 @@ def main() -> None:
     parser.add_argument("-f", "--format", action="append", dest="formats",
                         metavar="FMT", help="image format, repeatable; "
                                             "default: png")
+    parser.add_argument("--dpi", type=int, default=300,
+                        help="image resolution in dots per inch (default: 300)")
     args = parser.parse_args()
+
+    global DPI
+    DPI = args.dpi
 
     image_formats = args.formats or ["png"]
 

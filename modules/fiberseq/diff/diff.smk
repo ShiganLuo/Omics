@@ -44,6 +44,7 @@ rule fiberseq_diff_run:
         alpha = config.get("Params", {}).get("fiberseq_diff", {}).get("fiberseq_diff_run", {}).get("alpha", 0.05),
         group_spec = config.get("Params", {}).get("fiberseq_diff", {}).get("fiberseq_diff_run", {}).get("group_spec", "") or "",
         formats = _formats_run,
+        dpi = config.get("Params", {}).get("fiberseq_diff", {}).get("fiberseq_diff_run", {}).get("dpi", 300),
     run:
         log_path = str(log)
         open(log_path, "a").close()
@@ -68,6 +69,7 @@ rule fiberseq_diff_run:
             ]
             for fmt in params.formats:
                 cmd += ["--format", str(fmt)]
+            cmd += ["--dpi", str(params.dpi)]
             with open(script, "w") as f:
                 f.write("#!/bin/bash\n")
                 f.write("set -euo pipefail\n")

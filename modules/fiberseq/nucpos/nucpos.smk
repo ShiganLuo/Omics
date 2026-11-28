@@ -43,6 +43,7 @@ rule fiberseq_nucpos_run:
         downstream = config.get("Params", {}).get("fiberseq_nucpos", {}).get("fiberseq_nucpos_run", {}).get("downstream_nucs", 5),
         min_fibers = config.get("Params", {}).get("fiberseq_nucpos", {}).get("fiberseq_nucpos_run", {}).get("min_fibers", 10),
         formats = _formats_run,
+        dpi = config.get("Params", {}).get("fiberseq_nucpos", {}).get("fiberseq_nucpos_run", {}).get("dpi", 300),
     run:
         log_path = str(log)
         open(log_path, "a").close()
@@ -69,6 +70,7 @@ rule fiberseq_nucpos_run:
             ]
             for fmt in params.formats:
                 cmd += ["--format", str(fmt)]
+            cmd += ["--dpi", str(params.dpi)]
             with open(script, "w") as f:
                 f.write("#!/bin/bash\n")
                 f.write("set -euo pipefail\n")

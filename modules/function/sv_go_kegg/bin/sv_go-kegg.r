@@ -157,13 +157,13 @@ wrap_plot_labels <- function(labels, width = 42) {
   )
 }
 
-plot_bar <- function(res_df, top = 10, title = "", out_base, formats = "png") {
+plot_bar <- function(res_df, top = 10, title = "", out_base, formats = "png", dpi = 300) {
   if (is.null(res_df) || nrow(res_df) == 0) {
     p <- ggplot() +
       annotate("text", x = 0, y = 0, label = "No enriched terms", size = 6) +
       labs(title = title, x = NULL, y = NULL) +
       theme_void() + theme(plot.title = element_text(hjust = 0.5))
-    save_ggsave_formats(p, out_base, formats, width = 10, height = 4, bg = "white")
+    save_ggsave_formats(p, out_base, formats, width = 10, height = 4, bg = "white", dpi = dpi)
     return(invisible(NULL))
   }
   top_df <- res_df %>% arrange(pvalue) %>% slice_head(n = top)
@@ -183,7 +183,7 @@ plot_bar <- function(res_df, top = 10, title = "", out_base, formats = "png") {
   n_labels <- length(unique(top_df$plot_label))
   save_ggsave_formats(p, out_base, formats, width = 12,
                       height = max(6, min(18, 2.5 + 0.32 * n_labels)),
-                      bg = "white")
+                      bg = "white", dpi = dpi)
 }
 
 parser <- ArgumentParser(description = "GO/KEGG enrichment for SV-affected genes (VEP tab input)")
@@ -202,6 +202,8 @@ parser$add_argument("--top", type = "integer", default = 10,
 parser$add_argument("--format", action = "append", dest = "formats", type = "character",
                     metavar = "FMT",
                     help = "Output image format (png/pdf/svg/ps/eps/tif/tiff/jpg/jpeg; repeatable). Default: png")
+parser$add_argument("--dpi", type = "integer", default = 300,
+                    help = "Image resolution in dots per inch (default: 300)")
 args <- parser$parse_args()
 
 formats <- if (is.null(args$formats)) "png" else unlist(args$formats)
@@ -228,7 +230,8 @@ for (type in c("go", "kegg")) {
   plot_bar(res, top = args$top,
            title = paste0(toupper(type), " enrichment (SV-affected genes)"),
            out_base = file.path(args$outdir, paste0(type, "_enrichment")),
-           formats = formats)
+           formats = formats,
+           dpi = args$dpi)
 }
 
 log_msg("INFO", "SV GO/KEGG analysis completed.")

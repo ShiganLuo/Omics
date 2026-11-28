@@ -36,6 +36,16 @@ def export_plot_formats(formats):
     os.environ["MIMSEQ_PLOT_FORMATS"] = ",".join(fmts)
 
 
+def export_plot_dpi(dpi: int) -> None:
+    """Publish the requested raster DPI to the vendored plotting code.
+
+    Vector formats ignore it. Default 300.
+    """
+    if dpi <= 0:
+        raise ValueError(f"dpi must be a positive integer, got {dpi}")
+    os.environ["MIMSEQ_PLOT_DPI"] = str(dpi)
+
+
 def run_deseq(
     out: str,
     control_cond: str,
@@ -95,9 +105,13 @@ def main():
                         metavar="FMT",
                         help="Image format (png/pdf/svg/...). Repeatable. "
                              "Default: pdf.")
+    parser.add_argument("--dpi", type=int, default=300,
+                        help="Raster figure resolution in DPI (vector formats "
+                             "ignore it). Default: 300.")
 
     args = parser.parse_args()
     export_plot_formats(args.formats)
+    export_plot_dpi(args.dpi)
 
     run_deseq(
         out=args.out,

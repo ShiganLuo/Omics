@@ -636,7 +636,7 @@ def save_fig(fig, name, image_formats: Optional[List[PlotFormat]] = None,
     return embed
 
 
-def plot_alignment(aligns, image_formats=None):
+def plot_alignment(aligns, image_formats=None, dpi=DPI):
     """Save formats. Default ``["png"]``."""
     fig, ax = plt.subplots(figsize=(8, 4))
     samples = list(aligns.keys())
@@ -648,10 +648,10 @@ def plot_alignment(aligns, image_formats=None):
     for bar, rate in zip(bars, rates):
         ax.text(bar.get_width() + 1, bar.get_y() + bar.get_height()/2, f"{rate:.1f}%", va="center", fontsize=9)
     ax.legend(fontsize=8); plt.tight_layout()
-    return save_fig(fig, "alignment", image_formats)
+    return save_fig(fig, "alignment", image_formats, dpi=dpi)
 
 
-def plot_peak_and_frip(samples, peaks, frips, image_formats=None):
+def plot_peak_and_frip(samples, peaks, frips, image_formats=None, dpi=DPI):
     """Save formats. Default ``["png"]``."""
     fig, (ax1, ax2) = plt.subplots(1, 2, figsize=(10, 4))
     peak_counts = [peaks[s]["narrow"] for s in samples]
@@ -665,10 +665,10 @@ def plot_peak_and_frip(samples, peaks, frips, image_formats=None):
     ax2.axhline(20, color="red", linestyle="--", alpha=0.5, label="20% threshold")
     for i, v in enumerate(frip_vals): ax2.text(i, v + max(frip_vals)*0.02, f"{v:.1f}%", ha="center", fontsize=9)
     ax2.legend(fontsize=8); plt.tight_layout()
-    return save_fig(fig, "peak_frip", image_formats)
+    return save_fig(fig, "peak_frip", image_formats, dpi=dpi)
 
 
-def plot_annotation(anns, lang="zh", image_formats=None):
+def plot_annotation(anns, lang="zh", image_formats=None, dpi=DPI):
     """Save formats. Default ``["png"]``."""
     if not anns: return None
     labels = ["promoter", "exon", "intron", "intergenic", "tts", "other"]
@@ -681,10 +681,10 @@ def plot_annotation(anns, lang="zh", image_formats=None):
     ax.set_xticks(x + width * 2.5); ax.set_xticklabels(samples)
     ax.set_ylabel("Peak Count"); ax.set_title("Peak Annotation — Genomic Region Distribution")
     ax.legend(fontsize=7, ncol=3); plt.tight_layout()
-    return save_fig(fig, "annotation", image_formats)
+    return save_fig(fig, "annotation", image_formats, dpi=dpi)
 
 
-def plot_tss_distance(tss_stats, image_formats=None):
+def plot_tss_distance(tss_stats, image_formats=None, dpi=DPI):
     """Save formats. Default ``["png"]``."""
     fig, ax = plt.subplots(figsize=(8, 4))
     for sample, ts in tss_stats.items():
@@ -694,10 +694,10 @@ def plot_tss_distance(tss_stats, image_formats=None):
     ax.set_xlabel("Distance to TSS (bp)"); ax.set_ylabel("Density")
     ax.set_title("TSS Distance Distribution"); ax.set_xlim(0, 10000); ax.legend(fontsize=8)
     plt.tight_layout()
-    return save_fig(fig, "tss_distance", image_formats)
+    return save_fig(fig, "tss_distance", image_formats, dpi=dpi)
 
 
-def plot_dup_rate(all_samples, markdups, image_formats=None):
+def plot_dup_rate(all_samples, markdups, image_formats=None, dpi=DPI):
     """Save formats. Default ``["png"]``."""
     fig, ax = plt.subplots(figsize=(8, 4))
     samples = [s for s in all_samples if s in markdups]
@@ -709,10 +709,10 @@ def plot_dup_rate(all_samples, markdups, image_formats=None):
     for bar, rate in zip(bars, rates):
         ax.text(bar.get_width() + 0.5, bar.get_y() + bar.get_height()/2, f"{rate:.1f}%", va="center", fontsize=9)
     ax.legend(fontsize=8); plt.tight_layout()
-    return save_fig(fig, "dup_rate", image_formats)
+    return save_fig(fig, "dup_rate", image_formats, dpi=dpi)
 
 
-def plot_trim_stats(all_samples, trims, image_formats=None):
+def plot_trim_stats(all_samples, trims, image_formats=None, dpi=DPI):
     """Save formats. Default ``["png"]``."""
     fig, (ax1, ax2) = plt.subplots(1, 2, figsize=(10, 4))
     samples = [s for s in all_samples if s in trims]
@@ -732,10 +732,10 @@ def plot_trim_stats(all_samples, trims, image_formats=None):
     ax2.tick_params(axis='x', rotation=30)
     for i, v in enumerate(passed): ax2.text(i, v + max(passed)*0.02, f"{v:.1f}M", ha="center", fontsize=8)
     plt.tight_layout()
-    return save_fig(fig, "trim_stats", image_formats)
+    return save_fig(fig, "trim_stats", image_formats, dpi=dpi)
 
 
-def plot_peak_centric_te(all_peak_centric_data, image_formats=None):
+def plot_peak_centric_te(all_peak_centric_data, image_formats=None, dpi=DPI):
     """Plot TE coverage fraction distribution + TE count per peak.
 
     Save formats. Default ``["png"]``.
@@ -760,7 +760,7 @@ def plot_peak_centric_te(all_peak_centric_data, image_formats=None):
         ax2.set_title("TE Count Distribution")
         ax2.set_xticks(range(0, 21, 2))
     plt.tight_layout()
-    return save_fig(fig, "peak_centric_te", image_formats)
+    return save_fig(fig, "peak_centric_te", image_formats, dpi=dpi)
 
 
 
@@ -1276,6 +1276,8 @@ def main():
     ap.add_argument("--output", required=True)
     ap.add_argument("--excel-output", default="")
     ap.add_argument("--img-dir", default="")
+    ap.add_argument("--dpi", type=int, default=300,
+                    help="Figure resolution in dpi (default: 300)")
     ap.add_argument("-f", "--format", action="append", dest="formats", metavar="FMT",
                     help="Image format (png/pdf/svg/...). Repeatable. "
                          "Default: png.")
@@ -1346,13 +1348,13 @@ def main():
     global FIG_DIR
     FIG_DIR = args.img_dir or tempfile.mkdtemp(prefix="report_figs_")
     os.makedirs(FIG_DIR, exist_ok=True)
-    align_img = plot_alignment(aligns, image_formats)
-    pf_img = plot_peak_and_frip(ip_samples, peaks, frips, image_formats)
-    ann_img = plot_annotation(anns, lang, image_formats) if anns else None
-    tss_img = plot_tss_distance(tss_stats, image_formats) if tss_stats else None
-    dup_img = plot_dup_rate(all_samples, markdups, image_formats)
-    trim_img = plot_trim_stats(all_samples, trims, image_formats) if trims else None
-    peak_centric_img = plot_peak_centric_te(all_peak_centric_data, image_formats) if all_peak_centric_data else None
+    align_img = plot_alignment(aligns, image_formats, dpi=args.dpi)
+    pf_img = plot_peak_and_frip(ip_samples, peaks, frips, image_formats, dpi=args.dpi)
+    ann_img = plot_annotation(anns, lang, image_formats, dpi=args.dpi) if anns else None
+    tss_img = plot_tss_distance(tss_stats, image_formats, dpi=args.dpi) if tss_stats else None
+    dup_img = plot_dup_rate(all_samples, markdups, image_formats, dpi=args.dpi)
+    trim_img = plot_trim_stats(all_samples, trims, image_formats, dpi=args.dpi) if trims else None
+    peak_centric_img = plot_peak_centric_te(all_peak_centric_data, image_formats, dpi=args.dpi) if all_peak_centric_data else None
 
     all_imgs = {"alignment": align_img, "peak_frip": pf_img, "annotation": ann_img,
                 "tss_distance": tss_img, "dup_rate": dup_img, "trim_stats": trim_img,

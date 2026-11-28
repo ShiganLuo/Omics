@@ -20,6 +20,7 @@ def run_pbsv_diff_analysis(
     out_dir: str,
     large_sv_threshold: int,
     plot_formats: Optional[List[PlotFormat]] = None,
+    dpi: int = 300,
 ):
     """Run SV differential analysis across multiple sample groups.
 
@@ -76,6 +77,7 @@ def run_pbsv_diff_analysis(
             outpng = f"{out_dir}/plot/sv_type_barplot.{fmt}",
             xlabel="SV type",
             ylabel="SV count",
+            dpi=dpi,
         )
 
     for fmt in plot_formats:
@@ -84,7 +86,8 @@ def run_pbsv_diff_analysis(
             svlen_col="svlen",
             outpng = f"{out_dir}/plot/large_sv_{large_sv_threshold}bp_boxplot.{fmt}",
             ylabel="log10(SV length + 1)",
-            large_sv_threshold = large_sv_threshold
+            large_sv_threshold = large_sv_threshold,
+            dpi=dpi,
         )
 
     large_sv_df = all_df[all_df["svlen"] >= large_sv_threshold]
@@ -108,6 +111,7 @@ def run_pbsv_diff_analysis(
                 size_threshold=large_sv_threshold,
                 title=f"Large SV comparison (≥{large_sv_threshold} bp)",
                 ylabel=f"SV count (≥{large_sv_threshold} bp)",
+                dpi=dpi,
             )
 
     logging.info("pbsv SV differential analysis finished.")
@@ -122,6 +126,7 @@ def run_pbsv_diff_analysis(
             type_col="svtype",
             count_col="count",
             group_order=list(group_vcf.keys()),
+            dpi=dpi,
         )
 
 def specific_svtype_diff_analysis():
@@ -181,6 +186,10 @@ def main():
         help="Image output format (png, pdf, svg, tiff, ...). "
              "Can be specified multiple times. Default: png.",
     )
+    parser.add_argument(
+        "--dpi", type=int, default=300,
+        help="Image resolution in dots per inch (default: 300)",
+    )
 
     args = parser.parse_args()
 
@@ -196,6 +205,7 @@ def main():
         out_dir=args.outdir,
         large_sv_threshold=args.large_sv_threshold,
         plot_formats=args.formats,
+        dpi=args.dpi,
     )
 
 

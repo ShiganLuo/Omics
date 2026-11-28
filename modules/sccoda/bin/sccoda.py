@@ -356,7 +356,8 @@ def _plot_stacked_ribbon(counts_df: pd.DataFrame, out_base: Path,
                          image_formats: Optional[List[PlotFormat]] = None,
                          cell_arrows: Optional[Dict[str, List[Tuple[str, Any]]]]
                          = None,
-                         da_key_rows: Optional[List[Tuple[str, Any]]] = None
+                         da_key_rows: Optional[List[Tuple[str, Any]]] = None,
+                         dpi: int = 300
                          ) -> None:
     """Stacked proportion bars per group with light same-color ribbons.
 
@@ -386,6 +387,8 @@ def _plot_stacked_ribbon(counts_df: pd.DataFrame, out_base: Path,
         Output path without extension.
     image_formats : list of str, optional
         Save formats. Default ``["png"]``.
+    dpi : int, default=300
+        Output resolution (raster formats; vector formats ignore it).
     cell_arrows : dict, optional
         ``{cell_type: [(arrow, color), ...]}`` — arrows appended after
         the legend name, in listed order.
@@ -457,7 +460,7 @@ def _plot_stacked_ribbon(counts_df: pd.DataFrame, out_base: Path,
             for text, (_label, color) in zip(leg_da.get_texts(), da_key_rows):
                 text.set_color(color)
                 text.set_fontweight("bold")
-        fig.set_dpi(300)
+        fig.set_dpi(dpi)
         fig.canvas.draw()
         renderer = fig.canvas.get_renderer()
         if leg_da is not None:
@@ -481,7 +484,7 @@ def _plot_stacked_ribbon(counts_df: pd.DataFrame, out_base: Path,
                                   fontsize=9, va="center", ha="left")
                     bb_arrow = at.get_window_extent(renderer)
                     x = inv_fig.transform((bb_arrow.x1, 0))[0] + gap * 0.5
-    save_fig(fig, out_base, image_formats, dpi=300)
+    save_fig(fig, out_base, image_formats, dpi=dpi)
 
 
 class _ArrowPairHandler(HandlerBase):
@@ -525,7 +528,8 @@ def run_sccoda(adata: sc.AnnData, comp: dict, formula: str,
                ref_celltype: str, credible_threshold: float,
                num_samples: int, num_warmup: int,
                da_dir: Path,
-               image_formats: Optional[List[PlotFormat]] = None
+               image_formats: Optional[List[PlotFormat]] = None,
+               dpi: int = 300
                ) -> Tuple[pd.DataFrame, List[str]]:
     """Run scCODA for one ref-vs-treat comparison and write its artifacts.
 
@@ -552,6 +556,8 @@ def run_sccoda(adata: sc.AnnData, comp: dict, formula: str,
         Directory for the per-comparison CSV and plots (created if missing).
     image_formats : list of str, optional
         Plot save formats. Default ``["png"]``.
+    dpi : int, default=300
+        Output resolution for the saved figures.
 
     Returns
     -------
@@ -717,7 +723,7 @@ def run_sccoda(adata: sc.AnnData, comp: dict, formula: str,
                 ax.tick_params(axis="x", labelsize=10)
             fig.subplots_adjust(left=0.25, right=0.98)
             out = da_dir / f"{prefix}_effects_barplot"
-            save_fig(fig, out, image_formats)
+            save_fig(fig, out, image_formats, dpi=dpi)
         except Exception as e:
             plt.close("all")
             notes.append(f"effects_barplot skipped (plot error: {e})")
@@ -749,7 +755,8 @@ def run_sccoda(adata: sc.AnnData, comp: dict, formula: str,
         out = da_dir / f"{prefix}_stacked_barplot"
         _plot_stacked_ribbon(
             counts_df, out, image_formats=image_formats,
-            cell_arrows=cell_arrows, da_key_rows=da_key_rows)
+            cell_arrows=cell_arrows, da_key_rows=da_key_rows,
+            dpi=dpi)
     except Exception as e:
         plt.close("all")
         notes.append(f"stacked_barplot skipped (plot error: {e})")
@@ -988,6 +995,8 @@ Examples:
                    help="NUTS warmup samples (default: 500)")
     p.add_argument("--format", action="append", dest="formats", metavar="FMT",
                    help="Image format (png/pdf/svg/...). Repeatable. Default: png.")
+    p.add_argument("--dpi", type=int, default=300,
+                   help="Output resolution for raster formats (default: 300)")
     args = p.parse_args()
     args.formats = list(args.formats) if args.formats else ["png"]
     bad = [f for f in args.formats if f not in VALID_FORMATS]
@@ -1045,7 +1054,8 @@ def main():
             num_samples=args.num_samples,
             num_warmup=args.num_warmup,
             da_dir=out_dir / "da",
-            image_formats=args.formats)
+            image_formats=args.formats,
+            dpi=args.dpi)
         results[comp["key"]] = {"summary": summary, "notes": notes}
 
     write_report(out_dir, comparisons, results, run_params)

@@ -580,7 +580,7 @@ def save_fig(out_base: str, image_formats: Optional[List[PlotFormat]] = None,
 
 
 def pydeseq2_diagnostic_plots(results_df, output_prefix, treat_id, ref_id,
-                              image_formats=None):
+                              image_formats=None, dpi: int = 300):
     """Generate p-value histogram and MA plot for PyDESeq2 results.
 
     Args:
@@ -626,7 +626,7 @@ def pydeseq2_diagnostic_plots(results_df, output_prefix, treat_id, ref_id,
     ax.spines["top"].set_visible(False)
     ax.spines["right"].set_visible(False)
     plt.tight_layout()
-    save_fig(f"{output_prefix}_pval_hist", image_formats)
+    save_fig(f"{output_prefix}_pval_hist", image_formats, dpi=dpi)
 
     fig, ax = plt.subplots(figsize=(8, 6))
     plot_df = valid.copy()
@@ -660,13 +660,14 @@ def pydeseq2_diagnostic_plots(results_df, output_prefix, treat_id, ref_id,
     ax.spines["top"].set_visible(False)
     ax.spines["right"].set_visible(False)
     plt.tight_layout()
-    save_fig(f"{output_prefix}_ma_plot", image_formats)
+    save_fig(f"{output_prefix}_ma_plot", image_formats, dpi=dpi)
     return True
 
 
 
 def pca_exploration_plot(adata, out_base, sample_col="sample_id",
-                         condition_map=None, image_formats=None):
+                         condition_map=None, image_formats=None,
+                         dpi: int = 300):
     """PCA on pseudobulk samples to identify sources of variation.
 
     Aggregates counts per sample, normalizes, log-transforms, scales,
@@ -763,14 +764,14 @@ def pca_exploration_plot(adata, out_base, sample_col="sample_id",
 
     plt.suptitle("Pseudobulk PCA exploration", fontsize=13, fontweight="bold", y=1.02)
     plt.tight_layout()
-    save_fig(out_base, image_formats)
+    save_fig(out_base, image_formats, dpi=dpi)
     logger.info(f"  PCA plot: {out_base}")
     return True
 
 
 def sample_filter_plot(adata, out_base, sample_col="sample_id",
                        type_col="cell_type", min_cells=10, min_counts=1000,
-                       image_formats=None):
+                       image_formats=None, dpi: int = 300):
     """Visualize pseudobulk sample quality: n_cells vs n_counts.
 
     Similar to decoupler.pl.filter_samples. Each dot is one
@@ -838,12 +839,13 @@ def sample_filter_plot(adata, out_base, sample_col="sample_id",
     ax.spines["top"].set_visible(False)
     ax.spines["right"].set_visible(False)
     plt.tight_layout()
-    save_fig(out_base, image_formats)
+    save_fig(out_base, image_formats, dpi=dpi)
     logger.info(f"  Filter plot: {out_base}")
     return df
 
 
-def pseudobulk_summary_plot(written_records, out_base, image_formats=None):
+def pseudobulk_summary_plot(written_records, out_base, image_formats=None,
+                             dpi: int = 300):
     """Bar chart of pseudobulk samples retained per cell type.
 
     Args:
@@ -867,7 +869,7 @@ def pseudobulk_summary_plot(written_records, out_base, image_formats=None):
     ax.spines["top"].set_visible(False)
     ax.spines["right"].set_visible(False)
     plt.tight_layout()
-    save_fig(out_base, image_formats)
+    save_fig(out_base, image_formats, dpi=dpi)
     logger.info(f"  Summary plot: {out_base}")
 
 
@@ -896,7 +898,8 @@ def load_all_deg(deg_dir, label_prefix):
     return pd.concat(rows, ignore_index=True) if rows else pd.DataFrame()
 
 
-def deg_count_heatmap(deg_df, cmap, title, out_base, image_formats=None):
+def deg_count_heatmap(deg_df, cmap, title, out_base, image_formats=None,
+                       dpi: int = 300):
     """Heatmap of significant DEG counts per cell type × comparison.
 
     Pivots the DEG DataFrame to a cell-type × comparison matrix where
@@ -927,12 +930,12 @@ def deg_count_heatmap(deg_df, cmap, title, out_base, image_formats=None):
     ax.set_xticklabels(ax.get_xticklabels(), rotation=15, ha="right", fontsize=10)
     ax.set_yticklabels(ax.get_yticklabels(), fontsize=9)
     plt.tight_layout()
-    save_fig(out_base, image_formats)
+    save_fig(out_base, image_formats, dpi=dpi)
 
 
 def volcano_plot(deg_df, cell_type, comparison, out_base, title=None,
                  nlogp_clip=18, highlight_genes=None, top_n=5,
-                 image_formats=None):
+                 image_formats=None, dpi: int = 300):
     """Volcano plot for one cell type × comparison.
 
     Plots log2FC vs -log10(padj) with up/down-regulated genes colored.
@@ -1042,12 +1045,12 @@ def volcano_plot(deg_df, cell_type, comparison, out_base, title=None,
     ax.spines["top"].set_visible(False)
     ax.spines["right"].set_visible(False)
     plt.tight_layout()
-    save_fig(out_base, image_formats)
+    save_fig(out_base, image_formats, dpi=dpi)
     return True
 
 
 def top_deg_heatmap(adata, deg_df, cell_type, comparison, out_base, top_n=20,
-                    image_formats=None):
+                    image_formats=None, dpi: int = 300):
     """Z-score heatmap of top DEGs across samples for one cell type.
 
     Selects the top *top_n* significant genes by p-value, computes
@@ -1106,11 +1109,12 @@ def top_deg_heatmap(adata, deg_df, cell_type, comparison, out_base, top_n=20,
     ax.set_xticklabels(ax.get_xticklabels(), rotation=45, ha="right", fontsize=7)
     ax.set_yticklabels(ax.get_yticklabels(), fontsize=9)
     plt.tight_layout()
-    save_fig(out_base, image_formats)
+    save_fig(out_base, image_formats, dpi=dpi)
     return True
 
 
-def go_dotplot(go_file, out_base, title, top_n=12, image_formats=None):
+def go_dotplot(go_file, out_base, title, top_n=12, image_formats=None,
+                dpi: int = 300):
     """Dotplot of GO enrichment results from clusterProfiler.
 
     Each dot represents one GO term. Dot size encodes -log10(pvalue)
@@ -1179,12 +1183,12 @@ def go_dotplot(go_file, out_base, title, top_n=12, image_formats=None):
     ax.spines["top"].set_visible(False)
     ax.spines["right"].set_visible(False)
     plt.tight_layout()
-    save_fig(out_base, image_formats)
+    save_fig(out_base, image_formats, dpi=dpi)
     return True
 
 
 def deg_overlap_bar(deg_df, sets_to_compare, out_base, title,
-                    image_formats=None):
+                    image_formats=None, dpi: int = 300):
     """Horizontal bar plot of DEG set overlaps across comparisons.
 
     Computes Venn-diagram-style overlaps: genes unique to each comparison,
@@ -1245,12 +1249,12 @@ def deg_overlap_bar(deg_df, sets_to_compare, out_base, title,
     ax.spines["top"].set_visible(False)
     ax.spines["right"].set_visible(False)
     plt.tight_layout()
-    save_fig(out_base, image_formats)
+    save_fig(out_base, image_formats, dpi=dpi)
 
 
 
 def plot_all(config, out_dir, deg_dir, go_dir, fig_dir, top_cell_types=None,
-             highlight_genes=None, image_formats=None):
+             highlight_genes=None, image_formats=None, dpi: int = 300):
     """Generate all figures for all tissues defined in the config.
 
     For each tissue, produces:
@@ -1294,6 +1298,7 @@ def plot_all(config, out_dir, deg_dir, go_dir, fig_dir, top_cell_types=None,
             f"{tissue.title()}: Significant DEG count per cell type",
             os.path.join(fig_dir, f"{tissue}_DEG_count_heatmap"),
             image_formats=image_formats,
+            dpi=dpi,
         )
 
         adata = sc.read_h5ad(cfg["h5ad"])
@@ -1324,13 +1329,15 @@ def plot_all(config, out_dir, deg_dir, go_dir, fig_dir, top_cell_types=None,
                                   os.path.join(ct_dir, f"{prefix}_volcano"),
                                   title=title,
                                   highlight_genes=highlight_genes,
-                                  image_formats=image_formats)
+                                  image_formats=image_formats,
+                                  dpi=dpi)
                 if ok:
                     logger.info(f"    volcano: {tissue}/{ct}/{label}")
 
                 ok = top_deg_heatmap(adata, t_deg, ct, key,
                                      os.path.join(ct_dir, f"{prefix}_heatmap"),
-                                     image_formats=image_formats)
+                                     image_formats=image_formats,
+                                     dpi=dpi)
                 if ok:
                     logger.info(f"    heatmap: {tissue}/{ct}/{label}")
 
@@ -1356,7 +1363,8 @@ def plot_all(config, out_dir, deg_dir, go_dir, fig_dir, top_cell_types=None,
                     title = f"{tissue.title()} {ct_clean} GO {direction}"
                     out = os.path.join(ct_go_dir, f"go_dotplot_{direction.lower()}")
                     ok = go_dotplot(os.path.join(go_dir, go_file), out, title,
-                                    top_n=12, image_formats=image_formats)
+                                    top_n=12, image_formats=image_formats,
+                                    dpi=dpi)
                     if ok:
                         logger.info(f"    GO: {base}")
 
@@ -1367,6 +1375,7 @@ def plot_all(config, out_dir, deg_dir, go_dir, fig_dir, top_cell_types=None,
                 os.path.join(fig_dir, f"{tissue}_DEG_overlap"),
                 f"{tissue.title()}: DEG overlap across {len(sets)} comparisons",
                 image_formats=image_formats,
+                dpi=dpi,
             )
 
     if all_deg_frames:
@@ -1464,6 +1473,8 @@ Examples:
     parser.add_argument("-f", "--format", action="append", dest="formats",
                         metavar="FMT",
                         help="Image format (png/pdf/svg/...). Repeatable. Default: png.")
+    parser.add_argument("--dpi", type=int, default=300,
+                        help="Output resolution for raster formats (default: 300)")
     args = parser.parse_args(argv)
 
     args.formats = list(args.formats) if args.formats else ["png"]
@@ -1726,7 +1737,8 @@ def main():
                     os.makedirs(fig_dir, exist_ok=True)
                     pseudobulk_summary_plot(all_written,
                                             os.path.join(fig_dir, "pseudobulk_summary"),
-                                            image_formats=args.formats)
+                                            image_formats=args.formats,
+                                            dpi=args.dpi)
                     for tissue, cfg in config.items():
                         if tissue not in tissue_adata:
                             continue
@@ -1742,12 +1754,14 @@ def main():
                             os.path.join(fig_dir, f"{tissue}_pca_exploration"),
                             condition_map=cond_map,
                             image_formats=args.formats,
+                            dpi=args.dpi,
                         )
                         sample_filter_plot(
                             adata,
                             os.path.join(fig_dir, f"{tissue}_sample_filter"),
                             min_cells=args.min_cells, min_counts=args.min_counts,
                             image_formats=args.formats,
+                            dpi=args.dpi,
                         )
         else:
             tissue_adata = {}
@@ -1802,6 +1816,7 @@ def main():
                             deg_results, f"{output_prefix}_diag",
                             treat_id, ref_id,
                             image_formats=args.formats,
+                            dpi=args.dpi,
                         )
 
         if not args.skip_plot:
@@ -1810,7 +1825,8 @@ def main():
             logger.info("=" * 60)
             plot_all(config, args.out_dir, deg_dir, go_dir, fig_dir,
                      args.top_cell_types, args.highlight_genes,
-                     image_formats=args.formats)
+                     image_formats=args.formats,
+                     dpi=args.dpi)
 
     _write_html_report(
         args.out_dir, config,

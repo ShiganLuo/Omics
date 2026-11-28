@@ -35,7 +35,7 @@ def load(indir):
     return d
 
 
-def fig5_motif_enrichment(motif, outdir):
+def fig5_motif_enrichment(motif, outdir, dpi=300):
     """log2 OR (matched background) for structural motifs and TF PWMs."""
     struct = motif[motif.kind == 'structural'].copy()
     tf = motif[motif.kind == 'TF_PWM'].copy()
@@ -66,11 +66,11 @@ def fig5_motif_enrichment(motif, outdir):
         ax.set_title(title)
     fig.suptitle('fig5 breakpoint motif enrichment (501bp windows; FDR<0.05 colored)',
                  fontsize=10, y=1.02)
-    fig.savefig(os.path.join(outdir, 'fig5_motif_enrichment.png'))
+    fig.savefig(os.path.join(outdir, 'fig5_motif_enrichment.png'), dpi=dpi)
     plt.close(fig)
 
 
-def fig6_composition_kmer(comp, kmer, outdir):
+def fig6_composition_kmer(comp, kmer, outdir, dpi=300):
     """Left: composition features vs backgrounds. Right: top enriched k-mers."""
     fig, axes = plt.subplots(1, 2, figsize=(8.2, 3.4),
                              gridspec_kw={'width_ratios': [1, 1.3]})
@@ -101,11 +101,11 @@ def fig6_composition_kmer(comp, kmer, outdir):
     ax.set_xlabel('log2 OR vs matched background')
     ax.set_title('top enriched canonical 6-mers (ranked by FDR)')
     fig.suptitle('fig6 composition and k-mer background', fontsize=10, y=1.02)
-    fig.savefig(os.path.join(outdir, 'fig6_composition_kmer.png'))
+    fig.savefig(os.path.join(outdir, 'fig6_composition_kmer.png'), dpi=dpi)
     plt.close(fig)
 
 
-def fig7_mechanism(mh, outdir):
+def fig7_mechanism(mh, outdir, dpi=300):
     """Left: mechanism x group stacked bars. Right: junction MH vs null."""
     fig, axes = plt.subplots(1, 2, figsize=(8.2, 3.2))
 
@@ -134,11 +134,11 @@ def fig7_mechanism(mh, outdir):
     ax.set_title('reference-flank microhomology')
     ax.legend(fontsize=7, frameon=False)
     fig.suptitle('fig7 mechanism classification', fontsize=10, y=1.02)
-    fig.savefig(os.path.join(outdir, 'fig7_mechanism.png'))
+    fig.savefig(os.path.join(outdir, 'fig7_mechanism.png'), dpi=dpi)
     plt.close(fig)
 
 
-def fig8_context(bps_feats, breakpoints, telocen_bed, fai, outdir):
+def fig8_context(bps_feats, breakpoints, telocen_bed, fai, outdir, dpi=300):
     """Left: structure motif presence vs backgrounds. Right: telomere/cen context."""
     fig, axes = plt.subplots(1, 2, figsize=(8.2, 3.2))
 
@@ -193,7 +193,7 @@ def fig8_context(bps_feats, breakpoints, telocen_bed, fai, outdir):
     else:
         ax.text(0.5, 0.5, 'breakpoints.tsv not found', ha='center')
     fig.suptitle('fig8 breakpoint context', fontsize=10, y=1.02)
-    fig.savefig(os.path.join(outdir, 'fig8_context.png'))
+    fig.savefig(os.path.join(outdir, 'fig8_context.png'), dpi=dpi)
     plt.close(fig)
 
 
@@ -204,14 +204,16 @@ def main():
     ap.add_argument('-o', '--outdir', default='', help='figure dir (default <indir>/figs)')
     ap.add_argument('-c', '--telocen-bed', default='')
     ap.add_argument('-x', '--fai', default='')
+    ap.add_argument('--dpi', type=int, default=300,
+                    help='figure resolution in dots per inch (default: 300)')
     args = ap.parse_args()
     outdir = args.outdir or os.path.join(args.indir, 'figs')
     os.makedirs(outdir, exist_ok=True)
     d = load(args.indir)
-    fig5_motif_enrichment(d['motif'], outdir)
-    fig6_composition_kmer(d['comp'], d['kmer'], outdir)
-    fig7_mechanism(d['mh'], outdir)
-    fig8_context(d['bps'], d['breakpoints'], args.telocen_bed, args.fai, outdir)
+    fig5_motif_enrichment(d['motif'], outdir, dpi=args.dpi)
+    fig6_composition_kmer(d['comp'], d['kmer'], outdir, dpi=args.dpi)
+    fig7_mechanism(d['mh'], outdir, dpi=args.dpi)
+    fig8_context(d['bps'], d['breakpoints'], args.telocen_bed, args.fai, outdir, dpi=args.dpi)
     print('[done] figures in', outdir)
 
 

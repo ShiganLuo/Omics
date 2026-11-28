@@ -391,7 +391,7 @@ _FIG_MANIFEST: List[Tuple[str, str]] = []
 
 
 def save_fig(fig, name: str, image_formats: Optional[List[PlotFormat]] = None,
-             dpi: int = 200) -> str:
+             dpi: int = 300) -> str:
     """Save one report figure as ``figures/<name>.<fmt>`` for each requested
     format (standalone deliverable) and return the raster copy embedded in
     the PPTX (the png variant when produced, else a tempfile).
@@ -447,7 +447,7 @@ def _add_picture(slide, path: str, left: float, top: float,
 
 def plot_somatic_counts(rows: List[List[str]],
                         image_formats: Optional[List[PlotFormat]] = None,
-                        dpi: int = 200) -> Optional[str]:
+                        dpi: int = 300) -> Optional[str]:
     """Bar chart of filtered somatic calls per tumor/normal pair.
 
     Saved as ``figures/somatic_calls_per_pair.<fmt>`` for every requested
@@ -727,7 +727,8 @@ def build_report(args: argparse.Namespace, logger) -> None:
                [["Pair", "Tumor", "Normal", "Filtered SNV/InDel"]] + somatic_rows, font_size=10)
         fig_path = plot_somatic_counts(
             somatic_rows,
-            image_formats=args.formats if args.formats else ["png"])
+            image_formats=args.formats if args.formats else ["png"],
+            dpi=args.dpi)
         if fig_path and os.path.isfile(fig_path):
             top = CONTENT_TOP + 0.35 + 0.32 * (len(somatic_rows) + 1)
             _add_picture(slide, fig_path, MARGIN_L, top,
@@ -897,6 +898,8 @@ def parse_args(argv: Optional[List[str]] = None) -> argparse.Namespace:
                    help="Output PPTX path")
     p.add_argument("-e", "--excel-output", default="",
                    help="Output XLSX path (default: <output>.pptx -> <output>.xlsx)")
+    p.add_argument("--dpi", type=int, default=300,
+                   help="Figure resolution in dpi (default: 300)")
     p.add_argument("--format", action="append", dest="formats", metavar="FMT",
                    help="Image format (png/pdf/svg/...). Repeatable. Default: png. "
                         "Own figures are exported as <report_dir>/figures/"

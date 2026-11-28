@@ -10,6 +10,7 @@ genome1, genome2 = config.get("genome_pairs", ["genome1", "genome2"])
 _formats = config.get("formats") or ["png"]
 if isinstance(_formats, str):
     _formats = [_formats]
+_dpi = config.get("dpi", 300)
 _plot_bases = []
 if genome1_samples:
     _plot_bases.append(genome1 + "_2_" + genome2)
@@ -37,6 +38,7 @@ rule HRT:
         genome1_samples = genome1_samples,
         genome2_samples = genome2_samples,
         formats = _formats,
+        dpi = _dpi,
         HTR_script = ROOT_DIR + "/modules/CoCulture_report/HRT.py"
     conda:
         "CoCulture_report.yaml"
@@ -62,6 +64,7 @@ rule HRT:
                    "--output", output.report]
             for fmt in params.formats:
                 cmd += ["--format", str(fmt)]
+            cmd += ["--dpi", str(params.dpi)]
             with open(script, 'w') as f:
                 f.write("#!/usr/bin/env bash\nset -euo pipefail\n")
                 f.write(' '.join(cmd) + '\n')

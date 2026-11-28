@@ -167,13 +167,15 @@ def plot_gene_model_all_transcripts(
     figsize: Tuple[float,float]=(10,2),
     output: str="gene_model",
     image_formats: Optional[List[PlotFormat]] = None,
-    show_mutation_label: bool=False
+    show_mutation_label: bool=False,
+    dpi: int = 300
 ) -> None:
     """Plot a gene model showing all transcripts with optional mutation overlay.
 
     Draws exons (sky-blue rectangles), UTRs (green rectangles), intron
     connectors, a strand arrow, and coloured mutation/SV markers.  The
-    figure is saved to *output* at 300 DPI in all requested formats.
+    figure is saved to *output* at the requested DPI in all requested
+    formats.
 
     Parameters
     ----------
@@ -243,7 +245,7 @@ def plot_gene_model_all_transcripts(
     plt.tight_layout()
     for fmt in image_formats:
         outpath = f"{output}.{fmt}"
-        plt.savefig(outpath, dpi=300)
+        plt.savefig(outpath, dpi=dpi)
         print(f"Gene model figure saved to {outpath}")
     plt.close()
 
@@ -255,6 +257,7 @@ def _plot_gene_worker(
     output_dir: str,
     image_formats: Optional[List[PlotFormat]],
     show_mutation_label: bool,
+    dpi: int = 300,
 ) -> None:
     """Worker function for parallel gene model plotting.
 
@@ -286,6 +289,7 @@ def _plot_gene_worker(
         output=outpng,
         image_formats=image_formats,
         show_mutation_label=show_mutation_label,
+        dpi=dpi,
     )
 
 
@@ -305,6 +309,7 @@ def main() -> None:
     parser.add_argument("-f","--format",action="append",dest="formats",metavar="FMT",help="Image output format (png, pdf, svg, ...). Can be specified multiple times. Default: png.")
     parser.add_argument("-j","--threads",type=int,default=1,help="Number of threads for parallel plotting (default: 1)")
     parser.add_argument("--show_labels", action="store_true", help="Show mutation labels")
+    parser.add_argument("--dpi", type=int, default=300, help="Image resolution in dots per inch (default: 300)")
     args = parser.parse_args()
 
     fig_width, fig_height = map(float, args.figsize.split(","))
@@ -322,6 +327,7 @@ def main() -> None:
                 args.output,
                 args.formats,
                 args.show_labels,
+                args.dpi,
             )
             for gene_name in args.genes
         ]

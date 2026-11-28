@@ -86,6 +86,7 @@ rule somatic_spectrum:
         spectrum_script = os.path.join(ROOT_DIR, "modules/spectrum/bin/spectrum.py"),
         outprefix = outdir + "/somatic_spectrum",
         formats = _spectrum_formats,
+        dpi = (config.get("plot") or {}).get("dpi", 300),
         cfg = _spectrum_cfg()
     conda:
         "spectrum.yaml"
@@ -117,7 +118,8 @@ rule somatic_spectrum:
                    "--vcf-map", experiment_vcf_map_file,
                    "--group-map", experiment_group_map_file,
                    "--ref-fasta", str(input.fasta),
-                   "--output-prefix", params.outprefix
+                   "--output-prefix", params.outprefix,
+                   "--dpi", str(params.dpi),
                    ]
             for fmt in params.formats:
                 cmd += ["--format", str(fmt)]
@@ -165,6 +167,7 @@ rule somatic_signature_refit:
         refit_script = os.path.join(ROOT_DIR, "modules/spectrum/bin/signature_refit.py"),
         outprefix = outdir + "/signature_refit",
         formats = _sig_formats,
+        dpi = (config.get("signature") or {}).get("dpi", 300),
         cfg = _spectrum_cfg()
     conda:
         "spectrum.yaml"
@@ -189,6 +192,7 @@ rule somatic_signature_refit:
                    "--output-prefix", params.outprefix,
                    "--min-mutations", str(sig["min_mutations"]),
                    "--min-exposure-frac", str(sig["min_exposure_frac"]),
+                   "--dpi", str(params.dpi),
                    ]
             for fmt in params.formats:
                 cmd += ["--format", str(fmt)]
@@ -239,6 +243,7 @@ rule somatic_signature_nmf:
         nmf_script = os.path.join(ROOT_DIR, "modules/spectrum/bin/signature_nmf.py"),
         outprefix = outdir + "/signature_nmf",
         formats = _sig_formats,
+        dpi = (config.get("signature") or {}).get("dpi", 300),
         cfg = _spectrum_cfg()
     conda:
         "spectrum.yaml"
@@ -264,6 +269,7 @@ rule somatic_signature_nmf:
                    "--max-rank", str(sig["max_rank"]),
                    "--restarts", str(sig["restarts"]),
                    "--seed", str(sig["seed"]),
+                   "--dpi", str(params.dpi),
                    ]
             for fmt in params.formats:
                 cmd += ["--format", str(fmt)]

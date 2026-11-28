@@ -252,7 +252,8 @@ def _context_axis_labels(ax, contexts, fontsize: float = 8.0) -> None:
 
 def plot_cosmic_match(contexts, sig_df, sig_ref, sim_df, names: List[str],
                       out_base: str,
-                      image_formats: Optional[List[PlotFormat]] = None) -> None:
+                      image_formats: Optional[List[PlotFormat]] = None,
+                      dpi: int = 300) -> None:
     """Evidence figure for the extracted-vs-COSMIC match claim.
 
     One row per extracted signature: the extracted profile next to its
@@ -334,7 +335,7 @@ def plot_cosmic_match(contexts, sig_df, sig_ref, sim_df, names: List[str],
     fig = plt.gcf()
     for fmt in image_formats:
         out_path = f"{out_base}.{fmt}"
-        fig.savefig(out_path, dpi=300, bbox_inches="tight")
+        fig.savefig(out_path, dpi=dpi, bbox_inches="tight")
         logger.info(f"Saved {out_path}")
     plt.close(fig)
 
@@ -449,7 +450,7 @@ def run_nmf(counts, args, sig_ref=None,
     fig = plt.gcf()
     for fmt in image_formats:
         out_path = f"{args.output_prefix}_rank_diagnostics.{fmt}"
-        fig.savefig(out_path, dpi=300, bbox_inches="tight")
+        fig.savefig(out_path, dpi=args.dpi, bbox_inches="tight")
         logger.info(f"Saved {out_path}")
     plt.close(fig)
 
@@ -461,7 +462,7 @@ def run_nmf(counts, args, sig_ref=None,
     fig = plt.gcf()
     for fmt in image_formats:
         out_path = f"{args.output_prefix}_exposures_stacked_bar.{fmt}"
-        fig.savefig(out_path, dpi=300, bbox_inches="tight")
+        fig.savefig(out_path, dpi=args.dpi, bbox_inches="tight")
         logger.info(f"Saved {out_path}")
     plt.close(fig)
 
@@ -491,6 +492,7 @@ def run_nmf(counts, args, sig_ref=None,
             contexts, sig_df, sig_ref, sim_df, names,
             f"{args.output_prefix}_cosmic_match",
             image_formats,
+            dpi=args.dpi,
         )
         logger.info(
             f"Wrote {args.output_prefix}_cosmic_similarity.csv, "
@@ -550,6 +552,8 @@ def parse_args():
                         help="Optional COSMIC matrix TSV for cosine annotation")
     parser.add_argument("-f", "--format", action="append", dest="formats", metavar="FMT",
                         help="Image format (png/pdf/svg/...). Repeatable. Default: png.")
+    parser.add_argument("--dpi", type=int, default=300,
+                        help="Image resolution in dots per inch (default: 300)")
     parser.add_argument("-l", "--log", default=None,
                         help="Optional log file (in addition to stdout)")
     return parser.parse_args()

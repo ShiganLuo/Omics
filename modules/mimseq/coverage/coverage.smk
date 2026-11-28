@@ -8,6 +8,7 @@ logdir = config.get("logdir", "log")
 _plot_formats_mimseq_coverage = config.get("Params", {}).get("mimseq", {}).get("mimseq_coverage", {}).get("formats") or ["pdf"]
 if isinstance(_plot_formats_mimseq_coverage, str):
     _plot_formats_mimseq_coverage = [_plot_formats_mimseq_coverage]
+_dpi_mimseq_coverage = int(config.get("Params", {}).get("mimseq", {}).get("mimseq_coverage", {}).get("dpi") or 300)
 
 rule mimseq_coverage:
     """Calculate coverage and generate plots."""
@@ -23,6 +24,7 @@ rule mimseq_coverage:
         mito_trnas = config.get("genome", {}).get("mito_trnas", ""),
         misinc_thresh = config.get("Params", {}).get("mimseq", {}).get("mimseq_coverage", {}).get("misinc_thresh", 0.1),
         formats = _plot_formats_mimseq_coverage,
+        dpi = _dpi_mimseq_coverage,
     threads: rule_res("mimseq_coverage").get("threads", 4)
     benchmark: logdir + "/mimseq_coverage.benchmark.tsv",
     resources:
@@ -56,6 +58,7 @@ rule mimseq_coverage:
                 cmd += ["--double-cca"]
             for fmt in params.formats:
                 cmd += ["--format", str(fmt)]
+            cmd += ["--dpi", str(params.dpi)]
 
             with open(script_path, "w") as f:
                 f.write("#!/usr/bin/env bash\nset -euo pipefail\n")

@@ -187,7 +187,8 @@ plot_back_to_back <- function(
   top = 10,
   title = "",
   out_base,
-  formats = "png"
+  formats = "png",
+  dpi = 300
 ) {
   if (nrow(up_df) == 0 && nrow(down_df) == 0) {
     p <- ggplot() +
@@ -195,7 +196,8 @@ plot_back_to_back <- function(
       labs(title = title, x = NULL, y = NULL) +
       theme_void() +
       theme(plot.title = element_text(hjust = 0.5))
-    save_ggsave_formats(p, out_base, formats, width = 10, height = 4, bg = "white")
+    save_ggsave_formats(p, out_base, formats, width = 10, height = 4,
+                        dpi = dpi, bg = "white")
     return(invisible(NULL))
   }
 
@@ -221,7 +223,8 @@ plot_back_to_back <- function(
       labs(title = title, x = NULL, y = NULL) +
       theme_void() +
       theme(plot.title = element_text(hjust = 0.5))
-    save_ggsave_formats(p, out_base, formats, width = 10, height = 4, bg = "white")
+    save_ggsave_formats(p, out_base, formats, width = 10, height = 4,
+                        dpi = dpi, bg = "white")
     return(invisible(NULL))
   }
 
@@ -255,7 +258,7 @@ plot_back_to_back <- function(
     )
 
   save_ggsave_formats(p, out_base, formats, width = 12, height = plot_height,
-                      bg = "white")
+                      dpi = dpi, bg = "white")
 }
 
 ## =========================
@@ -271,7 +274,8 @@ run_pipeline <- function(
   lfc_cut = 1,
   p_cut = 0.05,
   top = 10,
-  formats = "png"
+  formats = "png",
+  dpi = 300
 ) {
   dir.create(outdir, recursive = TRUE, showWarnings = FALSE)
   validate_formats(formats)
@@ -311,7 +315,8 @@ run_pipeline <- function(
       top = top,
       title = paste(toupper(type), "enrichment"),
       out_base = file.path(outdir, paste0(type, "_back_to_back")),
-      formats = formats
+      formats = formats,
+      dpi = dpi
     )
   }
 }
@@ -340,6 +345,8 @@ parser$add_argument("--top", type = "integer", default = 10,
 parser$add_argument("--format", action = "append", dest = "formats", type = "character",
                     metavar = "FMT",
                     help = "Output image format (png/pdf/svg/ps/eps/tif/tiff/jpg/jpeg; repeatable). Default: png")
+parser$add_argument("--dpi", type = "integer", default = 300,
+                    help = "Output resolution for raster formats (default: 300)")
 args <- parser$parse_args()
 
 formats <- if (is.null(args$formats)) "png" else unlist(args$formats)
@@ -359,7 +366,8 @@ run_pipeline(
   lfc_cut = args$lfc_cut,
   p_cut = args$p_cut,
   top = args$top,
-  formats = formats
+  formats = formats,
+  dpi = args$dpi
 )
 
 log_msg("INFO", "GO/KEGG analysis completed.")

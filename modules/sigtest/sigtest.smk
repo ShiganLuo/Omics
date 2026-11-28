@@ -24,6 +24,8 @@ if _plot_formats is None:
 if isinstance(_plot_formats, str):
     _plot_formats = [_plot_formats]
 
+_plot_dpi = (sigtest_params.get("plot", {}) or {}).get("dpi", 300)
+
 
 rule sigtest_run:
     input:
@@ -44,6 +46,7 @@ rule sigtest_run:
         sigtest_script = os.path.join(ROOT_DIR, "modules", "sigtest", "bin", "sigtest.py"),
         p = sigtest_params,
         formats = _plot_formats,
+        dpi = _plot_dpi,
     conda:
         "sigtest.yaml"
     container:
@@ -86,6 +89,7 @@ rule sigtest_run:
                 cmd += ["--no-errorbars"]
             for fmt in params.formats:
                 cmd += ["--formats", str(fmt)]
+            cmd += ["--dpi", str(params.dpi)]
             cmd += ["--threads", str(threads)]
             legend = params.p.get("legend") or []
             if len(legend) == 2:

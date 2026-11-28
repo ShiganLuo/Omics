@@ -852,6 +852,9 @@ COV_FIRE = "#C0392B"
 TIER_COLORS = {0: FIRE_ORANGE, 1: FIRE_RED, 2: FIRE_DKRED}
 
 
+DPI = 300
+
+
 def plot_region(region: Region, rows: List[FiberRow], labels: np.ndarray,
                 disp_order: np.ndarray, sample_order: List[str], args: argparse.Namespace,
                 out_png: Path) -> None:
@@ -1071,7 +1074,7 @@ def plot_region(region: Region, rows: List[FiberRow], labels: np.ndarray,
         fig.legend(handles=handles_cov, loc="lower center", bbox_to_anchor=(0.865, -0.02),
                    ncol=1, fontsize=7, frameon=False)
 
-    fig.savefig(out_png, dpi=200, bbox_inches="tight")
+    fig.savefig(out_png, dpi=DPI, bbox_inches="tight")
     plt.close(fig)
 
 
@@ -1101,6 +1104,7 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("-q", "--fire-fdr", type=float, default=0.1,
                    help="keep FIRE peaks with FDR <= this (default 0.1)")
     p.add_argument("-o", "--outdir", type=Path, required=True, help="output directory")
+    p.add_argument("--dpi", type=int, default=300, help="figure resolution")
     p.add_argument("-b", "--bin-size", type=int, default=100, help="bin width in bp (default 100)")
     p.add_argument("-B", "--bin-mode", choices=["any", "frac"], default="any",
                    help="bin open when MSP overlap >= --min-msp-bp (any, default) "
@@ -1150,8 +1154,9 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
         Process exit code: 0 on full success, 1 when any region failed
         (collected in <outdir>/regions_failed.txt).
     """
-    global logger
+    global logger, DPI
     args = build_parser().parse_args(argv)
+    DPI = args.dpi
     if args.log is not None:
         args.log.parent.mkdir(parents=True, exist_ok=True)
         logger = setup_logger("FiberCluster", log_file=str(args.log), stream=sys.stdout)

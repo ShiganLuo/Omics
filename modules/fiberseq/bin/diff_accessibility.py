@@ -176,7 +176,8 @@ def run(args: argparse.Namespace) -> int:
         logger.info(f"Wrote {out}")
         _gene_table(args, contrast, res_rows, gene_by_key)
         _volcano(args, contrast, res_rows,
-                 image_formats=args.formats if args.formats else ["pdf"])
+                 image_formats=args.formats if args.formats else ["pdf"],
+                 dpi=args.dpi)
         if args.annot is not None:
             _class_summary(args, contrast, res_rows)
     return 0
@@ -285,6 +286,8 @@ def parse_args(argv: Optional[Sequence[str]] = None) -> argparse.Namespace:
                    metavar="FMT",
                    help="Image format (png/pdf/svg/...). Repeatable. "
                         "Default: pdf.")
+    p.add_argument("--dpi", type=int, default=300,
+                   help="figure dpi (raster formats only)")
     p.add_argument("-l", "--log", type=Path, default=None, help="log file")
     p.add_argument("-n", "--dry-run", action="store_true", help="only log the plan")
     return p.parse_args(argv)

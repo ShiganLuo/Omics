@@ -194,7 +194,8 @@ plot_enrichment_gseapy_style <- function(pathway,
                                          out_base,
                                          formats = "jpeg",
                                          width = 7,
-                                         height = 5) {
+                                         height = 5,
+                                         dpi = 300) {
 
   library(ggplot2)
   library(patchwork)
@@ -330,7 +331,8 @@ plot_enrichment_gseapy_style <- function(pathway,
       heights = c(2.2, 0.4, 0.25, 1)
     )
 
-  save_ggsave_formats(p, out_base, formats, width = width, height = height)
+  save_ggsave_formats(p, out_base, formats, width = width, height = height,
+                      dpi = dpi)
 
   invisible(p)
 }
@@ -346,7 +348,8 @@ waterfall_plot <- function(rnk,
                            out_base,
                            graph_title,
                            outfile,
-                           formats = "jpeg") {
+                           formats = "jpeg",
+                           dpi = 300) {
 
   log_msg("INFO", "Running fgsea")
 
@@ -397,7 +400,8 @@ waterfall_plot <- function(rnk,
       legend.position = "none"
     )
 
-  save_ggsave_formats(p, out_base, formats, width = 8, height = height)
+  save_ggsave_formats(p, out_base, formats, width = 8, height = height,
+                      dpi = dpi)
   top_pathways <- fgsea_res %>%
     arrange(desc(NES)) %>%
     slice_head(n = 5)
@@ -421,7 +425,8 @@ waterfall_plot <- function(rnk,
       ranked_list = rnk,
       fgsea_row = top_pathways[i, ],
       out_base = outp,
-      formats = formats
+      formats = formats,
+      dpi = dpi
     )
   }
   invisible(fgsea_res)
@@ -434,7 +439,8 @@ plot_enrichment <- function(geneset,
                             pathway,
                             ranked_list,
                             outdir,
-                            formats = "jpeg") {
+                            formats = "jpeg",
+                            dpi = 300) {
 
   p <- plotEnrichment(geneset[[pathway]], ranked_list) +
     labs(title = pathway) +
@@ -450,7 +456,8 @@ plot_enrichment <- function(geneset,
 
   out_base <- file.path(outdir, pathway)
 
-  save_ggsave_formats(p, out_base, formats, width = 8, height = 4)
+  save_ggsave_formats(p, out_base, formats, width = 8, height = 4,
+                      dpi = dpi)
 }
 
 parser <- ArgumentParser(description = "GSEA analysis for TE and Gene")
@@ -466,6 +473,8 @@ parser$add_argument("-r", "--rewrite",action = "store_true", default = FALSE, he
 parser$add_argument("--format", action = "append", dest = "formats", type = "character",
                     metavar = "FMT",
                     help = "Output image format (png/pdf/svg/ps/eps/tif/tiff/jpg/jpeg; repeatable). Default: jpeg")
+parser$add_argument("--dpi", type = "integer", default = 300,
+                    help = "Output resolution for raster formats (default: 300)")
 args <- parser$parse_args()
 
 formats <- if (is.null(args$formats)) "jpeg" else unlist(args$formats)
@@ -507,7 +516,8 @@ if (args$mode == "Gene") {
     out_base = out_base,
     graph_title = args$graphTitle,
     outfile = out_fgsea,
-    formats = formats
+    formats = formats,
+    dpi = args$dpi
   )
 
 } else {

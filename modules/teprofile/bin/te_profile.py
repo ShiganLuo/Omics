@@ -284,7 +284,7 @@ def fig_baseline(cm, auto, tissue, outdir, hk_mode):
                     "TE counts per 100 housekeeping counts (log scale)")
     axes[1].set_yscale("log")
     fig.tight_layout()
-    fig.savefig(f"{outdir}/baseline_te_fraction_{tissue}.png", dpi=300,
+    fig.savefig(f"{outdir}/baseline_te_fraction_{tissue}.png", dpi=DPI,
                 facecolor="white")
     plt.close(fig)
 
@@ -319,7 +319,7 @@ def fig_family_comp(cm, merged, auto, tissue, outdir):
               title="TE family", title_fontsize=8)
     ax.spines[["top", "right"]].set_visible(False)
     fig.tight_layout()
-    fig.savefig(f"{outdir}/baseline_family_comp_{tissue}.png", dpi=300,
+    fig.savefig(f"{outdir}/baseline_family_comp_{tissue}.png", dpi=DPI,
                 facecolor="white", bbox_inches="tight")
     plt.close(fig)
 
@@ -355,7 +355,7 @@ def fig_cluster_dev(tab, tissue, outdir, fe_cut):
                loc="lower center", bbox_to_anchor=(0.5, -0.02), frameon=False)
     fig.suptitle(f"{tissue} — cluster deviation from lineage background", y=1.02)
     fig.tight_layout()
-    fig.savefig(f"{outdir}/cluster_deviation_{tissue}.png", dpi=300,
+    fig.savefig(f"{outdir}/cluster_deviation_{tissue}.png", dpi=DPI,
                 facecolor="white", bbox_inches="tight")
     plt.close(fig)
 
@@ -368,7 +368,7 @@ def fig_remodeling(tab, tissue, outdir, groups):
                 "(no contrast targets this tissue / <20 cells per side)",
                 ha="center", va="center", fontsize=10)
         ax.axis("off")
-        fig.savefig(f"{outdir}/remodeling_shift_{tissue}.png", dpi=150,
+        fig.savefig(f"{outdir}/remodeling_shift_{tissue}.png", dpi=DPI,
                     facecolor="white")
         plt.close(fig)
         return
@@ -404,17 +404,22 @@ def fig_remodeling(tab, tissue, outdir, groups):
     fig.suptitle(f"{tissue} \u2014 TE-feature shift per cell type "
                  f"(left: fraction, right: output)", y=1.0)
     fig.tight_layout()
-    fig.savefig(f"{outdir}/remodeling_shift_{tissue}.png", dpi=300,
+    fig.savefig(f"{outdir}/remodeling_shift_{tissue}.png", dpi=DPI,
                 facecolor="white", bbox_inches="tight")
     plt.close(fig)
 
 
+DPI = 300
+
+
 def main():
+    global DPI
     ap = argparse.ArgumentParser(description=__doc__,
                                  formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--indir", required=True)
     ap.add_argument("--outdir", required=True)
     ap.add_argument("--tissues", default="ovaries,Uterus")
+    ap.add_argument("--dpi", type=int, default=300, help="figure resolution")
     ap.add_argument("--fe-cut", type=float, default=1.5,
                     help="layer-2 TE-enrichment cutoff (fold vs lineage; default 1.5)")
     ap.add_argument("--n-boot", type=int, default=200,
@@ -428,6 +433,7 @@ def main():
                          "'tissue|label|ref_samples|exp_samples' e.g. "
                          "'Uterus|sham\u2192POI|zigong-21310|ZIGONG-21224'")
     args = ap.parse_args()
+    DPI = args.dpi
     os.makedirs(args.outdir, exist_ok=True)
     tissues = [t.strip() for t in args.tissues.split(",") if t.strip()]
     group_by = {}

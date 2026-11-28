@@ -107,7 +107,8 @@ def run_exp_specific_annotation(
 def run_vcf_analysis(
         vcf:str,
         out_dir:str,
-        image_formats:Optional[List[PlotFormat]] = None
+        image_formats:Optional[List[PlotFormat]] = None,
+        dpi:int = 300
 ):
     """Analyze an annotated VCF to produce summary statistics and visualizations.
 
@@ -161,7 +162,8 @@ def run_vcf_analysis(
                           legend_title_type="sv type",
                           legend_width=0.15,
                           save_path=outpng_bar,
-                          show_block_counts=True)
+                          show_block_counts=True,
+                          dpi=dpi)
 
     df_sta = parse_pbsv_vcf(vcf)
     plot_data = generate_plot_input(df_sta)
@@ -172,7 +174,8 @@ def run_vcf_analysis(
                                  y_label="count",
                                  title="",
                                  outfig=str(outpng_curve),
-                                 highlight_x_values=[6000])
+                                 highlight_x_values=[6000],
+                                 dpi=dpi)
 
 def run_exp_enricher(
         vcf_01:str,
@@ -181,7 +184,8 @@ def run_exp_enricher(
         min_svlen:int = 2000,
         max_svlen:int = 10000,
         te_lib: Optional[str] = None,
-        image_formats:Optional[List[PlotFormat]] = None
+        image_formats:Optional[List[PlotFormat]] = None,
+        dpi:int = 300
 ):
     """Perform repeat-element enrichment analysis of experiment-specific SV insertions.
 
@@ -262,7 +266,7 @@ def run_exp_enricher(
     df = df[df["fdr"] < 0.05]
     for fmt in image_formats:
         out_enrich_png = f"{outdir}/repeatmasker/Enrichment.{fmt}"
-        plot_enrichment(df,out_enrich_png)
+        plot_enrichment(df,out_enrich_png,dpi=dpi)
         logger.info(f"Generating enrichment plot: {out_enrich_png}")
 
 def main():
@@ -289,6 +293,7 @@ def main():
     paraser.add_argument("--custom_fasta",type=str,default=None,help="genome FASTA matching --custom_gtf (required with it)")
     paraser.add_argument("--te_lib",type=str,default=None,help="RepeatMasker library FASTA for TE annotation (for species whose Dfam partition is absent from the container, e.g. mouse)")
     paraser.add_argument("-f","--format",action="append",dest="formats",metavar="FMT",help="Image output format (png, pdf, svg, ...). Can be specified multiple times. Default: png.")
+    paraser.add_argument("--dpi",type=int,default=300,help="Image resolution in dots per inch (default: 300)")
     args = paraser.parse_args()
 
     annotated_file, control_callset = run_exp_specific_annotation(
@@ -308,14 +313,16 @@ def main():
     run_vcf_analysis(
         vcf=f"{args.outprefix}_only.vcf",
         out_dir=outdir,
-        image_formats=args.formats
+        image_formats=args.formats,
+        dpi=args.dpi
     )
     run_exp_enricher(
         vcf_01=f"{args.outprefix}_only.vcf",
         vcf_1x=control_callset,
         out_dir=f"{outdir}/repeatmasker",
         te_lib=args.te_lib,
-        image_formats=args.formats
+        image_formats=args.formats,
+        dpi=args.dpi
     )
 
 if __name__ == "__main__":

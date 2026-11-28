@@ -13,6 +13,7 @@ ROOT_DIR = config.get("ROOT_DIR", ".")
 _formats = config.get("Params", {}).get("StringTie", {}).get("formats") or ["png"]
 if isinstance(_formats, str):
     _formats = [_formats]
+_dpi_stringtie = int(config.get("Params", {}).get("StringTie", {}).get("dpi") or 300)
 
 def get_input_for_stringTie(wildcards):
     logger.debug(f"[get_input_for_stringTie] called with wildcards: {wildcards}")
@@ -154,6 +155,7 @@ rule TEChimericPlot:
     params:
         TEChimericPlot = ROOT_DIR + "/modules/StringTie/bin/TEChimericPlot.py",
         formats = _formats,
+        dpi = _dpi_stringtie,
     threads: rule_res("TEChimericPlot").get("threads", 1)
     benchmark: logdir_combine + "/stringtie/{genome}/TEChimericPlot.benchmark.tsv",
     resources:
@@ -192,6 +194,7 @@ rule TEChimericPlot:
             ]
             for fmt in params.formats:
                 cmd += ["--format", str(fmt)]
+            cmd += ["--dpi", str(params.dpi)]
             with open(script, 'w') as f:
                 f.write("#!/bin/bash\nset -euo pipefail\n")
                 f.write(' '.join(cmd) + "\n")

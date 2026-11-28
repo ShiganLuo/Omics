@@ -47,6 +47,7 @@ rule fiberseq_censat_run:
         flank = config.get("Params", {}).get("fiberseq_censat", {}).get("fiberseq_censat_run", {}).get("flank", 10000),
         bin = config.get("Params", {}).get("fiberseq_censat", {}).get("fiberseq_censat_run", {}).get("bin", 500),
         formats = _formats_run,
+        dpi = config.get("Params", {}).get("fiberseq_censat", {}).get("fiberseq_censat_run", {}).get("dpi", 300),
     run:
         log_path = str(log)
         open(log_path, "a").close()
@@ -76,6 +77,7 @@ rule fiberseq_censat_run:
                 cmd += ["-p", str(params.pileup)]
             for fmt in params.formats:
                 cmd += ["--format", str(fmt)]
+            cmd += ["--dpi", str(params.dpi)]
             with open(script, "w") as f:
                 f.write("#!/bin/bash\n")
                 f.write("set -euo pipefail\n")

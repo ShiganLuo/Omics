@@ -77,7 +77,8 @@ rule te_profile:
                 "--tissues", ",".join(params.tissues),
             ]
             for key, flag in (("fe_cut", "--fe-cut"), ("n_boot", "--n-boot"),
-                              ("seed", "--seed"), ("groups", "--groups")):
+                              ("seed", "--seed"), ("groups", "--groups"),
+                              ("dpi", "--dpi")):
                 val = params.p.get(key)
                 if val:
                     cmd += [flag, str(val)]

@@ -8,6 +8,7 @@ logdir = config.get("logdir", "log")
 _plot_formats_mimseq_align = config.get("Params", {}).get("mimseq", {}).get("mimseq_align", {}).get("formats") or ["pdf"]
 if isinstance(_plot_formats_mimseq_align, str):
     _plot_formats_mimseq_align = [_plot_formats_mimseq_align]
+_dpi_mimseq_align = int(config.get("Params", {}).get("mimseq", {}).get("mimseq_align", {}).get("dpi") or 300)
 
 rule mimseq_align:
     """Align reads using GSNAP."""
@@ -25,6 +26,7 @@ rule mimseq_align:
         remap = config.get("Params", {}).get("mimseq", {}).get("mimseq_align", {}).get("remap", True),
         keep_temp = config.get("Params", {}).get("mimseq", {}).get("mimseq_align", {}).get("keep_temp", False),
         formats = _plot_formats_mimseq_align,
+        dpi = _dpi_mimseq_align,
     threads: rule_res("mimseq_align").get("threads", 10)
     benchmark: logdir + "/mimseq_align.benchmark.tsv",
     resources:
@@ -57,6 +59,7 @@ rule mimseq_align:
                 cmd += ["--keep-temp"]
             for fmt in params.formats:
                 cmd += ["--format", str(fmt)]
+            cmd += ["--dpi", str(params.dpi)]
 
             with open(script_path, "w") as f:
                 f.write("#!/usr/bin/env bash\nset -euo pipefail\n")

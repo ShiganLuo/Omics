@@ -190,6 +190,9 @@ def write_sensitivity_table(runs: Dict[str, Path], per_run: Dict[str, Dict[str, 
                 fh.write(f"{label}\t{region}\t{st.n_fibers}\t{len(st.clusters)}\t{sizes}\t{detail}\n")
 
 
+DPI = 300
+
+
 def plot_overview(stats: Dict[str, RegionStats], sample_order: List[str],
                   out_png: Path) -> None:
     """Cross-locus cluster-fraction overview (the conclusion figure).
@@ -237,7 +240,7 @@ def plot_overview(stats: Dict[str, RegionStats], sample_order: List[str],
                for c in sorted({c for st in stats.values() for c in st.clusters})]
     labels = [f"cluster {c}" for c in sorted({c for st in stats.values() for c in st.clusters})]
     ax.legend(handles, labels, fontsize=7, loc="lower right")
-    fig.savefig(out_png, dpi=200, bbox_inches="tight")
+    fig.savefig(out_png, dpi=DPI, bbox_inches="tight")
     plt.close(fig)
 
 
@@ -259,6 +262,7 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("-S", "--sample-order", type=str, default="",
                    help="comma-separated sample display order (reference first)")
     p.add_argument("-l", "--log", type=Path, default=None, help="optional log file path")
+    p.add_argument("--dpi", type=int, default=300, help="figure resolution")
     return p
 
 
@@ -271,8 +275,9 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
     Returns:
         Process exit code: 0 on success, 2 on parameter/input errors.
     """
-    global logger
+    global logger, DPI
     args = build_parser().parse_args(argv)
+    DPI = args.dpi
     if args.log is not None:
         args.log.parent.mkdir(parents=True, exist_ok=True)
         logger = setup_logger("FiberReport", log_file=str(args.log), stream=sys.stdout)

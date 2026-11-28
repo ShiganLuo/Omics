@@ -104,6 +104,7 @@ rule fiberseq_motif_profile:
         flank = config.get("Params", {}).get("fiberseq_motif", {}).get("fiberseq_motif_profile", {}).get("flank", 250),
         min_fibers = config.get("Params", {}).get("fiberseq_motif", {}).get("fiberseq_motif_profile", {}).get("min_fibers", 10),
         formats = _formats_profile,
+        dpi = config.get("Params", {}).get("fiberseq_motif", {}).get("fiberseq_motif_profile", {}).get("dpi", 300),
     run:
         log_path = str(log)
         open(log_path, "a").close()
@@ -130,6 +131,7 @@ rule fiberseq_motif_profile:
             ]
             for fmt in params.formats:
                 cmd += ["--format", str(fmt)]
+            cmd += ["--dpi", str(params.dpi)]
             with open(script, "w") as f:
                 f.write("#!/bin/bash\n")
                 f.write("set -euo pipefail\n")

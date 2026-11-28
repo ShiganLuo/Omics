@@ -493,8 +493,10 @@ class TempImageStore:
     不出图); the PPTX always embeds a raster copy.
     """
     def __init__(self, img_dir: str = "",
-                 image_formats: Optional[List[PlotFormat]] = None):
+                 image_formats: Optional[List[PlotFormat]] = None,
+                 dpi: int = DPI):
         self.img_dir = img_dir
+        self.dpi = dpi
         self.image_formats = ["png"] if image_formats is None else image_formats
         self.paths: list[str] = []
         if self.img_dir:
@@ -508,7 +510,7 @@ class TempImageStore:
         if not self.image_formats:
             plt.close(fig)
             return ""
-        raster = save_fig(fig, stem, self.image_formats, dpi=DPI)
+        raster = save_fig(fig, stem, self.image_formats, dpi=self.dpi)
         plt.close(fig)
         if "png" not in self.image_formats:
             self.paths.append(raster)
@@ -1298,6 +1300,8 @@ def main():
     ap.add_argument("--sample-groups", default="", help="JSON string mapping sample->group")
     ap.add_argument("--short-names", default="", help="JSON string mapping sample->display_name")
     ap.add_argument("--aligner", default="star_3pass_gene", help="Aligner type: hisat2, star, star_3pass, star_3pass_gene")
+    ap.add_argument("--dpi", type=int, default=300,
+                    help="Figure resolution in dpi (default: 300)")
     ap.add_argument("-f", "--format", action="append", dest="formats", metavar="FMT",
                     help="Image format (png/pdf/svg/...). Repeatable. Default: png. "
                          "Own figures are exported as <report_dir>/figures/<name>.<fmt>.")
@@ -1347,7 +1351,8 @@ def main():
     global FIG_DIR
     FIG_DIR = os.path.join(os.path.dirname(output), "figures")
     img_store = TempImageStore(args.img_dir,
-                               image_formats=args.formats if args.formats else ["png"])
+                               image_formats=args.formats if args.formats else ["png"],
+                               dpi=args.dpi)
     prs = Presentation()
     prs.slide_width = Inches(SLIDE_W)
     prs.slide_height = Inches(SLIDE_H)

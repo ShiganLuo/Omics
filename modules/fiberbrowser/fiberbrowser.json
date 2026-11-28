@@ -18,7 +18,7 @@
             "zoom_center_mode": null,
             "sample_order": null,
             "formats": ["png", "svg"],
-            "dpi": 200
+            "dpi": 300
         }
     },
     "env": {}

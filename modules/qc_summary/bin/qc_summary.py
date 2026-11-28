@@ -643,7 +643,8 @@ def to_num(series: pd.Series) -> pd.Series:
 
 
 def render_plots(table: pd.DataFrame, outdir: str, plots: List[str],
-                 image_formats: Optional[List[PlotFormat]] = None) -> List[str]:
+                 image_formats: Optional[List[PlotFormat]] = None,
+                 dpi: int = 300) -> List[str]:
     """Render per-stage QC plots; each plot with empty data is skipped so
     the report keeps its layout.
 
@@ -670,23 +671,23 @@ def render_plots(table: pd.DataFrame, outdir: str, plots: List[str],
         if name == "mapped_rate":
             vals = to_num(table["mapped_rate"]) if "mapped_rate" in table.columns else pd.Series(dtype=float)
             if vals.notna().any():
-                _bar_plot(vals.sort_index(), "Mapped reads (%)", "mapped rate", out_base, image_formats)
+                _bar_plot(vals.sort_index(), "Mapped reads (%)", "mapped rate", out_base, image_formats, dpi=dpi)
                 written.append(_embed_variant(out_base, image_formats))
         elif name == "duplication":
             vals = to_num(table["percent_duplication"]) if "percent_duplication" in table.columns else pd.Series(dtype=float)
             if vals.notna().any():
                 _bar_plot((vals * (100 if vals.max() <= 1.0 else 1.0)).sort_index(),
-                          "Duplication rate (%)", "duplication", out_base, image_formats)
+                          "Duplication rate (%)", "duplication", out_base, image_formats, dpi=dpi)
                 written.append(_embed_variant(out_base, image_formats))
         elif name == "total_sequences":
             vals = to_num(table["total_sequences"]) if "total_sequences" in table.columns else pd.Series(dtype=float)
             if vals.notna().any():
-                _bar_plot((vals / 1e6).sort_index(), "Raw reads (M)", "total sequences", out_base, image_formats)
+                _bar_plot((vals / 1e6).sort_index(), "Raw reads (M)", "total sequences", out_base, image_formats, dpi=dpi)
                 written.append(_embed_variant(out_base, image_formats))
         elif name == "target_coverage":
             vals = to_num(table["mean_target_coverage"]) if "mean_target_coverage" in table.columns else pd.Series(dtype=float)
             if vals.notna().any():
-                _bar_plot(vals.sort_index(), "Mean target coverage (X)", "mean target coverage", out_base, image_formats)
+                _bar_plot(vals.sort_index(), "Mean target coverage (X)", "mean target coverage", out_base, image_formats, dpi=dpi)
                 written.append(_embed_variant(out_base, image_formats))
     return written
 
@@ -702,7 +703,8 @@ def _embed_variant(out_base: str, image_formats: List[PlotFormat]) -> str:
 
 
 def _bar_plot(vals: pd.Series, ylabel: str, title: str, out_base: str,
-              image_formats: Optional[List[PlotFormat]] = None) -> None:
+              image_formats: Optional[List[PlotFormat]] = None,
+              dpi: int = 300) -> None:
     """Render one horizontal bar chart of per-sample values.
 
     out_base: 输出文件前缀(不含扩展名),每种格式输出 ``{out_base}.{fmt}``
@@ -723,7 +725,7 @@ def _bar_plot(vals: pd.Series, ylabel: str, title: str, out_base: str,
     fig.tight_layout()
     for fmt in image_formats:
         out_path = f"{out_base}.{fmt}"
-        fig.savefig(out_path, dpi=200)
+        fig.savefig(out_path, dpi=dpi)
         logger.info(f"Saved {out_path}")
     plt.close(fig)
 
@@ -798,6 +800,8 @@ def parse_args(argv: Optional[List[str]] = None) -> argparse.Namespace:
                    help="Report title shown in the HTML header")
     p.add_argument("-m", "--meta", default=None,
                    help="Optional JSON file with run metadata shown as a table")
+    p.add_argument("--dpi", type=int, default=300,
+                   help="Figure resolution in dpi (default: 300)")
     p.add_argument("-f", "--format", action="append", dest="formats",
                    metavar="FMT",
                    help="Image format (png/pdf/svg/...). Repeatable. "
@@ -837,7 +841,8 @@ def main(argv: Optional[List[str]] = None) -> int:
     logger.info(f"wrote {tsv_path} ({table.shape[0]} samples x {table.shape[1]} metrics)")
 
     figs = render_plots(table, args.outdir, args.plot,
-                        image_formats=args.formats if args.formats else ["png"])
+                        image_formats=args.formats if args.formats else ["png"],
+                        dpi=args.dpi)
     html_path = os.path.join(args.outdir, "qc_summary.html")
     meta = json.load(open(args.meta)) if args.meta and os.path.isfile(args.meta) else None
     render_html(table, figs, html_path, args.title, meta)

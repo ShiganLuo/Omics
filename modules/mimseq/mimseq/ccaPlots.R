@@ -18,11 +18,14 @@ if (!all(.plot_formats %in% .plot_valid)) {
                  paste(setdiff(.plot_formats, .plot_valid), collapse = ", "),
                  paste(.plot_valid, collapse = " ")))
 }
+.plot_dpi <- suppressWarnings(as.numeric(Sys.getenv("MIMSEQ_PLOT_DPI", "300")))
+if (is.na(.plot_dpi) || .plot_dpi <= 0) .plot_dpi <- 300
 ggsave <- function(filename, plot = ggplot2::last_plot(), ...) {
     dots <- list(...)
     for (fmt in .plot_formats) {
         args <- dots
         if (fmt != "pdf") args$useDingbats <- NULL
+        args$dpi <- .plot_dpi
         do.call(ggplot2::ggsave,
                 c(list(sub("\\.[A-Za-z0-9]+$", paste0(".", fmt), filename), plot),
                   args))

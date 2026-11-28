@@ -54,7 +54,7 @@ rule fiberbrowser:
         zoom_center = config.get("Params", {}).get("fiberbrowser", {}).get("zoom_center"),
         zoom_center_mode = config.get("Params", {}).get("fiberbrowser", {}).get("zoom_center_mode"),
         sample_order = config.get("Params", {}).get("fiberbrowser", {}).get("sample_order"),
-        dpi = config.get("Params", {}).get("fiberbrowser", {}).get("dpi", 200),
+        dpi = config.get("Params", {}).get("fiberbrowser", {}).get("dpi", 300),
     run:
         log_path = str(log)
         open(log_path, "a").close()

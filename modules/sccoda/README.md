@@ -49,7 +49,11 @@ enabled AND at least one compare entry carries that tissue prefix.
 
 `{contrast}` is the design's contrast key. Effects are
 log2FC = log2(group / control); the CSV covariate column tags non-base
-groups with `[T.]`. Figure conventions:
+groups with `[T.]`.
+
+`final_prob`（报告里写作 prob）= scCODA 的 Inclusion probability（纳入概率）：NUTS 后验样本中该细胞类型效应非零（占比确实发生变化）的后验概率，由 `get_effect_df()` 的 `Inclusion probability` 列重命名而来（bin/sccoda.py）。升降方向看 `log2FC` 的符号，`final_prob` 只度量"变没变"的置信度。判定：`is_credible = final_prob >= credible_threshold`（默认 0.9）；低于阈值只算趋势，不算 credible。
+
+Figure conventions:
 
 - **stacked barplot** — no title; one bar per group (samples of a group
   summed), x ticks labeled with the group names. DA status: the `↑`/`↓`

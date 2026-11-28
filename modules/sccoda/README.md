@@ -49,7 +49,14 @@ https://www.sc-best-practices.org/conditions/compositional/）。每个模块
 `{contrast}` 即设计中的 contrast 键。效应为 log2FC = log2(group / control)；
 CSV 的 covariate 列用 `[T.]` 标记非基准组。
 
-`final_prob`（报告里写作 prob）= scCODA 的 Inclusion probability（纳入概率）：NUTS 后验样本中该细胞类型效应非零（占比确实发生变化）的后验概率，由 `get_effect_df()` 的 `Inclusion probability` 列重命名而来（bin/sccoda.py）。升降方向看 `log2FC` 的符号，`final_prob` 只度量"变没变"的置信度。判定：`is_credible = final_prob >= credible_threshold`（默认 0.9）；低于阈值只算趋势，不算 credible。
+`final_prob`（报告里写作 prob）= scCODA 的 Inclusion probability（纳入概率）：NUTS 后验样本中该细胞类型效应非零（占比确实发生变化）的后验概率，由 `get_effect_df()` 的 `Inclusion probability` 列重命名而来（bin/sccoda.py）。`final_prob` 只度量"变没变"的置信度，方向看 `log2FC` 的符号。
+
+判定有两套口径，引用结果时须注明用哪条：
+
+1. **0.9 概率线（本工作流口径）**：`is_credible = final_prob >= credible_threshold`（默认 0.9），低于阈值只算趋势。只看 `final_prob`，不看 FDR。
+2. **5% FDR 线（scCODA 内置口径）**：`Final Parameter` 是经贝叶斯 FDR ≤ 5% 选择（Newton et al. 2004 后验概率法）的效应，未过所选阈值的置 0；找不到满足 5% FDR 的阈值时阈值取 1.0、全部置零。`log2FC` 由 `Final Parameter` 向量归一化后取 log2(组/对照)：全置零时全 0，effects barplot 面板显示 "all effects are zero (nothing selected)"；同对比存在非零效应时，被置零的行也可能得到非零 `log2FC`（归一化所致，不代表该行被选中）。
+
+两套口径会分叉：如 ovariectomy_effect 的 Stromal fibroblast `final_prob=0.923` 过 0.9 线（CSV 判 credible），但它是唯一候选、估计 FDR = 7.7% > 5%，`Final Parameter` 被置 0 —— effects barplot 不显示它。堆叠图 ↑/↓ 箭头取 `is_credible and log2FC != 0`（bin/sccoda.py），方向取 `log2FC` 符号，故同样不画箭头。
 
 图表约定：
 

@@ -32,6 +32,7 @@
 ```
 
 中间件:`{outdir}/{genome}/TE_chimeric/sample_groups.tsv`(模块生成的分组表)。
+`TE_chimeric_sample_summary.tsv` 列语义(均为 distinct 转录本计数):`total_tx` = `chimeric_tx` + `none`(= 全部组装转录本行);`chimeric_tx` = 任一位置带 TE 的转录本数;`five_any`/`three_any`/`end_any`/`internal_any` = 对应位置带 TE 的转录本数,同一条转录本多位置命中会在多个类别各计一次(四类之和 ≥ `chimeric_tx`,不互斥)。
 日志:`{logdir}/{sample_id}/{genome}/stringTie.log`、`TEChimericTranscripts.log`、
 `{logdir_combine}/stringtie/{genome}/TEChimericPlot.log`、`stringTieMerge.log`。
 

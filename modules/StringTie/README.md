@@ -4,6 +4,8 @@
 |---|---|---|---|
 | `Params.StringTie.formats` | `TEChimericPlot.py --format`(可重复) | `["png"]` | TE 嵌合图(TE_chimeric_group_stacked / te_type_top / te_type_by_group)输出格式,多种同时输出;合法值: png pdf svg ps eps tif tiff jpg jpeg pgf raw rgba(matplotlib 全集);`TE_chimeric_<base>.<fmt>` 每种格式一个文件 |
 
+`TE_chimeric_sample_summary.tsv` 列语义(均为 distinct 转录本计数):`total_tx` = `chimeric_tx` + `none`;`chimeric_tx` = 任一位置带 TE 的转录本数;`five_any`/`three_any`/`end_any`/`internal_any` 为对应位置带 TE 的转录本数,同一条转录本多位置命中在多个类别各计一次(四类之和 ≥ `chimeric_tx`,不互斥)。
+
 1. StringTie's primary GTF output
 The primary output of StringTie is a Gene Transfer Format (GTF) file that contains details of the transcripts that StringTie assembles from RNA-Seq data. GTF is an extension of GFF (Gene Finding Format, also called General Feature Format), and is very similar to GFF2 and GFF3. The field definitions for the 9 columns of GTF output can be found at the Ensembl site here. The following is an example of a transcript assembled by StringTie as shown in a GTF file (scroll right within the box to see the full field contents):
 Description of each column's values:

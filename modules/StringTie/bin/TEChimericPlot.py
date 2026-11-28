@@ -85,7 +85,9 @@ def summarize_chimeric_file(path: str, require_te: bool) -> Dict[str, int]:
 				counts['end_any'] += 1
 			if te_internal > 0:
 				counts['internal_any'] += 1
-			if te_5p == 0 and te_3p == 0 and te_end == 0 and te_internal == 0:
+			if te_5p > 0 or te_3p > 0 or te_end > 0 or te_internal > 0:
+				counts['any_pos'] += 1
+			else:
 				counts['none'] += 1
 	return counts
 
@@ -634,19 +636,8 @@ def main() -> None:
 		counts = summarize_chimeric_file(input_file, args.require_te)
 		te_counts = summarize_te_types(input_file, args.require_te)
 
-		total = (
-			counts['five_any']
-			+ counts['three_any']
-			+ counts['end_any']
-			+ counts['internal_any']
-			+ counts['none']
-		)
-		total_chimeric = (
-			counts['five_any']
-			+ counts['three_any']
-			+ counts['end_any']
-			+ counts['internal_any']
-		)
+		total_chimeric = counts['any_pos']
+		total = total_chimeric + counts['none']
 		row = {
 			'sample': sample,
 			'group': group,
@@ -678,12 +669,6 @@ def main() -> None:
 
 	group_rows_out = {}
 	for group, counts in group_summary.items():
-		total_chimeric = (
-			counts['five_any']
-			+ counts['three_any']
-			+ counts['end_any']
-			+ counts['internal_any']
-		)
 		row = {
 			'five_any': counts['five_any'],
 			'three_any': counts['three_any'],

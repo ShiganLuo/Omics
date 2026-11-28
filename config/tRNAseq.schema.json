@@ -266,6 +266,11 @@
             ],
             "description": "图片格式(多种同时输出);R 侧 ggsave 设备集: png pdf svg ps eps tif tiff jpg jpeg(pgf/raw/rgba 为 matplotlib 专属,R 规则上快速失败)"
           },
+          "dpi": {
+            "type": "int",
+            "required": false,
+            "default": 300
+          },
           "name": {
             "type": "str",
             "required": true
@@ -318,6 +323,11 @@
             ],
             "description": "图片格式(多种同时输出);R 侧 ggsave 设备集: png pdf svg ps eps tif tiff jpg jpeg(pgf/raw/rgba 为 matplotlib 专属,R 规则上快速失败)"
           },
+          "dpi": {
+            "type": "int",
+            "required": false,
+            "default": 300
+          },
           "name": {
             "type": "str",
             "required": true
@@ -356,6 +366,11 @@
             ],
             "description": "图片格式(多种同时输出);R 侧 ggsave 设备集: png pdf svg ps eps tif tiff jpg jpeg(pgf/raw/rgba 为 matplotlib 专属,R 规则上快速失败)"
           },
+          "dpi": {
+            "type": "int",
+            "required": false,
+            "default": 300
+          },
           "control_cond": {
             "type": "str",
             "required": false
@@ -385,6 +400,11 @@
               "pdf"
             ],
             "description": "图片格式(多种同时输出);R 侧 ggsave 设备集: png pdf svg ps eps tif tiff jpg jpeg(pgf/raw/rgba 为 matplotlib 专属,R 规则上快速失败)"
+          },
+          "dpi": {
+            "type": "int",
+            "required": false,
+            "default": 300
           },
           "control_cond": {
             "type": "str",

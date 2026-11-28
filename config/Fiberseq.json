@@ -16,7 +16,10 @@
       "keep_intermediates": true,
       "qc": {
         "enabled": true,
-        "formats": ["png"]
+        "formats": [
+          "png"
+        ],
+        "dpi": 300
       }
     },
     "fibertools": {
@@ -53,13 +56,15 @@
         "formats": [
           "pdf"
         ],
+        "dpi": 300,
         "flank": 250,
         "min_fibers": 10
       },
       "fiberseq_motif_result": {
         "formats": [
           "pdf"
-        ]
+        ],
+        "dpi": 300
       },
       "fiberseq_motif_scan": {
         "pwm_threshold": 0.8
@@ -71,12 +76,14 @@
         "formats": [
           "pdf"
         ],
+        "dpi": 300,
         "flank": 1000
       },
       "fiberseq_footprint_result": {
         "formats": [
           "pdf"
-        ]
+        ],
+        "dpi": 300
       }
     },
     "nucpos": {
@@ -85,6 +92,7 @@
         "formats": [
           "pdf"
         ],
+        "dpi": 300,
         "upstream_nucs": 5,
         "downstream_nucs": 5,
         "min_fibers": 10
@@ -92,7 +100,8 @@
       "fiberseq_nucpos_result": {
         "formats": [
           "pdf"
-        ]
+        ],
+        "dpi": 300
       }
     },
     "track": {
@@ -110,6 +119,7 @@
         "formats": [
           "pdf"
         ],
+        "dpi": 300,
         "alpha": 0.05,
         "annot_sample": null,
         "group_spec": null
@@ -210,6 +220,7 @@
         "formats": [
           "png"
         ],
+        "dpi": 300,
         "ylabel": null
       }
     },
@@ -632,33 +643,39 @@
       "sv_exp_specific": {
         "formats": [
           "png"
-        ]
+        ],
+        "dpi": 300
       },
       "sv_exp_circos": {
         "formats": [
           "png"
-        ]
+        ],
+        "dpi": 300
       },
       "sv_gene_model": {
         "formats": [
           "png"
         ],
+        "dpi": 300,
         "genes": []
       },
       "sv_diff_analysis": {
         "formats": [
           "png"
-        ]
+        ],
+        "dpi": 300
       },
       "sv_oncoprint": {
         "formats": [
           "png"
-        ]
+        ],
+        "dpi": 300
       },
       "sv_mei": {
         "formats": [
           "png"
-        ]
+        ],
+        "dpi": 300
       }
     },
     "censat": {
@@ -667,6 +684,7 @@
         "formats": [
           "pdf"
         ],
+        "dpi": 300,
         "msp_min_len": 50,
         "flank": 10000,
         "bin": 500
@@ -674,7 +692,8 @@
       "fiberseq_censat_result": {
         "formats": [
           "pdf"
-        ]
+        ],
+        "dpi": 300
       }
     },
     "function": {
@@ -692,17 +711,20 @@
         "format": "png",
         "formats": [
           "png"
-        ]
+        ],
+        "dpi": 300
       },
       "go_kegg": {
         "formats": [
           "png"
-        ]
+        ],
+        "dpi": 300
       },
       "gsea": {
         "formats": [
           "jpeg"
-        ]
+        ],
+        "dpi": 300
       }
     },
     "ldsc": {
@@ -743,18 +765,21 @@
         "formats": [
           "png"
         ],
+        "dpi": 300,
         "max_per_fig": 12,
         "one_file_per_cycle": true
       },
       "plot": {
         "formats": [
           "png"
-        ]
+        ],
+        "dpi": 300
       },
       "compare": {
         "formats": [
           "png"
-        ]
+        ],
+        "dpi": 300
       },
       "igv": {
         "locus": ""
@@ -771,6 +796,7 @@
         "png",
         "svg"
       ],
+      "dpi": 300,
       "gtf_track": true
     },
     "fiberbrowser": {
@@ -825,6 +851,7 @@
       "formats": [
         "png"
       ],
+      "dpi": 300,
       "telogator2": {
         "species": null,
         "threads": 16

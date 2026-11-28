@@ -2004,6 +2004,11 @@
           "rgba"
         ]
       },
+      "dpi": {
+        "type": "int",
+        "required": false,
+        "default": 300
+      },
       "gtf_track": {
         "type": "bool",
         "required": false,
@@ -2467,6 +2472,11 @@
               "raw",
               "rgba"
             ]
+          },
+          "dpi": {
+            "type": "int",
+            "required": false,
+            "default": 300
           }
         }
       },
@@ -2496,6 +2506,11 @@
               "raw",
               "rgba"
             ]
+          },
+          "dpi": {
+            "type": "int",
+            "required": false,
+            "default": 300
           }
         }
       },
@@ -2529,6 +2544,11 @@
               "raw",
               "rgba"
             ]
+          },
+          "dpi": {
+            "type": "int",
+            "required": false,
+            "default": 300
           }
         }
       },
@@ -2558,6 +2578,11 @@
               "raw",
               "rgba"
             ]
+          },
+          "dpi": {
+            "type": "int",
+            "required": false,
+            "default": 300
           }
         }
       },
@@ -2587,6 +2612,11 @@
               "raw",
               "rgba"
             ]
+          },
+          "dpi": {
+            "type": "int",
+            "required": false,
+            "default": 300
           }
         }
       },
@@ -2616,6 +2646,11 @@
               "raw",
               "rgba"
             ]
+          },
+          "dpi": {
+            "type": "int",
+            "required": false,
+            "default": 300
           }
         }
       }
@@ -2672,6 +2707,11 @@
             "raw",
             "rgba"
           ]
+        },
+        "dpi": {
+          "type": "int",
+          "required": false,
+          "default": 300
         },
         "scan_length": {
           "type": "int",
@@ -2737,6 +2777,11 @@
           "raw",
           "rgba"
         ]
+      },
+      "dpi": {
+        "type": "int",
+        "required": false,
+        "default": 300
       },
       "telogator2": {
         "species": {
@@ -2835,6 +2880,11 @@
               "raw",
               "rgba"
             ]
+          },
+          "dpi": {
+            "type": "int",
+            "required": false,
+            "default": 300
           }
         }
       }
@@ -2953,6 +3003,11 @@
               "raw",
               "rgba"
             ]
+          },
+          "dpi": {
+            "type": "int",
+            "required": false,
+            "default": 300
           }
         }
       },
@@ -2977,6 +3032,11 @@
               "raw",
               "rgba"
             ]
+          },
+          "dpi": {
+            "type": "int",
+            "required": false,
+            "default": 300
           }
         }
       },
@@ -3011,6 +3071,11 @@
               "raw",
               "rgba"
             ]
+          },
+          "dpi": {
+            "type": "int",
+            "required": false,
+            "default": 300
           },
           "max_per_fig": {
             "type": "int",
@@ -3079,6 +3144,11 @@
                 "raw",
                 "rgba"
               ]
+            },
+            "dpi": {
+              "type": "int",
+              "required": false,
+              "default": 300
             }
           }
         }

@@ -37,6 +37,7 @@
         "formats": [
           "pdf"
         ],
+        "dpi": 300,
         "name": "tRNAseq",
         "max_mismatches": 0.075,
         "remap": true,
@@ -52,6 +53,7 @@
         "formats": [
           "pdf"
         ],
+        "dpi": 300,
         "name": "tRNAseq",
         "min_cov": 0.0005,
         "misinc_thresh": 0.1,
@@ -63,6 +65,7 @@
         "formats": [
           "pdf"
         ],
+        "dpi": 300,
         "control_cond": "",
         "misinc_thresh": 0.1,
         "no_cca": false,
@@ -72,6 +75,7 @@
         "formats": [
           "pdf"
         ],
+        "dpi": 300,
         "control_cond": "",
         "p_adj": 0.05
       }

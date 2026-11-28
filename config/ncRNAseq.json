@@ -219,7 +219,8 @@
         "formats": [
           "png",
           "svg"
-        ]
+        ],
+        "dpi": 300
       },
       "plot_height_per_track": 1.5,
       "plot_width": 12,
@@ -237,7 +238,8 @@
     "report": {
       "formats": [
         "png"
-      ]
+      ],
+      "dpi": 300
     }
   },
   "genome": {

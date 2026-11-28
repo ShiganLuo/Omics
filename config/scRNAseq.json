@@ -63,12 +63,14 @@
           "doublet_rate": 0.06,
           "formats": [
             "png"
-          ]
+          ],
+          "dpi": 300
         },
         "scanpy_merge": {
           "formats": [
             "png"
-          ]
+          ],
+          "dpi": 300
         },
         "scanpy_auto": {
           "llm_method": null,
@@ -95,6 +97,7 @@
           "formats": [
             "png"
           ],
+          "dpi": 300,
           "save_iteration_h5ad": false
         },
         "scanpy_reannotate": {
@@ -102,7 +105,8 @@
           "marker_supplement": null,
           "formats": [
             "png"
-          ]
+          ],
+          "dpi": 300
         },
         "scanpy_advanced": {
           "n_pcs": 50,
@@ -116,7 +120,8 @@
           "cluster_annotations": null,
           "formats": [
             "png"
-          ]
+          ],
+          "dpi": 300
         },
         "scanpy_pseudobulk": {
           "enabled": true,
@@ -135,7 +140,8 @@
           "cluster_annotations": null,
           "formats": [
             "png"
-          ]
+          ],
+          "dpi": 300
         }
       },
       "cellranger": {
@@ -149,12 +155,14 @@
           "doublet_rate": 0.06,
           "formats": [
             "png"
-          ]
+          ],
+          "dpi": 300
         },
         "scanpy_merge": {
           "formats": [
             "png"
-          ]
+          ],
+          "dpi": 300
         },
         "scanpy_auto": {
           "llm_method": null,
@@ -181,6 +189,7 @@
           "formats": [
             "png"
           ],
+          "dpi": 300,
           "save_iteration_h5ad": false
         },
         "scanpy_reannotate": {
@@ -188,7 +197,8 @@
           "marker_supplement": null,
           "formats": [
             "png"
-          ]
+          ],
+          "dpi": 300
         },
         "scanpy_advanced": {
           "n_pcs": 50,
@@ -202,7 +212,8 @@
           "cluster_annotations": null,
           "formats": [
             "png"
-          ]
+          ],
+          "dpi": 300
         },
         "scanpy_pseudobulk": {
           "enabled": true,
@@ -219,7 +230,8 @@
           "cluster_annotations": null,
           "formats": [
             "png"
-          ]
+          ],
+          "dpi": 300
         }
       }
     },
@@ -234,7 +246,8 @@
           "num_warmup": 500,
           "formats": [
             "png"
-          ]
+          ],
+          "dpi": 300
         }
       },
       "cellranger": {
@@ -247,7 +260,8 @@
           "num_warmup": 500,
           "formats": [
             "png"
-          ]
+          ],
+          "dpi": 300
         }
       }
     },
@@ -266,7 +280,8 @@
         "format": "png",
         "formats": [
           "png"
-        ]
+        ],
+        "dpi": 300
       }
     },
     "tedominant": {

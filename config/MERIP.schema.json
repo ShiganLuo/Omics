@@ -338,6 +338,11 @@
               "svg"
             ],
             "description": "Output image formats (pyGenomeTracks --outFileName extensions)."
+          },
+          "dpi": {
+            "type": "int",
+            "required": false,
+            "default": 300
           }
         }
       },

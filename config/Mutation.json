@@ -57,7 +57,8 @@
       "msi_plot": {
         "formats": [
           "jpg"
-        ]
+        ],
+        "dpi": 300
       }
     },
     "manta": {
@@ -119,12 +120,14 @@
         "rank": null,
         "formats": [
           "png"
-        ]
+        ],
+        "dpi": 300
       },
       "plot": {
         "formats": [
           "png"
-        ]
+        ],
+        "dpi": 300
       }
     },
     "derive_targets": {
@@ -138,7 +141,8 @@
       "enabled": true,
       "formats": [
         "png"
-      ]
+      ],
+      "dpi": 300
     },
     "report": {
       "enabled": true,
@@ -147,7 +151,8 @@
       "genome": null,
       "formats": [
         "png"
-      ]
+      ],
+      "dpi": 300
     },
     "sexcheck": {
       "ratio_xy_threshold": null,

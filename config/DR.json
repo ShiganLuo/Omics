@@ -121,12 +121,14 @@
         "rank": null,
         "formats": [
           "png"
-        ]
+        ],
+        "dpi": 300
       },
       "plot": {
         "formats": [
           "png"
-        ]
+        ],
+        "dpi": 300
       }
     },
     "fragment_size": {
@@ -134,7 +136,8 @@
       "plotFragmentSize": {
         "formats": [
           "png"
-        ]
+        ],
+        "dpi": 300
       }
     },
     "manta": {
@@ -151,7 +154,8 @@
       "msi_plot": {
         "formats": [
           "jpg"
-        ]
+        ],
+        "dpi": 300
       }
     },
     "cnvkit": {
@@ -198,6 +202,7 @@
         "formats": [
           "png"
         ],
+        "dpi": 300,
         "title": null,
         "subtitle": null,
         "pipeline": null,
@@ -270,10 +275,12 @@
       "formats": [
         "png"
       ],
+      "dpi": 300,
       "generate_report": {
         "formats": [
           "png"
-        ]
+        ],
+        "dpi": 300
       }
     },
     "function": {
@@ -286,19 +293,22 @@
           "species": "human",
           "formats": [
             "png"
-          ]
+          ],
+          "dpi": 300
         },
         "function_gsea": {
           "gmt": "/data/16T/Database/Reference/geneset/8C_human.gmt",
           "formats": [
             "jpeg"
-          ]
+          ],
+          "dpi": 300
         },
         "function_gsva": {
           "gmt": "/data/16T/Database/Reference/geneset/GSI_human.gmt",
           "formats": [
             "png"
           ],
+          "dpi": 300,
           "species": "human"
         },
         "function_result": {
@@ -330,19 +340,22 @@
           "species": "mouse",
           "formats": [
             "png"
-          ]
+          ],
+          "dpi": 300
         },
         "function_gsea": {
           "gmt": "/data/16T/Database/Reference/geneset/2C_mouse.gmt",
           "formats": [
             "jpeg"
-          ]
+          ],
+          "dpi": 300
         },
         "function_gsva": {
           "gmt": "/data/16T/Database/Reference/geneset/GSI_mouse.gmt",
           "formats": [
             "png"
           ],
+          "dpi": 300,
           "species": "mouse"
         },
         "function_result": {
@@ -376,10 +389,12 @@
       "formats": [
         "png"
       ],
+      "dpi": 300,
       "generate_report": {
         "formats": [
           "png"
-        ]
+        ],
+        "dpi": 300
       }
     },
     "XenofilteR": {
@@ -410,7 +425,8 @@
         },
         "formats": [
           "png"
-        ]
+        ],
+        "dpi": 300
       },
       "DESeq2_TElocal_locus_boxplot": {
         "match_field": "subfamily",
@@ -423,7 +439,8 @@
         },
         "formats": [
           "png"
-        ]
+        ],
+        "dpi": 300
       },
       "DESeq2_TElocal_subfamily_bar": {
         "match_field": "subfamily",
@@ -438,17 +455,20 @@
         },
         "formats": [
           "png"
-        ]
+        ],
+        "dpi": 300
       },
       "DESeq2_TEcount": {
         "formats": [
           "png"
-        ]
+        ],
+        "dpi": 300
       },
       "DESeq2_TElocal": {
         "formats": [
           "png"
-        ]
+        ],
+        "dpi": 300
       }
     },
     "sexcheck_RNAseq": {

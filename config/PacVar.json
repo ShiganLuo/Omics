@@ -343,33 +343,39 @@
       "sv_exp_specific": {
         "formats": [
           "png"
-        ]
+        ],
+        "dpi": 300
       },
       "sv_exp_circos": {
         "formats": [
           "png"
-        ]
+        ],
+        "dpi": 300
       },
       "sv_gene_model": {
         "formats": [
           "png"
         ],
+        "dpi": 300,
         "genes": []
       },
       "sv_diff_analysis": {
         "formats": [
           "png"
-        ]
+        ],
+        "dpi": 300
       },
       "sv_oncoprint": {
         "formats": [
           "png"
-        ]
+        ],
+        "dpi": 300
       },
       "sv_mei": {
         "formats": [
           "png"
-        ]
+        ],
+        "dpi": 300
       }
     },
     "phase": {
@@ -385,7 +391,8 @@
         "enabled": true,
         "formats": [
           "png"
-        ]
+        ],
+        "dpi": 300
       }
     },
     "telomere": {
@@ -399,6 +406,7 @@
       "formats": [
         "png"
       ],
+      "dpi": 300,
       "telogator2": {
         "species": null,
         "threads": 16
@@ -421,7 +429,8 @@
       "trgt_plot": {
         "formats": [
           "png"
-        ]
+        ],
+        "dpi": 300
       }
     },
     "RepeatMasker": {
@@ -464,18 +473,21 @@
         "formats": [
           "png"
         ],
+        "dpi": 300,
         "max_per_fig": 12,
         "one_file_per_cycle": true
       },
       "plot": {
         "formats": [
           "png"
-        ]
+        ],
+        "dpi": 300
       },
       "compare": {
         "formats": [
           "png"
-        ]
+        ],
+        "dpi": 300
       },
       "igv": {
         "locus": ""
@@ -496,7 +508,8 @@
         "format": "png",
         "formats": [
           "png"
-        ]
+        ],
+        "dpi": 300
       }
     },
     "regionplot": {
@@ -510,6 +523,7 @@
         "png",
         "svg"
       ],
+      "dpi": 300,
       "gtf_track": true
     },
     "sexcheck": {

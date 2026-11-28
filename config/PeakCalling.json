@@ -125,17 +125,20 @@
       "heatmap": {
         "formats": [
           "png"
-        ]
+        ],
+        "dpi": 300
       },
       "heatmap_gene": {
         "formats": [
           "png"
-        ]
+        ],
+        "dpi": 300
       },
       "generate_report": {
         "formats": [
           "png"
-        ]
+        ],
+        "dpi": 300
       }
     },
     "macs3": {
@@ -146,7 +149,8 @@
       "macs3_cutoff_plot": {
         "formats": [
           "png"
-        ]
+        ],
+        "dpi": 300
       }
     },
     "peak_te_overlap": {
@@ -157,12 +161,14 @@
       "peak_te_overlap_fig": {
         "formats": [
           "png"
-        ]
+        ],
+        "dpi": 300
       },
       "generate_report": {
         "formats": [
           "png"
-        ]
+        ],
+        "dpi": 300
       }
     },
     "report": {
@@ -175,7 +181,8 @@
         "top_n": 5,
         "formats": [
           "png"
-        ]
+        ],
+        "dpi": 300
       }
     },
     "igv": {
@@ -213,7 +220,8 @@
         "formats": [
           "png",
           "svg"
-        ]
+        ],
+        "dpi": 300
       },
       "plot_height_per_track": 1.5,
       "plot_width": 12,

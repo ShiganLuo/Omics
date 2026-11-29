@@ -45,7 +45,6 @@
 {outdir}/{sample_id}/region_depth/{sample_id}_telomere_region_depth_diagnostic.{fmt}  # 图4 比对深度(多格式)
 {outdir}/.tidk_build.done                                       # tidk 建库标记
 {outdir}/read_density/combined.{fmt}                            # 图6 全样本合并分布图
-{outdir}/combined_methods.{fmt}                                 # 跨方法总览(4 法全指定时)
 ```
 
 > **图片格式说明(限制)**:`all_final_alleles.png` / `violin_atl.png` 由

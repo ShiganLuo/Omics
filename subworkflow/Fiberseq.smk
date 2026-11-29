@@ -617,7 +617,6 @@ use rule read_density_telomere from telomere as Fiberseq_read_density_telomere
 use rule tidk_init from telomere as Fiberseq_tidk_init
 use rule tidk_scan from telomere as Fiberseq_tidk_scan
 use rule read_density_combined from telomere as Fiberseq_read_density_combined
-use rule telomere_method_overview from telomere as Fiberseq_telomere_method_overview
 use rule telomere_depth_qc from telomere as Fiberseq_telomere_depth_qc
 
 telomere_composition_config = {

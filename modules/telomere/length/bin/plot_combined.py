@@ -5,7 +5,7 @@ Per-method combined figure: per-read value distribution (log-scale density
 histogram + violin/box) across all samples in ONE figure. With ``--design``
 (the flattened ``comparisons`` module config key), samples are ordered
 control-first and annotated with their comparison group + role, colored by
-group. Also renders a cross-method overview (per-method per-sample summary).
+group.
 
 Usage:
     # per-method combined figure (length column from each sample's TSV)
@@ -14,9 +14,6 @@ Usage:
         --design '{"youth_vs_aged": {"control_group_name": "youth",
         "experimental_group_name": "aged", "control_samples": ["s1"],
         "experimental_samples": ["s2"]}}'
-    # cross-method overview (each method's summary TSV -> one bar/summary fig)
-    python plot_combined.py -m overview -s read_density=...summary.tsv \
-        -s assembly_scan=...stats.tsv -o out/ -f png
 """
 from __future__ import annotations
 
@@ -212,65 +209,11 @@ def plot_per_method(pairs: List[Tuple[str, str]], col: str, method: str,
     return written
 
 
-def plot_overview(pairs: List[Tuple[str, str]], out_base: str,
-                  formats: Optional[Sequence[str]],
-                  dpi: int = 300) -> List[str]:
-    """Cross-method overview: one summary value per method per sample."""
-    methods = []
-    vals = []
-    for method, tsv in pairs:
-        nums: List[float] = []
-        with Path(tsv).open() as fh:
-            reader = csv.reader(fh, delimiter="\t")
-            header = next(reader, None)
-            if not header:
-                continue
-            j = None
-            for k in range(len(header)):
-                col = [r[k] for r in reader if k < len(r)]
-                fh.seek(0); next(csv.reader(fh, delimiter="\t"))
-                if col and sum(_isnum(x) for x in col) / len(col) > 0.8:
-                    j = k
-                    break
-            if j is None:
-                continue
-            fh.seek(0); reader = csv.reader(fh, delimiter="\t"); next(reader, None)
-            for row in reader:
-                if j < len(row) and _isnum(row[j]):
-                    nums.append(float(row[j]))
-        if nums:
-            methods.append(method)
-            vals.append(sum(nums) / len(nums))
-    fig, ax = plt.subplots(figsize=(8, 4.5))
-    with plt.rc_context(_RC):
-        bars = ax.bar(methods, vals,
-                      color=[PALETTE[i % len(PALETTE)] for i in range(len(vals))],
-                      width=0.55)
-        for bar, v in zip(bars, vals):
-            ax.annotate(f"{v:,.1f}", (bar.get_x() + bar.get_width() / 2, v),
-                        xytext=(0, 4), textcoords="offset points",
-                        ha="center", fontsize=9)
-        _style(ax)
-        ax.set_ylabel("mean value")
-        ax.set_ylim(0, max(vals) * 1.15 if vals else 1)
-        fig.tight_layout()
-        written = save_fig(fig, out_base, formats, dpi=dpi)
-    plt.close(fig)
-    return written
-
-
-def _isnum(x: str) -> bool:
-    try:
-        float(x); return True
-    except ValueError:
-        return False
-
-
 def main() -> None:
-    """CLI: render per-method combined figure or cross-method overview."""
+    """CLI: render the per-method combined figure."""
     p = argparse.ArgumentParser(description="Multi-sample combined telomere figures.")
     p.add_argument("-m", "--method", required=True,
-                   help="method name (or 'overview')")
+                   help="method name")
     p.add_argument("-s", "--sample", action="append", required=True,
                    metavar="LABEL=TSV", help="label + per-sample data TSV")
     p.add_argument("-c", "--col", default="tel_bp_estimate",
@@ -308,14 +251,10 @@ def main() -> None:
     for spec in args.sample:
         label, _, tsv = spec.partition("=")
         pairs.append((label, tsv))
-    base = args.out_base or (f"combined_{args.method}" if args.method != "overview"
-                             else "combined_overview")
+    base = args.out_base or f"combined_{args.method}"
     out_base = str(out / base)
-    if args.method == "overview":
-        written = plot_overview(pairs, out_base, args.formats, dpi=args.dpi)
-    else:
-        written = plot_per_method(pairs, args.col, args.method, out_base,
-                                  args.formats, design, dpi=args.dpi)
+    written = plot_per_method(pairs, args.col, args.method, out_base,
+                              args.formats, design, dpi=args.dpi)
     for w in written:
         log.info(f"Wrote: {w}")
 

@@ -1266,9 +1266,6 @@ def runPacVar(
             if "read_density" in tel_methods:
                 for _f in _tel_fmts:
                     outfiles.append(f"{outdir}/telomere/length/read_density/combined.{_f}")
-            if len(tel_methods) >= 4:
-                for _f in _tel_fmts:
-                    outfiles.append(f"{outdir}/telomere/length/combined_methods.{_f}")
             _dq_bed = ((params.get("telomere", {}).get("depth_qc", {})
                         or {}).get("telomere_bed"))
             if _dq_bed:
@@ -2727,9 +2724,6 @@ def runFiberseq(
             if "read_density" in _tel_methods:
                 for _f in _tel_fmts:
                     outfiles.append(f"{_tb}/read_density/combined.{_f}")
-            if len(_tel_methods) >= 4:
-                for _f in _tel_fmts:
-                    outfiles.append(f"{_tb}/combined_methods.{_f}")
             _dq_bed = ((datajson.get("Params", {}).get("telomere", {})
                         .get("depth_qc", {}) or {}).get("telomere_bed"))
             if _dq_bed:

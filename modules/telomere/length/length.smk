@@ -548,63 +548,6 @@ rule read_density_combined:
             raise RuntimeError(f"Error occurred during read_density_combined: {e}, you can check the log file {log_path} for more details.\n")
 
 
-rule telomere_method_overview:
-    """Cross-method overview figure over all samples."""
-    input:
-        stats = _all_method_tsvs("read_density", "_read_telomere_stats.txt")
-    output:
-        plots = [os.path.join(outdir, "combined_methods." + fmt) for fmt in formats],
-    log:
-        logdir_combine + "/telomere/telomere_method_overview.log"
-    params:
-        script = os.path.join(ROOT_DIR, "modules/telomere/length/bin/plot_combined.py"),
-        python = config.get("Procedure", {}).get("python") or "python",
-        output_dir = outdir,
-        formats = formats,
-        dpi = dpi,
-    threads: 1
-    conda: "../telomere.yaml"
-    container:
-        sif("../telomere.yaml", "telomere_method_overview")
-    run:
-        log_path = str(log)
-        open(log_path, "w").close()
-        rule_logger = setup_logger("telomere_method_overview", log_file=log_path)
-        try:
-            current_time = time.strftime("%Y%m%d_%H%M%S", time.localtime())
-            rule_logger.info(f"Start telomere_method_overview at {current_time}")
-            sample_outdir = os.path.dirname(str(output.plots[0]))
-            os.makedirs(sample_outdir, exist_ok=True)
-            script = receipt_script(f"telomere_method_overview_{current_time}.sh")
-            os.makedirs(os.path.dirname(script), exist_ok=True)
-            plain_script = os.path.join(sample_outdir, "telomere_method_overview.sh")
-            cmd = [params.python, params.script, "-m", "overview", "-o", params.output_dir,
-                   "--out_base", "combined_methods"]
-            for st in input.stats:
-                cmd += ["-s", f"read_density={st}"]
-            for _f in params.formats:
-                cmd += ["-F", _f]
-            cmd += ["--dpi", str(params.dpi)]
-            with open(script, "w") as f:
-                f.write("#!/bin/bash\nset -euo pipefail\n")
-                f.write(f"export OMP_NUM_THREADS={threads}\n")
-                f.write(f"export OPENBLAS_NUM_THREADS={threads}\n")
-                f.write(f"export MKL_NUM_THREADS={threads}\n")
-                f.write(f"export NUMBA_NUM_THREADS={threads}\n")
-                f.write(f"export VECLIB_MAXIMUM_THREADS={threads}\n")
-                f.write(" ".join(shlex.quote(str(x)) for x in cmd) + "\n")
-                f.write(f'echo "telomere_method_overview was completed successfully"\n')
-            rule_logger.info("Executing: " + " ".join(shlex.quote(str(x)) for x in cmd))
-            shutil.copyfile(script, plain_script)
-            if SCRIPT_ONLY:
-                script_only_touch(output)
-            else:
-                shell(f"bash {plain_script} >> {log_path} 2>&1")
-        except Exception as e:
-            rule_logger.error(f"Error occurred during telomere_method_overview: {e}\n")
-            raise RuntimeError(f"Error occurred during telomere_method_overview: {e}, you can check the log file {log_path} for more details.\n")
-
-
 rule telomere_depth_qc:
     """Count sequencing depth over telomere regions as QC for aligned-BAM methods."""
     input:

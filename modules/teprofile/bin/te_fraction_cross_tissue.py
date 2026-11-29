@@ -138,12 +138,41 @@ def plot_bar(ax, lfc, entry):
     ax.set_xlim(min(vals) - 0.14, max(vals) + 0.14)
     ax.axvline(0, color="k", lw=0.8)
     ax.set_xlabel(f"TE fraction log2FC ({label})", fontsize=11)
-    exp = entry["experimental_group_name"]
-    ax.text(0.0, 1.015, f"← lower in {exp}", transform=ax.transAxes,
-            fontsize=8.5, color="#555", ha="left", va="bottom")
-    ax.text(1.0, 1.015, f"higher in {exp} →", transform=ax.transAxes,
-            fontsize=8.5, color="#555", ha="right", va="bottom")
     ax.spines[["top", "right"]].set_visible(False)
+
+
+def direction_notes(fig, ax, exp):
+    """Place the '← lower in X' / 'higher in X →' notes above one bar axis.
+
+    The pair anchors to the axis top corners on one line; the two texts
+    are returned so widen_for_notes() can resolve collisions by giving the
+    axis more horizontal room.
+    """
+    kw = dict(transform=ax.transAxes, fontsize=8.5, color="#555", va="bottom")
+    return (ax.text(0.0, 1.015, f"← lower in {exp}", ha="left", **kw),
+            ax.text(1.0, 1.015, f"higher in {exp} →", ha="right", **kw))
+
+
+def widen_for_notes(fig, pairs):
+    """Widen the figure until every direction-note pair fits on one line.
+
+    Collision detection on rendered extents: the two notes share the axis
+    top line, so long group names make them overlap mid-axis. The figure
+    width grows by the measured deficit per round (tight_layout re-run,
+    height unchanged) until each pair clears with a small gap.
+    """
+    gap_px = 10
+    for _ in range(4):
+        fig.tight_layout()
+        renderer = fig.canvas.get_renderer()
+        deficit = max(
+            (left.get_window_extent(renderer).x1 + gap_px
+             - right.get_window_extent(renderer).x0)
+            for left, right in pairs) if pairs else 0.0
+        if deficit <= 0:
+            return
+        w, h = fig.get_size_inches()
+        fig.set_size_inches(w + deficit / fig.dpi, h)
 
 
 def plot_heatmap(ax, lfc_df, clim):
@@ -204,6 +233,7 @@ def main():
     tissues = list(design)
     fig, axes = plt.subplots(1, len(tissues), figsize=(6.6 * len(tissues), 5.2),
                              squeeze=False)
+    bars = []
     for ax, tissue in zip(axes[0], tissues):
         frac, total = te_fraction_table(args.root, tissue)
         contrasts = design[tissue]
@@ -212,6 +242,7 @@ def main():
         if len(contrasts) == 1:
             entry = next(iter(contrasts.values()))
             plot_bar(ax, comparison_lfc(frac, total, entry), entry)
+            bars.append((ax, entry["experimental_group_name"]))
         else:
             lfc_df = pd.DataFrame(
                 {lab: comparison_lfc(frac, total, entry)
@@ -222,7 +253,8 @@ def main():
                 clim = clim if clim > 0 else 0.5
             plot_heatmap(ax, lfc_df, clim)
         ax.set_title(tissue[0].upper() + tissue[1:], fontsize=12, pad=30)
-    fig.tight_layout()
+    notes = [direction_notes(fig, ax, exp) for ax, exp in bars]
+    widen_for_notes(fig, notes)
     for fmt in formats:
         out_path = f"{args.out}.{fmt}"
         fig.savefig(out_path, dpi=300, facecolor="white",

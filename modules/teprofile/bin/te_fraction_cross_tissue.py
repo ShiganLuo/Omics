@@ -16,13 +16,15 @@ a sorted bar panel; a tissue with several comparisons is drawn as a
 heatmap (one column per comparison).
 
 Outputs:
-  te_fraction_cross_tissue.png   one panel per tissue (title = tissue name)
+  te_fraction_cross_tissue.<fmt>  one panel per tissue (title = tissue name),
+                                  written per requested format (default png)
 
 Usage:
   python te_fraction_cross_tissue.py \
       --root /data/16T/luosg/output/luanchao_mulatta/scRNAseq \
       --design compare_design.json \
-      --out /data/16T/luosg/output/luanchao_mulatta/scRNAseq/diff/figures_te/te_fraction_cross_tissue.png
+      --out /data/16T/luosg/output/luanchao_mulatta/scRNAseq/diff/te_profile/te_fraction_cross_tissue \
+      --formats png pdf
 
   compare_design.json (group_pairs shape):
   {
@@ -50,6 +52,9 @@ import numpy as np
 import pandas as pd
 from matplotlib.colors import LinearSegmentedColormap
 from matplotlib.lines import Line2D
+
+VALID_FORMATS = ("png", "pdf", "svg", "ps", "eps", "tif", "tiff", "jpg",
+                 "jpeg", "pgf", "raw", "rgba")
 
 
 def te_fraction_table(root, tissue):
@@ -180,11 +185,20 @@ def main():
                     help="group-pairs design JSON: {tissue: {contrast: "
                          "{control_group_name, experimental_group_name, "
                          "control_samples, experimental_samples}}}")
-    ap.add_argument("-o", "--out", required=True, help="output PNG path")
+    ap.add_argument("-o", "--out", required=True,
+                    help="output path prefix (extension appended per format)")
+    ap.add_argument("-F", "--formats", nargs="*", default=None, metavar="FMT",
+                    help="figure formats (default: png); bare --formats turns "
+                         "figures off")
     ap.add_argument("-c", "--clim", type=float, default=None,
                     help="heatmap color limit (symmetric |log2FC| bound; "
                          "default: max |log2FC| in the data)")
     args = ap.parse_args()
+    formats = args.formats if args.formats is not None else ["png"]
+    bad = [f for f in formats if f not in VALID_FORMATS]
+    if bad:
+        ap.error(f"unsupported image format(s): {', '.join(bad)}; "
+                 f"valid formats: {', '.join(VALID_FORMATS)}")
 
     design = load_design(args.design)
     tissues = list(design)
@@ -209,9 +223,11 @@ def main():
             plot_heatmap(ax, lfc_df, clim)
         ax.set_title(tissue[0].upper() + tissue[1:], fontsize=12, pad=30)
     fig.tight_layout()
-    fig.savefig(args.out, dpi=300, facecolor="white",
-                bbox_inches="tight", pad_inches=0.2)
-    print("saved", args.out)
+    for fmt in formats:
+        out_path = f"{args.out}.{fmt}"
+        fig.savefig(out_path, dpi=300, facecolor="white",
+                    bbox_inches="tight", pad_inches=0.2)
+        print("saved", out_path)
 
 
 if __name__ == "__main__":

@@ -12,7 +12,11 @@
       "seed": 0,
       "contrasts": [],
       "compare": {},
-      "dpi": 300
+      "dpi": 300,
+      "formats": [
+        "png"
+      ],
+      "use_cache": false
     }
   },
   "env": {}

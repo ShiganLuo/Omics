@@ -2501,19 +2501,29 @@ def runscRNAseq(
             outfiles.append(f"{outdir}/diff/figures_te/umap_te_{tissue}.png")
     tep_cfg = datajson["Params"].get("teprofile", {}) or {}
     if tep_cfg.get("enabled"):
+        tep_formats = tep_cfg.get("formats")
+        if tep_formats is None:
+            tep_formats = ["png"]
+        elif isinstance(tep_formats, str):
+            tep_formats = [tep_formats]
+        tep_layer3 = bool(tep_cfg.get("groups") or tep_cfg.get("contrasts")) \
+            or any(_tissue_has_design(t) for t in tissue_samples)
         outfiles.append(f"{outdir}/diff/te_profile/te_profile_baseline.csv")
         outfiles.append(f"{outdir}/diff/te_profile/te_profile_clusters.csv")
         outfiles.append(f"{outdir}/diff/te_profile/te_profile.done")
         for tissue in tissue_samples.keys():
-            outfiles.append(f"{outdir}/diff/te_profile/baseline_te_fraction_{tissue}.png")
-            outfiles.append(f"{outdir}/diff/te_profile/baseline_family_comp_{tissue}.png")
-            outfiles.append(f"{outdir}/diff/te_profile/cluster_deviation_{tissue}.png")
-        if tep_cfg.get("groups") or tep_cfg.get("contrasts"):
+            for fmt in tep_formats:
+                outfiles.append(f"{outdir}/diff/te_profile/baseline_te_fraction_{tissue}.{fmt}")
+                outfiles.append(f"{outdir}/diff/te_profile/baseline_family_comp_{tissue}.{fmt}")
+                outfiles.append(f"{outdir}/diff/te_profile/cluster_deviation_{tissue}.{fmt}")
+        if tep_layer3:
             outfiles.append(f"{outdir}/diff/te_profile/te_profile_remodeling.csv")
             for tissue in tissue_samples.keys():
-                outfiles.append(f"{outdir}/diff/te_profile/remodeling_shift_{tissue}.png")
+                for fmt in tep_formats:
+                    outfiles.append(f"{outdir}/diff/te_profile/remodeling_shift_{tissue}.{fmt}")
         if any(_tissue_has_design(t) for t in tissue_samples):
-            outfiles.append(f"{outdir}/diff/te_profile/te_fraction_cross_tissue.png")
+            for fmt in tep_formats:
+                outfiles.append(f"{outdir}/diff/te_profile/te_fraction_cross_tissue.{fmt}")
             outfiles.append(f"{outdir}/diff/te_profile/te_fraction_compare_design.json")
     datajson["outfiles"] = outfiles
     return _write_raw_json(datajson, outdir)

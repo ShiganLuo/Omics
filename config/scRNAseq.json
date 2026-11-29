@@ -297,7 +297,11 @@
       "groups": "",
       "n_boot": 200,
       "seed": 0,
-      "dpi": 300
+      "dpi": 300,
+      "formats": [
+        "png"
+      ],
+      "use_cache": false
     }
   },
   "genome": {

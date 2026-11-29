@@ -18,6 +18,29 @@ def _tissue_has_design(t):
     return bool((design_source.get(t) or {}).get("comparisons"))
 
 
+_VALID_FORMATS = ("png", "pdf", "svg", "ps", "eps", "tif", "tiff", "jpg",
+                  "jpeg", "pgf", "raw", "rgba")
+_raw_formats = tep_params.get("formats")
+if _raw_formats is None:
+    _formats = ["png"]
+elif isinstance(_raw_formats, str):
+    _formats = [_raw_formats]
+elif isinstance(_raw_formats, (list, tuple)):
+    _formats = list(_raw_formats)
+else:
+    raise ValueError(
+        f"Params.teprofile.formats must be a list of str, "
+        f"got {type(_raw_formats).__name__}")
+_bad_formats = [f for f in _formats if f not in _VALID_FORMATS]
+if _bad_formats:
+    raise ValueError(
+        f"Params.teprofile.formats: unsupported format(s) {_bad_formats}; "
+        f"valid: {list(_VALID_FORMATS)}")
+
+_layer3_enabled = bool(tep_params.get("groups") or tep_params.get("contrasts")) \
+    or any(_tissue_has_design(t) for t in tissues)
+
+
 def _teprofile_inputs(wildcards):
     """Declare the h5ad pair per tissue (existence checked at DAG build)."""
     files = {"merged": [], "auto": []}
@@ -39,11 +62,11 @@ rule te_profile:
     output:
         baseline = outdir + "/te_profile_baseline.csv",
         clusters = outdir + "/te_profile_clusters.csv",
-        remodeling = outdir + "/te_profile_remodeling.csv",
-        base_fig = expand(outdir + "/baseline_te_fraction_{tissue}.png", tissue=tissues) if tissues else [],
-        comp_fig = expand(outdir + "/baseline_family_comp_{tissue}.png", tissue=tissues) if tissues else [],
-        dev_fig = expand(outdir + "/cluster_deviation_{tissue}.png", tissue=tissues) if tissues else [],
-        remod_fig = expand(outdir + "/remodeling_shift_{tissue}.png", tissue=tissues) if (tissues and (tep_params.get("groups") or tep_params.get("contrasts"))) else [],
+        remodeling = outdir + "/te_profile_remodeling.csv" if _layer3_enabled else [],
+        base_fig = expand(outdir + "/baseline_te_fraction_{tissue}.{fmt}", tissue=tissues, fmt=_formats) if (tissues and _formats) else [],
+        comp_fig = expand(outdir + "/baseline_family_comp_{tissue}.{fmt}", tissue=tissues, fmt=_formats) if (tissues and _formats) else [],
+        dev_fig = expand(outdir + "/cluster_deviation_{tissue}.{fmt}", tissue=tissues, fmt=_formats) if (tissues and _formats) else [],
+        remod_fig = expand(outdir + "/remodeling_shift_{tissue}.{fmt}", tissue=tissues, fmt=_formats) if (tissues and _formats and _layer3_enabled) else [],
         done = outdir + "/te_profile.done",
     log:
         logdir + "/te_profile.log"
@@ -61,6 +84,7 @@ rule te_profile:
         script = os.path.join(ROOT_DIR, "modules", "teprofile", "bin", "te_profile.py"),
         p = tep_params,
         tissues = tissues,
+        formats = _formats,
     run:
         log_path = str(log)
         open(log_path, "a").close()
@@ -84,6 +108,22 @@ rule te_profile:
                     cmd += [flag, str(val)]
             for c in (params.p.get("contrasts") or []):
                 cmd += ["--contrasts", str(c)]
+            if not (params.p.get("groups") or params.p.get("contrasts")):
+                for t in params.tissues:
+                    if not _tissue_has_design(t):
+                        continue
+                    derived = comparison_design(design_source, t, "pairwise",
+                                                tissue_samples=tissue_samples)
+                    for dkey, entry in derived.items():
+                        ref = ",".join(s.split("|", 1)[0]
+                                       for s in entry["control_samples"])
+                        exp = ",".join(s.split("|", 1)[0]
+                                       for s in entry["experimental_samples"])
+                        cmd += ["--contrasts", f"{t}|{dkey}|{ref}|{exp}"]
+            cmd += ["--formats", *params.formats]
+            if params.p.get("use_cache"):
+                cmd += ["--use-cache"]
+            cmd += ["--log", str(log_path)]
             with open(script, "w") as f:
                 f.write("#!/bin/bash\nset -euo pipefail\n")
                 f.write(" ".join(shlex.quote(str(x)) for x in cmd) + "\n")
@@ -122,7 +162,7 @@ rule te_fraction_cross_tissue:
     input:
         _te_fraction_inputs,
     output:
-        fig = outdir + "/te_fraction_cross_tissue.png",
+        fig = [outdir + "/te_fraction_cross_tissue." + fmt for fmt in _formats] if _formats else [],
         design = outdir + "/te_fraction_compare_design.json",
     log:
         logdir + "/te_fraction_cross_tissue.log"
@@ -139,6 +179,7 @@ rule te_fraction_cross_tissue:
         script = os.path.join(ROOT_DIR, "modules", "teprofile", "bin", "te_fraction_cross_tissue.py"),
         p = tep_params,
         tissues = tissues,
+        formats = _formats,
     run:
         log_path = str(log)
         open(log_path, "a").close()
@@ -166,7 +207,8 @@ rule te_fraction_cross_tissue:
                 "python", params.script,
                 "--root", str(OUTDIR_ROOT),
                 "--design", str(output.design),
-                "--out", str(output.fig),
+                "--out", os.path.join(outdir, "te_fraction_cross_tissue"),
+                "--formats", *params.formats,
             ]
             with open(script, "w") as f:
                 f.write("#!/bin/bash\nset -euo pipefail\n")
@@ -190,11 +232,11 @@ rule teprofile_result:
     input:
         baseline = outdir + "/te_profile_baseline.csv",
         clusters = outdir + "/te_profile_clusters.csv",
-        remodeling = outdir + "/te_profile_remodeling.csv",
-        base_fig = expand(outdir + "/baseline_te_fraction_{tissue}.png", tissue=tissues) if tissues else [],
-        comp_fig = expand(outdir + "/baseline_family_comp_{tissue}.png", tissue=tissues) if tissues else [],
-        dev_fig = expand(outdir + "/cluster_deviation_{tissue}.png", tissue=tissues) if tissues else [],
-        remod_fig = expand(outdir + "/remodeling_shift_{tissue}.png", tissue=tissues) if (tissues and (tep_params.get("groups") or tep_params.get("contrasts"))) else [],
-        cross_fig = outdir + "/te_fraction_cross_tissue.png" if any(_tissue_has_design(t) for t in tissues) else [],
+        remodeling = outdir + "/te_profile_remodeling.csv" if _layer3_enabled else [],
+        base_fig = expand(outdir + "/baseline_te_fraction_{tissue}.{fmt}", tissue=tissues, fmt=_formats) if (tissues and _formats) else [],
+        comp_fig = expand(outdir + "/baseline_family_comp_{tissue}.{fmt}", tissue=tissues, fmt=_formats) if (tissues and _formats) else [],
+        dev_fig = expand(outdir + "/cluster_deviation_{tissue}.{fmt}", tissue=tissues, fmt=_formats) if (tissues and _formats) else [],
+        remod_fig = expand(outdir + "/remodeling_shift_{tissue}.{fmt}", tissue=tissues, fmt=_formats) if (tissues and _formats and _layer3_enabled) else [],
+        cross_fig = [outdir + "/te_fraction_cross_tissue." + fmt for fmt in _formats] if (any(_tissue_has_design(t) for t in tissues) and _formats) else [],
         cross_design = outdir + "/te_fraction_compare_design.json" if any(_tissue_has_design(t) for t in tissues) else [],
         done = outdir + "/te_profile.done",

@@ -23,28 +23,35 @@ cluster"的旧叙事:TE 表达是连续谱 + 谱系依赖的,硬切二元标签�
 ```
 te_profile_baseline.csv         layer 1:每 (tissue, cell_type) 的特征摘要
 te_profile_clusters.csv         layer 2:每 (tissue, cluster) 的偏离画像 + 标签
-te_profile_remodeling.csv       layer 3:每 (tissue, cell_type) 的组间平移(groups 配置时)
-baseline_te_fraction_<t>.png    每组织:TE 占比 + HK 归一化 TE 产量 violin(按细胞类型)
-baseline_family_comp_<t>.png    每组织:TE 家族组成堆叠条(按细胞类型)
-cluster_deviation_<t>.png       每组织:三指标偏离面板(全部 cluster,不选冠军)
-remodeling_shift_<t>.png        每组织:layer-3 组间平移摘要(groups 配置时)
-te_fraction_cross_tissue.png    跨比较 TE fraction 变化总览(compare 配置时,§2.5)
+te_profile_remodeling.csv       layer 3:每 (tissue, cell_type) 的组间平移(层 3 配置时;
+                                零行 = 无比较通过 ≥20 细胞过滤,文件仍写出)
+baseline_te_fraction_<t>.<fmt>  每组织:TE 占比 + HK 归一化 TE 产量 violin(按细胞类型)
+baseline_family_comp_<t>.<fmt>  每组织:TE 家族组成堆叠条(按细胞类型)
+cluster_deviation_<t>.<fmt>     每组织:三指标偏离面板(全部 cluster,不选冠军)
+remodeling_shift_<t>.<fmt>      每组织:layer-3 组间平移摘要(层 3 配置时)
+te_fraction_cross_tissue.<fmt>  跨比较 TE fraction 变化总览(design 有比较时,§2.5)
 te_fraction_compare_design.json 该次运行消费的比较设计(出处留痕)
+te_profile.stamp.json           脚本级缓存指纹(命中即跳过,§3)
 te_profile.sh / te_profile.done 回执与标记
 te_fraction_cross_tissue.sh     te_fraction_cross_tissue 规则回执
 ```
+
+`<fmt>` = `formats` 列表逐一输出(默认 png);`formats: []` 时全部图件关闭。
 
 ### 1.3 参数
 
 | 参数 | CLI | 默认 | 说明 |
 |---|---|---|---|
-| `tissues` | `--tissues` | — | 组织名列表 |
-| `Params.teprofile.fe_cut` | `--fe-cut` | 1.5 | layer-2 TE 富集倍数门槛 |
-| `Params.teprofile.comp_cut` | `--comp-cut` | 0.25 | layer-2 家族组成 Aitchison 门槛 |
-| `Params.teprofile.n_boot` | `--n-boot` | 200 | layer-2 组成零分布自助重抽样次数 |
-| `Params.teprofile.seed` | `--seed` | 0 | 自助抽样 RNG 种子 |
-| `Params.teprofile.groups` | `--groups` | "" | layer-3 分组 `'组A:s1,s2;组B:s3'`;空则跳过 |
-| `Params.teprofile.contrasts` | `--contrasts` | [] | layer-3 显式对比 `'组织\|标签\|对照样本,..\|实验样本,..'`,可多项 |
+| `tissues` | `-t/--tissues` | — | 组织名列表 |
+| `Params.teprofile.fe_cut` | `-f/--fe-cut` | 1.5 | layer-2 TE 富集倍数门槛 |
+| `Params.teprofile.n_boot` | `-n/--n-boot` | 200 | layer-2 组成零分布自助重抽样次数 |
+| `Params.teprofile.seed` | `-s/--seed` | 0 | 自助抽样 RNG 种子 |
+| `Params.teprofile.dpi` | `-d/--dpi` | 300 | 出图分辨率 |
+| `Params.teprofile.groups` | `-g/--groups` | "" | layer-3 分组 `'组A:s1,s2;组B:s3'`;空则跳过 |
+| `Params.teprofile.contrasts` | `-c/--contrasts` | [] | layer-3 显式对比 `'组织\|标签\|对照样本,..\|实验样本,..'`,可多项;与 groups 皆空时从 `sample_params.design` 两两展开派生(手填优先) |
+| `Params.teprofile.formats` | `-F/--formats` | ["png"] | 图件输出格式列表,多种同时输出;`[]` 即关图 |
+| `Params.teprofile.use_cache` | `-u/--use-cache` | false | 启用脚本级缓存,命中且产物齐全即跳过重算(§3);默认关闭,每次重算 |
+| (run 块传入) | `-l/--log` | — | 日志文件路径;缺省仅打 stdout |
 | `Params.teprofile.compare` | (engine `--design`) | {} | §2.5 跨比较图的 group-pairs 设计 `{tissue: {contrast: {control_group_name, experimental_group_name, control_samples, experimental_samples}}}`;组名直接进图(轴标签/图例),填真实分组名。空则共享 `Params.scanpy.<counter>.scanpy_pseudobulk.compare`(裸样本条目转单样本 group_pairs,组名=样本名);手填优先 |
 
 ## 2. 三层分析的指标、生物学含义与计算方式
@@ -90,7 +97,7 @@ te_norm = TE_counts / max(sum(HK gene counts), 1) × 100
 | 指标 | 计算 | 含义 |
 |---|---|---|
 | `fe_vs_lineage` | median(te_norm_cluster) / median(te_norm_谱系背景) | TE 产量倍数富集(≥ fe_cut 为异常) |
-| `family_aitchison` | 家族份额(CLR 变换)均值的 Aitchison 距离 | TE 家族组成偏移(哪些家族异常活跃;≥ comp_cut 为异常) |
+| `family_aitchison` | 家族份额(CLR 变换)均值的 Aitchison 距离 | TE 家族组成偏移(哪些家族异常活跃;超过同谱系同规模自助零分布 q95 判组成异常) |
 | `n_gene_ratio` | median(n_gene_cluster) / median(n_gene_背景) | 基因程序塌缩检测(<0.7 判 collapsed) |
 
 三指标组合给标签(优先级从上到下):
@@ -98,14 +105,14 @@ te_norm = TE_counts / max(sum(HK gene counts), 1) × 100
 - `collapsed`:基因程序塌缩(n_gene_ratio<0.7)——**先于 TE 判定**,
   塌缩簇的 te_pct 不可信,即便 fe 高也标塌缩而非 TE 异常
   (Uterus Leiden 2 在此框架下正确归位:fe 2.9 但 n_gene_ratio 0.26)
-- `te_outlier`:fe ≥ cut 且组成偏移 ≥ cut(量与质同时异常 = 真去抑制)
+- `te_outlier`:fe ≥ fe_cut 且组成偏移超过自助零分布 q95(量与质同时异常 = 真去抑制)
 - `te_enriched`:仅 fe ≥ cut(量高但家族构成正常 = 均匀升高)
 - `typical`:其余
 
 **没有冠军选举**:全部 cluster 都进表与图(cluster_deviation 三面板按
 统一行序展示三指标),允许"该组织无 te_outlier"作为结论。
 
-### 2.3 Layer 3 — 分组重塑(groups 配置时)
+### 2.3 Layer 3 — 分组重塑(层 3 配置时)
 
 按 `sample_id` 分组(如 young/aged),每 cell_type 比较两组的
 te_pct / te_norm 中位数平移(`Δ`),并列出两组细胞数。回答"衰老是
@@ -113,11 +120,16 @@ te_pct / te_norm 中位数平移(`Δ`),并列出两组细胞数。回答"衰老�
 (diff/abundance),此层只做描述性平移。样本数 <2 组或组内 <20 细胞
 的类型自动跳过。
 
+配置渠道:`Params.teprofile.groups` / `contrasts` 手填优先;两者皆空
+时规则从 `sample_params.design` 按 pairwise 展开派生 `--contrasts`
+(多组 entry 按 coding 展开,对比名带 design 键前缀,如
+`age_effect.luanchao_youth_vs_luanchao_middle_age`)。
+
 ### 2.4 统计语义与限制
 
 - HK 基因集是人类 curate 列表与猕猴符号的交集,依赖符号保守;若交集
   <5 个自动回退"全部基因"归一化并在日志/README 标注(hk_mode 列)
-- `fe_cut`/`comp_cut` 是描述性门槛,报告应附全表(te_profile_clusters.csv)
+- `fe_cut` 与组成自助零分布 q95 是描述性门槛,报告应附全表(te_profile_clusters.csv)
   供审稿人按其他阈值复核
 - Layer 3 是两组描述性比较,不做显著性;n=1/组的样本无法区分生物与批次
 - Aitchison 距离对稀有家族敏感;小 cluster(n<100)的组成偏移可能是
@@ -163,7 +175,8 @@ effect      = log2(te_fraction_实验组 / te_fraction_对照组)   (无单位)
 
   ```bash
   python modules/teprofile/bin/te_fraction_cross_tissue.py \
-      --root <workflow outdir> --design <group-pairs JSON> --out <png>
+      --root <workflow outdir> --design <group-pairs JSON> \
+      --out <prefix> --formats png
   ```
 
   由 `te_fraction_cross_tissue` 规则驱动(设计经 `Params.teprofile.compare`
@@ -171,6 +184,12 @@ effect      = log2(te_fraction_实验组 / te_fraction_对照组)   (无单位)
   luanchao_mulatta scRNAseq ovaries(youth vs middle age,14 类)+
   Uterus 3 比较 × 12 类,数值与手算 log2 比值逐一相等
 - HK 归一化模式(housekeeping/all_genes)写进日志与图轴标签
+- 缓存(脚本撰写规范 #8,默认关闭):`Params.teprofile.use_cache` /
+  `--use-cache` 显式启用后,`te_profile.py` 把输入 h5ad(路径+大小+
+  mtime)、脚本自身与全部输出相关参数的指纹写入 `te_profile.stamp.json`,
+  命中且产物齐全即跳过重算;不启用则每次运行都重算、不写 stamp。
+  启用后 snakemake `--forcerun` 可能命中缓存跳过——要真重算删 stamp
+  文件或临时关掉 use_cache
 - 环境:teprofile.yaml(scanpy 栈,复用 tedominant 同级依赖)
 
 ## 4. 参考文献

@@ -119,6 +119,7 @@ use rule hisat2_index from hisat2 as RIPseq_hisat2_index
 use rule hisat2_align from hisat2 as RIPseq_hisat2_align
 
 gatk_prepare_config = {
+    "tmp_dir": config.get("tmp_dir") or "/tmp",
     "resources": config.get("resources", {}),
     "ROOT_DIR": ROOT_DIR,
     "OUTDIR_ROOT": outdir,

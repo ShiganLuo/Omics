@@ -29,8 +29,11 @@ rule bam_sort:
     run:
         current_time = time.strftime("%Y%m%d_%H%M%S", time.localtime())
         logger.info(f"Start samtools sort for sample {wildcards.sample_id} at {current_time}")
-        sort_tmp_prefix = tmp_dir_root() + f"/bam_sort/{wildcards.sample_id}"
-        os.makedirs(os.path.dirname(sort_tmp_prefix), exist_ok=True)
+        # job-unique sort temp dir (temp-space-cleanup-hardening): concurrent jobs sorting the same sample_id must never share one -T prefix.
+        sort_tmp_dir = job_tmp_dir("bam_sort", outdir, wildcards.sample_id)
+        shutil.rmtree(sort_tmp_dir, ignore_errors=True)
+        os.makedirs(sort_tmp_dir, exist_ok=True)
+        sort_tmp_prefix = os.path.join(sort_tmp_dir, wildcards.sample_id)
         cmd1 = [
             params.samtools,
             "sort",

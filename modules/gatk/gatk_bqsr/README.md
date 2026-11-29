@@ -30,7 +30,7 @@ GATK BaseRecalibrator + ApplyBQSR 两步:先用已知位点估计碱基质量协
 |---|---|---|---|
 | `Procedure.gatk` | 可执行文件本身 | `gatk` | GATK 可执行路径 |
 | `Params.gatk.javaOptions` | `--java-options` | `-Xmx30g` | JVM 参数(两规则共用) |
-| `Params.gatk.tmp-dir` | `--tmp-dir` | 不传 | GATK 临时目录 |
+| `Params.gatk.tmp-dir` | `--tmp-dir` | `tmp_dir_root()` | GATK 临时目录(显式值优先,缺省回退 run 临时命名空间) |
 | `reference.fasta` | `-R` | — | 参考 FASTA |
 | `reference.interval` | `-L` | 不传 | 目标区间 |
 | `reference.known_sites` | `--known-sites`(可重复) | `[]` | 已知位点 VCF |

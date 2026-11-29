@@ -55,7 +55,7 @@ significant_objects.tsv(fire_peaks 轴含 BED;TE 轴含 top_loci.bed)。
 | `contrasts` | — | [] | 对比列表 |
 | `sigtest_dir` | — | `{outdir}/sigtest` | sigtest 输出根 |
 | `te_bed` / `genome.repeat_bed` | `--te` | — | TE BED(TE 轴必填) |
-| `tmp_dir` | `--tmp-dir` | `{outdir}/tmp` | TE 轴排序缓存目录 |
+| `tmp_dir` | `--tmp-dir` | `/tmp`(经工作流注入时为本次 run 的临时命名空间) | TE 轴排序缓存目录 |
 
 split 引擎另有 `--min-abs-effect`(默认 0.0,最小效应量过滤,.smk 未转发,
 CLI 直调可用)。资源默认:longtable/split/top_loci 各 threads=1、

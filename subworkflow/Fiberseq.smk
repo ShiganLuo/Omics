@@ -46,6 +46,7 @@ use rule genome_index from genome as Fiberseq_genome_index
 prepare_outdir = f"{outdir}/common/2_fiberseq_bam"
 
 fibertools_prepare_config = {
+    "tmp_dir": config.get("tmp_dir") or "/tmp",
     "ROOT_DIR": ROOT_DIR,
     "OUTDIR_ROOT": outdir,
     "env": config.get("env", {}),
@@ -780,6 +781,7 @@ logger.debug(f"Fiber-seq hiphase config: {hiphase_config}")
 use rule hiphase_phase from hiphase as Fiberseq_hiphase_phase
 
 fibertools_hap_config = {
+    "tmp_dir": config.get("tmp_dir") or "/tmp",
     "resources": config.get("resources", {}),
     "ROOT_DIR": ROOT_DIR,
     "OUTDIR_ROOT": outdir,

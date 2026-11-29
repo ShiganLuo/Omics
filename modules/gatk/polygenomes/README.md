@@ -44,7 +44,7 @@ gatk_population_joint_genotyping)。
 | `Procedure.gatk` | `gatk CreateSequenceDictionary` / `AddOrReplaceReadGroups` / `MarkDuplicates` | `gatk` | GATK 可执行路径 |
 | `Procedure.samtools` | `samtools faidx` / `index` | `samtools` | 索引 |
 | `Params.gatk.javaOptions` | `--java-options` | `-Xmx30g` | JVM 选项 |
-| `Params.gatk.tmp-dir` | `--tmp-dir` | `None` | 非空才传 |
+| `Params.gatk.tmp-dir` | `--tmp-dir` | `tmp_dir_root()` | 显式值优先,缺省回退 run 临时命名空间 |
 | `Params.gatk.addReadsGroup.RGLB` | `--RGLB` | `lib1` | 文库名 |
 | `Params.gatk.addReadsGroup.RGPL` | `--RGPL` | `illumina` | 测序平台 |
 | `Params.gatk.addReadsGroup.RGPU` | `--RGPU` | `unit1` | 测序单元 |

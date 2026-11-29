@@ -48,13 +48,17 @@ from typing import Any, Dict, List, Optional
 ROOT_DIR = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, ROOT_DIR)
 
-from node import SERVER_DATABASE_DIR, _detect_current_server_db, _replace_server_paths  # noqa: E402
+from node import (  # noqa: E402
+    SERVER_DATABASE_DIR, _detect_current_server_db, _replace_server_paths,
+    run_tmp_namespace,
+)
 from run import (  # noqa: E402
     _cleanup_script_only_placeholders,
     _collect_bind_paths,
     _detect_singularity,
     _detect_total_mem_mb,
     _merge_singularity_args,
+    clean_run_temp,
 )
 from src.common.util.CmdUtil import _run_cmd  # noqa: E402
 from src.common.util.SchemaValidatorUtil import SchemaValidator  # noqa: E402
@@ -88,6 +92,9 @@ def parse_args(argv: List[str] | None = None) -> argparse.Namespace:
     parser.add_argument("-o", "--outdir", default=None,
                         help="run/output directory (overrides config outdir; "
                              "default: ./<module>_run)")
+    parser.add_argument("--clean-temp", action="store_true",
+                        help="clean the run's temp namespace, old-layout tmp "
+                             "dirs, and container/tool cache dirs, then exit")
     parser.add_argument("-i", "--indir", default=None,
                         help="input directory (overrides config indir)")
     parser.add_argument("-t", "--threads", type=int, default=8)
@@ -567,11 +574,13 @@ def write_wrapper(snakefile: str, patterns: List[str], outdir: str) -> str:
 
 
 def build_cmd(wrapper: str, config_path: str, args: argparse.Namespace,
-              mem_mb: Optional[int]) -> List[str]:
+              mem_mb: Optional[int],
+              cfg: Optional[Dict[str, Any]] = None) -> List[str]:
     """Assemble the snakemake command (mirrors run.py::build_snakemake_cmd).
 
     *wrapper* is the generated Snakefile that includes the module and defines
-    `rule all`; the module smk itself is never modified.
+    `rule all`; the module smk itself is never modified. *cfg* provides the
+    run temp namespace for the container `tmp_dir:/tmp` mapping.
     """
     use_singularity = args.sdm is not None or _detect_singularity(args.snakemake_args)
     cmd = [
@@ -596,6 +605,7 @@ def build_cmd(wrapper: str, config_path: str, args: argparse.Namespace,
         cmd += ["--sdm", "apptainer"]
         singularity_args = _merge_singularity_args(
             _collect_bind_paths(config_path), args.singularity_args,
+            tmp_dir=(cfg or {}).get("tmp_dir"),
         )
         if singularity_args:
             cmd += ["--singularity-args", singularity_args]
@@ -816,6 +826,18 @@ def main(argv: List[str] | None = None) -> None:
     os.makedirs(cfg["outdir"], exist_ok=True)
     os.makedirs(cfg["logdir"], exist_ok=True)
     cfg["OUTDIR_ROOT"] = outdir
+    # run temp namespace (temp-space-cleanup-hardening): cfg["tmp_dir"] holds
+    # the user-visible root; rules read the run-unique namespace under it.
+    tmp_root = cfg.get("tmp_dir") or "/tmp"
+    if not os.path.isabs(tmp_root):
+        tmp_root = os.path.join(outdir, tmp_root)
+    cfg["tmp_root"] = tmp_root
+    cfg["tmp_dir"] = run_tmp_namespace(tmp_root, outdir)
+    os.makedirs(cfg["tmp_dir"], exist_ok=True)
+    if args.clean_temp:
+        clean_run_temp(outdir, logger, include_caches=True, legacy_ok=True,
+                       cfg=cfg)
+        raise SystemExit(0)
     if args.test is not None:
         test_data = os.path.join(ROOT_DIR, "assests", "test", "data")
         if not args.indir and not os.path.isdir(cfg.get("indir") or ""):
@@ -855,7 +877,8 @@ def main(argv: List[str] | None = None) -> None:
         wrapper = write_wrapper(snakefile, patterns, cfg["outdir"])
         logger.info("wrapper: %s (patterns: %d)", wrapper, len(patterns))
 
-    cmd = build_cmd(wrapper or snakefile, effective_config, args, mem_mb)
+    cmd = build_cmd(wrapper or snakefile, effective_config, args, mem_mb,
+                    cfg=cfg)
     logger.info("%s", cmd)
     try:
         if args.test is not None:
@@ -868,6 +891,8 @@ def main(argv: List[str] | None = None) -> None:
     finally:
         if os.environ.get("OMICS_SCRIPT_ONLY", "") == "1":
             _cleanup_script_only_placeholders(outdir)
+    # success path only (exceptions propagate): clean the run temp namespace.
+    clean_run_temp(outdir, logger, cfg=cfg)
 
 
 if __name__ == "__main__":

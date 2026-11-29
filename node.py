@@ -1,5 +1,6 @@
 import copy
 import glob
+import hashlib
 from itertools import combinations
 import os
 import re
@@ -848,6 +849,24 @@ _GATK_TMP_RULES = (
 )
 
 
+def run_tmp_namespace(tmp_root: str, outdir: str) -> str:
+    """Run-unique temp namespace directory under tmp_root.
+
+    Deterministic per outdir ('run_' + sha1(abspath(outdir))[:8]): reruns of
+    the same run dir share one namespace so a single cleanup collects all its
+    residue, and distinct outdirs can never share a namespace. cleanup in
+    run.py deletes exactly this directory and nothing else.
+    """
+    run_ns = "run_" + hashlib.sha1(
+        os.path.abspath(outdir).encode("utf-8")).hexdigest()[:8]
+    ns = os.path.join(tmp_root, run_ns)
+    if os.path.normpath(ns) == os.path.join(os.path.sep, run_ns):
+        raise ValueError(
+            f"tmp_dir root {tmp_root!r} is the filesystem root; set 'tmp_dir' "
+            "in the workflow config to a writable scratch dir (e.g. /tmp)")
+    return ns
+
+
 def _init_raw_json(
     datajson: Dict[str, Any],
     indir: str,
@@ -856,8 +875,9 @@ def _init_raw_json(
     workflow: Optional[str] = None
 ) -> str:
     """Set common fields for raw.json: ROOT_DIR, indir, outdir, logdir, raw_files
-    (under sample_params), tmp_dir (中央解析:显式值或默认 /tmp,设计 §9;
-    Params.gatk.*.tmp-dir 统一派生 <tmp_dir>/gatk,显式 per-rule 值优先).
+    (under sample_params), tmp_dir (run 命名空间:tmp_root/run_<hash8>,
+    temp-space-cleanup-hardening;tmp_root 保留原值作清理护栏与空间检查),
+    Params.gatk.*.tmp-dir 统一派生 <tmp_dir>/gatk,显式 per-rule 值优先.
 
     Also detects the current server and rewrites any paths that reference a
     foreign server's database directory to use the current server's directory.
@@ -865,8 +885,10 @@ def _init_raw_json(
     root_dir = os.path.dirname(__file__)
     logdir = os.path.join(outdir, "log")
     os.makedirs(logdir, exist_ok=True)
-    tmp_dir = datajson.get("tmp_dir") or "/tmp"
+    tmp_root = datajson.get("tmp_dir") or "/tmp"
+    tmp_dir = run_tmp_namespace(tmp_root, outdir)
     os.makedirs(tmp_dir, exist_ok=True)
+    datajson["tmp_root"] = tmp_root
     datajson["tmp_dir"] = tmp_dir
     gatk_dir = os.path.join(tmp_dir, "gatk")
     os.makedirs(gatk_dir, exist_ok=True)

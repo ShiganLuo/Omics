@@ -116,6 +116,7 @@ use rule bowtie2_align_paired from bowtie2 as PeakCalling_bowtie2_align_paired
 use rule bowtie2_align_single from bowtie2 as PeakCalling_bowtie2_align_single
 
 gatk_prepare_config = {
+    "tmp_dir": config.get("tmp_dir") or "/tmp",
     "resources": config.get("resources", {}),
     "ROOT_DIR": ROOT_DIR,
     "OUTDIR_ROOT": outdir,

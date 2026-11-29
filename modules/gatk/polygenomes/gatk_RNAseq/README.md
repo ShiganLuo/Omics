@@ -33,7 +33,7 @@ conda 环境共享祖父目录 `../../gatk.yaml`。
 | 参数 | CLI | 默认 | 说明 |
 |---|---|---|---|
 | `Params.gatk.javaOptions` | `--java-options` | `-Xmx30g` | GATK JVM 参数 |
-| `Params.gatk.tmp-dir` | `--tmp-dir` | 无 | GATK 临时目录(配置了才传) |
+| `Params.gatk.tmp-dir` | `--tmp-dir` | `tmp_dir_root()` | GATK 临时目录(显式值优先,缺省回退 run 临时命名空间) |
 | `Procedure.gatk` / `Procedure.bgzip` | — | `gatk` / `bgzip` | 可执行路径 |
 | — | `HaplotypeCaller --dont-use-soft-clipped-bases --standard-min-confidence-threshold-for-calling 20` | 固定 | RNA-seq 调用参数 |
 | — | `VariantFiltration --window 35 --cluster 3` + `FS > 30.0` / `QD < 2.0` | 固定 | 硬过滤(阈值在规则内固定) |

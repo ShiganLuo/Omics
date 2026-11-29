@@ -41,6 +41,7 @@ rule all:
 trimmed_fastq_dir = f"{outdir}/common/2_trimmed_fastq"
 
 star_config_for_index = {
+        "tmp_dir": config.get("tmp_dir") or "/tmp",
         "ROOT_DIR": ROOT_DIR,
         "OUTDIR_ROOT": outdir,
         "outdir":  f"{outdir}/genome",
@@ -163,6 +164,7 @@ if aligner_TEtranscripts == 'hisat2':
 
 elif aligner_TEtranscripts == 'star':
     star_config_for_TEtranscripts = {
+            "tmp_dir": config.get("tmp_dir") or "/tmp",
             "ROOT_DIR": ROOT_DIR,
             "OUTDIR_ROOT": outdir,
             "indir": trimmed_fastq_dir,
@@ -227,6 +229,7 @@ logger.debug(f"TEtranscripts_config: {TEtranscripts_config}")
 use rule * from TEtranscripts as RNAseq_*
 
 star_config_for_featureCounts = {
+        "tmp_dir": config.get("tmp_dir") or "/tmp",
         "ROOT_DIR": ROOT_DIR,
         "OUTDIR_ROOT": outdir,
         "indir": trimmed_fastq_dir,
@@ -439,6 +442,7 @@ module bowtie2_for_rRNA:
 use rule * from bowtie2_for_rRNA as RNAseq_rRNA_*
 
 star_config_for_fusion = {
+    "tmp_dir": config.get("tmp_dir") or "/tmp",
     "ROOT_DIR": ROOT_DIR,
     "OUTDIR_ROOT": outdir,
     "indir": bowtie2_rRNA_config["outdir"],
@@ -482,6 +486,7 @@ use rule * from star_for_fusion as RNAseq_fusion_*
 logger.debug(f"star_config_for_fusion: {star_config_for_fusion}")
 
 gatk_prepare_config = {
+    "tmp_dir": config.get("tmp_dir") or "/tmp",
     "Params": {
         "gatk_prepare": {
             "keep_intermediates": config.get('Params',{}).get('gatk_prepare',{}).get('keep_intermediates', True)
@@ -543,6 +548,7 @@ use rule * from arriba as RNAseq_fusion_*
 logger.debug(f"arriba_config: {arriba_config}")
 
 star_config_for_SNP = {
+        "tmp_dir": config.get("tmp_dir") or "/tmp",
         "ROOT_DIR": ROOT_DIR,
         "OUTDIR_ROOT": outdir,
         "indir": trimmed_fastq_dir,
@@ -591,6 +597,7 @@ use rule * from XenofilteR as RNAseq_*
 logger.debug(f"XenofilteR_config: {XenofilteR_config}")
 
 gatk_prepare_SNP_config = {
+    "tmp_dir": config.get("tmp_dir") or "/tmp",
     "Params": {
         "gatk_prepare": {
             "keep_intermediates": config.get('Params',{}).get('gatk_prepare',{}).get('keep_intermediates', True)
@@ -618,6 +625,7 @@ use rule * from gatk_prepare_SNP as RNAseq_SNP_*
 logger.debug(f"gatk_prepare_SNP_config: {gatk_prepare_SNP_config}")
 
 gatk_RNAseq_config = {
+    "tmp_dir": config.get("tmp_dir") or "/tmp",
     "ROOT_DIR": ROOT_DIR,
     "OUTDIR_ROOT": outdir,
     "env": config.get("env", {}),

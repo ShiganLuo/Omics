@@ -29,7 +29,7 @@ rule BaseRecalibrator:
         sif("../gatk.yaml", "BaseRecalibrator")
     params:
         javaOptions = config.get("Params", {}).get("gatk", {}).get("BaseRecalibrator", {}).get("javaOptions", "-Xmx30g"),
-        tmp_dir = config.get("Params", {}).get("gatk", {}).get("BaseRecalibrator", {}).get("tmp-dir", None),
+        tmp_dir = config.get("Params", {}).get("gatk", {}).get("BaseRecalibrator", {}).get("tmp-dir") or tmp_dir_root(),
         gatk = config.get("Procedure", {}).get("gatk") or "gatk",
         known_sites = " ".join([f"--known-sites {ks}" for ks in known_sites])
     run:
@@ -94,7 +94,7 @@ rule ApplyBQSR:
     params:
         javaOptions = config.get("Params", {}).get("gatk", {}).get("ApplyBQSR", {}).get("javaOptions", "-Xmx30g"),
         gatk = config.get("Procedure", {}).get("gatk") or "gatk",
-        tmp_dir = config.get("Params", {}).get("gatk", {}).get("ApplyBQSR", {}).get("tmp-dir", None),
+        tmp_dir = config.get("Params", {}).get("gatk", {}).get("ApplyBQSR", {}).get("tmp-dir") or tmp_dir_root(),
         interval = interval
     run:
         log_path = str(log)

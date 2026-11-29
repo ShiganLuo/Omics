@@ -31,7 +31,7 @@ rule SplitNCigarReads:
         bai = maybe_temp(outdir + "/{sample_id}/{sample_id}.split.bai", "gatk_RNAseq")
     params:
         javaOptions = config.get("Params", {}).get("gatk", {}).get("SplitNCigarReads", {}).get("javaOptions", "-Xmx30g"),
-        tmp_dir = config.get("Params", {}).get("gatk", {}).get("SplitNCigarReads", {}).get("tmp-dir", None),
+        tmp_dir = config.get("Params", {}).get("gatk", {}).get("SplitNCigarReads", {}).get("tmp-dir") or tmp_dir_root(),
         gatk = config.get("Procedure", {}).get("gatk") or "gatk",
     conda: "../gatk.yaml"
     container:
@@ -97,7 +97,7 @@ rule VarientCalling:
         sif("../gatk.yaml", "VarientCalling")
     params:
         javaOptions = config.get("Params", {}).get("gatk", {}).get("VarientCalling", {}).get("javaOptions", "-Xmx30g"),
-        tmp_dir = config.get("Params", {}).get("gatk", {}).get("VarientCalling", {}).get("tmp-dir", None),
+        tmp_dir = config.get("Params", {}).get("gatk", {}).get("VarientCalling", {}).get("tmp-dir") or tmp_dir_root(),
         gatk = config.get("Procedure", {}).get("gatk") or "gatk",
         fasta = config.get("genome", {}).get("fasta"),
         fai_index = config.get("genome", {}).get("fai_index")
@@ -165,7 +165,7 @@ rule vcf_filter:
             attempt=attempt).get("mem_mb", 8000),
     params:
         javaOptions = config.get("Params", {}).get("gatk", {}).get("vcf_filter", {}).get("javaOptions", "-Xmx30g"),
-        tmp_dir = config.get("Params", {}).get("gatk", {}).get("vcf_filter", {}).get("tmp-dir", None),
+        tmp_dir = config.get("Params", {}).get("gatk", {}).get("vcf_filter", {}).get("tmp-dir") or tmp_dir_root(),
         gatk = config.get("Procedure", {}).get("gatk") or "gatk",
         bgzip = config.get("Procedure", {}).get("bgzip") or "bgzip",
         fasta = config.get("genome", {}).get("fasta"),

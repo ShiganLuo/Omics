@@ -176,6 +176,7 @@ if aligner == "hisat2":
         config: hisat2_config
     use rule hisat2_align_ncRNAseq_single from hisat2 as ncRNAseq_hisat2_align
     gatk_prepare_config = {
+        "tmp_dir": config.get("tmp_dir") or "/tmp",
         "resources": config.get("resources", {}),
         "ROOT_DIR": ROOT_DIR,
         "OUTDIR_ROOT": outdir,
@@ -207,6 +208,7 @@ if aligner == "hisat2":
 elif aligner == "star":
     if not star_index_dir:
         star_genome_idx_config = {
+            "tmp_dir": config.get("tmp_dir") or "/tmp",
             "resources": config.get("resources", {}),
             "ROOT_DIR": ROOT_DIR,
             "OUTDIR_ROOT": outdir,
@@ -233,6 +235,7 @@ elif aligner == "star":
         star_index_dir = f"{outdir}/genome/whole_genome/index"
 
     star_config = {
+        "tmp_dir": config.get("tmp_dir") or "/tmp",
         "resources": config.get("resources", {}),
         "ROOT_DIR": ROOT_DIR,
         "OUTDIR_ROOT": outdir,
@@ -273,6 +276,7 @@ elif aligner == "star":
         config: star_config
     use rule star_align from star as ncRNAseq_star_align
     gatk_prepare_config = {
+        "tmp_dir": config.get("tmp_dir") or "/tmp",
         "resources": config.get("resources", {}),
         "ROOT_DIR": ROOT_DIR,
         "OUTDIR_ROOT": outdir,
@@ -309,6 +313,7 @@ elif aligner == "star_3pass":
 
     if not star_index_dir or not os.path.exists(star_index_dir):
         star_genome_idx_config = {
+            "tmp_dir": config.get("tmp_dir") or "/tmp",
             "resources": config.get("resources", {}),
             "ROOT_DIR": ROOT_DIR,
             "OUTDIR_ROOT": outdir,
@@ -366,6 +371,7 @@ elif aligner == "star_3pass":
     smallrna_star_index_dir = config.get("genome", {}).get("references", {}).get(genome, {}).get("smallrna_star_index_dir")
     if not smallrna_star_index_dir or not os.path.exists(smallrna_star_index_dir):
         star_smallrna_idx_config = {
+            "tmp_dir": config.get("tmp_dir") or "/tmp",
             "resources": config.get("resources", {}),
             "ROOT_DIR": ROOT_DIR,
             "OUTDIR_ROOT": outdir,
@@ -393,6 +399,7 @@ elif aligner == "star_3pass":
         smallrna_star_index_dir = f"{outdir}/genome/smallrna/index"
 
     star_3pass_config = {
+        "tmp_dir": config.get("tmp_dir") or "/tmp",
         "resources": config.get("resources", {}),
         "ROOT_DIR": ROOT_DIR,
         "OUTDIR_ROOT": outdir,
@@ -451,6 +458,7 @@ elif aligner == "star_3pass_gene":
 
     if not star_index_dir or not os.path.exists(star_index_dir):
         star_genome_idx_config = {
+            "tmp_dir": config.get("tmp_dir") or "/tmp",
             "resources": config.get("resources", {}),
             "ROOT_DIR": ROOT_DIR,
             "OUTDIR_ROOT": outdir,
@@ -510,6 +518,7 @@ elif aligner == "star_3pass_gene":
         smallrna_star_index_dir = configured_smallrna_index
     elif not os.path.exists(smallrna_star_index_dir):
         star_smallrna_idx_config = {
+            "tmp_dir": config.get("tmp_dir") or "/tmp",
             "resources": config.get("resources", {}),
             "ROOT_DIR": ROOT_DIR,
             "OUTDIR_ROOT": outdir,
@@ -534,6 +543,7 @@ elif aligner == "star_3pass_gene":
 
     p3g = config.get("Params", {}).get("star_3pass_gene", {})
     star_3pass_gene_upstream_config = {
+        "tmp_dir": config.get("tmp_dir") or "/tmp",
         "resources": config.get("resources", {}),
         "ROOT_DIR": ROOT_DIR,
         "OUTDIR_ROOT": outdir,
@@ -563,6 +573,7 @@ elif aligner == "star_3pass_gene":
     use rule star_3p_align from star_3pass_gene_upstream as ncRNAseq_star3pg_upstream_align
 
     star_3pass_gene_config = {
+        "tmp_dir": config.get("tmp_dir") or "/tmp",
         "resources": config.get("resources", {}),
         "ROOT_DIR": ROOT_DIR,
         "OUTDIR_ROOT": outdir,

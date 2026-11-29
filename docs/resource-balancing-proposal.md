@@ -399,6 +399,8 @@ STAR 排序产生 ~16.7 GB 临时写再合并成最终 BAM（§7.1 第 4/5 条�
 
 边界：tmp 盘满 → job 失败走既有重试（§5）；tmp_dir 与 outdir 跨设备时 snakemake 的 `os.replace` 不跨盘——STAR 合并输出直接写 outdir（STAR 本身即 outTmpDir 合并到 outFileNamePrefix），不触发跨盘 move，实现时逐规则确认无 `os.replace` 跨盘调用。**默认 /tmp 的容量风险**：大并发 STAR 的 tmp 可达百 GB 量级，/tmp 在小根分区主机上有写满风险——job 级失败由重试兜底，run.py 落 tmp 前应检查可用空间并告警（阶段 2 实现项）。
 
+**清理口径（2026-11-29 加固）**：tmp_dir 中央解析升级为 run 命名空间（`tmp_root/run_<hash8>`，工具写 `/tmp` 也映射进命名空间），清理只删自己名下的命名空间，跨 run 并发互不清场；遗留共享子目录已当日清退（不设过渡期），旧布局 per-run 残留可 `--clean-temp` 收。设计与决策见 `docs/temp-space-cleanup-hardening.md`。
+
 ---
 
 ## 10. I/O 校准扩展（回应 P3）
@@ -449,6 +451,6 @@ STAR 排序产生 ~16.7 GB 临时写再合并成最终 BAM（§7.1 第 4/5 条�
 | `modules/common/common.smk` | `_clamp_res_value` 扩展 io 键截断（含 `_validate_scale` 同款取值校验） | 已实现（§8） |
 | `modules/star/star.smk`、`modules/hisat2/*.smk`、`modules/bowtie2/*.smk`、gatk/samtools 排序规则 | `resources: io_bandwidth_mb_s = rule_res("<rule>").get("io_bandwidth_mb_s", <fallback>)` 声明 | 已实现（§8） |
 | `modules/star/star.smk`（:41、:201）及 gatk/samtools 排序规则 | outTmpDir / TMP_DIR 分流到 tmp_dir | 已实现（§9） |
-| `node.py` / `run.py` | tmp_dir 中央解析：`显式值或 /tmp` 一次性写入总 json，`Params.gatk.*.tmp-dir` 统一派生 `<tmp_dir>/gatk`（per-rule 显式值优先）；全模块统一消费总 json tmp_dir，兜底一律 `/tmp`（禁止回落 `outdir/tmp`）；清理在默认 /tmp 模式只清工作流子目录 | 已实现（§9） |
+| `node.py` / `run.py` | tmp_dir 中央解析：`显式值或 /tmp` 一次性写入总 json，`Params.gatk.*.tmp-dir` 统一派生 `<tmp_dir>/gatk`（per-rule 显式值优先）；全模块统一消费总 json tmp_dir，兜底一律 `/tmp`（禁止回落 `outdir/tmp`）；清理只删本次 run 的临时命名空间 `tmp_root/run_<hash8>`（2026-11-29 加固，见 `docs/temp-space-cleanup-hardening.md`），遗留共享子目录已清退（2026-11-29），旧布局 per-run 残留可 `--clean-temp` 收 | 已实现（§9 + 清理加固） |
 | `config/<Workflow>.json` + `.schema.json` | `resources.<rule>.io_bandwidth_mb_s` 字段（schema 按 per-rule-resources-pattern 的 rule_schema 形态，indent=2 写回） | 已实现（§8） |
 | `src/common/util/calibrate_resources.py` | io 建议列 + `--io-probe` | 已实现（§10） |

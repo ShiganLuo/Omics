@@ -158,6 +158,7 @@ use rule bwaMem2_index from bwa_mem2 as Mutation_bwaMem2_index
 use rule bwaMem2_alignment from bwa_mem2 as Mutation_bwaMem2_alignment
 
 samtools_config = {
+    "tmp_dir": config.get("tmp_dir") or "/tmp",
     "resources": config.get("resources", {}),
     "ROOT_DIR": ROOT_DIR,
     "OUTDIR_ROOT": outdir,
@@ -185,6 +186,7 @@ _targets_bed = genome_ref.get("targets") or None
 gatk_prepare_config = {
     "ROOT_DIR": ROOT_DIR,
     "OUTDIR_ROOT": outdir,
+    "tmp_dir": config.get("tmp_dir") or "/tmp",
     "env": config.get("env", {}),
     "indir": bwa_mem2_confg["outdir"],
     "outdir": f"{outdir}/common/4_markdup_bam",
@@ -317,6 +319,7 @@ use rule msi_plot from msi as Mutation_msi_plot
 use rule msi_result from msi as Mutation_msi_result
 
 gatk_germline_config = {
+    "tmp_dir": config.get("tmp_dir") or "/tmp",
     "resources": config.get("resources", {}),
     "ROOT_DIR": ROOT_DIR,
     "OUTDIR_ROOT": outdir,

@@ -35,7 +35,7 @@ logdir/{sample_id}/haplotypeCaller.log               # 运行日志(过滤日志
 | `Procedure.gatk` | 可执行文件 | null(回退 `gatk`) | GATK 路径 |
 | `Procedure.bcftools` | 可执行文件 | null(回退 `bcftools`) | bcftools 路径 |
 | `Params.gatk.javaOptions` | `--java-options` | `-Xmx30g` | JVM 参数 |
-| `Params.gatk.tmp-dir` | `--tmp-dir` | null | 临时目录 |
+| `Params.gatk.tmp-dir` | `--tmp-dir` | `tmp_dir_root()` | 临时目录(显式值优先,缺省回退 run 临时命名空间) |
 | `Params.gatk.FS_threshold` | `--filter "FS > X"` | 20.0 | Fisher 链偏阈值,超过打 FS 标 |
 | `Params.gatk.QD_threshold` | `--filter "QD < X"` | 2.0 | 按深度归一质量阈值,低于打 QD 标 |
 | `Params.gatk.DP_threshold` | `--filter "DP < X"` | 10.0 | 深度阈值,低于打 DP 标 |

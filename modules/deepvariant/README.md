@@ -15,7 +15,7 @@
 | `genome.fasta` | 参考基因组 FASTA(必填;缺失时 input 函数报错并给出指引) |
 | `genome.fai` | FASTA 索引;缺省回退 `fasta + ".fai"` |
 | `bam_substring`(config) | 可选:BAM 文件名中缀,用于区分同一样本多种比对 |
-| `tmp_dir`(config) | 可选:临时目录,默认 `{outdir}/tmp`;脚本内 `export TMPDIR`(容器内 GNU parallel 需要可 bind 的 tmp 路径) |
+| `tmp_dir`(config) | 可选:临时目录,默认 `/tmp`(经工作流注入时为本次 run 的临时命名空间);脚本内 `export TMPDIR`(容器内 GNU parallel 需要可 bind 的 tmp 路径) |
 
 ### 1.2 输出
 
@@ -40,7 +40,7 @@
 直接调用示例(脱离流程):
 
 ```bash
-export TMPDIR=out/tmp
+export TMPDIR=/tmp
 run_deepvariant \
   --num_shards 8 --model_type PACBIO \
   --ref genome.fa --reads S1.bam \

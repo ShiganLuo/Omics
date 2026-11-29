@@ -48,6 +48,7 @@ star_fastqs = {
 star_fastqs.update({s: f"{indir}/{s}.fastq.gz" for s in single_samples})
 
 star_chimeric_config = {
+    "tmp_dir": config.get("tmp_dir") or "/tmp",
     "ROOT_DIR": ROOT_DIR,
     "OUTDIR_ROOT": outdir,
     "outdir": f"{outdir}/bam",

@@ -163,6 +163,7 @@ if aligner == 'hisat2':
     use rule hisat2_index from hisat2 as CLIP_hisat2_index
 elif aligner == 'star':
     star_config = {
+            "tmp_dir": config.get("tmp_dir") or "/tmp",
             "resources": config.get("resources", {}),
             "ROOT_DIR": ROOT_DIR,
             "OUTDIR_ROOT": outdir,

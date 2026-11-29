@@ -69,7 +69,7 @@ analysis(`{outdir}/{sample_id}/`,`{hap}` ∈ hap1/hap2):
 | `Params.fibertools.acf` | `ft qc --acf` | false | QC 追加 ACF 指标 |
 | `bam_suffix` | — | `.fiberseq.fire.aligned.bam` | analysis 输入 BAM 后缀 |
 | `genome.fai` | `--fai` | — | fdr 模式必填 |
-| `tmp_dir` | — | `{outdir}/tmp` | 回执 `export TMPDIR`(引擎中间产物已直写声明输出,不再占 scratch) |
+| `tmp_dir` | — | `/tmp`(经工作流注入时为本次 run 的临时命名空间) | 回执 `export TMPDIR`(引擎中间产物已直写声明输出,不再占 scratch) |
 
 `call_peaks.py` 引擎另有 `--samtools`(`samtools`)、`--seed`(42)、
 `--log`、`--sample-id`;`shuffle_bed.py` 有 `-g`(chrom sizes)、

@@ -35,7 +35,7 @@ logdir/{genome}/variants/gatk_population_joint_genotyping.log
 |---|---|---|---|
 | `Procedure.gatk` | 可执行文件 | `gatk` | GATK 路径 |
 | `Params.gatk.javaOptions` | `--java-options` | `-Xmx30g` | JVM 参数 |
-| `Params.gatk.tmp-dir` | `--tmp-dir` | null | 临时目录 |
+| `Params.gatk.tmp-dir` | `--tmp-dir` | `tmp_dir_root()` | 临时目录(显式值优先,缺省回退 run 临时命名空间) |
 | `sample_bams` | — | {} | 样本 → BAM 路径字典(必填) |
 | `samples` | — | [] | 样本列表(必填) |
 | `genome.{genome}.fasta` / `fai_index` / `dict_index` / `interval` | `-R` / `-L` | — | 见输入 |

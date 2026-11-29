@@ -21,6 +21,7 @@ pseudobulk_dir = f"{outdir}/diff/pseudobulk"
 if aligner == "star":
     logger.info("Using STAR aligner for scRNA-seq workflow. only scTE counter is supported for STAR aligner.")
     star_config = {
+        "tmp_dir": config.get("tmp_dir") or "/tmp",
         "ROOT_DIR": ROOT_DIR,
         "OUTDIR_ROOT": outdir,
         "env": config.get("env", {}),

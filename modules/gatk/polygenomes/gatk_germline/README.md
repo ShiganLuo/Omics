@@ -33,7 +33,7 @@ GATK HaplotypeCaller + VariantFiltration 的多参考基因组(polygenomes)变�
 | `Procedure.gatk` | 可执行文件本身 | `gatk` | GATK 可执行路径 |
 | `Procedure.bcftools` | — | `bcftools` | 声明的 bcftools 路径;过滤规则实际以字面量 `bcftools index` 调用 |
 | `Params.gatk.javaOptions` | `--java-options` | `-Xmx30g` | JVM 参数 |
-| `Params.gatk.tmp-dir` | `--tmp-dir` | 不传 | GATK 临时目录 |
+| `Params.gatk.tmp-dir` | `--tmp-dir` | `tmp_dir_root()` | GATK 临时目录(显式值优先,缺省回退 run 临时命名空间) |
 | `Params.gatk.FS_threshold` | `--filter "FS > X"` | 20.0 | Fisher 链偏倚过滤阈值 |
 | `Params.gatk.QD_threshold` | `--filter "QD < X"` | 2.0 | 质量/深度比过滤阈值 |
 | `Params.gatk.DP_threshold` | `--filter "DP < X"` | 10.0 | 位点深度过滤阈值 |

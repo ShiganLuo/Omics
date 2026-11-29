@@ -39,7 +39,7 @@ VCF。
 | `genome.<g>.known_sites` + `.interval` | — | 空 | 两者同时非空 → 输入切 `.bqsr.bam` |
 | `mutect2_parameters` | 原样附加(空白拆分) | "" | 透传任意 Mutect2 参数 |
 | `Params.gatk.javaOptions` | `--java-options` | `-Xmx30g` | JVM 堆 |
-| `Params.gatk.tmp-dir` | `--tmp-dir` | null | 非空才附加 |
+| `Params.gatk.tmp-dir` | `--tmp-dir` | `tmp_dir_root()` | 显式值优先,缺省回退 run 临时命名空间 |
 | `Procedure.gatk` | 引擎可执行 | `gatk` | — |
 | (threads) | `--native-pair-hmm-threads` | 10 | `rule_res("somaticMutect2")` 可覆盖 |
 | (mem_mb) | — | 32000 | 资源声明 |

@@ -57,6 +57,7 @@ logger.debug(f"pbmm2_config: {pbmm2_config}")
 use rule pbmm2_align from pbmm2 as PacVar_pbmm2_align
 
 gatk_prepare_config = {
+    "tmp_dir": config.get("tmp_dir") or "/tmp",
     "resources": config.get("resources", {}),
     "ROOT_DIR": ROOT_DIR,
     "OUTDIR_ROOT": outdir,
@@ -146,6 +147,7 @@ use rule qc_summary from qc_summary as PacVar_qc_summary
 
 if snv_caller == "deepvariant":
     deepvariant_config = {
+        "tmp_dir": config.get("tmp_dir") or "/tmp",
         "resources": config.get("resources", {}),
         "ROOT_DIR": ROOT_DIR,
         "OUTDIR_ROOT": outdir,

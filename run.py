@@ -311,7 +311,7 @@ def parse_args() -> argparse.Namespace:
         help='dry run: build the DAG and exit without executing run-block code')
     parser.add_argument('--touch', action='store_true', help='touch output files to update timestamps without re-running (cannot combine with --dry-run)')
     parser.add_argument('--clean-temp', action='store_true',
-                        help='clean the run outdir(s) temp space (tmp/ plus container/tool cache dirs) and exit')
+                        help='clean the run outdir(s) temp namespace, old-layout tmp dirs, and container/tool cache dirs, then exit')
     parser.add_argument('--test', type=str, nargs='?', const='dag', choices=['dag', 'shell'], metavar='MODE',
         help='test mode with built-in fixtures; workflow(s) via -w. '
              'dag = only build the DAG; shell = execute run-block code and write '
@@ -588,8 +588,10 @@ def build_snakemake_cmd(root_dir: str, smk: str, input_json: str, threads: int,
         cmd += ["--default-resources", "io_bandwidth_mb_s=1"]
     if restart_times:
         cmd += ["--restart-times", str(restart_times)]
-    # 临时目录(设计 §9):tmp_dir 未配置时默认 /tmp(自动分流,2026-11-27 已决)。
-    # 容器内同名可见:_merge_singularity_args 绑定 tmp_dir 自身及其 /tmp 映射。
+    # 临时目录(temp-space-cleanup-hardening,承接设计 §9):raw.json 的 tmp_dir
+    # 指向 run 命名空间 tmp_root/run_<hash8>,tmp_root 保留原配置值。
+    # 容器内同名可见:_merge_singularity_args 绑定 tmp_dir 自身及其 /tmp 映射,
+    # 工具随手写 /tmp 的文件也落进命名空间,随 run 一起清理。
     with open(input_json, "r", encoding="utf-8") as _f:
         _cfg = json.load(_f)
     tmp_dir = _cfg.get("tmp_dir")
@@ -597,7 +599,10 @@ def build_snakemake_cmd(root_dir: str, smk: str, input_json: str, threads: int,
         tmp_dir = os.path.join(os.path.dirname(input_json), tmp_dir)
     if tmp_dir:
         os.makedirs(tmp_dir, exist_ok=True)
-    _check_tmp_free_space(tmp_dir or "/tmp")
+    tmp_root = _cfg.get("tmp_root")
+    if tmp_root and not os.path.isabs(tmp_root):
+        tmp_root = os.path.join(os.path.dirname(input_json), tmp_root)
+    _check_tmp_free_space(tmp_root or tmp_dir or "/tmp")
 
     if os.environ.get("OMICS_SCRIPT_ONLY", "") == "1":
         pass
@@ -1011,48 +1016,80 @@ _TMP_CACHE_DIRS = (".cache", ".config", ".keras", ".parallel", ".RepeatMaskerCac
 _TIDK_KEEP = os.path.join(".local", "share", "tidk", "tidk_database.csv")
 
 
-_TMP_WORKFLOW_ENTRIES = ("star_align", "star_index", "bam_sort", "gatk")
+_NS_RE = re.compile(r"run_[0-9a-f]{8}")
 
 
-def _run_tmp_dir(abs_outdir: str) -> Optional[str]:
-    """The run's explicit tmp dir from its raw.json; None = 默认 /tmp 分流(设计 §9)。"""
+def _tmp_ns_from_cfg(cfg: Dict[str, Any], base_dir: str) -> Optional[str]:
+    """Guardrailed temp-namespace path from a config dict.
+
+    Accepted only when the recorded path is exactly ``tmp_root/run_<hash8>``
+    (pure derivation — a free-form string is never trusted as a cleanup
+    target). Returns None when the keys are absent (old run layout) or the
+    shape check fails.
+    """
+    tmp_root = cfg.get("tmp_root")
+    tmp_dir = cfg.get("tmp_dir")
+    if not tmp_root or not tmp_dir:
+        return None
+
+    def _abs(p: str) -> str:
+        return p if os.path.isabs(p) else os.path.join(base_dir, p)
+
+    tmp_root = os.path.normpath(_abs(tmp_root))
+    tmp_dir = os.path.normpath(_abs(tmp_dir))
+    if tmp_root == os.path.sep:
+        return None
+    if not _NS_RE.fullmatch(os.path.basename(tmp_dir)):
+        return None
+    if os.path.dirname(tmp_dir) != tmp_root:
+        return None
+    return tmp_dir
+
+
+def _run_tmp_ns(abs_outdir: str) -> Optional[str]:
+    """The run's temp namespace dir from its raw.json (temp-space-cleanup-hardening).
+
+    Returns None for old run layouts (raw.json predates the namespace keys),
+    whose residue is cleaned only via --clean-temp legacy handling.
+    """
     raw_path = os.path.join(abs_outdir, "raw.json")
-    tmp_dir = None
+    if not os.path.isfile(raw_path):
+        return None
+    try:
+        with open(raw_path, encoding="utf-8") as f:
+            cfg = json.load(f)
+    except (OSError, ValueError):
+        return None
+    return _tmp_ns_from_cfg(cfg, abs_outdir)
+
+
+def _run_tmp_paths_legacy(abs_outdir: str) -> List[str]:
+    """Old-layout per-run temp locations, swept only by --clean-temp.
+
+    Old-shape raw.json with an explicit tmp_dir → that run-owned dir(整体清空,
+    legacy semantics);兼容旧布局 <outdir>/tmp(存在才收)。The pre-namespace
+    SHARED /tmp workflow subdirs (star_align、star_index*、bam_sort、gatk)
+    were retired 2026-11-29 (deleted, new runs never recreate them), so no
+    /tmp scanning remains here.
+    """
+    root = None
+    raw_path = os.path.join(abs_outdir, "raw.json")
     if os.path.isfile(raw_path):
         try:
             with open(raw_path, encoding="utf-8") as f:
-                tmp_dir = json.load(f).get("tmp_dir")
+                cfg = json.load(f)
+            if not cfg.get("tmp_root"):
+                root = cfg.get("tmp_dir")
         except (OSError, ValueError):
-            tmp_dir = None
-    if not tmp_dir:
-        return None
-    return tmp_dir if os.path.isabs(tmp_dir) else os.path.join(abs_outdir, tmp_dir)
-
-
-def _run_tmp_paths(abs_outdir: str) -> List[str]:
-    """Directories that may hold this run's temp files.
-
-    Explicit tmp_dir → the run's own dir(整体清空);默认 /tmp 分流时只认
-    工作流子目录(star_align、star_index*、bam_sort、gatk),绝不整扫 /tmp;
-    兼容旧布局 <outdir>/tmp(存在才收)。
-    """
-    root = _run_tmp_dir(abs_outdir)
+            root = None
+    if root and not os.path.isabs(root):
+        root = os.path.join(abs_outdir, root)
     if root and os.path.realpath(root) != "/tmp":
         return [root]
     paths = []
     legacy = os.path.join(abs_outdir, "tmp")
     if os.path.isdir(legacy):
         paths.append(legacy)
-    for name in _TMP_WORKFLOW_ENTRIES:
-        p = os.path.join("/tmp", name)
-        if os.path.isdir(p):
-            paths.append(p)
-    try:
-        for name in sorted(os.listdir("/tmp")):
-            if name.startswith("star_index_") and os.path.isdir(os.path.join("/tmp", name)):
-                paths.append(os.path.join("/tmp", name))
-    except OSError:
-        pass
     return paths
 
 
@@ -1072,39 +1109,64 @@ def _tree_bytes(path: str) -> int:
 
 
 def report_temp_residue(abs_outdir: str, logger: logging.Logger) -> None:
-    paths = [p for p in _run_tmp_paths(abs_outdir) if os.path.isdir(p)]
-    n = sum(_tree_bytes(p) for p in paths)
+    ns = _run_tmp_ns(abs_outdir)
+    if ns and os.path.isdir(ns):
+        n = _tree_bytes(ns)
+        if n:
+            logger.info("tmp residue in %s: %.1f MB (auto-cleaned after success; "
+                        "use --clean-temp to clean now)", ns, n / 2 ** 20)
+    legacy = [p for p in _run_tmp_paths_legacy(abs_outdir) if os.path.isdir(p)]
+    n = sum(_tree_bytes(p) for p in legacy)
     if n:
-        logger.info("tmp residue in %s: %.1f MB (auto-cleaned after success; "
-                    "use --clean-temp to clean now)", ", ".join(paths), n / 2 ** 20)
+        logger.info("old-layout tmp residue in %s: %.1f MB (not auto-cleaned; "
+                    "use --clean-temp to clean)", ", ".join(legacy), n / 2 ** 20)
 
 
 def clean_run_temp(abs_outdir: str, logger: logging.Logger,
-                   include_caches: bool = False) -> None:
+                   include_caches: bool = False,
+                   legacy_ok: bool = False,
+                   cfg: Optional[Dict[str, Any]] = None) -> None:
     """Clear a finished run's temp space.
 
-    Always empties the run's temp dirs (explicit tmp_dir 整体清空;默认 /tmp
-    分流时只清工作流子目录,目录本身保留)。With include_caches, also
-    removes container/tool cache dirs at the output root, keeping the
-    downloaded tidk database under .local.
+    Deletes the run's temp namespace (``tmp_root/run_<hash8>`` recorded in
+    raw.json, guardrailed by pure derivation — nothing else is ever
+    auto-deleted). With ``legacy_ok`` (--clean-temp), also cleans the
+    old-layout per-run temp (old-shape raw.json tmp_dir / legacy
+    ``<outdir>/tmp``). With ``include_caches``, also removes container/tool
+    cache dirs at the output root, keeping the downloaded tidk database
+    under .local.
 
     Args:
         abs_outdir: absolute workflow output dir (holds raw.json).
         logger: run logger.
         include_caches: also remove cache dirs (.cache/.config/.keras/...).
+        legacy_ok: also clean old-layout per-run temp locations (manual use).
+        cfg: config dict to resolve the namespace from (run_module's
+            effective config); default resolves from raw.json under
+            abs_outdir.
     """
     freed = 0
-    for tmp_dir in _run_tmp_paths(abs_outdir):
-        if not os.path.isdir(tmp_dir):
-            continue
-        freed += _tree_bytes(tmp_dir)
-        for entry in os.listdir(tmp_dir):
-            p = os.path.join(tmp_dir, entry)
-            if os.path.islink(p) or os.path.isfile(p):
-                os.remove(p)
-            else:
-                shutil.rmtree(p, ignore_errors=True)
-        logger.info("cleaned tmp dir %s", tmp_dir)
+    ns = (_tmp_ns_from_cfg(cfg, abs_outdir) if cfg is not None
+          else _run_tmp_ns(abs_outdir))
+    if ns and os.path.isdir(ns):
+        freed += _tree_bytes(ns)
+        shutil.rmtree(ns, ignore_errors=True)
+        logger.info("cleaned tmp namespace %s", ns)
+    if legacy_ok:
+        for tmp_dir in _run_tmp_paths_legacy(abs_outdir):
+            if not os.path.isdir(tmp_dir):
+                continue
+            freed += _tree_bytes(tmp_dir)
+            for entry in os.listdir(tmp_dir):
+                p = os.path.join(tmp_dir, entry)
+                if os.path.islink(p) or os.path.isfile(p):
+                    os.remove(p)
+                else:
+                    shutil.rmtree(p, ignore_errors=True)
+            logger.info("cleaned legacy tmp dir %s", tmp_dir)
+    elif not ns:
+        logger.info("run %s has no tmp namespace (old run layout); auto-clean "
+                    "skipped — use --clean-temp to clean residue", abs_outdir)
     if freed:
         logger.info("cleaned tmp total: %.1f MB", freed / 2 ** 20)
     if include_caches:
@@ -1642,6 +1704,10 @@ if __name__ == "__main__":
 
         if args.test is not None:
             setup_test_args(args, ROOT_DIR)
+        elif args.clean_temp:
+            # --clean-temp only touches the run outdir(s); no meta needed.
+            if not args.workflow_name or "all" in args.workflow_name:
+                args.workflow_name = list(WORKFLOW_DISPATCH)
         else:
             setup_normal_args(args)
 
@@ -1649,7 +1715,7 @@ if __name__ == "__main__":
         if args.clean_temp:
             for wf in args.workflow_name:
                 clean_run_temp(os.path.abspath(os.path.join(args.output_dir, wf)),
-                               logger, include_caches=True)
+                               logger, include_caches=True, legacy_ok=True)
             raise SystemExit(0)
         execute_workflows(args, ROOT_DIR, logger)
     except SystemExit as e:

@@ -40,7 +40,7 @@ rule gatk_population_haplotype_caller:
     params:
         gatk=gatk,
         java_options=config.get("Params", {}).get("gatk", {}).get("gatk_population_haplotype_caller", {}).get("javaOptions", "-Xmx30g"),
-        tmp_dir=config.get("Params", {}).get("gatk", {}).get("gatk_population_haplotype_caller", {}).get("tmp-dir", None),
+        tmp_dir=config.get("Params", {}).get("gatk", {}).get("gatk_population_haplotype_caller", {}).get("tmp-dir") or tmp_dir_root(),
         interval=interval
     run:
         log_path = str(log)
@@ -97,7 +97,7 @@ rule gatk_population_joint_genotyping:
     params:
         gatk=gatk,
         java_options=config.get("Params", {}).get("gatk", {}).get("gatk_population_joint_genotyping", {}).get("javaOptions", "-Xmx30g"),
-        tmp_dir=config.get("Params", {}).get("gatk", {}).get("gatk_population_joint_genotyping", {}).get("tmp-dir", None),
+        tmp_dir=config.get("Params", {}).get("gatk", {}).get("gatk_population_joint_genotyping", {}).get("tmp-dir") or tmp_dir_root(),
         interval=interval,
         workspace=outdir + "/variants/joint/genomicsdb"
     run:
@@ -124,7 +124,7 @@ rule gatk_population_joint_genotyping:
                 genotype_cmd += ["--tmp-dir", params.tmp_dir]
             with open(script, "w") as f:
                 f.write("#!/usr/bin/env bash\nset -euo pipefail\n")
-                f.write("rm -rf " + params.workspace + "\n")
+                f.write("rm -rf \"" + params.workspace + "\"\n")
                 f.write(" ".join(str(item) for item in import_cmd) + "\n")
                 f.write(" ".join(str(item) for item in genotype_cmd) + "\n")
                 f.write(f"{params.gatk} IndexFeatureFile -I {output.vcf}\n")

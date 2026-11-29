@@ -50,7 +50,7 @@ rule HaplotypeCaller:
     params:
         javaOptions = config.get("Params", {}).get("gatk", {}).get("HaplotypeCaller", {}).get("javaOptions", "-Xmx30g"),
         gatk = config.get("Procedure", {}).get("gatk") or "gatk",
-        tmp_dir = config.get("Params", {}).get("gatk", {}).get("HaplotypeCaller", {}).get("tmp-dir", None)
+        tmp_dir = config.get("Params", {}).get("gatk", {}).get("HaplotypeCaller", {}).get("tmp-dir") or tmp_dir_root()
     threads: rule_res("HaplotypeCaller").get("threads", 10)
     benchmark: logdir + "/{genome}/{sample_id}/haplotypeCaller.benchmark.tsv",
     resources:
@@ -128,7 +128,7 @@ rule filterHaplotypeCallerVcf:
         gatk = config.get("Procedure", {}).get("gatk") or "gatk",
         bcftools = config.get("Procedure", {}).get("bcftools") or "bcftools",
         javaOptions = config.get("Params", {}).get("gatk", {}).get("filterHaplotypeCallerVcf", {}).get("javaOptions", "-Xmx30g"),
-        tmp_dir = config.get("Params", {}).get("gatk", {}).get("filterHaplotypeCallerVcf", {}).get("tmp-dir", None),
+        tmp_dir = config.get("Params", {}).get("gatk", {}).get("filterHaplotypeCallerVcf", {}).get("tmp-dir") or tmp_dir_root(),
         FS_threshold = config.get("Params", {}).get("gatk", {}).get("FS_threshold") or 20.0,
         QD_threshold = config.get("Params", {}).get("gatk", {}).get("QD_threshold") or 2.0,
         DP_threshold = config.get("Params", {}).get("gatk", {}).get("DP_threshold") or 10.0,

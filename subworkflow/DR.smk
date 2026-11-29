@@ -174,6 +174,7 @@ use rule bwaMem2_index from bwa_mem2 as DR_DNA_bwaMem2_index
 use rule bwaMem2_alignment from bwa_mem2 as DR_DNA_bwaMem2_alignment
 
 samtools_config = {
+    "tmp_dir": config.get("tmp_dir") or "/tmp",
     "resources": config.get("resources", {}),
     "ROOT_DIR": ROOT_DIR,
     "OUTDIR_ROOT": outdir,
@@ -195,6 +196,7 @@ use rule bam_flagstat from samtools as DR_DNA_bam_flagstat
 
 _targets_bed = genome_ref.get("targets") or f"{outdir}/DNA/common/5_targets_bed/targets.bed"
 gatk_prepare_config = {
+    "tmp_dir": config.get("tmp_dir") or "/tmp",
     "ROOT_DIR": ROOT_DIR,
     "OUTDIR_ROOT": outdir,
     "env": config.get("env", {}),
@@ -322,6 +324,7 @@ use rule msi_plot from msi as DR_DNA_msi_plot
 use rule msi_result from msi as DR_DNA_msi_result
 
 gatk_germline_config = {
+    "tmp_dir": config.get("tmp_dir") or "/tmp",
     "resources": config.get("resources", {}),
     "ROOT_DIR": ROOT_DIR,
     "OUTDIR_ROOT": outdir,
@@ -610,6 +613,7 @@ use rule qc_summary from qc_summary as DR_DNA_qc_summary
 
 
 rna_star_config_for_index = {
+    "tmp_dir": config.get("tmp_dir") or "/tmp",
     "ROOT_DIR": ROOT_DIR,
     "OUTDIR_ROOT": outdir,
     "outdir": f"{outdir}/RNA/genome",
@@ -728,6 +732,7 @@ if aligner_TEtranscripts == 'hisat2':
     rna_te_align_outdir = rna_hisat2_config_for_TEtranscripts["outdir"]
 elif aligner_TEtranscripts == 'star':
     rna_star_config_for_TEtranscripts = {
+        "tmp_dir": config.get("tmp_dir") or "/tmp",
         "ROOT_DIR": ROOT_DIR,
         "OUTDIR_ROOT": outdir,
         "indir": rna_trimmed_dir,
@@ -792,6 +797,7 @@ logger.debug(f"rna_TEtranscripts_config: {rna_TEtranscripts_config}")
 use rule * from rna_TEtranscripts as DR_RNA_te_*
 
 rna_star_config_for_featureCounts = {
+    "tmp_dir": config.get("tmp_dir") or "/tmp",
     "ROOT_DIR": ROOT_DIR,
     "OUTDIR_ROOT": outdir,
     "indir": rna_trimmed_dir,
@@ -1011,6 +1017,7 @@ use rule * from rna_bowtie2_for_rRNA as DR_RNA_bowtie2_*
 logger.debug(f"rna_bowtie2_rRNA_config: {rna_bowtie2_rRNA_config}")
 
 rna_star_config_for_fusion = {
+    "tmp_dir": config.get("tmp_dir") or "/tmp",
     "ROOT_DIR": ROOT_DIR,
     "OUTDIR_ROOT": outdir,
     "env": config.get("env", {}),
@@ -1054,6 +1061,7 @@ use rule * from rna_star_for_fusion as DR_RNA_fusion_*
 logger.debug(f"rna_star_config_for_fusion: {rna_star_config_for_fusion}")
 
 rna_gatk_prepare_config = {
+    "tmp_dir": config.get("tmp_dir") or "/tmp",
     "ROOT_DIR": ROOT_DIR,
     "OUTDIR_ROOT": outdir,
     "env": config.get("env", {}),
@@ -1109,6 +1117,7 @@ use rule * from rna_arriba as DR_RNA_fusion_*
 logger.debug(f"rna_arriba_config: {rna_arriba_config}")
 
 rna_star_config_for_SNP = {
+    "tmp_dir": config.get("tmp_dir") or "/tmp",
     "ROOT_DIR": ROOT_DIR,
     "OUTDIR_ROOT": outdir,
     "indir": rna_trimmed_dir,
@@ -1157,6 +1166,7 @@ use rule * from rna_XenofilteR as DR_RNA_xeno_*
 logger.debug(f"rna_XenofilteR_config: {rna_XenofilteR_config}")
 
 rna_gatk_prepare_SNP_config = {
+    "tmp_dir": config.get("tmp_dir") or "/tmp",
     "ROOT_DIR": ROOT_DIR,
     "OUTDIR_ROOT": outdir,
     "env": config.get("env", {}),
@@ -1178,6 +1188,7 @@ use rule * from rna_gatk_prepare_SNP as DR_RNA_SNP_*
 logger.debug(f"rna_gatk_prepare_SNP_config: {rna_gatk_prepare_SNP_config}")
 
 rna_gatk_RNAseq_config = {
+    "tmp_dir": config.get("tmp_dir") or "/tmp",
     "ROOT_DIR": ROOT_DIR,
     "OUTDIR_ROOT": outdir,
     "env": config.get("env", {}),

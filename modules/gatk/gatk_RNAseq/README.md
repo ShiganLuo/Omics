@@ -30,7 +30,7 @@ GATK RNA-seq 变异检测标准三步:SplitNCigarReads 拆分跨内含子 N-CIGA
 | 参数 | CLI | 默认 | 说明 |
 |---|---|---|---|
 | `Params.gatk.javaOptions` | `--java-options` | `-Xmx30g` | GATK JVM 参数 |
-| `Params.gatk.tmp-dir` | `--tmp-dir` | 无 | GATK 临时目录(配置了才传) |
+| `Params.gatk.tmp-dir` | `--tmp-dir` | `tmp_dir_root()` | GATK 临时目录(显式值优先,缺省回退 run 临时命名空间) |
 | `Procedure.gatk` | — | `gatk` | GATK 可执行路径 |
 | `Procedure.bgzip` | — | `bgzip` | VCF 压缩工具 |
 | — | `HaplotypeCaller --dont-use-soft-clipped-bases` | 固定 | RNA-seq 标准建议:忽略软剪切碱基 |

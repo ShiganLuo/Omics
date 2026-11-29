@@ -32,7 +32,7 @@ rule gatk_index:
     params:
         gatk = config.get("Procedure", {}).get("gatk") or "gatk",
         javaOptions = config.get("Params", {}).get("gatk", {}).get("gatk_index", {}).get("javaOptions", "-Xmx30g"),
-        tmp_dir = config.get("Params", {}).get("gatk", {}).get("gatk_index", {}).get("tmp-dir", None)
+        tmp_dir = config.get("Params", {}).get("gatk", {}).get("gatk_index", {}).get("tmp-dir") or tmp_dir_root()
     run:
         log_path = str(log)
         open(log_path, "a").close()
@@ -103,7 +103,7 @@ rule addReadsGroup:
     params:
         id = "{sample_id}",
         javaOptions = config.get("Params", {}).get("gatk", {}).get("addReadsGroup", {}).get("javaOptions", "-Xmx30g"),
-        tmp_dir = config.get("Params", {}).get("gatk", {}).get("addReadsGroup", {}).get("tmp-dir", None),
+        tmp_dir = config.get("Params", {}).get("gatk", {}).get("addReadsGroup", {}).get("tmp-dir") or tmp_dir_root(),
         RGLB = config.get("Params", {}).get("gatk", {}).get("addReadsGroup", {}).get("RGLB") or "lib1",
         RGPL = config.get("Params", {}).get("gatk", {}).get("addReadsGroup", {}).get("RGPL") or "illumina",
         RGPU = config.get("Params", {}).get("gatk", {}).get("addReadsGroup", {}).get("RGPU") or "unit1",
@@ -278,7 +278,7 @@ rule collectHsMetrics:
     params:
         gatk = config.get("Procedure", {}).get("gatk") or "gatk",
         javaOptions = config.get("Params", {}).get("gatk", {}).get("collectHsMetrics", {}).get("javaOptions", "-Xmx8g"),
-        tmp_dir = config.get("Params", {}).get("gatk", {}).get("collectHsMetrics", {}).get("tmp-dir", None),
+        tmp_dir = config.get("Params", {}).get("gatk", {}).get("collectHsMetrics", {}).get("tmp-dir") or tmp_dir_root(),
     run:
         log_path = str(log)
         open(log_path, "a").close()

@@ -53,7 +53,7 @@ rule somaticMutect2:
     params:
         javaOptions = config.get("Params", {}).get("gatk", {}).get("somaticMutect2", {}).get("javaOptions", "-Xmx30g"),
         gatk = config.get("Procedure", {}).get("gatk") or "gatk",
-        tmp_dir = config.get("Params", {}).get("gatk", {}).get("somaticMutect2", {}).get("tmp-dir", None),
+        tmp_dir = config.get("Params", {}).get("gatk", {}).get("somaticMutect2", {}).get("tmp-dir") or tmp_dir_root(),
         parameters = config.get("mutect2_parameters") or ""
     threads: rule_res("somaticMutect2").get("threads", 10)
     benchmark: logdir + "/{genome}/all/gatk/{normal_sample_id}_{experimental_sample_id}/mutect2.benchmark.tsv",

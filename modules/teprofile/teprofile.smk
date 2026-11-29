@@ -63,6 +63,7 @@ rule te_profile:
         baseline = outdir + "/te_profile_baseline.csv",
         clusters = outdir + "/te_profile_clusters.csv",
         remodeling = outdir + "/te_profile_remodeling.csv" if _layer3_enabled else [],
+        design = outdir + "/te_profile_design.json" if _layer3_enabled else [],
         base_fig = expand(outdir + "/baseline_te_fraction_{tissue}.{fmt}", tissue=tissues, fmt=_formats) if (tissues and _formats) else [],
         comp_fig = expand(outdir + "/baseline_family_comp_{tissue}.{fmt}", tissue=tissues, fmt=_formats) if (tissues and _formats) else [],
         dev_fig = expand(outdir + "/cluster_deviation_{tissue}.{fmt}", tissue=tissues, fmt=_formats) if (tissues and _formats) else [],
@@ -101,25 +102,56 @@ rule te_profile:
                 "--tissues", ",".join(params.tissues),
             ]
             for key, flag in (("fe_cut", "--fe-cut"), ("n_boot", "--n-boot"),
-                              ("seed", "--seed"), ("groups", "--groups"),
-                              ("dpi", "--dpi")):
+                              ("seed", "--seed"), ("dpi", "--dpi")):
                 val = params.p.get(key)
                 if val:
                     cmd += [flag, str(val)]
-            for c in (params.p.get("contrasts") or []):
-                cmd += ["--contrasts", str(c)]
-            if not (params.p.get("groups") or params.p.get("contrasts")):
-                for t in params.tissues:
-                    if not _tissue_has_design(t):
-                        continue
-                    derived = comparison_design(design_source, t, "pairwise",
-                                                tissue_samples=tissue_samples)
-                    for dkey, entry in derived.items():
-                        ref = ",".join(s.split("|", 1)[0]
-                                       for s in entry["control_samples"])
-                        exp = ",".join(s.split("|", 1)[0]
-                                       for s in entry["experimental_samples"])
-                        cmd += ["--contrasts", f"{t}|{dkey}|{ref}|{exp}"]
+            if _layer3_enabled:
+                wire = {}
+                for c in (params.p.get("contrasts") or []):
+                    t_c, label, sa, sb = c.split("|")
+                    wire.setdefault(t_c.strip(), {})[label.strip()] = {
+                        "control_group_name": "",
+                        "experimental_group_name": "",
+                        "control_samples": [s.strip() for s in sa.split(",")],
+                        "experimental_samples": [s.strip() for s in sb.split(",")],
+                    }
+                gspec = params.p.get("groups")
+                if gspec and not wire:
+                    gmap = {}
+                    for part in gspec.split(";"):
+                        g, samples = part.split(":", 1)
+                        gmap[g.strip()] = [s.strip() for s in samples.split(",")]
+                    gnames = list(gmap)
+                    if len(gnames) >= 2:
+                        g0, g1 = gnames[0], gnames[1]
+                        for t in params.tissues:
+                            wire.setdefault(t, {})[f"{g0}_vs_{g1}"] = {
+                                "control_group_name": g0,
+                                "experimental_group_name": g1,
+                                "control_samples": gmap[g0],
+                                "experimental_samples": gmap[g1],
+                            }
+                if not wire:
+                    for t in params.tissues:
+                        if not _tissue_has_design(t):
+                            continue
+                        wire[t] = {
+                            dkey: {
+                                "control_group_name": e["control_group_name"],
+                                "experimental_group_name": e["experimental_group_name"],
+                                "control_samples": [s.split("|", 1)[0]
+                                                    for s in e["control_samples"]],
+                                "experimental_samples": [s.split("|", 1)[0]
+                                                         for s in e["experimental_samples"]],
+                            }
+                            for dkey, e in
+                            comparison_design(design_source, t, "pairwise",
+                                              tissue_samples=tissue_samples).items()
+                        }
+                with open(str(output.design), "w") as f:
+                    json.dump(wire, f, indent=2, ensure_ascii=False)
+                cmd += ["--design", str(output.design)]
             cmd += ["--formats", *params.formats]
             if params.p.get("use_cache"):
                 cmd += ["--use-cache"]
@@ -233,6 +265,7 @@ rule teprofile_result:
         baseline = outdir + "/te_profile_baseline.csv",
         clusters = outdir + "/te_profile_clusters.csv",
         remodeling = outdir + "/te_profile_remodeling.csv" if _layer3_enabled else [],
+        design = outdir + "/te_profile_design.json" if _layer3_enabled else [],
         base_fig = expand(outdir + "/baseline_te_fraction_{tissue}.{fmt}", tissue=tissues, fmt=_formats) if (tissues and _formats) else [],
         comp_fig = expand(outdir + "/baseline_family_comp_{tissue}.{fmt}", tissue=tissues, fmt=_formats) if (tissues and _formats) else [],
         dev_fig = expand(outdir + "/cluster_deviation_{tissue}.{fmt}", tissue=tissues, fmt=_formats) if (tissues and _formats) else [],

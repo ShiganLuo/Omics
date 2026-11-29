@@ -16,10 +16,13 @@ output, normal TE output) are labelled as such rather than mislabelled
 
 Layer 3 (remodeling): per cell type, young-vs-aged shift of the layer-1
 features (baseline up-shift) AND per-cluster size shift (subpopulation
-expansion), computed from sample grouping (-g) or explicit contrasts (-c).
-When configured, te_profile_remodeling.csv is always written (zero rows
-when no comparison survives the per-side cell-count filter); when neither
-is configured, layer 3 is skipped with a notice.
+expansion), computed from a comparison design JSON (--design, group_pairs
+wire shape — the same contract te_fraction_cross_tissue consumes:
+{tissue: {contrast: {control_group_name, experimental_group_name,
+control_samples, experimental_samples}}}). When given,
+te_profile_remodeling.csv is always written (zero rows when no comparison
+survives the per-side cell-count filter); when absent, layer 3 is skipped
+with a notice.
 
 Outputs (outdir):
   te_profile_baseline.csv        per (tissue, cell_type): feature summaries
@@ -60,14 +63,13 @@ Usage:
     python te_profile.py -i <indir>/5_combine_h5ad -o <outdir>/diff/te_profile \
         -t ovaries,Uterus -f 1.5 -n 200 -d 300 --formats png --log <logdir>/te_profile.log
 
-    # layer 3 via explicit contrasts (-c repeatable)
-    python te_profile.py -i <indir> -o <outdir> -t Uterus \
-        -c 'Uterus|sham->POI|zigong-21310|ZIGONG-21224'
-
-    # layer 3 via sample grouping; PNG + PDF figures; opt into the cache
+    # layer 3 from a comparison design JSON (group_pairs wire shape)
     python te_profile.py -i <indir> -o <outdir> -t ovaries,Uterus \
-        -g 'young:luanchao-21310-10XSC3;aged:luanchao-11238-10XSC3' \
-        --formats png pdf -u
+        -D te_profile_design.json
+
+    # PNG + PDF figures; opt into the cache
+    python te_profile.py -i <indir> -o <outdir> -t ovaries,Uterus \
+        -D te_profile_design.json --formats png pdf -u
 """
 from __future__ import annotations
 
@@ -355,31 +357,20 @@ def layer2_clusters(auto: sc.AnnData, cm: CellMetrics, fam_share: np.ndarray,
 
 
 def layer3_remodeling(auto: sc.AnnData, cm: CellMetrics, tissue: str,
-                      group_by: Dict[str, str],
-                      contrasts: List[Dict[str, Any]]) -> Optional[pd.DataFrame]:
+                      contrasts: Dict[str, Dict[str, Any]]) -> Optional[pd.DataFrame]:
     """Per cell type: TE-feature shift between sample groups.
 
-    Comparisons = explicit contrasts scoped to this tissue (each carries
-    its own label and two sample sets; a surgical design contributes
-    several) PLUS the legacy global two-group map when both of its groups
-    have samples in this tissue. Returns a DataFrame with a `comparison`
-    column (long format, one row per tissue x comparison x cell type) or
-    None when no comparison is applicable.
+    ``contrasts`` is this tissue's slice of the design wire JSON
+    ({contrast_name: entry}); each entry's ``control_samples`` /
+    ``experimental_samples`` define the two sides and the contrast name is
+    the comparison label. Returns a DataFrame with a ``comparison`` column
+    (long format, one row per tissue x comparison x cell type) or None
+    when no comparison is applicable.
     """
     sid = auto.obs["sample_id"].astype(str).values
     ct = auto.obs["cell_type"].astype(str).values
-    comps = []
-    for c in contrasts:
-        if c["tissue"] == tissue:
-            comps.append((c["label"], c["a"], c["b"]))
-    if group_by:
-        groups = list(dict.fromkeys(group_by.values()))
-        if len(groups) >= 2:
-            g0, g1 = groups[0], groups[1]
-            s0 = [s for s, g in group_by.items() if g == g0]
-            s1 = [s for s, g in group_by.items() if g == g1]
-            if np.isin(sid, s0).any() and np.isin(sid, s1).any():
-                comps.append((f"{g0}→{g1}", s0, s1))
+    comps = [(name, entry["control_samples"], entry["experimental_samples"])
+             for name, entry in contrasts.items()]
     if not comps:
         return None
     rows = []
@@ -527,7 +518,6 @@ def fig_cluster_dev(tab: pd.DataFrame, tissue: str, outdir: str,
 
 
 def fig_remodeling(tab: Optional[pd.DataFrame], tissue: str, outdir: str,
-                   groups: List[str],
                    image_formats: Optional[Sequence[PlotFormat]] = None) -> None:
     """Long-format remodeling table -> one sub-panel per comparison."""
     fmts = resolve_formats(image_formats)
@@ -605,12 +595,11 @@ def parse_args(argv: Optional[Sequence[str]] = None) -> argparse.Namespace:
                     help="bootstrap resamples for the composition null (default: %(default)s)")
     ap.add_argument("-s", "--seed", type=int, default=0,
                     help="bootstrap RNG seed (default: %(default)s)")
-    ap.add_argument("-g", "--groups", default="",
-                    help="sample grouping for layer 3: 'young:s1,s2;aged:s3,s4'")
-    ap.add_argument("-c", "--contrasts", action="append", default=[],
-                    help="explicit comparison (repeatable): "
-                         "'tissue|label|ref_samples|exp_samples' e.g. "
-                         "'Uterus|sham\u2192POI|zigong-21310|ZIGONG-21224'")
+    ap.add_argument("-D", "--design", type=Path, default=None,
+                    help="layer-3 comparison design JSON (group_pairs wire "
+                         "shape: {tissue: {contrast: {control_group_name, "
+                         "experimental_group_name, control_samples, "
+                         "experimental_samples}}}); absent = skip layer 3")
     ap.add_argument("-u", "--use-cache", action="store_true",
                     help="enable the fingerprint cache: skip when inputs and "
                          "parameters are unchanged and outputs are complete")
@@ -619,31 +608,23 @@ def parse_args(argv: Optional[Sequence[str]] = None) -> argparse.Namespace:
     return ap.parse_args(argv)
 
 
-def parse_grouping(spec: str) -> Dict[str, str]:
-    """Parse 'young:s1,s2;aged:s3,s4' into {sample_id: group}."""
-    group_by: Dict[str, str] = {}
-    for part in spec.split(";"):
-        g, samples = part.split(":", 1)
-        for s in samples.split(","):
-            group_by[s.strip()] = g.strip()
-    return group_by
+def load_design(path: str) -> Dict[str, Dict[str, Dict[str, Any]]]:
+    """Read the comparison design JSON: {tissue: {contrast: entry}}.
 
-
-def parse_contrasts(specs: Sequence[str]) -> List[Dict[str, Any]]:
-    """Parse repeated 'tissue|label|ref,ref|exp,exp' into contrast dicts.
-
-    Each dict carries ``tissue``, ``label``, ``a`` (reference samples) and
-    ``b`` (experimental samples).
+    Each entry requires non-empty ``control_samples`` and
+    ``experimental_samples`` (group_pairs wire shape; the group-name fields
+    are provenance and may be omitted). Raises ValueError naming the
+    offending key otherwise.
     """
-    contrasts: List[Dict[str, Any]] = []
-    for c in specs:
-        tissue_c, label, sa, sb = c.split("|")
-        contrasts.append({
-            "tissue": tissue_c.strip(), "label": label.strip(),
-            "a": [s.strip() for s in sa.split(",")],
-            "b": [s.strip() for s in sb.split(",")],
-        })
-    return contrasts
+    with open(path) as fh:
+        design = json.load(fh)
+    for tissue, contrasts in design.items():
+        for name, entry in contrasts.items():
+            for key in ("control_samples", "experimental_samples"):
+                if not entry.get(key):
+                    raise ValueError(
+                        f"design[{tissue!r}][{name!r}] missing/empty key {key!r}")
+    return design
 
 
 def expected_outputs(outdir: str, tissues: Sequence[str],
@@ -664,7 +645,8 @@ def expected_outputs(outdir: str, tissues: Sequence[str],
 
 
 def cache_fingerprint(args: argparse.Namespace, tissues: Sequence[str],
-                      fmts: Sequence[PlotFormat], layer3: bool) -> Dict[str, Any]:
+                      fmts: Sequence[PlotFormat], layer3: bool,
+                      design: Dict[str, Any]) -> Dict[str, Any]:
     """Input fingerprint: h5ad path+size+mtime, the script itself, all params."""
     files: Dict[str, Any] = {}
     paths = [f"{args.indir}/{t}/{t}_scTE_{s}.h5ad"
@@ -678,7 +660,7 @@ def cache_fingerprint(args: argparse.Namespace, tissues: Sequence[str],
         "params": {
             "tissues": list(tissues), "fe_cut": args.fe_cut,
             "n_boot": args.n_boot, "seed": args.seed,
-            "groups": args.groups, "contrasts": list(args.contrasts),
+            "design": design,
             "dpi": args.dpi, "formats": list(fmts), "layer3": layer3,
         },
     }
@@ -696,12 +678,14 @@ def cache_hit(stamp_path: str, fingerprint: Dict[str, Any],
 
 
 def run_tissue(indir: str, outdir: str, tissue: str, args: argparse.Namespace,
-               fmts: Sequence[PlotFormat], group_by: Dict[str, str],
-               contrasts: List[Dict[str, Any]],
+               fmts: Sequence[PlotFormat],
+               design: Dict[str, Dict[str, Dict[str, Any]]],
                layer3: bool) -> Tuple[pd.DataFrame, pd.DataFrame, Optional[pd.DataFrame]]:
     """Compute the three layers for one tissue and write its figures.
 
-    Returns (layer1 table, layer2 table, layer3 table or None).
+    ``design`` is the full comparison design wire ({tissue: {contrast:
+    entry}}); this tissue's slice feeds layer 3. Returns (layer1 table,
+    layer2 table, layer3 table or None).
     """
     merged, auto = load(indir, tissue)
     cm = cell_metrics(merged)
@@ -717,7 +701,7 @@ def run_tissue(indir: str, outdir: str, tissue: str, args: argparse.Namespace,
                 f"{n_out} te_outlier, {n_col} collapsed")
     remod = None
     if layer3:
-        remod = layer3_remodeling(auto, cm, tissue, group_by, contrasts)
+        remod = layer3_remodeling(auto, cm, tissue, design.get(tissue) or {})
         if remod is not None:
             logger.info(f"[{tissue}] layer 3: {len(remod)} cell types compared")
         else:
@@ -726,7 +710,7 @@ def run_tissue(indir: str, outdir: str, tissue: str, args: argparse.Namespace,
     fig_family_comp(cm, fams, fam_share, auto, tissue, outdir, fmts)
     fig_cluster_dev(clus, tissue, outdir, args.fe_cut, fmts)
     if layer3:
-        fig_remodeling(remod, tissue, outdir, sorted(set(group_by.values())), fmts)
+        fig_remodeling(remod, tissue, outdir, fmts)
     return base, clus, remod
 
 
@@ -761,20 +745,17 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
     tissues = [t.strip() for t in args.tissues.split(",") if t.strip()]
     fmts = resolve_formats(args.formats)
 
-    group_by = parse_grouping(args.groups) if args.groups else {}
-    if args.groups:
-        logger.info(f"layer-3 grouping: {group_by}")
+    design = load_design(str(args.design)) if args.design else {}
+    if design:
+        n_contrasts = sum(len(v) for v in design.values())
+        logger.info(f"layer-3 design: {n_contrasts} contrast(s) across "
+                    f"{sorted(design)}")
     else:
-        logger.info("layer-3 grouping: none")
-    contrasts = parse_contrasts(args.contrasts)
-    if contrasts:
-        logger.info(f"layer-3 contrasts: {[(c['tissue'], c['label']) for c in contrasts]}")
-    elif not group_by:
-        logger.info("layer-3: no groups and no contrasts (remodeling skipped)")
-    layer3 = bool(group_by or contrasts)
+        logger.info("layer-3: no design (remodeling skipped)")
+    layer3 = bool(design)
 
     stamp_path = f"{args.outdir}/te_profile.stamp.json"
-    fingerprint = cache_fingerprint(args, tissues, fmts, layer3) \
+    fingerprint = cache_fingerprint(args, tissues, fmts, layer3, design) \
         if args.use_cache else None
     if fingerprint is not None and cache_hit(
             stamp_path, fingerprint,
@@ -786,7 +767,7 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
     baselines, clusters, remodels = [], [], []
     for tissue in tissues:
         base, clus, remod = run_tissue(args.indir, args.outdir, tissue, args,
-                                       fmts, group_by, contrasts, layer3)
+                                       fmts, design, layer3)
         baselines.append(base)
         clusters.append(clus)
         if remod is not None:

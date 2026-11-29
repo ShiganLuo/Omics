@@ -25,6 +25,7 @@ te_profile_baseline.csv         layer 1:每 (tissue, cell_type) 的特征摘要
 te_profile_clusters.csv         layer 2:每 (tissue, cluster) 的偏离画像 + 标签
 te_profile_remodeling.csv       layer 3:每 (tissue, cell_type) 的组间平移(层 3 配置时;
                                 零行 = 无比较通过 ≥20 细胞过滤,文件仍写出)
+te_profile_design.json          layer 3 消费的比较设计 wire JSON(出处留痕)
 baseline_te_fraction_<t>.<fmt>  每组织:TE 占比 + HK 归一化 TE 产量 violin(按细胞类型)
 baseline_family_comp_<t>.<fmt>  每组织:TE 家族组成堆叠条(按细胞类型)
 cluster_deviation_<t>.<fmt>     每组织:三指标偏离面板(全部 cluster,不选冠军)
@@ -47,8 +48,9 @@ te_fraction_cross_tissue.sh     te_fraction_cross_tissue 规则回执
 | `Params.teprofile.n_boot` | `-n/--n-boot` | 200 | layer-2 组成零分布自助重抽样次数 |
 | `Params.teprofile.seed` | `-s/--seed` | 0 | 自助抽样 RNG 种子 |
 | `Params.teprofile.dpi` | `-d/--dpi` | 300 | 出图分辨率 |
-| `Params.teprofile.groups` | `-g/--groups` | "" | layer-3 分组 `'组A:s1,s2;组B:s3'`;空则跳过 |
-| `Params.teprofile.contrasts` | `-c/--contrasts` | [] | layer-3 显式对比 `'组织\|标签\|对照样本,..\|实验样本,..'`,可多项;与 groups 皆空时从 `sample_params.design` 两两展开派生(手填优先) |
+| `Params.teprofile.groups` | (rule 层归一化入 `--design`) | "" | layer-3 分组 `'组A:s1,s2;组B:s3'`(旧字符串入口,前两组构成一对比较);空则跳过 |
+| `Params.teprofile.contrasts` | (rule 层归一化入 `--design`) | [] | layer-3 显式对比 `'组织\|标签\|对照样本,..\|实验样本,..'`,可多项(旧字符串入口);与 groups 皆空时从 `sample_params.design` 两两展开派生(手填优先) |
+| (run 块生成 wire) | `-D/--design` | — | layer-3 比较设计 JSON(group_pairs 形状,与 te_fraction_cross_tissue 的 `--design` 同款契约),落盘 `te_profile_design.json` 留痕;缺省跳过 layer 3 |
 | `Params.teprofile.formats` | `-F/--formats` | ["png"] | 图件输出格式列表,多种同时输出;`[]` 即关图 |
 | `Params.teprofile.use_cache` | `-u/--use-cache` | false | 启用脚本级缓存,命中且产物齐全即跳过重算(§3);默认关闭,每次重算 |
 | (run 块传入) | `-l/--log` | — | 日志文件路径;缺省仅打 stdout |
@@ -120,10 +122,12 @@ te_pct / te_norm 中位数平移(`Δ`),并列出两组细胞数。回答"衰老�
 (diff/abundance),此层只做描述性平移。样本数 <2 组或组内 <20 细胞
 的类型自动跳过。
 
-配置渠道:`Params.teprofile.groups` / `contrasts` 手填优先;两者皆空
-时规则从 `sample_params.design` 按 pairwise 展开派生 `--contrasts`
-(多组 entry 按 coding 展开,对比名带 design 键前缀,如
-`age_effect.luanchao_youth_vs_luanchao_middle_age`)。
+配置渠道:`Params.teprofile.groups` / `contrasts` 手填优先,由 rule 层
+归一化为 `--design` wire JSON(与 te_fraction_cross_tissue 同款 group_pairs
+契约);两者皆空时从 `sample_params.design` 按 pairwise 展开派生(多组
+entry 按 coding 展开,对比名带 design 键前缀,如
+`age_effect.luanchao_youth_vs_luanchao_middle_age`)。本次运行消费的
+wire 落盘 `te_profile_design.json` 留痕。
 
 ### 2.4 统计语义与限制
 

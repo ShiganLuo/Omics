@@ -2540,6 +2540,7 @@ def runscRNAseq(
                 outfiles.append(f"{outdir}/diff/te_profile/cluster_deviation_{tissue}.{fmt}")
         if tep_layer3:
             outfiles.append(f"{outdir}/diff/te_profile/te_profile_remodeling.csv")
+            outfiles.append(f"{outdir}/diff/te_profile/te_profile_design.json")
             for tissue in tissue_samples.keys():
                 for fmt in tep_formats:
                     outfiles.append(f"{outdir}/diff/te_profile/remodeling_shift_{tissue}.{fmt}")

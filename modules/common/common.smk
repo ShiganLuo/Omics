@@ -31,16 +31,21 @@ SCRIPT_ONLY = os.environ.get("OMICS_SCRIPT_ONLY", "") == "1"
 
 
 def receipt_script(name: str) -> str:
-    """log/cmd 时间戳备份回执的落盘路径,原子占位防同名互撞。
+    """On-disk path for the timestamped log/cmd receipt backup, atomically
+    claimed to prevent same-name collisions.
 
-    备份文件名只带 规则+样本+时间戳(秒),同一秒内并行的不同 job(不同
-    counter / 上游路径共用同一基名,如 4 条 star_align_<sample>_<ts>.sh)
-    会撞到同一路径:后写者 open("w") 截断先写者,还会经
-    shutil.copyfile(script, plain_script) 把截断中的空内容拷成树内正式
-    回执(实测过 0 字节交付回执 + 备份副本丢失)。这里用
-    O_CREAT|O_EXCL 原子创建空文件占位,撞名时基名追加 _1/_2 后缀,保证
-    每个 job 独占唯一备份文件,截断/拷贝竞争彻底消失。撞名后缀只在真
-    碰撞时出现,正常运行文件名不变。
+    The backup filename carries only rule + sample + timestamp (seconds);
+    parallel jobs launched within the same second (different counters /
+    upstream paths sharing the same basename, e.g. 4 copies of
+    star_align_<sample>_<ts>.sh) collide on one path: the later writer's
+    open("w") truncates the earlier writer's file, and shutil.copyfile(script,
+    plain_script) then copies the truncated empty content into the in-tree
+    official receipt (observed in practice: a 0-byte delivered receipt + a
+    lost backup copy). Here an empty placeholder file is created atomically
+    with O_CREAT|O_EXCL; on collision the basename gains a _1/_2 suffix, so
+    every job owns a unique backup file and the truncate/copy race is
+    eliminated. The collision suffix appears only on genuine collisions;
+    normal runs keep the plain filename.
     """
     path = os.path.join(RECEIPT_DIR, name)
     os.makedirs(os.path.dirname(path), exist_ok=True)
@@ -57,13 +62,16 @@ def receipt_script(name: str) -> str:
 
 
 def script_only_touch(out):
-    """测试模式:为产物写占位文件,保证 snakemake job 能"成功"走完整个 DAG。
+    """Test mode: write placeholder outputs so the snakemake job can "succeed"
+    through the whole DAG.
 
-    不 touch 占位的话,每个 job 都以 MissingOutputException"失败",下游被
-    全部跳过,回执只能覆盖 DAG 根规则(实测 4/55)。约束:只创建缺失的产物
-    (绝不 touch 已存在的真实产物,不污染其 mtime);创建的占位登记进
-    <OUTDIR_ROOT>/log/cmd/.script_only_placeholders 清单,run.py 在 snakemake
-    结束后统一删除,真实输出目录零残留。
+    Without placeholder touches every job fails with MissingOutputException,
+    all downstream jobs are skipped, and receipts only cover the DAG root
+    rules (observed: 4/55). Constraints: only create missing outputs (never
+    touch an existing real output or pollute its mtime); register every
+    created placeholder in the <OUTDIR_ROOT>/log/cmd/.script_only_placeholders
+    manifest, which run.py deletes after snakemake finishes, leaving the real
+    output tree with zero residue.
     """
     if not SCRIPT_ONLY:
         return
@@ -103,16 +111,16 @@ except ImportError as e:
     )
 
 def maybe_temp(path, mod_key):
-    """按 Params.<mod_key>.keep_intermediates 决定 path 是否标 temp(缺省保留)。"""
+    """Mark path as temp according to Params.<mod_key>.keep_intermediates (default: keep)."""
     keep = config.get("Params", {}).get(mod_key, {}).get("keep_intermediates", True)
     return path if keep is not False else temp(path)
 
 
 def tmp_dir_root():
-    """临时文件根目录(设计 §9):tmp_dir 未配置时默认 /tmp(2026-11-27 已决:自动分流)。
-
-    run.py 保证该路径在容器内同名可见(tmp_dir 自绑定;/tmp 默认绑定),规则可把
-    outTmpDir / TMP_DIR / samtools -T 前缀直接放在此目录下。
+    """
+    run.py guarantees this path is visible under the same name inside the
+    container (tmp_dir is bind-mounted; /tmp is bound by default), so rules
+    can place outTmpDir / TMP_DIR / samtools -T prefixes directly under it.
     """
     return config.get("tmp_dir") or "/tmp"
 
@@ -163,7 +171,8 @@ def _clamp_res_value(key, value, caps):
     elif key == "threads" and caps.get("cpus"):
         cap = int(caps["cpus"])
     elif key == "io_bandwidth_mb_s" and caps.get("disk_bandwidth_budget_mb_s"):
-        # 设计 §8.5:声明值 ≥ 全局预算的 job 永远凑不齐打包条件,截断到预算值
+        # Design §8.5: a job whose declared value >= the global budget can
+        # never satisfy the packing condition; clamp to the budget value
         cap = int(caps["disk_bandwidth_budget_mb_s"])
     else:
         return value
@@ -195,7 +204,7 @@ def _resource_caps_from_env():
 
 
 def input_size_mb(input_files):
-    """Sum of input file sizes in MB (resource-balancing-proposal §4 规模度量,已定:字节数).
+    """Sum of input file sizes in MB (resource-balancing-proposal §4 size metric, settled: byte count).
 
     ``input_files`` is a snakemake InputFiles instance (or any iterable of
     paths). Returns None when no file exists / total is 0 so callers fall
@@ -271,7 +280,7 @@ def _validate_scale(name, scale):
 
 
 def _validate_io_weight(name, value):
-    """Reject invalid io_bandwidth_mb_s (设计 §8.6:<0 或非整数报错,命名键指向规则)。"""
+    """Reject invalid io_bandwidth_mb_s (design §8.6: <0 or non-integer raises; the named key points at the rule)."""
     if isinstance(value, bool) or not isinstance(value, (int, float)) \
             or float(value) != int(value) or int(value) < 0:
         raise ValueError(
@@ -281,7 +290,7 @@ def _validate_io_weight(name, value):
 
 
 def _scaled_mem_mb(name, merged, input_size):
-    """resource-balancing-proposal §4.3 两段式缩放:固定开销 + 数据相关。
+    """Two-stage scaling from resource-balancing-proposal §4.3: fixed overhead + data-dependent term.
 
     mem = base × (fixed_frac + (1 − fixed_frac) × input_size / ref_input_size)
     """
@@ -552,35 +561,44 @@ _COMPARISON_CODINGS = ("consecutive", "vs_ref", "all_pairs", "helmert")
 
 
 def comparison_design(design_source, tissue, view, tissue_samples=None):
-    """展开 sample_params.design 为单组织的 wire JSON(纯函数,不落盘)。
+    """Expand sample_params.design into per-tissue wire JSON (pure function, no disk writes).
 
     Parameters
     ----------
     design_source : dict
-        sample_params.design 全量 {tissue: {groups, comparisons, tests}}。
+        Full sample_params.design {tissue: {groups, comparisons, tests}}.
     tissue : str
-        组织键(样本按组织互不重叠,组名可跨组织复用)。
+        Tissue key (samples do not overlap across tissues; group names may
+        be reused across tissues).
     view : str
-        ``"pairwise"`` —— 多组 entry 按 coding 展开成两两 group_pairs
-        entry(pseudobulk 等差异分析消费;DE 没有多组对象,序列必须
-        展开);``"native"`` —— 两两 entry → group_pairs、多组 entry →
-        groups 有序形状原样(sccoda 连续柱状图消费,首组 = 基线)。
+        ``"pairwise"`` — multi-group entries are expanded by coding into
+        pairwise group_pairs entries (consumed by pseudobulk-style
+        differential analysis; DE has no multi-group object, so the sequence
+        must be expanded); ``"native"`` — pairwise entries map to
+        group_pairs, multi-group entries keep the ordered groups shape
+        as-is (consumed by sccoda stacked bar charts, first group = baseline).
     tissue_samples : dict, optional
-        {tissue: [sample_id, ...]};提供时校验组内样本同属该组织。
+        {tissue: [sample_id, ...]}; when provided, verifies that each
+        group's samples belong to that tissue.
 
     Returns
     -------
     dict
-        {contrast_key: entry}。pairwise 视图 key = ``"{对比名}.{派生名}"``
-        (派生名 = ``"{ref}_vs_{test}"``;helmert 为 ``"{test}_vs_prev_mean"``,
-        其 ref 侧组名为 ``prev_mean``、样本 = 此前各组样本合并);native
-        视图 key = 对比名。key 即输出命名(da_sccoda_{key}、DEG 目录)。
+        {contrast_key: entry}. In the pairwise view the key is
+        ``"{contrast_name}.{derived_name}"`` (derived name =
+        ``"{ref}_vs_{test}"``; for helmert it is ``"{test}_vs_prev_mean"``,
+        whose ref-side group is ``prev_mean`` with samples = the merged
+        samples of all preceding groups); in the native view the key is the
+        contrast name. The key drives output naming (da_sccoda_{key}, DEG
+        directories).
 
     Raises
     ------
     ValueError
-        设计缺失、组名引用不存在、组间样本互斥、跨组织样本、多组 entry
-        的 ref 非首组(native)、派生键冲突等语义错误。
+        Semantic errors: missing design entry, references to unregistered
+        group names, samples shared between groups, samples outside the
+        tissue, a multi-group entry whose ref is not the first group
+        (native), colliding derived keys, etc.
     """
     if view not in ("pairwise", "native"):
         raise ValueError(f"comparison_design: unknown view {view!r}")
@@ -596,7 +614,7 @@ def comparison_design(design_source, tissue, view, tissue_samples=None):
     if not registry:
         raise ValueError(
             f"comparison_design: design.{tissue}.groups is empty — "
-            f"register at least 2 groups (组名: [sample_id, ...])")
+            f"register at least 2 groups (group_name: [sample_id, ...])")
 
 
     for gname, samples in registry.items():
@@ -673,9 +691,10 @@ def comparison_design(design_source, tissue, view, tissue_samples=None):
                 if ref is not None and ref != names[0]:
                     raise ValueError(
                         f"{where}: multi-group entry goes to sccoda as-is "
-                        f"(首柱即基线) so ref must be the first group — got "
-                        f"ref='{ref}', first='{names[0]}';要以其他组为基线"
-                        f"请拆成 vs_ref 两两对比")
+                        f"(first column is the baseline) so ref must be the "
+                        f"first group — got ref='{ref}', first='{names[0]}'; "
+                        f"to use another group as the baseline, split it "
+                        f"into pairwise vs_ref contrasts")
                 result[cname] = {
                     "groups": [{"name": n, "samples": resolve([n])}
                                for n in names],
@@ -708,7 +727,8 @@ def comparison_design(design_source, tissue, view, tissue_samples=None):
             if key in result:
                 raise ValueError(
                     f"design.{tissue}: derived contrast '{key}' collides "
-                    f"with an earlier entry —重名派生对比请改对比名或组名")
+                    f"with an earlier entry — rename the contrast or the "
+                    f"group to resolve the duplicate derived contrast")
             result[key] = {
                 "control_group_name": ctrl,
                 "experimental_group_name": test,
@@ -720,9 +740,10 @@ def comparison_design(design_source, tissue, view, tissue_samples=None):
 
 def write_compare_design(design_source, tissue, view, out_path,
                          tissue_samples=None):
-    """comparison_design + 落盘 wire JSON 文件({tissue: {contrast: entry}})。
+    """comparison_design + write the wire JSON file to disk ({tissue: {contrast: entry}}).
 
-    Returns out_path(与 sccoda 装配的 compare_design.json 惯例一致)。
+    Returns out_path (matching the compare_design.json convention used by
+    the sccoda assembly).
     """
     import json
     design = comparison_design(design_source, tissue, view,
@@ -733,13 +754,16 @@ def write_compare_design(design_source, tissue, view, out_path,
 
 
 def design_comparisons(design_source, organism_samples=None):
-    """sample_params.design → {organism: {对比名: entry}}(两两展开)。
+    """sample_params.design -> {organism: {contrast_name: entry}} (pairwise-expanded).
 
-    entry 与 DESeq2 group_pairs 形状同形;对比名 =
-    "{control_group_name}_vs_{experimental_group_name}"(与 node.py 出门
-    注册同名同形);样本名还原显示名(samples_dict 键的 |data_type 后缀剥
-    离);organism 取检验侧首样本(organism_samples 注册表),未收录归
-    "UNKNOWN"。多组 entry 按 coding 展开;派生键冲突报错。
+    The entry shape matches DESeq2 group_pairs; the contrast name is
+    "{control_group_name}_vs_{experimental_group_name}" (same name and shape
+    as the node.py outbound registration); sample names are restored to
+    display names (the |data_type suffix of samples_dict keys is stripped);
+    the organism is taken from the first sample on the test side
+    (organism_samples registry), falling back to "UNKNOWN" when unregistered.
+    Multi-group entries are expanded by coding; colliding derived keys raise
+    an error.
     """
     result = {}
     for scope in (design_source or {}):
@@ -765,6 +789,7 @@ def design_comparisons(design_source, organism_samples=None):
             if name in bucket and bucket[name] != out:
                 raise ValueError(
                     f"design_comparisons: derived contrast '{name}' collides "
-                    "across entries/scopes —重名派生对比请改对比名或组名")
+                    "across entries/scopes — rename the contrast or the "
+                    "group to resolve the duplicate derived contrast")
             bucket[name] = out
     return result

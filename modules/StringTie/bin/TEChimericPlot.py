@@ -1050,6 +1050,16 @@ def plot_structure_figure(
 			ax.text(-0.02, 1.03, letter, transform=ax.transAxes,
 					fontsize=12, fontweight='bold', fontfamily='serif',
 					ha='left', va='bottom')
+		# Group-colour legend belongs to the family dot panel only; anchor
+		# it directly above that panel (and only this row's groups) so it
+		# cannot read as a figure-wide legend.
+		ax_c.legend(
+			[Rectangle((0, 0), 1, 1, facecolor=group_colors[group])
+			 for group in groups],
+			groups,
+			loc='lower right', bbox_to_anchor=(1.0, 1.12),
+			ncol=2, fontsize=8, frameon=False,
+		)
 
 	# One legend for the position categories (panels A/D); vertical so it
 	# fits inside panel A (a horizontal one overflows into panel B).
@@ -1060,16 +1070,6 @@ def plot_structure_figure(
 		loc='upper left', ncol=1, fontsize=8, frameon=False,
 	)
 
-	# One figure-level legend for groups (shared by panels B/C); placed in
-	# the top margin so it stays clear of the bottom-row x-axis labels.
-	if ordered_groups:
-		fig.legend(
-			[Rectangle((0, 0), 1, 1, facecolor=group_colors[group])
-			 for group in ordered_groups],
-			ordered_groups,
-			loc='upper center', bbox_to_anchor=(0.5, 1.0),
-			ncol=min(len(ordered_groups), 8), fontsize=8, frameon=False,
-		)
 
 	for fmt in image_formats:
 		out_path = f"{out_base}.{fmt}"

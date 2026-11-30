@@ -920,7 +920,7 @@ def _draw_family_dots(
 	ax.set_yticklabels(families, fontsize=8)
 	ax.invert_yaxis()
 	ax.tick_params(axis='x', labelsize=8)
-	ax.set_xlabel("5' chimeric transcripts per 1000 (family)", fontsize=9)
+	ax.set_xlabel("5' chimeric transcripts\nper 1000 (family)", fontsize=9)
 
 
 def plot_structure_figure(
@@ -991,8 +991,8 @@ def plot_structure_figure(
 	bottom = (centers[0] - 1.0) / fig_h
 	top = (centers[-1] + 1.0) / fig_h
 	hspace = 0.70 if n_rows > 1 else 0.2
-	fig.subplots_adjust(left=0.085, right=0.985, bottom=bottom, top=top,
-						wspace=0.55, hspace=hspace)
+	fig.subplots_adjust(left=0.085, right=0.975, bottom=bottom, top=top,
+						wspace=0.80, hspace=hspace)
 
 	for r, spec in enumerate(dataset_specs):
 		samples = spec['samples']
@@ -1009,7 +1009,7 @@ def plot_structure_figure(
 		# of the tallest bar and its replicate dots.
 		_draw_position_bars(ax_a, groups, by_group, POSITION_SPECS,
 							ylim_factor=1.55)
-		ax_a.set_ylabel("Transcripts with TE per 1000 assembled transcripts",
+		ax_a.set_ylabel("Transcripts with TE per 1000",
 						fontsize=9)
 
 		# Panel B: 5' TPM share per group.
@@ -1028,7 +1028,7 @@ def plot_structure_figure(
 						  markersize=2.6, color='black', linestyle='none',
 						  zorder=4)
 		_finish_group_axis(ax_b, groups, (max_mean, max_rep))
-		ax_b.set_ylabel("5' chimeric transcripts (% of total TPM)",
+		ax_b.set_ylabel("5' chimeric transcripts\n(% of total TPM)",
 						fontsize=9)
 
 		# Panel C: family dot chart on a log axis.
@@ -1036,7 +1036,7 @@ def plot_structure_figure(
 
 		# Panel D: panel A recomputed on the TPM >= 1 subset.
 		_draw_position_bars(ax_d, groups, by_group, POSITION_SPECS_TPM1)
-		ax_d.set_ylabel("Transcripts with TE per 1000 (TPM >= 1 transcripts)",
+		ax_d.set_ylabel("Transcripts with TE per 1000\n(TPM >= 1)",
 						fontsize=9)
 
 		# Bold serif panel letters just outside the top-left of each axes.
@@ -1055,14 +1055,14 @@ def plot_structure_figure(
 		loc='upper left', ncol=1, fontsize=8, frameon=False,
 	)
 
-	# One figure-level legend for groups (shared by panels B/C); a single
-	# row keeps it clear of the panel C/G x-axis labels.
+	# One figure-level legend for groups (shared by panels B/C); placed in
+	# the top margin so it stays clear of the bottom-row x-axis labels.
 	if ordered_groups:
 		fig.legend(
 			[Rectangle((0, 0), 1, 1, facecolor=group_colors[group])
 			 for group in ordered_groups],
 			ordered_groups,
-			loc='lower center', bbox_to_anchor=(0.5, 0.0),
+			loc='upper center', bbox_to_anchor=(0.5, 1.0),
 			ncol=min(len(ordered_groups), 8), fontsize=8, frameon=False,
 		)
 

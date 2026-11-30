@@ -18,3 +18,5 @@ data
 /assests/test/ms/
 # fontconfig 缓存(运行时误生成)
 .fontconfig/
+# Fiberseq 下游分析运行输出(测试运行落在仓库根时)
+fiberseq_analysis/

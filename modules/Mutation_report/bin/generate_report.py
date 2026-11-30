@@ -41,6 +41,20 @@ from typing import Dict, List, Optional, Tuple
 import matplotlib
 matplotlib.use("Agg")
 import matplotlib.pyplot as plt
+
+_FONT_PREFERENCE = ["Times New Roman", "SimSun", "WenQuanYi Zen Hei",
+                    "WenQuanYi Micro Hei", "Noto Sans CJK SC",
+                    "Source Han Sans SC", "SimHei", "DejaVu Sans"]
+_available_fonts = []
+for _font_name in _FONT_PREFERENCE:
+    try:
+        matplotlib.font_manager.findfont(_font_name, fallback_to_default=False)
+        _available_fonts.append(_font_name)
+    except Exception:
+        continue
+if _available_fonts:
+    plt.rcParams["font.family"] = _available_fonts
+plt.rcParams["axes.unicode_minus"] = False
 import pandas as pd
 from pptx import Presentation
 from pptx.util import Inches, Pt
@@ -133,7 +147,7 @@ def _embeddable(path: str) -> bool:
     python-pptx embeds rasters only, so never hand them to add_picture.
     """
     return (bool(path) and os.path.isfile(path)
-            and os.path.splitext(path)[1].lower() in _RASTER_EXTS)
+            and os.path.splitext(path)[1].lstrip(".").lower() in _RASTER_EXTS)
 
 
 SLIDE_W = 10.0
@@ -869,6 +883,7 @@ def build_report(args: argparse.Namespace, logger) -> None:
     _bullets(slide, MARGIN_L, CONTENT_TOP, CONTENT_W, 3.0, conclusions)
 
     os.makedirs(os.path.dirname(os.path.abspath(args.output)), exist_ok=True)
+    apply_deck_fonts(prs)
     prs.save(args.output)
     logger.info(f"report written: {args.output}")
 
@@ -912,6 +927,32 @@ def parse_args(argv: Optional[List[str]] = None) -> argparse.Namespace:
     p.add_argument("-l", "--log", default=None,
                    help="Optional log file path (also logs to stdout)")
     return p.parse_args(argv)
+
+
+def apply_deck_fonts(prs, latin: str = "Times New Roman", ea: str = "宋体") -> None:
+    """Set deck-wide run typefaces: latin text uses *latin*, CJK uses *ea*."""
+    from pptx.oxml.ns import qn
+
+    def _fix_tf(tf):
+        for para in tf.paragraphs:
+            for run in para.runs:
+                rPr = run._r.get_or_add_rPr()
+                latin_el = rPr.get_or_add_latin()
+                latin_el.set("typeface", latin)
+                ea_el = rPr.find(qn("a:ea"))
+                if ea_el is None:
+                    ea_el = latin_el.makeelement(qn("a:ea"), {})
+                    latin_el.addnext(ea_el)
+                ea_el.set("typeface", ea)
+
+    for slide in prs.slides:
+        for shape in slide.shapes:
+            if shape.has_text_frame:
+                _fix_tf(shape.text_frame)
+            if getattr(shape, "has_table", False):
+                for row in shape.table.rows:
+                    for cell in row.cells:
+                        _fix_tf(cell.text_frame)
 
 
 def main(argv: Optional[List[str]] = None) -> int:

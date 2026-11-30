@@ -128,7 +128,7 @@ def _embeddable(path: Optional[str]) -> bool:
     """True when *path* exists as a raster PPTX can embed (python-pptx
     embeds rasters only, so never hand vector variants to add_picture)."""
     return (bool(path) and os.path.isfile(path)
-            and os.path.splitext(path)[1].lower() in _RASTER_EXTS)
+            and os.path.splitext(path)[1].lstrip(".").lower() in _RASTER_EXTS)
 
 
 
@@ -189,19 +189,21 @@ def _t(key: str, lang: str) -> str:
 
 
 def _setup_cjk_font() -> None:
-    """Best-effort CJK font registration for matplotlib labels."""
+    """Configure matplotlib fonts: latin=Times New Roman, CJK=SimSun with fallbacks."""
     from matplotlib import font_manager
-    for name in ("WenQuanYi Zen Hei", "WenQuanYi Micro Hei", "Noto Sans CJK SC",
-                 "Source Han Sans SC", "SimHei"):
+    _preference = ["Times New Roman", "SimSun", "WenQuanYi Zen Hei",
+                   "WenQuanYi Micro Hei", "Noto Sans CJK SC",
+                   "Source Han Sans SC", "SimHei", "DejaVu Sans"]
+    available = []
+    for name in _preference:
         try:
-            path = font_manager.findfont(name, fallback_to_default=False)
-            if path and os.path.isfile(path):
-                font_manager.fontManager.addfont(path)
-                plt.rcParams["font.sans-serif"] = [name] + plt.rcParams["font.sans-serif"]
-                plt.rcParams["axes.unicode_minus"] = False
-                return
+            font_manager.findfont(name, fallback_to_default=False)
+            available.append(name)
         except Exception:
             continue
+    if available:
+        plt.rcParams["font.family"] = available
+    plt.rcParams["axes.unicode_minus"] = False
 
 
 SLIDE_W = 10.0
@@ -982,6 +984,7 @@ def build_report(args: argparse.Namespace) -> None:
                  if os.path.isdir(args.teffect_dir) else "TransEffect: not run")
     _bullets(s, MARGIN_L, CONTENT_TOP + 0.3, CONTENT_W, 3.2, items, font_size=13)
 
+    apply_deck_fonts(prs)
     prs.save(args.output)
 
 
@@ -1106,6 +1109,32 @@ def parse_args(argv: Optional[List[str]] = None) -> argparse.Namespace:
                    help="Image format (png/pdf/svg/...). Repeatable. Default: png. "
                         "Own figures are exported as <img-dir>/<name>.<fmt>.")
     return p.parse_args(argv)
+
+
+def apply_deck_fonts(prs, latin: str = "Times New Roman", ea: str = "宋体") -> None:
+    """Set deck-wide run typefaces: latin text uses *latin*, CJK uses *ea*."""
+    from pptx.oxml.ns import qn
+
+    def _fix_tf(tf):
+        for para in tf.paragraphs:
+            for run in para.runs:
+                rPr = run._r.get_or_add_rPr()
+                latin_el = rPr.get_or_add_latin()
+                latin_el.set("typeface", latin)
+                ea_el = rPr.find(qn("a:ea"))
+                if ea_el is None:
+                    ea_el = latin_el.makeelement(qn("a:ea"), {})
+                    latin_el.addnext(ea_el)
+                ea_el.set("typeface", ea)
+
+    for slide in prs.slides:
+        for shape in slide.shapes:
+            if shape.has_text_frame:
+                _fix_tf(shape.text_frame)
+            if getattr(shape, "has_table", False):
+                for row in shape.table.rows:
+                    for cell in row.cells:
+                        _fix_tf(cell.text_frame)
 
 
 def main(argv: Optional[List[str]] = None) -> int:

@@ -1,7 +1,22 @@
 import pandas as pd
 import numpy as np
+import matplotlib
 import matplotlib.pyplot as plt
 import argparse
+
+_FONT_PREFERENCE = ["Times New Roman", "SimSun", "WenQuanYi Zen Hei",
+                    "WenQuanYi Micro Hei", "Noto Sans CJK SC",
+                    "Source Han Sans SC", "SimHei", "DejaVu Sans"]
+_available_fonts = []
+for _font_name in _FONT_PREFERENCE:
+    try:
+        matplotlib.font_manager.findfont(_font_name, fallback_to_default=False)
+        _available_fonts.append(_font_name)
+    except Exception:
+        continue
+if _available_fonts:
+    plt.rcParams["font.family"] = _available_fonts
+plt.rcParams["axes.unicode_minus"] = False
 import logging
 import os
 from typing import List, Literal, Optional

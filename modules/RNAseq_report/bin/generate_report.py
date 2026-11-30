@@ -13,21 +13,25 @@ import matplotlib
 matplotlib.use("Agg")
 import matplotlib.pyplot as plt
 
-for _font_name in ["WenQuanYi Micro Hei", "WenQuanYi Zen Hei", "Noto Sans CJK SC",
-                   "SimHei", "Microsoft YaHei", "Arial Unicode MS"]:
+_FONT_PREFERENCE = ["Times New Roman", "SimSun", "WenQuanYi Zen Hei",
+                    "WenQuanYi Micro Hei", "Noto Sans CJK SC",
+                    "Source Han Sans SC", "SimHei", "DejaVu Sans"]
+_available_fonts = []
+for _font_name in _FONT_PREFERENCE:
     try:
         matplotlib.font_manager.findfont(_font_name, fallback_to_default=False)
-        plt.rcParams["font.sans-serif"] = [_font_name]
-        plt.rcParams["axes.unicode_minus"] = False
-        break
+        _available_fonts.append(_font_name)
     except Exception:
         continue
+if _available_fonts:
+    plt.rcParams["font.family"] = _available_fonts
+plt.rcParams["axes.unicode_minus"] = False
 
-_VENN_DIR = os.path.join(os.path.dirname(__file__), "..", "..", "..", "src", "common", "plot", "Python")
-if os.path.isdir(_VENN_DIR) and _VENN_DIR not in sys.path:
-    sys.path.insert(0, os.path.abspath(_VENN_DIR))
+_BIN_DIR = os.path.dirname(os.path.abspath(__file__))
+if _BIN_DIR not in sys.path:
+    sys.path.insert(0, _BIN_DIR)
 try:
-    import venn as venn_lib
+    import venn as venn_lib  # bundled copy of src/common/statistics_plot/Python/venn.py
 except ImportError:
     venn_lib = None
 
@@ -72,8 +76,8 @@ def _embeddable(path: str) -> bool:
     Vector-only variants (svg/pdf/...) degrade like missing figures —
     python-pptx embeds rasters only, so never hand them to add_picture.
     """
-    return (bool(path) and os.path.isfile(path)
-            and os.path.splitext(path)[1].lower() in _RASTER_EXTS)
+    ext = os.path.splitext(path)[1].lstrip(".").lower()
+    return (bool(path) and os.path.isfile(path) and ext in _RASTER_EXTS)
 
 SLIDE_W = 10.0
 SLIDE_H = 5.625
@@ -260,7 +264,7 @@ def safe_read_tsv(path: str) -> pd.DataFrame:
 def load_group_map(contrast_dirs: list[str]) -> dict[str, str]:
     group_map: dict[str, str] = {}
     for contrast_dir in contrast_dirs:
-        group_path = os.path.join(contrast_dir, "group.tsv")
+        group_path = os.path.join(_resolve_de_root(contrast_dir), "group.tsv")
         df = safe_read_tsv(group_path)
         if df.empty or "sample" not in df.columns or "group" not in df.columns:
             continue
@@ -376,20 +380,35 @@ def load_function_summary(contrast_dir: str) -> dict:
     return result
 
 
+def _resolve_de_root(contrast_dir: str) -> str:
+    """Directory holding PCA/volcano/heatmap/upDown for one contrast.
+
+    Newer DESeq2 output nests quant-method subdirs (TEcount/TElocal) under
+    the contrast; older output sits directly in the contrast dir. Returns
+    the first level that contains PCA/ or upDown/, else *contrast_dir*.
+    """
+    for cand in (os.path.join(contrast_dir, "TEcount"), contrast_dir):
+        if (os.path.isdir(os.path.join(cand, "PCA"))
+                or os.path.isdir(os.path.join(cand, "upDown"))):
+            return cand
+    return contrast_dir
+
+
 def load_diff_summary(contrast_dir: str) -> dict:
     name = os.path.basename(contrast_dir)
     prefix = "{}.".format(name)
+    de_root = _resolve_de_root(contrast_dir)
     result = {
         "contrast": name,
-        "group_path": os.path.join(contrast_dir, "group.tsv"),
-        "pca": _pick_variant(os.path.join(contrast_dir, "PCA", "{}cpmPCA.png".format(prefix))),
-        "gene_volcano": _pick_variant(os.path.join(contrast_dir, "volcano", "{}TEcount_Gene_volcano.png".format(prefix))),
-        "gene_heatmap": _pick_variant(os.path.join(contrast_dir, "heatmap", "{}TEcount_Gene_updown.png".format(prefix))),
-        "gene_updown_path": os.path.join(contrast_dir, "upDown", "{}TEcount_Gene_updown.tsv".format(prefix)),
-        "te_updown_path": os.path.join(contrast_dir, "upDown", "{}TEcount_TE_updown.tsv".format(prefix)),
-        "gene_te_updown_path": os.path.join(contrast_dir, "upDown", "{}TEcount_Gene_TE_updown.tsv".format(prefix)),
-        "gene_name_tsv_path": os.path.join(contrast_dir, "{}TEcount_Gene.name.tsv".format(prefix)),
-        "te_name_tsv_path": os.path.join(contrast_dir, "{}TEcount_TE.name.tsv".format(prefix)),
+        "group_path": os.path.join(de_root, "group.tsv"),
+        "pca": _pick_variant(os.path.join(de_root, "PCA", "{}cpmPCA.png".format(prefix))),
+        "gene_volcano": _pick_variant(os.path.join(de_root, "volcano", "{}TEcount_Gene_volcano.png".format(prefix))),
+        "gene_heatmap": _pick_variant(os.path.join(de_root, "heatmap", "{}TEcount_Gene_updown.png".format(prefix))),
+        "gene_updown_path": os.path.join(de_root, "upDown", "{}TEcount_Gene_updown.tsv".format(prefix)),
+        "te_updown_path": os.path.join(de_root, "upDown", "{}TEcount_TE_updown.tsv".format(prefix)),
+        "gene_te_updown_path": os.path.join(de_root, "upDown", "{}TEcount_Gene_TE_updown.tsv".format(prefix)),
+        "gene_name_tsv_path": os.path.join(de_root, "{}TEcount_Gene.name.tsv".format(prefix)),
+        "te_name_tsv_path": os.path.join(de_root, "{}TEcount_TE.name.tsv".format(prefix)),
     }
     for key in ["gene", "te", "gene_te"]:
         df = safe_read_tsv(result[f"{key}_updown_path"])
@@ -416,7 +435,7 @@ def load_diff_summary(contrast_dir: str) -> dict:
 def _add_picture(slide, path: str, left: float, top: float, max_w: float, max_h: float):
     if not path or not os.path.isfile(path):
         return None
-    if os.path.splitext(path)[1].lower() not in _RASTER_EXTS:
+    if os.path.splitext(path)[1].lstrip(".").lower() not in _RASTER_EXTS:
         return None
     img = PILImage.open(path)
     aspect = img.size[0] / max(img.size[1], 1)
@@ -592,7 +611,7 @@ def plot_venn(sets: List[Set[str]], labels: List[str], title: str,
               img_store: "TempImageStore", stem: str) -> str:
     """Plot a Venn diagram (2-6 sets) or UpSet plot (7+).
 
-    Uses venn.py from src/common/plot/Python for 2-6 sets.
+    Uses venn.py bundled in bin/ for 2-6 sets.
     Falls back to UpSet-style bar chart for 7+ sets.
     """
     n = len(sets)
@@ -1245,6 +1264,32 @@ def write_file_inventory(output_path: str, analysis_dir: str, contrasts: List[st
     wb.save(output_path)
 
 
+def apply_deck_fonts(prs, latin: str = "Times New Roman", ea: str = "宋体") -> None:
+    """Set deck-wide run typefaces: latin text uses *latin*, CJK uses *ea*."""
+    from pptx.oxml.ns import qn
+
+    def _fix_tf(tf):
+        for para in tf.paragraphs:
+            for run in para.runs:
+                rPr = run._r.get_or_add_rPr()
+                latin_el = rPr.get_or_add_latin()
+                latin_el.set("typeface", latin)
+                ea_el = rPr.find(qn("a:ea"))
+                if ea_el is None:
+                    ea_el = latin_el.makeelement(qn("a:ea"), {})
+                    latin_el.addnext(ea_el)
+                ea_el.set("typeface", ea)
+
+    for slide in prs.slides:
+        for shape in slide.shapes:
+            if shape.has_text_frame:
+                _fix_tf(shape.text_frame)
+            if getattr(shape, "has_table", False):
+                for row in shape.table.rows:
+                    for cell in row.cells:
+                        _fix_tf(cell.text_frame)
+
+
 def main():
     ap = argparse.ArgumentParser(description="Generate RNAseq PPT report")
     ap.add_argument("--analysis-dir", required=True)
@@ -1357,6 +1402,7 @@ def main():
         "max_fusions": int(fusion_df["total_fusions"].max()) if not fusion_df.empty else 0,
     }, args.lang)
 
+    apply_deck_fonts(prs)
     prs.save(output)
     img_store.write_manifest()
     img_store.cleanup()

@@ -7,7 +7,7 @@
 
 | 子模块 | 作用 | 输出 |
 |---|---|---|
-| [`length/`](length/) | **端粒长度**:telogator2 / assembly_scan / read_density / tidk + 深度 QC + 合并图 | `{outdir}/telomere/length/{method}/{sample}/…` |
+| [`length/`](length/) | **端粒长度**:telogator2 / assembly_scan / read_density / tidk + 参考注释 + 深度 QC + 合并图 | `{outdir}/telomere/length/{method}/{sample}/…` |
 | [`composition/`](composition/) | **端粒组成/变异基序(TVR/ITS)+ 长度**(telomere_profile,多样本) | `{outdir}/telomere/composition/…` |
 | [`regions/`](regions/) | **端粒区域 BED**(telomere_core/subtelomere,参考扫描) | `{outdir}/telomere/regions/{sample}/…` |
 
@@ -20,6 +20,10 @@
 - **参数**:`Params.telomere` 公共字段(`enabled`/`method`/`formats`)在顶,方法/子模块字段
   (如 `telogator2.species`、`read_density.n_chrom_arms`)在各自键下。
 - **method**:`Params.telomere.method` 默认**全部方法**;缺输入的方法按 PacVar 接线约定处理。
+- **参考引导**:`genome.fasta` 必填;`telomere_ref_annot` 一次生成参考各臂端粒长度、
+  ITS 黑名单、基因组大小(`ref_annot/`)。assembly_scan 用 minimap2 锚定 contig 末端到
+  参考染色体臂(区分真末端 / ITS 断裂假阳性,逐臂对比参考),read_density 用基因组大小
+  做覆盖度归一化。
 - **绘图**:每方法一张**全样本合并图**(`combined.{fmt}`)。多格式 `Params.telomere.formats`(规范#9)。
   合并图接 `comparisons` 模块配置键(`sample_params.comparisons` 展平):
   **对照组样本排最左**、按组配色并标注组名/角色。

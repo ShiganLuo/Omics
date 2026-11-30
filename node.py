@@ -1263,6 +1263,13 @@ def runPacVar(
                 outfiles.append(f"{outdir}/telomere/length/tidk/{sample_id}/{sample_id}_tidk_telomeres.tsv")
                 for _f in _tel_fmts:
                     outfiles.append(f"{outdir}/telomere/length/tidk/{sample_id}/{sample_id}_tidk_telomeres.{_f}")
+            if "assembly_scan" in tel_methods or "read_density" in tel_methods:
+                for _p in ("reference_telomere_tracts.bed", "reference_its_blacklist.bed",
+                           "reference_ref_arm_telomeres.tsv", "reference_genome_size.txt",
+                           "reference_ref_telomere_stats.txt"):
+                    outfiles.append(f"{outdir}/telomere/length/ref_annot/{_p}")
+                for _f in _tel_fmts:
+                    outfiles.append(f"{outdir}/telomere/length/ref_annot/reference_ref_telomere_lengths.{_f}")
             if "read_density" in tel_methods:
                 for _f in _tel_fmts:
                     outfiles.append(f"{outdir}/telomere/length/read_density/combined.{_f}")
@@ -2260,6 +2267,7 @@ def runRNAseq(
                               _fn_gsva_fmts)
         if enable_report:
             outfiles.append(f"{outdir}/results/{organism}/RNAseq_report.pptx")
+            outfiles.append(f"{outdir}/results/{organism}/RNAseq_report_files.xlsx")
             outfiles.append(f"{outdir}/results/{organism}/figures/manifest.tsv")
     outfiles.append(f"{outdir}/QC/sexcheck/sexcheck.tsv")
     outfiles.append(f"{outdir}/QC/qc_summary/qc_summary.tsv")
@@ -2721,6 +2729,12 @@ def runFiberseq(
             if "tidk" in _tel_methods:
                 outfiles.append(f"{_tb}/tidk/{sample_id}/{sample_id}_tidk_telomeres.tsv")
                 outfiles += _figs(f"{_tb}/tidk/{sample_id}/{sample_id}_tidk_telomeres", _tel_fmts)
+            if "assembly_scan" in _tel_methods or "read_density" in _tel_methods:
+                for _p in ("reference_telomere_tracts.bed", "reference_its_blacklist.bed",
+                           "reference_ref_arm_telomeres.tsv", "reference_genome_size.txt",
+                           "reference_ref_telomere_stats.txt"):
+                    outfiles.append(f"{_tb}/ref_annot/{_p}")
+                outfiles += _figs(f"{_tb}/ref_annot/reference_ref_telomere_lengths", _tel_fmts)
             if "read_density" in _tel_methods:
                 for _f in _tel_fmts:
                     outfiles.append(f"{_tb}/read_density/combined.{_f}")

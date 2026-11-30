@@ -10,7 +10,12 @@ This gives a genome-wide average, not per-chromosome-arm measurements.
 Usage:
     python read_density_telomere.py --bam input.bam --sample_name SAMPLE --output results/
     python read_density_telomere.py --bam input.bam --sample_name SAMPLE --output results/ \
-        --n_chrom_arms 40 --min_read_length 5000
+        --n_chrom_arms 40 --min_read_length 5000 --genome_size 3115120525
+
+The per-arm average is coverage-normalized: genomic telomeric bp =
+total_tel_bp / sequencing coverage, where coverage = total_all_bp / genome
+size. Pass --genome_size (or --genome_fasta) so this correction is applied;
+without it the per-arm metric is not reported.
 """
 from __future__ import annotations
 
@@ -207,6 +212,7 @@ def plot_telomere_content(results: list[ReadTelStats], sample_name: str,
 def write_results(results: list[ReadTelStats], sample_name: str,
                   output_dir: Path, n_chrom_arms: int,
                   total_all_bp: int = 0,
+                  genome_size: int = 0,
                   formats: Optional[List[str]] = None,
                   dpi: int = 300):
     """Write results to TSV and summary files."""
@@ -248,7 +254,18 @@ def write_results(results: list[ReadTelStats], sample_name: str,
             f.write(f"  Total all read bp:      {total_all_bp:>15,} bp\n")
             f.write(f"  Genome-wide tel frac:   {total_tel_bp/total_all_bp:.6e}"
                     f"   (total_tel_bp / all_read_bp; coverage-independent)\n")
-        f.write(f"  Avg telomere per arm:   {total_tel_bp / n_chrom_arms:>15,.0f} bp\n\n")
+        if genome_size and total_all_bp:
+            coverage = total_all_bp / genome_size
+            genomic_tel_bp = total_tel_bp / coverage
+            f.write(f"  Genome size:            {genome_size:>15,} bp\n")
+            f.write(f"  Sequencing coverage:    {coverage:>15.1f} x\n")
+            f.write(f"  Genomic telomeric bp:   {genomic_tel_bp:>15,.0f} bp"
+                    f"   (total_tel_bp / coverage)\n")
+            f.write(f"  Avg telomere per arm:   {genomic_tel_bp / n_chrom_arms:>15,.0f} bp"
+                    f"   (coverage-normalized; includes ITS)\n\n")
+        else:
+            f.write("  Avg telomere per arm:   n/a "
+                    "(pass --genome_size or --genome_fasta for coverage normalization)\n\n")
 
         tel_bps = np.array([r.tel_bp_estimate for r in results])
         tel_fracs = np.array([r.tel_fraction for r in results])
@@ -310,6 +327,11 @@ def main():
                         help="Output directory")
     parser.add_argument("-n", "--n_chrom_arms", type=int, default=DEFAULT_N_CHROM_ARMS,
                         help=f"Number of chromosome arms (default: {DEFAULT_N_CHROM_ARMS})")
+    parser.add_argument("--genome_size", type=int, default=0,
+                        help="Genome size in bp, for coverage normalization")
+    parser.add_argument("--genome_fasta", default="",
+                        help="Reference FASTA to derive genome size from "
+                             "(alternative to --genome_size)")
     parser.add_argument("-m", "--min_read_length", type=int, default=DEFAULT_MIN_READ_LENGTH,
                         help=f"Minimum read length (default: {DEFAULT_MIN_READ_LENGTH})")
     parser.add_argument("-k", "--min_tel_kmers", type=int, default=DEFAULT_MIN_TEL_KMERS,
@@ -327,13 +349,20 @@ def main():
         Path(args.log).parent.mkdir(parents=True, exist_ok=True)
         logger = setup_logger("read_density_telomere", log_file=args.log, stream=sys.stdout)
 
+    genome_size = args.genome_size
+    if not genome_size and args.genome_fasta:
+        with open(args.genome_fasta) as f:
+            genome_size = sum(len(line.strip()) for line in f
+                              if not line.startswith(">"))
+        logger.info(f"Genome size from {args.genome_fasta}: {genome_size:,} bp")
+
     results, total_all_bp = analyze_reads(
         args.bam,
         min_read_length=args.min_read_length,
         min_tel_kmers=args.min_tel_kmers
     )
     write_results(results, args.sample_name, Path(args.output_dir),
-                  args.n_chrom_arms, total_all_bp, args.formats,
+                  args.n_chrom_arms, total_all_bp, genome_size, args.formats,
                   dpi=args.dpi)
 
 

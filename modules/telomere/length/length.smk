@@ -26,6 +26,8 @@ assembly_dir = config.get("assembly_dir", "")
 inputs = config.get("inputs", {}) or {}
 formats = config.get("Params", {}).get("telomere", {}).get("formats") or ["png"]
 dpi = config.get("Params", {}).get("telomere", {}).get("dpi", 300)
+genome_fasta = config.get("genome", {}).get("fasta") or ""
+ref_annot_dir = os.path.join(outdir, "ref_annot")
 
 
 def get_telogator2_ref():
@@ -100,7 +102,7 @@ def get_input_for_telogator2(wildcards):
 
 def get_input_for_read_density(wildcards):
     bam = _inp("read_density", "bam", wildcards.sample_id) or _shapeA_bam(wildcards.sample_id)
-    return {"bam": bam}
+    return {"bam": bam, "genome_size": get_ref_annot_paths()["genome_size"]}
 
 
 def get_assembly_fasta(wildcards):
@@ -112,6 +114,26 @@ def get_assembly_fasta(wildcards):
         return os.path.join(assembly_dir, f"{wildcards.sample_id}/assembly/asm.bp.p_ctg.fa")
     return _require(None, "inputs.assembly_scan.fasta (per-sample dict) / "
                     "inputs.tidk.fasta / assembly_dir", "telomere")
+
+
+def get_ref_fasta(wildcards):
+    return _require(genome_fasta, "genome.fasta", "telomere")
+
+
+def get_ref_annot_paths() -> dict:
+    """Paths of the one-time reference telomere annotation outputs."""
+    _require(genome_fasta, "genome.fasta", "telomere")
+    return {
+        "arm_tsv": os.path.join(ref_annot_dir, "reference_ref_arm_telomeres.tsv"),
+        "genome_size": os.path.join(ref_annot_dir, "reference_genome_size.txt"),
+    }
+
+
+def get_input_for_assembly_scan(wildcards):
+    return {
+        "fasta": get_assembly_fasta(wildcards),
+        "ref_arm_tsv": get_ref_annot_paths()["arm_tsv"],
+    }
 
 
 def get_depth_qc_bed(wildcards):
@@ -193,6 +215,69 @@ rule telogator2_run:
             raise RuntimeError(f"Error occurred during telogator2_run for sample {wildcards.sample_id}: {e}, you can check the log file {log_path} for more details.\n")
 
 
+rule telomere_ref_annot:
+    """One-time reference telomere annotation: terminal tracts per arm,
+    ITS blacklist and genome size (shared by assembly_scan / read_density)."""
+    input:
+        fasta = get_ref_fasta
+    output:
+        tracts = ref_annot_dir + "/reference_telomere_tracts.bed",
+        its = ref_annot_dir + "/reference_its_blacklist.bed",
+        arm_tsv = ref_annot_dir + "/reference_ref_arm_telomeres.tsv",
+        genome_size = ref_annot_dir + "/reference_genome_size.txt",
+        stats = ref_annot_dir + "/reference_ref_telomere_stats.txt",
+        plots = [ref_annot_dir + "/reference_ref_telomere_lengths." + fmt
+                 for fmt in formats],
+    log:
+        logdir + "/telomere_ref_annot.log"
+    params:
+        script = os.path.join(ROOT_DIR, "modules/telomere/length/bin/reference_telomere_annot.py"),
+        python = config.get("Procedure", {}).get("python") or "python",
+        output_dir = ref_annot_dir,
+        formats = formats,
+        dpi = dpi,
+    threads: 1
+    conda: "../telomere.yaml"
+    container:
+        sif("../telomere.yaml", "telomere_ref_annot")
+    run:
+        log_path = str(log)
+        open(log_path, "w").close()
+        rule_logger = setup_logger("telomere_ref_annot", log_file=log_path)
+        try:
+            current_time = time.strftime("%Y%m%d_%H%M%S", time.localtime())
+            rule_logger.info(f"Start telomere_ref_annot at {current_time}")
+            os.makedirs(params.output_dir, exist_ok=True)
+            script = receipt_script(f"telomere_ref_annot_{current_time}.sh")
+            os.makedirs(os.path.dirname(script), exist_ok=True)
+            plain_script = os.path.join(params.output_dir, "telomere_ref_annot.sh")
+            cmd = [params.python, params.script,
+                   "--fasta", input.fasta,
+                   "--ref_name", "reference",
+                   "--output_dir", params.output_dir]
+            for _f in params.formats:
+                cmd += ["-F", _f]
+            cmd += ["--dpi", str(params.dpi)]
+            with open(script, "w") as f:
+                f.write("#!/bin/bash\nset -euo pipefail\n")
+                f.write(f"export OMP_NUM_THREADS={threads}\n")
+                f.write(f"export OPENBLAS_NUM_THREADS={threads}\n")
+                f.write(f"export MKL_NUM_THREADS={threads}\n")
+                f.write(f"export NUMBA_NUM_THREADS={threads}\n")
+                f.write(f"export VECLIB_MAXIMUM_THREADS={threads}\n")
+                f.write(" ".join(shlex.quote(str(x)) for x in cmd) + "\n")
+                f.write(f'echo "telomere_ref_annot was completed successfully"\n')
+            rule_logger.info("Executing: " + " ".join(shlex.quote(str(x)) for x in cmd))
+            shutil.copyfile(script, plain_script)
+            if SCRIPT_ONLY:
+                script_only_touch(output)
+            else:
+                shell(f"bash {plain_script} >> {log_path} 2>&1")
+        except Exception as e:
+            rule_logger.error(f"Error occurred during telomere_ref_annot: {e}\n")
+            raise RuntimeError(f"Error occurred during telomere_ref_annot: {e}, you can check the log file {log_path} for more details.\n")
+
+
 rule assembly_telomere_scan:
     """Scan hifiasm assembly contig ends for telomeric repeats.
 
@@ -200,7 +285,7 @@ rule assembly_telomere_scan:
     Requires assembly from centromere module.
     """
     input:
-        fasta = get_assembly_fasta
+        unpack(get_input_for_assembly_scan)
     output:
         tsv = os.path.join(outdir, "assembly_scan/{sample_id}/{sample_id}_assembly_telomere.tsv"),
         stats = os.path.join(outdir, "assembly_scan/{sample_id}/{sample_id}_assembly_telomere_stats.txt"),
@@ -217,6 +302,7 @@ rule assembly_telomere_scan:
         output_dir = os.path.join(outdir, "assembly_scan", "{sample_id}"),
         scan_length = (config.get("Params", {}).get("telomere", {})
                        .get("assembly_scan", {}).get("assembly_scan_length") or 50000),
+        ref_fasta = genome_fasta,
         formats = formats,
         dpi = dpi
     threads: rule_res("assembly_telomere_scan").get("threads", 1)
@@ -242,7 +328,11 @@ rule assembly_telomere_scan:
                 "--fasta", input.fasta,
                 "--sample_name", wildcards.sample_id,
                 "--output_dir", params.output_dir,
-                "--scan_length", str(params.scan_length)
+                "--scan_length", str(params.scan_length),
+                "--ref_fasta", params.ref_fasta,
+                "--ref_arm_tsv", input.ref_arm_tsv,
+                "--minimap2", "minimap2",
+                "--threads", str(threads),
             ]
             for _f in params.formats:
                 cmd += ["-F", _f]
@@ -311,12 +401,14 @@ rule read_density_telomere:
             script = receipt_script(f"read_density_telomere_{wildcards.sample_id}_{current_time}.sh")
             os.makedirs(os.path.dirname(script), exist_ok=True)
             plain_script = os.path.join(sample_outdir, f"read_density_telomere_{wildcards.sample_id}.sh")
+            genome_size = open(input.genome_size).read().strip()
             cmd = [
                 params.python, params.script,
                 "--bam", input.bam,
                 "--sample_name", wildcards.sample_id,
                 "--output_dir", params.output_dir,
-                "--n_chrom_arms", str(params.n_chrom_arms)
+                "--n_chrom_arms", str(params.n_chrom_arms),
+                "--genome_size", genome_size,
             ]
             for _f in params.formats:
                 cmd += ["-F", _f]

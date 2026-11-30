@@ -6,6 +6,7 @@ channels:
 dependencies:
   - telogator2=2.2.3
   - tidk>=0.2.6
+  - minimap2>=2.28
   - pysam>=0.21
   - numpy>=1.24
   - matplotlib>=3.5

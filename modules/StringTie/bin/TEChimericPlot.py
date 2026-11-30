@@ -1,5 +1,34 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
+"""Summarize TE-gene chimeric transcripts and plot group composition.
+
+Reads per-sample TE-chimeric transcript tables (one row per assembled
+transcript) produced by the StringTie TEChimericTranscripts step.
+
+Usage
+-----
+Single-dataset mode (default; legacy outputs plus the canonical metric
+TSVs and the structure figure)::
+
+    python TEChimericPlot.py -i INPUT_DIR -g GROUP_TABLE -o OUT_PREFIX \\
+        [-F FAM,FAM,...] [--format png] [--dpi 300] [--require-te]
+
+Multi-dataset mode (one structure-figure row per dataset; ``-i``/``-g``
+are not allowed together with ``-d``)::
+
+    python TEChimericPlot.py \\
+        -d 'Mouse' MOUSE_INPUT_DIR MOUSE_GROUP_TABLE \\
+        -d 'Human' HUMAN_INPUT_DIR HUMAN_GROUP_TABLE \\
+        -F 'MT2_Mm,MERVL-int,...' -F 'SVA_D,HERVH-int,...' \\
+        -o OUT_PREFIX --format png --dpi 300
+
+Outputs for every invocation: ``<prefix>_canonical_metrics.tsv``,
+``<prefix>_family_metrics.tsv`` and ``<prefix>_structure.png``; with
+``-d`` the per-dataset TSVs carry a ``<prefix>_<LABEL>_`` infix and the
+structure figure stacks one 4-panel row per dataset. The legacy
+outputs (``_sample_summary.tsv``, ``_group_summary.tsv``,
+``_te_type_counts.tsv`` and the three count PNGs) are unchanged.
+"""
 import argparse
 import csv
 import logging
@@ -7,7 +36,9 @@ import os
 from collections import OrderedDict, defaultdict
 from typing import Dict, List, Tuple, Optional, Any
 import json
-from matplotlib.patches import Polygon
+import matplotlib
+matplotlib.use('Agg')
+from matplotlib.patches import Polygon, Rectangle
 import matplotlib.pyplot as plt
 
 logging.basicConfig(level=logging.INFO,
@@ -610,25 +641,456 @@ def plot_te_type_grouped(
 	plt.close(fig)
 
 
-def main() -> None:
-	parser = argparse.ArgumentParser(
-		description='Summarize TE chimeric transcripts by 5\'/3\' position and plot group composition.'
-	)
-	parser.add_argument('-g', '--group-table', required=True, help='TSV/CSV with columns: sample, group')
-	parser.add_argument('-i', '--input-dir', required=True, help='Directory with *_TE_chimeric_transcripts.txt files')
-	parser.add_argument('-s', '--suffix', default='_TE_chimeric_transcripts.txt', help='Input file suffix')
-	parser.add_argument('-o', '--out-prefix', required=True, help='Output prefix for TSV/plot')
-	parser.add_argument('--require-te', action='store_true', help='Only count transcripts with TE_count > 0')
-	parser.add_argument('--no-plot', action='store_true', help='Skip plot output')
-	parser.add_argument('--te-type-top', type=int, default=20, help='Top N TE types to plot (overall)')
-	parser.add_argument('--no-group-plot', action='store_true', help='Skip multi-group TE type plot')
-	parser.add_argument('-f', '--format', action='append', dest='formats', metavar='FMT',
-					help='Image format (png/pdf/svg/...). Repeatable. Default: png.')
-	parser.add_argument('--dpi', type=int, default=300,
-					help='Raster figure resolution in DPI (vector formats ignore it). Default: 300.')
-	args = parser.parse_args()
+# Shared group palette for the structure figure (Tableau-like).
+GROUP_PALETTE = [
+	'#4E79A7',
+	'#F28E2B',
+	'#59A14F',
+	'#E15759',
+	'#B07AA1',
+	'#76B7B2',
+	'#EDC948',
+	'#9C755F',
+	'#BAB0AC',
+]
 
-	group_rows = read_group_table(args.group_table)
+# TE position categories: (display label, metric key, color).
+POSITION_SPECS = [
+	("5' end", 'five_per1000', '#4E79A7'),
+	("3' end", 'three_per1000', '#F28E2B'),
+	('internal', 'internal_per1000', '#59A14F'),
+]
+
+# Same categories computed on the TPM >= 1 subset (structure panel D).
+POSITION_SPECS_TPM1 = [
+	("5' end", 'five_per1000_tpm1', '#4E79A7'),
+	("3' end", 'three_per1000_tpm1', '#F28E2B'),
+	('internal', 'internal_per1000_tpm1', '#59A14F'),
+]
+
+# Old-family auto-pick prefixes, equivalent to the regex
+# ^(B1|B2|B3|B4|ID_B|MIR|L2).
+OLD_FAMILY_PREFIXES = ('B1', 'B2', 'B3', 'B4', 'ID_B', 'MIR', 'L2')
+
+CANONICAL_HEADER = [
+	'sample', 'group', 'total_tx', 'five_any', 'three_any', 'end_any',
+	'internal_any', 'any_pos', 'total_tpm', 'five_per1000',
+	'three_per1000', 'end_per1000', 'internal_per1000', 'any_per1000',
+	'five_tpm_pct', 'three_tpm_pct', 'internal_tpm_pct',
+	'five_per1000_tpm1', 'five_tpm_pct_tpm1',
+]
+
+FAMILY_HEADER = [
+	'sample', 'group', 'family', 'five_rows', 'five_per1000',
+	'five_tpm_pct',
+]
+
+
+def parse_float(value: str) -> float:
+	"""Parse float values with fallback to 0.0."""
+	try:
+		return float(str(value).strip())
+	except (TypeError, ValueError):
+		return 0.0
+
+
+def per_thousand(count: int, total: int) -> float:
+	"""Rate per 1000 transcripts (0 when the denominator is 0)."""
+	if total <= 0:
+		return 0.0
+	return count / total * 1000.0
+
+
+def percent_share(numerator: float, denominator: float) -> float:
+	"""Percentage of a total (0 when the denominator is 0)."""
+	if denominator <= 0:
+		return 0.0
+	return numerator / denominator * 100.0
+
+
+def fmt_float(value: float) -> str:
+	"""Format metric floats with fixed precision for TSV output."""
+	return f'{value:.4f}'
+
+
+def split_families(value: str) -> List[str]:
+	"""Split a comma-separated family list, dropping blanks/duplicates."""
+	names = OrderedDict()
+	for item in value.split(','):
+		name = item.strip()
+		if name and name not in names:
+			names[name] = True
+	return list(names)
+
+
+def compute_canonical_metrics(path: str) -> Dict[str, Any]:
+	"""Compute canonical per-1000 and TPM-share metrics for one sample.
+
+	Canonical metrics always count every row of the input file and are
+	independent of ``--require-te``.
+
+	Returns a dict with the canonical count/rate/share fields, the
+	TPM >= 1 subset rates (``*_tpm1``, used by structure panel D), and
+	two full family maps (``family_rows`` / ``family_tpm``) keyed by
+	every 5' TE name observed in the file. A row counts once per
+	distinct family name in ``TE_5p_names`` and its TPM counts once per
+	category it belongs to.
+	"""
+	total_tx = 0
+	five_any = three_any = end_any = internal_any = any_pos = 0
+	total_tpm = 0.0
+	five_tpm = three_tpm = internal_tpm = 0.0
+	sub_tx = 0
+	sub_tpm = 0.0
+	sub_five_rows = sub_three_rows = sub_internal_rows = 0
+	sub_five_tpm = 0.0
+	family_rows: Dict[str, int] = defaultdict(int)
+	family_tpm: Dict[str, float] = defaultdict(float)
+	with open(path, 'r') as fh:
+		reader = csv.DictReader(fh, delimiter='\t')
+		for row in reader:
+			total_tx += 1
+			tpm = parse_float(row.get('TPM', '0'))
+			total_tpm += tpm
+			te_5p = parse_int(row.get('TE_5p_count', '0'))
+			te_3p = parse_int(row.get('TE_3p_count', '0'))
+			te_end = parse_int(row.get('TE_end_unknown_count', '0'))
+			te_internal = parse_int(row.get('TE_internal_count', '0'))
+
+			if te_5p > 0:
+				five_any += 1
+				five_tpm += tpm
+			if te_3p > 0:
+				three_any += 1
+				three_tpm += tpm
+			if te_end > 0:
+				end_any += 1
+			if te_internal > 0:
+				internal_any += 1
+				internal_tpm += tpm
+			if te_5p > 0 or te_3p > 0 or te_end > 0 or te_internal > 0:
+				any_pos += 1
+
+			if tpm >= 1.0:
+				sub_tx += 1
+				sub_tpm += tpm
+				if te_5p > 0:
+					sub_five_rows += 1
+					sub_five_tpm += tpm
+				if te_3p > 0:
+					sub_three_rows += 1
+				if te_internal > 0:
+					sub_internal_rows += 1
+
+			# Family metrics: one count per row per distinct family name.
+			seen = set()
+			for name in parse_te_names(row.get('TE_5p_names', '.')):
+				if name in seen:
+					continue
+				seen.add(name)
+				family_rows[name] += 1
+				family_tpm[name] += tpm
+
+	metrics: Dict[str, Any] = {
+		'total_tx': total_tx,
+		'five_any': five_any,
+		'three_any': three_any,
+		'end_any': end_any,
+		'internal_any': internal_any,
+		'any_pos': any_pos,
+		'total_tpm': total_tpm,
+		'five_per1000': per_thousand(five_any, total_tx),
+		'three_per1000': per_thousand(three_any, total_tx),
+		'end_per1000': per_thousand(end_any, total_tx),
+		'internal_per1000': per_thousand(internal_any, total_tx),
+		'any_per1000': per_thousand(any_pos, total_tx),
+		'five_tpm_pct': percent_share(five_tpm, total_tpm),
+		'three_tpm_pct': percent_share(three_tpm, total_tpm),
+		'internal_tpm_pct': percent_share(internal_tpm, total_tpm),
+		'five_per1000_tpm1': per_thousand(sub_five_rows, sub_tx),
+		'five_tpm_pct_tpm1': percent_share(sub_five_tpm, sub_tpm),
+		'three_per1000_tpm1': per_thousand(sub_three_rows, sub_tx),
+		'internal_per1000_tpm1': per_thousand(sub_internal_rows, sub_tx),
+		'family_rows': family_rows,
+		'family_tpm': family_tpm,
+	}
+	return metrics
+
+
+def resolve_default_families(pooled: Dict[str, int]) -> List[str]:
+	"""Pick the default structure-figure families for one dataset.
+
+	Top 6 families by pooled 5' row count plus up to 4 old-family names
+	with prefixes B1/B2/B3/B4/ID_B/MIR/L2 (the regex
+	``^(B1|B2|B3|B4|ID_B|MIR|L2)``) that occur in the data and are not
+	already in the top 6; old names are taken by decreasing pooled count.
+	"""
+	ranked = sorted(pooled.items(), key=lambda kv: (-kv[1], kv[0]))
+	top = [name for name, _ in ranked[:6]]
+	old = [
+		name for name, _ in ranked
+		if name.startswith(OLD_FAMILY_PREFIXES) and name not in top
+	][:4]
+	return top + old
+
+
+def _jitter(index: int, count: int, span: float) -> float:
+	"""Deterministic horizontal jitter inside a bar of width ``span``."""
+	if count <= 1:
+		return 0.0
+	return (index - (count - 1) / 2) * (span / (count - 1))
+
+
+def _finish_group_axis(ax: Any, groups: List[str], maxima: Tuple[float, float],
+					   ylim_factor: float = 1.30) -> None:
+	"""Shared x/y styling for the grouped-bar panels (A/B/D)."""
+	max_mean, max_rep = maxima
+	top = max(ylim_factor * max_mean, ylim_factor * max_rep)
+	ax.set_ylim(0.0, top if top > 0 else 1.0)
+	ax.set_xlim(-0.5, len(groups) - 0.5)
+	ax.set_xticks(range(len(groups)))
+	ax.set_xticklabels(groups, rotation=45, ha='right', fontsize=8)
+	ax.tick_params(axis='y', labelsize=8)
+
+
+def _draw_position_bars(
+	ax: Any,
+	groups: List[str],
+	by_group: Dict[str, List[Dict[str, Any]]],
+	position_specs: List[Tuple[str, str, str]],
+	ylim_factor: float = 1.30,
+) -> None:
+	"""Grouped bars (three TE positions per group) with replicate dots."""
+	offsets = (-0.28, 0.0, 0.28)
+	max_mean = 0.0
+	max_rep = 0.0
+	for gi, group in enumerate(groups):
+		for bi, (_, key, color) in enumerate(position_specs):
+			values = [s['metrics'][key] for s in by_group[group]]
+			mean = (sum(values) / len(values)) if values else 0.0
+			max_mean = max(max_mean, mean)
+			max_rep = max(max_rep, max(values) if values else 0.0)
+			ax.bar(gi + offsets[bi], mean, width=0.26, color=color,
+				   edgecolor='none', zorder=3)
+			n = len(values)
+			for k, value in enumerate(values):
+				ax.plot(gi + offsets[bi] + _jitter(k, n, 0.18), value,
+						marker='o', markersize=2.6, color='black',
+						linestyle='none', zorder=4)
+	_finish_group_axis(ax, groups, (max_mean, max_rep), ylim_factor)
+
+
+def _draw_family_dots(
+	ax: Any,
+	groups: List[str],
+	families: List[str],
+	by_group: Dict[str, List[Dict[str, Any]]],
+	group_colors: Dict[str, str],
+) -> None:
+	"""Family dot chart: group means on a log x axis, replicates faint."""
+	ax.set_xscale('log')
+	positives = []
+	for fi, family in enumerate(families):
+		for group in groups:
+			values = [
+				s['fam'][family]['five_per1000']
+				for s in by_group[group] if family in s['fam']
+			]
+			mean = (sum(values) / len(values)) if values else 0.0
+			color = group_colors.get(group, GROUP_PALETTE[0])
+			for value in values:
+				if value > 0:
+					positives.append(value)
+					ax.plot(value, fi, marker='o', markersize=2.0,
+							color=color, alpha=0.35, linestyle='none',
+							zorder=3)
+			if mean > 0:
+				positives.append(mean)
+				ax.plot(mean, fi, marker='o', markersize=5.5,
+						color=color, linestyle='none', zorder=4)
+			else:
+				# Never fabricate a position on the log axis.
+				ax.text(0.02, fi, '0', transform=ax.get_yaxis_transform(),
+						ha='left', va='center', fontsize=8, zorder=5)
+	if positives:
+		ax.set_xlim(min(positives) / 2.5, max(positives) * 2.5)
+	else:
+		ax.set_xlim(0.01, 1.0)
+	ax.set_yticks(list(range(len(families))))
+	ax.set_yticklabels(families, fontsize=8)
+	ax.invert_yaxis()
+	ax.tick_params(axis='x', labelsize=8)
+	ax.set_xlabel("5' chimeric transcripts per 1000 (family)", fontsize=9)
+
+
+def plot_structure_figure(
+	out_base: str,
+	dataset_specs: List[Dict[str, Any]],
+	image_formats: Optional[List[PlotFormat]] = None,
+	dpi: int = 300,
+) -> None:
+	"""Plot the 4-panel canonical structure figure (one row per dataset).
+
+	Parameters
+	----------
+	out_base
+		Output path without extension (``<prefix>_structure``).
+	dataset_specs
+		One dict per dataset row with keys ``groups`` (group-table
+		first-appearance order), ``families`` (display order) and
+		``samples``; each sample is a dict with ``group``, ``metrics``
+		(canonical metrics) and ``fam`` (per-family metrics).
+	image_formats
+		Save formats. Default ``["png"]``.
+	dpi
+		Raster resolution.
+
+	Notes
+	-----
+	House rules: no figure/axes titles and no footnote text; bold serif
+	panel letters just outside each axes; axis labels at 9 pt, tick
+	labels at 8 pt, panel letters at 12 pt. Figure width is 10.0 in
+	with 3.4 in of height per panel row (widened from the nominal
+	3.0 in so the full 9 pt y-axis labels stay inside the canvas
+	without clipping). Legends: one position-category legend in panel A
+	and one figure-level group legend at the bottom.
+	"""
+	if image_formats is None:
+		image_formats = ["png"]
+	bad = [f for f in image_formats if f not in VALID_FORMATS]
+	if bad:
+		raise ValueError(
+			f"Unsupported image format(s): {', '.join(bad)}; "
+			f"valid: {', '.join(VALID_FORMATS)}")
+
+	n_rows = len(dataset_specs)
+	if n_rows == 0:
+		return
+
+	# Group palette shared across the whole figure.
+	ordered_groups: List[str] = []
+	for spec in dataset_specs:
+		for group in spec['groups']:
+			if group not in ordered_groups:
+				ordered_groups.append(group)
+	group_colors = {
+		group: GROUP_PALETTE[i % len(GROUP_PALETTE)]
+		for i, group in enumerate(ordered_groups)
+	}
+
+	row_height = 3.4
+	fig_h = row_height * n_rows
+	fig, axes = plt.subplots(nrows=n_rows, ncols=4,
+							 figsize=(10.0, fig_h), squeeze=False)
+
+	# Explicit margins: 2.0 in tall axes with row centres at
+	# 1.69 + 3.40 * row index, so stacked y-axis labels fit the canvas.
+	# NOTE: subplots_adjust top/bottom are edge positions (0..1), so the
+	# top edge sits at (row centre + 1.0 in) / fig height.
+	centers = [1.69 + 3.40 * i for i in range(n_rows)]
+	bottom = (centers[0] - 1.0) / fig_h
+	top = (centers[-1] + 1.0) / fig_h
+	hspace = 0.70 if n_rows > 1 else 0.2
+	fig.subplots_adjust(left=0.085, right=0.985, bottom=bottom, top=top,
+						wspace=0.55, hspace=hspace)
+
+	for r, spec in enumerate(dataset_specs):
+		samples = spec['samples']
+		groups = spec['groups']
+		families = spec['families']
+		by_group = OrderedDict(
+			(group, [s for s in samples if s['group'] == group])
+			for group in groups
+		)
+		ax_a, ax_b, ax_c, ax_d = axes[r]
+
+		# Panel A: TE position per-1000 rates (grouped bars + replicates).
+		# ylim headroom (1.55x) keeps the vertical position legend clear
+		# of the tallest bar and its replicate dots.
+		_draw_position_bars(ax_a, groups, by_group, POSITION_SPECS,
+							ylim_factor=1.55)
+		ax_a.set_ylabel("Transcripts with TE per 1000 assembled transcripts",
+						fontsize=9)
+
+		# Panel B: 5' TPM share per group.
+		max_mean = 0.0
+		max_rep = 0.0
+		for gi, group in enumerate(groups):
+			values = [s['metrics']['five_tpm_pct'] for s in by_group[group]]
+			mean = (sum(values) / len(values)) if values else 0.0
+			max_mean = max(max_mean, mean)
+			max_rep = max(max_rep, max(values) if values else 0.0)
+			ax_b.bar(gi, mean, width=0.5, color='#4E79A7',
+					 edgecolor='none', zorder=3)
+			n = len(values)
+			for k, value in enumerate(values):
+				ax_b.plot(gi + _jitter(k, n, 0.32), value, marker='o',
+						  markersize=2.6, color='black', linestyle='none',
+						  zorder=4)
+		_finish_group_axis(ax_b, groups, (max_mean, max_rep))
+		ax_b.set_ylabel("5' chimeric transcripts (% of total TPM)",
+						fontsize=9)
+
+		# Panel C: family dot chart on a log axis.
+		_draw_family_dots(ax_c, groups, families, by_group, group_colors)
+
+		# Panel D: panel A recomputed on the TPM >= 1 subset.
+		_draw_position_bars(ax_d, groups, by_group, POSITION_SPECS_TPM1)
+		ax_d.set_ylabel("Transcripts with TE per 1000 (TPM >= 1 transcripts)",
+						fontsize=9)
+
+		# Bold serif panel letters just outside the top-left of each axes.
+		for j, ax in enumerate((ax_a, ax_b, ax_c, ax_d)):
+			letter = chr(ord('A') + r * 4 + j)
+			ax.text(-0.02, 1.03, letter, transform=ax.transAxes,
+					fontsize=12, fontweight='bold', fontfamily='serif',
+					ha='left', va='bottom')
+
+	# One legend for the position categories (panels A/D); vertical so it
+	# fits inside panel A (a horizontal one overflows into panel B).
+	axes[0][0].legend(
+		[Rectangle((0, 0), 1, 1, facecolor=color)
+		 for _, _, color in POSITION_SPECS],
+		[label for label, _, _ in POSITION_SPECS],
+		loc='upper left', ncol=1, fontsize=8, frameon=False,
+	)
+
+	# One figure-level legend for groups (shared by panels B/C); a single
+	# row keeps it clear of the panel C/G x-axis labels.
+	if ordered_groups:
+		fig.legend(
+			[Rectangle((0, 0), 1, 1, facecolor=group_colors[group])
+			 for group in ordered_groups],
+			ordered_groups,
+			loc='lower center', bbox_to_anchor=(0.5, 0.0),
+			ncol=min(len(ordered_groups), 8), fontsize=8, frameon=False,
+		)
+
+	for fmt in image_formats:
+		out_path = f"{out_base}.{fmt}"
+		fig.savefig(out_path, dpi=dpi)
+		logger.info(f"Saved {out_path}")
+	plt.close(fig)
+
+
+def run_legacy_pipeline(
+	input_dir: str,
+	group_table_path: str,
+	out_prefix: str,
+	suffix: str,
+	require_te: bool,
+	te_type_top: int,
+	no_plot: bool,
+	no_group_plot: bool,
+	image_formats: Optional[List[PlotFormat]],
+	dpi: int,
+) -> None:
+	"""Write the legacy per-dataset summaries and count plots.
+
+	This is the original single-dataset pipeline; output files, columns
+	and plot contents are unchanged.
+	"""
+	group_rows = read_group_table(group_table_path)
 	if not group_rows:
 		raise ValueError('No valid rows in group table.')
 
@@ -636,9 +1098,9 @@ def main() -> None:
 	group_summary = OrderedDict()
 	group_te_counts = OrderedDict()
 	for sample, group in group_rows:
-		input_file = find_input_file(args.input_dir, sample, args.suffix)
-		counts = summarize_chimeric_file(input_file, args.require_te)
-		te_counts = summarize_te_types(input_file, args.require_te)
+		input_file = find_input_file(input_dir, sample, suffix)
+		counts = summarize_chimeric_file(input_file, require_te)
+		te_counts = summarize_te_types(input_file, require_te)
 
 		total_chimeric = counts['any_pos']
 		total = total_chimeric + counts['none']
@@ -669,7 +1131,7 @@ def main() -> None:
 		'sample', 'group', 'total_tx', 'chimeric_tx',
 		'five_any', 'three_any', 'end_any', 'internal_any', 'none',
 	]
-	write_summary(f'{args.out_prefix}_sample_summary.tsv', sample_summaries, sample_header)
+	write_summary(f'{out_prefix}_sample_summary.tsv', sample_summaries, sample_header)
 
 	group_rows_out = {}
 	for group, counts in group_summary.items():
@@ -680,7 +1142,7 @@ def main() -> None:
 			'internal_any': counts['internal_any'],
 		}
 		group_rows_out[group] = row
-	write_summary(f'{args.out_prefix}_group_summary.tsv', [
+	write_summary(f'{out_prefix}_group_summary.tsv', [
 		{'group': group, **row}
 		for group, row in group_rows_out.items()], ['group', 'five_any', 'three_any', 'end_any', 'internal_any'])
 	te_rows_out = []
@@ -702,7 +1164,7 @@ def main() -> None:
 
 	te_rows_out.sort(key=lambda r: (r['group'], r['te_type']))
 	te_header = ['group', 'te_type', 'five_count', 'three_count', 'total_count']
-	write_summary(f'{args.out_prefix}_te_type_counts.tsv', te_rows_out, te_header)
+	write_summary(f'{out_prefix}_te_type_counts.tsv', te_rows_out, te_header)
 
 	overall_rows = []
 	for te_name, counts in te_overall.items():
@@ -721,26 +1183,188 @@ def main() -> None:
 		key=lambda r: int(r['five_count']) + int(r['three_count']),
 		reverse=True,
 	)
-	ordered_te = [row['te_type'] for row in overall_rows_sorted[: args.te_type_top]]
+	ordered_te = [row['te_type'] for row in overall_rows_sorted[: te_type_top]]
 
-	if not args.no_plot:
-		image_formats = args.formats if args.formats else ["png"]
+	if not no_plot:
 		plot_group_proportions(
-			f'{args.out_prefix}_group_stacked',
+			f'{out_prefix}_group_stacked',
 			group_te_counts=group_rows_out,
 			image_formats=image_formats,
-			dpi=args.dpi,
+			dpi=dpi,
 		)
-		plot_te_type_top(f'{args.out_prefix}_te_type_top', overall_rows,
-						 args.te_type_top, image_formats=image_formats, dpi=args.dpi)
-		if not args.no_group_plot:
+		plot_te_type_top(f'{out_prefix}_te_type_top', overall_rows,
+						 te_type_top, image_formats=image_formats, dpi=dpi)
+		if not no_group_plot:
 			plot_te_type_grouped(
-				f'{args.out_prefix}_te_type_by_group',
+				f'{out_prefix}_te_type_by_group',
 				group_te_counts,
 				ordered_te,
 				image_formats=image_formats,
-				dpi=args.dpi,
+				dpi=dpi,
 			)
+
+
+def main() -> None:
+	parser = argparse.ArgumentParser(
+		description='Summarize TE chimeric transcripts by 5\'/3\' position and plot group composition.'
+	)
+	parser.add_argument('-g', '--group-table',
+						help='TSV/CSV with columns: sample, group (single-dataset mode; cannot be combined with -d)')
+	parser.add_argument('-i', '--input-dir',
+						help='Directory with *_TE_chimeric_transcripts.txt files (single-dataset mode; cannot be combined with -d)')
+	parser.add_argument('-d', '--dataset', action='append', nargs=3,
+						metavar=('LABEL', 'INPUT_DIR', 'GROUP_TABLE'),
+						help='Multi-dataset mode: LABEL INPUT_DIR GROUP_TABLE; repeatable, one structure-figure row per dataset, per-dataset TSVs get a <LABEL> infix. Cannot be combined with -i/-g.')
+	parser.add_argument('-s', '--suffix', default='_TE_chimeric_transcripts.txt', help='Input file suffix')
+	parser.add_argument('-o', '--out-prefix', required=True, help='Output prefix for TSV/plot')
+	parser.add_argument('-F', '--families', action='append', metavar='FAM[,FAM...]',
+						help="Comma-separated 5' TE family list for the structure figure, matched to -d datasets by order. Default: top 6 families by pooled 5' rows plus up to 4 old-family names (B1/B2/B3/B4/ID_B/MIR/L2 prefixes) present in the data.")
+	parser.add_argument('--require-te', action='store_true', help='Only count transcripts with TE_count > 0')
+	parser.add_argument('--no-plot', action='store_true', help='Skip plot output')
+	parser.add_argument('--te-type-top', type=int, default=20, help='Top N TE types to plot (overall)')
+	parser.add_argument('--no-group-plot', action='store_true', help='Skip multi-group TE type plot')
+	parser.add_argument('-f', '--format', action='append', dest='formats', metavar='FMT',
+					help='Image format (png/pdf/svg/...). Repeatable. Default: png.')
+	parser.add_argument('--dpi', type=int, default=300,
+					help='Raster figure resolution in DPI (vector formats ignore it). Default: 300.')
+	args = parser.parse_args()
+
+	if args.dataset:
+		if args.input_dir is not None or args.group_table is not None:
+			parser.error('-d/--dataset cannot be combined with -i/--input-dir or -g/--group-table')
+		datasets = [
+			(label, input_dir, group_table)
+			for label, input_dir, group_table in args.dataset
+		]
+	else:
+		if args.input_dir is None or args.group_table is None:
+			parser.error(
+				'either -i/--input-dir together with -g/--group-table, '
+				'or -d/--dataset, is required')
+		datasets = [('', args.input_dir, args.group_table)]
+
+	if args.families is not None and len(args.families) != len(datasets):
+		parser.error(
+			f'-F/--families count ({len(args.families)}) must match the '
+			f'number of datasets ({len(datasets)})')
+	user_families = (
+		[split_families(value) for value in args.families]
+		if args.families is not None
+		else [None] * len(datasets)
+	)
+
+	image_formats = args.formats if args.formats else ["png"]
+	multi = bool(args.dataset)
+	dataset_specs = []
+	for (label, input_dir, group_table_path), fam_list in zip(datasets, user_families):
+		out_prefix = f'{args.out_prefix}_{label}' if multi else args.out_prefix
+
+		group_rows = read_group_table(group_table_path)
+		if not group_rows:
+			raise ValueError('No valid rows in group table.')
+		sample_records = []
+		pooled_family_rows: Dict[str, int] = defaultdict(int)
+		for sample, group in group_rows:
+			input_file = find_input_file(input_dir, sample, args.suffix)
+			metrics = compute_canonical_metrics(input_file)
+			for family, count in metrics['family_rows'].items():
+				pooled_family_rows[family] += count
+			sample_records.append({
+				'sample': sample,
+				'group': group,
+				'metrics': metrics,
+			})
+
+		families = fam_list or resolve_default_families(pooled_family_rows)
+		# Families absent from this dataset are skipped for this dataset.
+		families = [f for f in families if pooled_family_rows.get(f, 0) > 0]
+		for record in sample_records:
+			metrics = record['metrics']
+			record['fam'] = {
+				family: {
+					'five_rows': metrics['family_rows'].get(family, 0),
+					'five_per1000': per_thousand(
+						metrics['family_rows'].get(family, 0),
+						metrics['total_tx']),
+					'five_tpm_pct': percent_share(
+						metrics['family_tpm'].get(family, 0.0),
+						metrics['total_tpm']),
+				}
+				for family in families
+			}
+
+		canonical_rows = []
+		for record in sample_records:
+			m = record['metrics']
+			canonical_rows.append({
+				'sample': record['sample'],
+				'group': record['group'],
+				'total_tx': str(m['total_tx']),
+				'five_any': str(m['five_any']),
+				'three_any': str(m['three_any']),
+				'end_any': str(m['end_any']),
+				'internal_any': str(m['internal_any']),
+				'any_pos': str(m['any_pos']),
+				'total_tpm': fmt_float(m['total_tpm']),
+				'five_per1000': fmt_float(m['five_per1000']),
+				'three_per1000': fmt_float(m['three_per1000']),
+				'end_per1000': fmt_float(m['end_per1000']),
+				'internal_per1000': fmt_float(m['internal_per1000']),
+				'any_per1000': fmt_float(m['any_per1000']),
+				'five_tpm_pct': fmt_float(m['five_tpm_pct']),
+				'three_tpm_pct': fmt_float(m['three_tpm_pct']),
+				'internal_tpm_pct': fmt_float(m['internal_tpm_pct']),
+				'five_per1000_tpm1': fmt_float(m['five_per1000_tpm1']),
+				'five_tpm_pct_tpm1': fmt_float(m['five_tpm_pct_tpm1']),
+			})
+		write_summary(f'{out_prefix}_canonical_metrics.tsv',
+					  canonical_rows, CANONICAL_HEADER)
+
+		family_rows_out = []
+		for record in sample_records:
+			for family in families:
+				fam = record['fam'][family]
+				family_rows_out.append({
+					'sample': record['sample'],
+					'group': record['group'],
+					'family': family,
+					'five_rows': str(fam['five_rows']),
+					'five_per1000': fmt_float(fam['five_per1000']),
+					'five_tpm_pct': fmt_float(fam['five_tpm_pct']),
+				})
+		write_summary(f'{out_prefix}_family_metrics.tsv',
+					  family_rows_out, FAMILY_HEADER)
+
+		run_legacy_pipeline(
+			input_dir=input_dir,
+			group_table_path=group_table_path,
+			out_prefix=out_prefix,
+			suffix=args.suffix,
+			require_te=args.require_te,
+			te_type_top=args.te_type_top,
+			no_plot=args.no_plot,
+			no_group_plot=args.no_group_plot,
+			image_formats=image_formats,
+			dpi=args.dpi,
+		)
+
+		# Group order: first appearance in the group table.
+		groups = list(OrderedDict(
+			(group, None) for _, group in group_rows).keys())
+		dataset_specs.append({
+			'label': label,
+			'groups': groups,
+			'families': families,
+			'samples': sample_records,
+		})
+
+	if not args.no_plot:
+		plot_structure_figure(
+			f'{args.out_prefix}_structure',
+			dataset_specs,
+			image_formats=image_formats,
+			dpi=args.dpi,
+		)
 
 
 if __name__ == '__main__':

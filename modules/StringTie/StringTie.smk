@@ -109,7 +109,10 @@ rule TEChimericPlot:
         type_by_group = [outdir + "/TE_chimeric/TE_chimeric_te_type_by_group." + fmt for fmt in _formats],
         sample_summary = outdir + "/TE_chimeric/TE_chimeric_sample_summary.tsv",
         group_summary = outdir + "/TE_chimeric/TE_chimeric_group_summary.tsv",
-        te_type_counts = outdir + "/TE_chimeric/TE_chimeric_te_type_counts.tsv"
+        te_type_counts = outdir + "/TE_chimeric/TE_chimeric_te_type_counts.tsv",
+        canonical_metrics = outdir + "/TE_chimeric/TE_chimeric_canonical_metrics.tsv",
+        family_metrics = outdir + "/TE_chimeric/TE_chimeric_family_metrics.tsv",
+        structure = [outdir + "/TE_chimeric/TE_chimeric_structure." + fmt for fmt in _formats]
     log:
         logdir + "/../group/stringtie/TEChimericPlot.log"
     params:

@@ -2,7 +2,7 @@
 
 | 参数 | CLI | 默认 | 说明 |
 |---|---|---|---|
-| `Params.StringTie.formats` | `TEChimericPlot.py --format`(可重复) | `["png"]` | TE 嵌合图(TE_chimeric_group_stacked / te_type_top / te_type_by_group)输出格式,多种同时输出;合法值: png pdf svg ps eps tif tiff jpg jpeg pgf raw rgba(matplotlib 全集);`TE_chimeric_<base>.<fmt>` 每种格式一个文件 |
+| `Params.StringTie.formats` | `TEChimericPlot.py --format`(可重复) | `["png"]` | TE 嵌合图(TE_chimeric_group_stacked / te_type_top / te_type_by_group / TE_chimeric_structure)输出格式,多种同时输出;合法值: png pdf svg ps eps tif tiff jpg jpeg pgf raw rgba(matplotlib 全集);`TE_chimeric_<base>.<fmt>` 每种格式一个文件;另随同前缀输出 `TE_chimeric_canonical_metrics.tsv`(逐样本 canonical 指标:distinct 行位置计数、每千条率、TPM 占比、TPM>=1 稳健性)与 `TE_chimeric_family_metrics.tsv`(逐样本逐 family 的 5' 嵌合行数/率/TPM 占比) |
 
 `TE_chimeric_sample_summary.tsv` 列语义(均为 distinct 转录本计数):`total_tx` = `chimeric_tx` + `none`;`chimeric_tx` = 任一位置带 TE 的转录本数;`five_any`/`three_any`/`end_any`/`internal_any` 为对应位置带 TE 的转录本数,同一条转录本多位置命中在多个类别各计一次(四类之和 ≥ `chimeric_tx`,不互斥)。
 

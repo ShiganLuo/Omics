@@ -336,6 +336,29 @@ use rule function_gsea from function as RNAseq_function_gsea
 use rule function_gsva from function as RNAseq_function_gsva
 
 
+# 跨比较集合交集(Venn/UpSet)。venn_outdir 是多消费方目录,只在此处定义一次。
+venn_outdir = f"{outdir}/venn"
+overlap_config = {
+    "ROOT_DIR": ROOT_DIR,
+    "OUTDIR_ROOT": outdir,
+    "env": config.get("env", {}),
+    "indir": DESeq2_config["outdir"],
+    "outdir": venn_outdir,
+    "logdir": os.path.join(logdir, "group"),
+    "comparisons": comparisons_view,
+    "Params": {
+        "overlap": config.get("Params", {}).get("overlap", {})
+    },
+    "resources": config.get("resources", {}),
+}
+module overlap:
+    snakefile: "../modules/overlap/polygenomes/overlap.smk"
+    config: overlap_config
+logger.debug(f"overlap_config: {overlap_config}")
+use rule overlap_run from overlap as RNAseq_overlap_run
+use rule overlap_result from overlap as RNAseq_overlap_result
+
+
 hisat2_config_for_StringTie = {
     "ROOT_DIR": ROOT_DIR,
     "OUTDIR_ROOT": outdir,
@@ -658,6 +681,7 @@ RNAseq_report_config = {
     "env": config.get("env", {}),
     "indir": outdir,
     "outdir": os.path.join(outdir, "results"),
+    "venn_dir": venn_outdir,
     "logdir": logdir,
     "genome_samples": genome_samples,
     "genome_paired_samples": genome_paired_samples,
@@ -669,6 +693,7 @@ RNAseq_report_config = {
         "StringTie": config.get("Params", {}).get("StringTie", {}),
         "arriba": config.get("Params", {}).get("arriba", {}),
         "function": config.get("Params", {}).get("function", {}),
+        "overlap": config.get("Params", {}).get("overlap", {}),
     },
     "resources": config.get("resources", {}),
 }

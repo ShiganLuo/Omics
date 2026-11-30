@@ -2269,6 +2269,19 @@ def runRNAseq(
             outfiles.append(f"{outdir}/results/{organism}/RNAseq_report.pptx")
             outfiles.append(f"{outdir}/results/{organism}/RNAseq_report_files.xlsx")
             outfiles.append(f"{outdir}/results/{organism}/figures/manifest.tsv")
+        # overlap (Venn/UpSet) needs >= 2 contrasts of the same organism;
+        # consumes TEcount name tables, same gate as their producer.
+        _org_contrasts = [gp for gp in group_pairs if gp.organism == organism]
+        if enable_deseq2 and enable_TEcount and len(_org_contrasts) >= 2:
+            _ov_fmts = (datajson.get("Params", {}).get("overlap", {})
+                        .get("overlap_run", {}).get("formats") or ["png"])
+            if isinstance(_ov_fmts, str):
+                _ov_fmts = [_ov_fmts]
+            for _ov_panel in ("gene_up", "gene_down", "te_up", "te_down"):
+                outfiles += _figs(
+                    f"{outdir}/venn/{organism}/venn_{_ov_panel}", _ov_fmts)
+                outfiles.append(
+                    f"{outdir}/venn/{organism}/venn_{_ov_panel}_shared.tsv")
     outfiles.append(f"{outdir}/QC/sexcheck/sexcheck.tsv")
     outfiles.append(f"{outdir}/QC/qc_summary/qc_summary.tsv")
     outfiles.append(f"{outdir}/QC/qc_summary/qc_summary.html")

@@ -313,6 +313,21 @@
         "dpi": 300
       }
     },
+    "overlap": {
+      "overlap_run": {
+        "padj_cut": 0.05,
+        "lfc_cut": 0.58,
+        "formats": [
+          "png"
+        ],
+        "dpi": 300
+      },
+      "generate_report": {
+        "formats": [
+          "png"
+        ]
+      }
+    },
     "sexcheck": {
       "ratio_xy_threshold": null,
       "y_min_frac": null,
@@ -392,6 +407,7 @@
     "DESeq2_TElocal_locus_boxplot": "/data/16T/Database/env/DESeq2/tefig.sif",
     "DESeq2_TElocal_subfamily_bar": "/data/16T/Database/env/DESeq2/tefig.sif",
     "sexcheck": "/data/16T/Database/env/fragment_size/fragment_size.sif",
+    "overlap": "/data/16T/Database/env/report/report.sif",
     "tefig": "/data/16T/Database/env/DESeq2/tefig.sif"
   },
   "resources": {

@@ -37,6 +37,10 @@ if isinstance(_deseq2_formats, str):
 _arriba_formats = config.get("Params", {}).get("arriba", {}).get("generate_report", {}).get("formats") or ["png"]
 if isinstance(_arriba_formats, str):
     _arriba_formats = [_arriba_formats]
+_ov_formats = config.get("Params", {}).get("overlap", {}).get("generate_report", {}).get("formats") or ["png"]
+if isinstance(_ov_formats, str):
+    _ov_formats = [_ov_formats]
+venn_dir = config.get("venn_dir", "")
 
 
 REPORT_SCRIPT = os.path.join(ROOT_DIR, "modules", "RNAseq_report", "bin", "generate_report.py")
@@ -80,6 +84,11 @@ def get_input_for_generate_report(wildcards):
     contrasts = list(config.get("comparisons", {}).get(wildcards.genome, {}).keys())
     if not contrasts:
         logger.warning(f"No contrasts found for genome {wildcards.genome} in comparisons configuration.")
+    if venn_dir and len(contrasts) >= 2:
+        _ov_fmt = _producer_fmt(_ov_formats)
+        for _panel in ("gene_up", "gene_down", "te_up", "te_down"):
+            in_dict[f"venn_{_panel}"] = venn_dir + f"/{wildcards.genome}/venn_{_panel}." + _ov_fmt
+            in_dict[f"venn_{_panel}_shared"] = venn_dir + f"/{wildcards.genome}/venn_{_panel}_shared.tsv"
     in_dict["contrast_group"] = [indir + f"/diff_expression/{wildcards.genome}/{contrast}/TEcount/group.tsv" for contrast in contrasts]
     in_dict["contrast_pca"] = [indir + f"/diff_expression/{wildcards.genome}/{contrast}/TEcount/PCA/{contrast}.cpmPCA." + _producer_fmt(_deseq2_formats) for contrast in contrasts]
     in_dict["contrast_gene_volcano"] = [indir + f"/diff_expression/{wildcards.genome}/{contrast}/TEcount/volcano/{contrast}.TEcount_Gene_volcano." + _producer_fmt(_deseq2_formats) for contrast in contrasts]
@@ -174,6 +183,8 @@ rule generate_report:
                 "--lang", params.lang,
                 "--img-dir", params.img_dir,
             ]
+            if venn_dir:
+                cmd.extend(["--venn-dir", f"{venn_dir}/{wildcards.genome}"])
             if params.samples:
                 cmd.extend(["--samples", *params.samples])
             if params.paired_samples:

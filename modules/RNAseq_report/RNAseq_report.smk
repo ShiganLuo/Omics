@@ -48,6 +48,10 @@ if isinstance(_gsea_formats, str):
 _gsva_formats = config.get("Params", {}).get("function", {}).get("generate_report", {}).get("gsva_formats") or ["png"]
 if isinstance(_gsva_formats, str):
     _gsva_formats = [_gsva_formats]
+_ov_formats = config.get("Params", {}).get("overlap", {}).get("generate_report", {}).get("formats") or ["png"]
+if isinstance(_ov_formats, str):
+    _ov_formats = [_ov_formats]
+venn_dir = config.get("venn_dir", "")
 
 REPORT_SCRIPT = os.path.join(ROOT_DIR, "modules", "RNAseq_report", "bin", "generate_report.py")
 FUSION_FIG_BASES = [
@@ -58,6 +62,12 @@ FUSION_FIG_BASES = [
     "fig5_recurrent_heatmap",
     "fig6_inframe_support",
 ]
+_OV_PANELS = ("gene_up", "gene_down", "te_up", "te_down")
+# Empty list = legal off state: <2 contrasts cannot form intersections.
+_venn_figs = ([venn_dir + "/venn_%s." % p + _producer_fmt(_ov_formats)
+               for p in _OV_PANELS] if venn_dir and len(contrasts) >= 2 else [])
+_venn_shared = ([venn_dir + "/venn_%s_shared.tsv" % p
+                 for p in _OV_PANELS] if venn_dir and len(contrasts) >= 2 else [])
 
 rule generate_report:
     input:
@@ -98,6 +108,8 @@ rule generate_report:
         func_down_genes = expand(outdir + "/function/{contrast}/down_genes.txt", contrast=contrasts),
         func_gsea_plot = expand(outdir + "/function/{contrast}/GSEA/TEcount_Gene_GSEA." + _producer_fmt(_gsea_formats), contrast=contrasts),
         func_gsea_csv = expand(outdir + "/function/{contrast}/GSEA/TEcount_Gene_GSEA.csv", contrast=contrasts),
+        venn_figs = _venn_figs,
+        venn_shared = _venn_shared,
     output:
         report = outdir + "/RNAseq_report.pptx",
         file_inventory = outdir + "/RNAseq_report_files.xlsx",
@@ -154,6 +166,8 @@ rule generate_report:
                 "--lang", params.lang,
                 "--img-dir", params.img_dir,
             ]
+            if venn_dir:
+                cmd.extend(["--venn-dir", venn_dir])
             if params.samples:
                 cmd.extend(["--samples", *params.samples])
             if params.paired_samples:

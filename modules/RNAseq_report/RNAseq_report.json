@@ -6,6 +6,7 @@
   "paired_samples": [],
   "single_samples": [],
   "contrasts": [],
+  "venn_dir": null,
   "Params": {
     "report": {
       "generate_report": {

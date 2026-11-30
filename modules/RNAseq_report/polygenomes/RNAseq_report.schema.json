@@ -9,6 +9,12 @@
     "nullable": true,
     "required": true
   },
+  "venn_dir": {
+    "type": "str",
+    "nullable": true,
+    "required": false,
+    "description": "precomputed overlap module outputs root (venn/<genome>/venn_<panel>.png + venn_<panel>_shared.tsv); empty = skip Venn slides"
+  },
   "logdir": {
     "type": "str",
     "nullable": true,

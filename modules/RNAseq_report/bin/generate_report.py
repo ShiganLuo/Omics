@@ -7,7 +7,7 @@ import sys
 import tempfile
 from collections import OrderedDict
 from pathlib import Path
-from typing import Dict, List, Optional, Set
+from typing import Dict, List, Optional
 
 import matplotlib
 matplotlib.use("Agg")
@@ -26,14 +26,6 @@ for _font_name in _FONT_PREFERENCE:
 if _available_fonts:
     plt.rcParams["font.family"] = _available_fonts
 plt.rcParams["axes.unicode_minus"] = False
-
-_BIN_DIR = os.path.dirname(os.path.abspath(__file__))
-if _BIN_DIR not in sys.path:
-    sys.path.insert(0, _BIN_DIR)
-try:
-    import venn as venn_lib  # bundled copy of src/common/statistics_plot/Python/venn.py
-except ImportError:
-    venn_lib = None
 
 import pandas as pd
 from pptx import Presentation
@@ -96,7 +88,7 @@ C_RED = RGBColor(0xD6, 0x45, 0x45)
 C_ORANGE = RGBColor(0xF0, 0x9A, 0x36)
 C_TEXT = RGBColor(0x33, 0x33, 0x33)
 C_MUTED = RGBColor(0x74, 0x74, 0x74)
-C_BG = RGBColor(0xF6, 0xF8, 0xFB)
+C_BG = RGBColor(0xFF, 0xFF, 0xFF)
 C_WHITE = RGBColor(0xFF, 0xFF, 0xFF)
 
 I18N = {
@@ -563,119 +555,53 @@ def plot_de_counts(diff_summaries: list[dict], img_store: TempImageStore) -> str
 
 
 
-def load_updown_sets(name_tsv_path: str) -> Dict[str, Set[str]]:
-    """Load up/down gene name sets from a TEcount_*.name.tsv file.
+def load_shared_sets(venn_dir: str, panel: str) -> List[str]:
+    """Load the all-way shared feature list for one overlap panel.
 
-    Uses the same thresholds as DESeq2.r ScreenFeature:
-    padj < 0.05 and |log2FoldChange| >= 0.58 (lfc_cut default).
-    Returns ``{"up": set, "down": set}`` using gene_name (first column).
+    Reads ``venn_<panel>_shared.tsv`` (column Feature_Name) written by the
+    overlap module; returns [] when the file is absent or empty.
     """
-    result: Dict[str, Set[str]] = {"up": set(), "down": set()}
-    df = safe_read_tsv(name_tsv_path)
+    path = os.path.join(venn_dir, f"venn_{panel}_shared.tsv")
+    df = safe_read_tsv(path)
     if df.empty:
-        return result
-    name_col = df.columns[0]
-    if "log2FoldChange" not in df.columns or "padj" not in df.columns:
-        return result
-    lfc = pd.to_numeric(df["log2FoldChange"], errors="coerce")
-    padj = pd.to_numeric(df["padj"], errors="coerce")
-    sig = (padj < 0.05) & (lfc.abs() >= 0.58)
-    result["up"] = set(df.loc[sig & (lfc > 0), name_col].astype(str))
-    result["down"] = set(df.loc[sig & (lfc < 0), name_col].astype(str))
-    return result
+        return []
+    return [str(v) for v in df[df.columns[0]].dropna().tolist()]
 
 
-def _plot_upset(sets: List[Set[str]], labels: List[str], title: str,
-                img_store: "TempImageStore", stem: str) -> str:
-    """UpSet plot for 7+ sets (pairwise intersection bar chart)."""
-    import itertools
-    n = len(sets)
-    pairs = list(itertools.combinations(range(n), 2))
-    pair_labels = ["{} & {}".format(labels[i], labels[j]) for i, j in pairs]
-    inter_sizes = [len(sets[i] & sets[j]) for i, j in pairs]
-    x = list(range(len(pairs)))
-    fig, ax = plt.subplots(figsize=(max(8, len(pairs) * 0.6), 5))
-    ax.bar(x, inter_sizes, color="#4C72B0", edgecolor="white", linewidth=0.5)
-    ax.set_xticks(x)
-    ax.set_xticklabels(pair_labels, rotation=35, ha="right", fontsize=9)
-    ax.set_ylabel("Intersection Size")
-    ax.set_title(title, fontsize=13, weight="bold", pad=12)
-    for i, s in enumerate(inter_sizes):
-        ax.text(i, s + 0.3, str(s), ha="center", va="bottom", fontsize=9)
-    ax.grid(axis="y", alpha=0.2)
-    fig.tight_layout()
-    return img_store.save_fig(fig, stem)
+def build_venn_slides(prs: "Presentation", venn_dir: str, lang: str) -> Dict[str, List[str]]:
+    """Build Venn/UpSet slides from precomputed overlap module figures.
 
-
-def plot_venn(sets: List[Set[str]], labels: List[str], title: str,
-              img_store: "TempImageStore", stem: str) -> str:
-    """Plot a Venn diagram (2-6 sets) or UpSet plot (7+).
-
-    Uses venn.py bundled in bin/ for 2-6 sets.
-    Falls back to UpSet-style bar chart for 7+ sets.
-    """
-    n = len(sets)
-
-    if n <= 6 and venn_lib is not None:
-        labels_dict = venn_lib.get_labels(sets, fill=["number"])
-        venn_func = getattr(venn_lib, "venn{}".format(n), None)
-        if venn_func is None:
-            return _plot_upset(sets, labels, title, img_store, stem)
-        plt.close("all")
-        fig, _ax = venn_func(labels_dict, names=labels, figsize=(8, 7), dpi=150)
-        fig.suptitle(title, fontsize=14, weight="bold", y=0.98)
-        path = img_store.save_fig(fig, stem)
-        plt.close("all")
-        return path
-    else:
-        return _plot_upset(sets, labels, title, img_store, stem)
-
-
-def build_venn_slides(prs: "Presentation", diff_summaries: List[dict], lang: str) -> Dict[str, List[str]]:
-    """Build Venn diagram slides for gene/TE up/down across contrasts.
+    The overlap module (modules/overlap) produces one figure + one shared
+    feature list per panel (gene/TE x up/down); this report step only
+    embeds the figures and collects the shared lists for the Excel file.
 
     Returns a dict mapping sheet_name -> list[str] of feature IDs shared
     across all contrasts (for Excel output).
     """
-    contrasts = [d["contrast"] for d in diff_summaries]
     intersection_data: Dict[str, List[str]] = {}
-
-    if len(contrasts) < 2:
+    if not venn_dir or not os.path.isdir(venn_dir):
         return intersection_data
 
     feature_types = [
-        ("gene", "gene_name_tsv_path", "up", "Gene Up", "venn_gene_up"),
-        ("gene", "gene_name_tsv_path", "down", "Gene Down", "venn_gene_down"),
-        ("te", "te_name_tsv_path", "up", "TE Up", "venn_te_up"),
-        ("te", "te_name_tsv_path", "down", "TE Down", "venn_te_down"),
+        ("gene_up", "Gene Up", "Venn_gene_up"),
+        ("gene_down", "Gene Down", "Venn_gene_down"),
+        ("te_up", "TE Up", "Venn_te_up"),
+        ("te_down", "TE Down", "Venn_te_down"),
     ]
 
-    for _ft, path_key, direction, slide_title, stem in feature_types:
-        sets: List[Set[str]] = []
-        labels: List[str] = []
-        for d in diff_summaries:
-            updown = load_updown_sets(d[path_key])
-            sets.append(updown[direction])
-            labels.append(pretty_contrast(d["contrast"]))
-
-        if all(len(s) == 0 for s in sets):
+    for panel, slide_title, sheet_name in feature_types:
+        venn_img = _pick_variant(os.path.join(venn_dir, f"venn_{panel}.png"))
+        if not _embeddable(venn_img):
             continue
-
-        img_store = prs._img_store  # type: ignore[attr-defined]
-        venn_img = plot_venn(sets, labels, slide_title, img_store, stem)
         slide = prs.slides.add_slide(prs.slide_layouts[6])
         slide.background.fill.solid()
         slide.background.fill.fore_color.rgb = C_BG
         _header(slide, "{}: {}".format(t("de_detail", lang), slide_title))
         _add_picture(slide, venn_img, 1.0, 0.95, 8.0, 3.8)
 
-        if len(sets) >= 2:
-            shared = sets[0].copy()
-            for s in sets[1:]:
-                shared &= s
-            if shared:
-                sheet_name = stem.replace("venn_", "Venn_")
-                intersection_data[sheet_name] = sorted(shared)
+        shared = load_shared_sets(venn_dir, panel)
+        if shared:
+            intersection_data[sheet_name] = shared
 
     return intersection_data
 
@@ -1305,6 +1231,9 @@ def main():
     ap.add_argument("--date", default="")
     ap.add_argument("--lang", default="zh")
     ap.add_argument("--img-dir", default="")
+    ap.add_argument("--venn-dir", default="",
+                    help="Directory with precomputed overlap module outputs "
+                         "(venn_gene_up.png etc.). Empty: skip Venn slides.")
     ap.add_argument("--file-inventory", default="",
                     help="If set, write all input file paths to this Excel file")
     ap.add_argument("--dpi", type=int, default=300,
@@ -1352,7 +1281,6 @@ def main():
     prs = Presentation()
     prs.slide_width = Inches(SLIDE_W)
     prs.slide_height = Inches(SLIDE_H)
-    prs._img_store = img_store  # type: ignore[attr-defined]
 
     venn_intersections: Dict[str, List[str]] = {}
 
@@ -1377,7 +1305,7 @@ def main():
         build_de_summary_slide(prs, de_plot, diff_summaries, args.lang)
         for item in diff_summaries:
             build_de_detail_slides(prs, item, args.lang)
-        venn_intersections = build_venn_slides(prs, diff_summaries, args.lang)
+        venn_intersections = build_venn_slides(prs, args.venn_dir, args.lang)
 
     if not fusion_df.empty:
         build_fusion_slide(prs, analysis_dir, fusion_df, recurrent_df, args.lang)

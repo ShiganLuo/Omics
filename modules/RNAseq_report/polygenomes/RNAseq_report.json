@@ -1,6 +1,7 @@
 {
   "indir": "output",
   "outdir": "output/results",
+  "venn_dir": null,
   "logdir": "logs",
   "genome_paired_samples": {
     "GRCm39": [],

@@ -1,0 +1,33 @@
+{
+  "indir": "output/diff_expression",
+  "outdir": "output/overlap",
+  "logdir": "logs",
+  "ROOT_DIR": "/path/to/workflow/Omics",
+  "comparisons": {
+    "GRCm39": {
+      "control_vs_treatment": {},
+      "control_vs_disease": {}
+    },
+    "GRCh38": {
+      "control_vs_treatment": {},
+      "control_vs_disease": {}
+    }
+  },
+  "Params": {
+    "overlap": {
+      "overlap_run": {
+        "padj_cut": 0.05,
+        "lfc_cut": 0.58,
+        "formats": [
+          "png"
+        ],
+        "dpi": 300
+      },
+      "generate_report": {
+        "formats": [
+          "png"
+        ]
+      }
+    }
+  }
+}

@@ -31,6 +31,10 @@ log2FC --p-col pval_adj`。`<tissue>` 目录与 `deg_<tissue>` 目录必须一�
 `go_up.csv` `go_down.csv` `kegg_up.csv` `kegg_down.csv`
 `go_back_to_back.<fmt>` `kegg_back_to_back.<fmt>` `up_genes.txt` `down_genes.txt`
 
+配置 `gsea_gmt` 时每单元另有 `GSEA/` 子目录（gsea.r 产物）：
+`gsea.rnk`（排序列表）、`gsea.csv`（fgsea 结果表）、`gsea.<fmt>`（瀑布图）、
+`enrichment_plots/`（top 基因集富集曲线图）。
+
 图按 `formats` 每种格式一份（默认 png）。单元清单
 `<outdir>/function/go_kegg/units.txt` 与完成哨兵
 `<outdir>/function/go_kegg/enrichment.done`（node.py 注册的面板产物）落在
@@ -47,6 +51,9 @@ log2FC --p-col pval_adj`。`<tissue>` 目录与 `deg_<tissue>` 目录必须一�
 | `lfc_cut` / `p_cut` | 上下调基因阈值 | 1 / 0.05 |
 | `top` | 图中每方向条目数 | 10 |
 | `formats` | 图格式，多种同时输出（合法值 png pdf svg ps eps tif tiff jpg jpeg；go-kegg.r 为 R 脚本，ggsave 设备集，pgf/raw/rgba 传入即报错）。旧单数键 `format` 仍受理 | `["png"]` |
+| `gsea_gmt` | GSEA 基因集 GMT 路径；设置后每单元运行 preranked GSEA（`function_pseudobulk_gsea`），留空跳过 | null |
+| `gsea_value_col` | GSEA 排序列（`stat` = DESeq2 Wald 统计量，推荐；`log2FC` = 效应量） | `stat` |
+| `gsea_min_size` / `gsea_max_size` | fgsea 基因集与排序列表交集大小上下限 | 15 / 500 |
 
 ### 1.4 直接调用引擎
 
@@ -69,7 +76,8 @@ python modules/function/pseudobulk_go/bin/discover_units.py \
 ### 1.5 规则与运行
 
 规则：`function_pseudobulk_go_index`（checkpoint，发现单元）→
-`function_pseudobulk_go`（每单元富集）→ `function_pseudobulk_go_done`
+`function_pseudobulk_go`（每单元富集）→ `function_pseudobulk_gsea`
+（每单元 GSEA，仅 `gsea_gmt` 配置时调度）→ `function_pseudobulk_go_done`
 （哨兵）→ `function_pseudobulk_go_result`（面板聚合点，仅 input）。
 
 直接 snakemake（脚本化调用推荐，配置不经 run_module 物化）：

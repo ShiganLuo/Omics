@@ -12,7 +12,11 @@
         "lfc_cut": 1,
         "p_cut": 0.05,
         "top": 10,
-        "formats": ["png"]
+        "formats": ["png"],
+        "gsea_gmt": "/path/to/geneset.gmt",
+        "gsea_value_col": "stat",
+        "gsea_min_size": 15,
+        "gsea_max_size": 500
       }
     }
   }

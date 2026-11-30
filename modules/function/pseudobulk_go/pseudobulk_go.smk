@@ -19,6 +19,11 @@ mode_dirs = {
     "te": "deg_pseudobulk_te",
 }
 go_unit_dir = outdir + "/function/go_kegg/{counter}/{mode}/{tissue}/{contrast}/{cell_type}"
+gsea_unit_dir = go_unit_dir + "/GSEA"
+gsea_gmt = pseudobulk_go_params.get("gsea_gmt") or ""
+gsea_value_col = pseudobulk_go_params.get("gsea_value_col") or "stat"
+gsea_min_size = pseudobulk_go_params.get("gsea_min_size", 15)
+gsea_max_size = pseudobulk_go_params.get("gsea_max_size", 500)
 prerequisites = config.get("prerequisites") or []
 
 
@@ -29,6 +34,15 @@ def deg_table(wildcards):
         mode_dirs[wildcards.mode], f"deg_{wildcards.tissue}",
         wildcards.contrast, wildcards.cell_type,
         f"{wildcards.contrast}_{wildcards.cell_type}_DEG.csv")
+
+
+def gsea_inputs(wildcards):
+    """DEG table + configured GMT of one unit (GSEA 输入契约)."""
+    if not gsea_gmt:
+        raise ValueError(
+            "GSEA requires a GMT file. "
+            "Please set Params.function.pseudobulk_go.gsea_gmt in config.")
+    return {"deg": deg_table(wildcards), "gmt": gsea_gmt}
 
 
 wildcard_constraints:
@@ -183,6 +197,93 @@ rule function_pseudobulk_go:
                 f"{e}, you can check the log file {log_path} for more details.")
 
 
+rule function_pseudobulk_gsea:
+    """Preranked GSEA (fgsea) for one pseudobulk DEG table against a GMT."""
+    input:
+        unpack(gsea_inputs)
+    output:
+        gsea_csv=gsea_unit_dir + "/gsea.csv",
+        gsea_rnk=gsea_unit_dir + "/gsea.rnk",
+        gsea_plot=[gsea_unit_dir + "/gsea." + fmt for fmt in formats],
+    log:
+        logdir + "/function/{counter}/{mode}/{tissue}/{contrast}/{cell_type}/function_pseudobulk_gsea.log"
+    benchmark: logdir + "/function/{counter}/{mode}/{tissue}/{contrast}/{cell_type}/function_pseudobulk_gsea.benchmark.tsv"
+    threads: rule_res("function_pseudobulk_gsea").get("threads", 1)
+    resources:
+        mem_mb=rule_res("function_pseudobulk_gsea").get("mem_mb", 8000),
+    conda:
+        "../function.yaml"
+    container:
+        sif("../function.yaml", "function_pseudobulk_gsea")
+    params:
+        rscript=config.get("Procedure", {}).get("Rscript") or "Rscript",
+        gsea_script=ROOT_DIR + "/modules/function/bin/gsea.r",
+        gene_col="gene",
+        value_col=gsea_value_col,
+        min_size=gsea_min_size,
+        max_size=gsea_max_size,
+        formats=formats,
+        dpi=pseudobulk_go_params.get("dpi", 300),
+    run:
+        log_path = str(log)
+        open(log_path, "w").close()
+        rule_logger = setup_logger("function_pseudobulk_gsea", log_file=log_path)
+        unit = (f"{wildcards.counter}/{wildcards.mode}/{wildcards.tissue}"
+                f"/{wildcards.contrast}/{wildcards.cell_type}")
+        try:
+            current_time = time.strftime("%Y%m%d_%H%M%S", time.localtime())
+            rule_logger.info(f"Start GSEA for {unit} at {current_time}")
+            unit_outdir = os.path.dirname(str(output.gsea_csv))
+            os.makedirs(unit_outdir, exist_ok=True)
+
+            cmd = [
+                params.rscript, params.gsea_script,
+                "-m", "Gene",
+                "-g", input.gmt,
+                "-i", input.deg,
+                "-o", os.path.dirname(unit_outdir),
+                "--gene-col", params.gene_col,
+                "--value-col", params.value_col,
+                "--prefix", "gsea",
+                "--min-size", str(params.min_size),
+                "--max-size", str(params.max_size),
+                "-t", unit,
+            ]
+            for fmt in params.formats:
+                cmd += ["--format", str(fmt)]
+            cmd += ["--dpi", str(params.dpi)]
+            script = receipt_script(
+                f"function_pseudobulk_gsea_{wildcards.counter}_{wildcards.mode}_"
+                f"{wildcards.tissue}_{wildcards.contrast}_"
+                f"{wildcards.cell_type}_{current_time}.sh")
+            plain_script = os.path.join(
+                unit_outdir,
+                f"function_pseudobulk_gsea_{wildcards.counter}_{wildcards.mode}_"
+                f"{wildcards.tissue}_{wildcards.contrast}_"
+                f"{wildcards.cell_type}.sh")
+            with open(script, "w") as f:
+                f.write("#!/bin/bash\nset -euo pipefail\n")
+                f.write(f"export OMP_NUM_THREADS={threads}\n")
+                f.write(f"export OPENBLAS_NUM_THREADS={threads}\n")
+                f.write(f"export MKL_NUM_THREADS={threads}\n")
+                f.write(f"export NUMBA_NUM_THREADS={threads}\n")
+                f.write(f"export VECLIB_MAXIMUM_THREADS={threads}\n")
+                f.write(" ".join(shlex.quote(str(item)) for item in cmd) + "\n")
+                f.write(f'echo "GSEA for {unit} '
+                        f'was completed successfully"\n')
+            rule_logger.info("Executing: " + " ".join(cmd))
+            shutil.copyfile(script, plain_script)
+            if SCRIPT_ONLY:
+                script_only_touch(output)
+            else:
+                shell(f"bash {plain_script} >> {log_path} 2>&1")
+        except Exception as e:
+            rule_logger.error(f"Error occurred during GSEA for {unit}: {e}")
+            raise RuntimeError(
+                f"Error occurred during GSEA for {unit}: "
+                f"{e}, you can check the log file {log_path} for more details.")
+
+
 def go_kegg_targets(wildcards):
     """go_up.csv of every discovered unit (resolved after the checkpoint)."""
     units_file = checkpoints.function_pseudobulk_go_index.get(**wildcards).output.units
@@ -191,10 +292,21 @@ def go_kegg_targets(wildcards):
     return [outdir + f"/function/go_kegg/{u}/go_up.csv" for u in lines]
 
 
+def gsea_targets(wildcards):
+    """gsea.csv of every discovered unit (empty when no GMT configured)."""
+    if not gsea_gmt:
+        return []
+    units_file = checkpoints.function_pseudobulk_go_index.get(**wildcards).output.units
+    with open(units_file) as fh:
+        lines = [ln.strip() for ln in fh if ln.strip()]
+    return [outdir + f"/function/go_kegg/{u}/GSEA/gsea.csv" for u in lines]
+
+
 rule function_pseudobulk_go_done:
     """Write the sentinel node.py registers once every unit finished."""
     input:
-        go_kegg_targets
+        go_kegg_targets,
+        gsea_targets
     output:
         done = outdir + "/function/go_kegg/enrichment.done"
     log:
@@ -213,4 +325,5 @@ rule function_pseudobulk_go_result:
     """Panel rule: every discovered unit's enrichment table plus the sentinel."""
     input:
         units=go_kegg_targets,
+        gsea=gsea_targets,
         done=outdir + "/function/go_kegg/enrichment.done"

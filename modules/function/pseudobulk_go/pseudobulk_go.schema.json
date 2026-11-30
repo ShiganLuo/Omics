@@ -58,6 +58,28 @@
           "values": ["png", "pdf", "svg"],
           "required": false,
           "description": "兼容旧配置的单数键(单格式);优先使用 formats"
+        },
+        "gsea_gmt": {
+          "type": "str",
+          "nullable": true,
+          "required": false,
+          "description": "GSEA 基因集 GMT 文件路径;设置后每单元额外运行 preranked GSEA(function_pseudobulk_gsea),留空则跳过 GSEA"
+        },
+        "gsea_value_col": {
+          "type": "enum",
+          "values": ["stat", "log2FC"],
+          "required": false,
+          "description": "GSEA 排序列;stat 为 DESeq2 Wald 统计量(推荐),log2FC 为效应量"
+        },
+        "gsea_min_size": {
+          "type": "int",
+          "required": false,
+          "description": "GSEA 基因集与排序列表最小交集大小(fgsea minSize)"
+        },
+        "gsea_max_size": {
+          "type": "int",
+          "required": false,
+          "description": "GSEA 基因集与排序列表最大交集大小(fgsea maxSize)"
         }
       }
     }

@@ -343,13 +343,22 @@ plot_enrichment_gseapy_style <- function(pathway,
 ## =========================
 ## Waterfall plot (adaptive)
 ## =========================
+empty_fgsea <- function() {
+  data.table(
+    pathway = character(0), pval = numeric(0),
+    padj = numeric(0), NES = numeric(0)
+  )
+}
+
 waterfall_plot <- function(rnk,
                            geneset,
                            out_base,
                            graph_title,
                            outfile,
                            formats = "jpeg",
-                           dpi = 300) {
+                           dpi = 300,
+                           min_size = 15,
+                           max_size = 500) {
 
   log_msg("INFO", "Running fgsea")
 
@@ -357,12 +366,27 @@ waterfall_plot <- function(rnk,
 
     pathways <- gmtPathways(geneset)
 
-    fgsea_res <- fgsea(
-      pathways = pathways,
-      stats = rnk,
-      minSize = 15,
-      maxSize = 500,
-      nPermSimple = 10000
+    # Pre-filter by overlap size so fgsea never sees an empty gene-set
+    # collection (it errors instead of returning an empty table).
+    sizes <- vapply(
+      pathways,
+      function(p) sum(p %in% names(rnk)),
+      integer(1)
+    )
+    pathways <- pathways[sizes >= min_size & sizes <= max_size]
+
+    fgsea_res <- tryCatch(
+      fgsea(
+        pathways = pathways,
+        stats = rnk,
+        minSize = min_size,
+        maxSize = max_size,
+        nPermSimple = 10000
+      ),
+      error = function(e) {
+        log_msg("WARN", "fgsea produced no result: ", conditionMessage(e))
+        empty_fgsea()
+      }
     )
 
     fwrite(fgsea_res, outfile)
@@ -371,11 +395,27 @@ waterfall_plot <- function(rnk,
     fgsea_res <- fread(outfile)
   }
 
+  if (!all(c("pathway", "pval", "padj", "NES") %in% colnames(fgsea_res))) {
+    fgsea_res <- empty_fgsea()
+  }
+
   fgsea_res <- fgsea_res %>%
     filter(!is.na(pval)) %>%
     arrange(desc(NES)) %>%
     select(pathway, padj, NES) %>%
     mutate(short_name = str_remove(pathway, "^HALLMARK_"))
+
+  if (nrow(fgsea_res) == 0) {
+    log_msg("WARN", "No gene set remained; writing placeholder plot")
+    p <- ggplot() +
+      annotate("text", x = 0, y = 0, label = "No enriched terms", size = 6) +
+      labs(title = graph_title, x = NULL, y = NULL) +
+      theme_void() +
+      theme(plot.title = element_text(hjust = 0.5))
+    save_ggsave_formats(p, out_base, formats, width = 10, height = 4,
+                        dpi = dpi, bg = "white")
+    return(invisible(fgsea_res))
+  }
 
   n_pathway <- nrow(fgsea_res)
   height <- calc_plot_height(n_pathway)
@@ -465,11 +505,21 @@ parser <- ArgumentParser(description = "GSEA analysis for TE and Gene")
 parser$add_argument("-m", "--mode",default = "Gene",choices = c("Gene", "TE"),type="character", help = "GSEA mode: Gene or TE")
 parser$add_argument("-g", "--gmt", required = TRUE, type="character", help = "Input GMT file for gene sets")
 parser$add_argument("-i", "--matrix",required = TRUE,type="character", help = "Input matrix file (DESeq2 result)")
-parser$add_argument("-o", "--outdir",required = TRUE, type="character", help = "Output directory")
-parser$add_argument("-a", "--annotation", required = TRUE, type="character",
-                    help = "Gene annotation file for Gene mode  (including gene_id, gene_type, gene_name columns)")
+parser$add_argument("-o", "--outdir",required = TRUE,type="character", help = "Output directory")
+parser$add_argument("-a", "--annotation", required = FALSE, default = "", type="character",
+                    help = "Gene annotation file for Gene mode  (including gene_id, gene_type, gene_name columns); not needed when --gene-col is set")
 parser$add_argument("-t", "--graphTitle",type = "character", default = "", help = "Title for the GSEA graph")
 parser$add_argument("-r", "--rewrite",action = "store_true", default = FALSE, help = "Whether to rewrite existing files")
+parser$add_argument("--gene-col", type = "character", default = "",
+                    help = "Column of --matrix holding gene symbols; when set, ranking is built directly from --value-col and --annotation is ignored")
+parser$add_argument("--value-col", type = "character", default = "log2FoldChange",
+                    help = "Column of --matrix used as ranking value (default: log2FoldChange)")
+parser$add_argument("--prefix", type = "character", default = "TEcount_Gene_GSEA",
+                    help = "Output filename prefix (default: TEcount_Gene_GSEA)")
+parser$add_argument("--min-size", type = "integer", default = 15,
+                    help = "Min gene-set overlap size kept for fgsea (default: 15)")
+parser$add_argument("--max-size", type = "integer", default = 500,
+                    help = "Max gene-set overlap size kept for fgsea (default: 500)")
 parser$add_argument("--format", action = "append", dest = "formats", type = "character",
                     metavar = "FMT",
                     help = "Output image format (png/pdf/svg/ps/eps/tif/tiff/jpg/jpeg; repeatable). Default: jpeg")
@@ -488,26 +538,59 @@ log_msg("INFO", "Outdir:", args$outdir)
 gsea_dir <- file.path(args$outdir, "GSEA")
 dir.create(gsea_dir, recursive = TRUE, showWarnings = FALSE)
 
+out_rnk <- file.path(gsea_dir, paste0(args$prefix, ".rnk"))
+out_fgsea <- file.path(gsea_dir, paste0(args$prefix, ".csv"))
+out_base <- file.path(gsea_dir, args$prefix)
+
 if (args$mode == "Gene") {
 
   df <- fread(args$matrix, data.table = FALSE)
-  rownames(df) <- df[[1]]
-  df[[1]] <- NULL
 
-  out_rnk <- file.path(gsea_dir, "TEcount_Gene_GSEA.rnk")
-  out_fgsea <- file.path(gsea_dir, "TEcount_Gene_GSEA.csv")
-  out_base <- file.path(gsea_dir, "TEcount_Gene_GSEA")
-
-  if (!file.exists(out_rnk) || args$rewrite) {
-    rnk <- GSEA_prepare(
-      df,
-      mode = "Gene",
-      AnnotationFile = args$annotation,
-      outfile = out_rnk
-    )
+  if (args$gene_col != "") {
+    # Direct ranking from symbol/value columns (pseudobulk DEG contract).
+    if (!all(c(args$gene_col, args$value_col) %in% colnames(df))) {
+      log_msg("ERROR",
+              "Input must contain columns:", args$gene_col, "and", args$value_col,
+              quit = TRUE)
+    }
+    if (!file.exists(out_rnk) || args$rewrite) {
+      ranked_df <- df %>%
+        select(gene_name = all_of(args$gene_col),
+               log2FoldChange = all_of(args$value_col))
+      rnk <- prepare_ranked_list(ranked_df)
+      fwrite(
+        data.table(
+          gene = names(rnk),
+          score = rnk
+        ),
+        file = out_rnk,
+        sep = "\t"
+      )
+      log_msg("INFO", "Ranked list written to", out_rnk)
+    } else {
+      rnk_df <- fread(out_rnk)
+      rnk <- setNames(rnk_df[[2]], rnk_df[[1]])
+    }
   } else {
-    rnk_df <- fread(out_rnk)
-    rnk <- setNames(rnk_df[[2]], rnk_df[[1]])
+    if (args$annotation == "") {
+      log_msg("ERROR",
+              "--annotation is required for Gene mode without --gene-col",
+              quit = TRUE)
+    }
+    rownames(df) <- df[[1]]
+    df[[1]] <- NULL
+
+    if (!file.exists(out_rnk) || args$rewrite) {
+      rnk <- GSEA_prepare(
+        df,
+        mode = "Gene",
+        AnnotationFile = args$annotation,
+        outfile = out_rnk
+      )
+    } else {
+      rnk_df <- fread(out_rnk)
+      rnk <- setNames(rnk_df[[2]], rnk_df[[1]])
+    }
   }
 
   waterfall_plot(
@@ -517,7 +600,9 @@ if (args$mode == "Gene") {
     graph_title = args$graphTitle,
     outfile = out_fgsea,
     formats = formats,
-    dpi = args$dpi
+    dpi = args$dpi,
+    min_size = args$min_size,
+    max_size = args$max_size
   )
 
 } else {

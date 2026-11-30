@@ -40,6 +40,7 @@ import matplotlib
 matplotlib.use('Agg')
 from matplotlib.patches import Polygon, Rectangle
 import matplotlib.pyplot as plt
+from matplotlib.ticker import LogLocator, NullFormatter
 
 logging.basicConfig(level=logging.INFO,
                     format="%(asctime)s | %(levelname)s | %(message)s")
@@ -920,6 +921,10 @@ def _draw_family_dots(
 	ax.set_yticklabels(families, fontsize=8)
 	ax.invert_yaxis()
 	ax.tick_params(axis='x', labelsize=8)
+	# Decade-only labels on the log axis; minor labels (2/4/6/8 ...)
+	# collide into unreadable strings in narrow data ranges.
+	ax.xaxis.set_minor_formatter(NullFormatter())
+	ax.xaxis.set_major_locator(LogLocator(base=10.0))
 	ax.set_xlabel("5' chimeric transcripts\nper 1000 (family)", fontsize=9)
 
 

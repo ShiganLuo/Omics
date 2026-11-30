@@ -74,6 +74,9 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--root", required=True)
     ap.add_argument("--out-dir", required=True)
+    ap.add_argument("-f", "--format", action="append", dest="formats",
+                    metavar="FMT", default=None,
+                    help="output image format, repeatable (default: png)")
     args = ap.parse_args()
     os.makedirs(args.out_dir, exist_ok=True)
     summary_rows = []
@@ -161,8 +164,9 @@ def main():
         ax.set_title(f"{tissue}: TE-dominant clusters (>35% TE)", fontsize=12)
         ax.set_xticks([]); ax.set_yticks([])
         fig.tight_layout()
-        fig.savefig(f"{args.out_dir}/te_dom_{tissue}_umap.png", dpi=300,
-                    facecolor="white")
+        for _fmt in (args.formats or ["png"]):
+            fig.savefig(f"{args.out_dir}/te_dom_{tissue}_umap.{_fmt}", dpi=300,
+                        facecolor="white")
         plt.close(fig)
 
         fig, ax = plt.subplots(figsize=(7.2, 4.6))
@@ -180,8 +184,9 @@ def main():
         ax.set_title(f"{tissue}: TE% per leiden cluster", fontsize=12)
         ax.spines[["top", "right"]].set_visible(False)
         fig.tight_layout()
-        fig.savefig(f"{args.out_dir}/te_dom_{tissue}_cluster_te.png", dpi=300,
-                    facecolor="white")
+        for _fmt in (args.formats or ["png"]):
+            fig.savefig(f"{args.out_dir}/te_dom_{tissue}_cluster_te.{_fmt}", dpi=300,
+                        facecolor="white")
         plt.close(fig)
 
         fig, ax = plt.subplots(figsize=(7.2, 4.6))
@@ -207,8 +212,9 @@ def main():
         ax.legend(fontsize=8)
         ax.spines[["top", "right"]].set_visible(False)
         fig.tight_layout()
-        fig.savefig(f"{args.out_dir}/te_dom_{tissue}_share.png", dpi=300,
-                    facecolor="white")
+        for _fmt in (args.formats or ["png"]):
+            fig.savefig(f"{args.out_dir}/te_dom_{tissue}_share.{_fmt}", dpi=300,
+                        facecolor="white")
         plt.close(fig)
 
         fig, ax = plt.subplots(figsize=(8.6, 4.8))
@@ -238,8 +244,9 @@ def main():
         ax.legend(fontsize=9)
         ax.spines[["top", "right"]].set_visible(False)
         fig.tight_layout()
-        fig.savefig(f"{args.out_dir}/te_dom_{tissue}_class.png", dpi=300,
-                    facecolor="white")
+        for _fmt in (args.formats or ["png"]):
+            fig.savefig(f"{args.out_dir}/te_dom_{tissue}_class.{_fmt}", dpi=300,
+                        facecolor="white")
         plt.close(fig)
 
         rows = []
@@ -275,8 +282,9 @@ def main():
             ax.legend(fontsize=9)
             ax.spines[["top", "right"]].set_visible(False)
             fig.tight_layout()
-            fig.savefig(f"{args.out_dir}/te_dom_{tissue}_markers.png", dpi=300,
-                        facecolor="white")
+            for _fmt in (args.formats or ["png"]):
+                fig.savefig(f"{args.out_dir}/te_dom_{tissue}_markers.{_fmt}", dpi=300,
+                            facecolor="white")
             plt.close(fig)
 
     pd.DataFrame(summary_rows,
@@ -331,8 +339,9 @@ def main():
                      fontsize=11)
         ax.spines[["top", "right"]].set_visible(False)
         fig.tight_layout()
-        fig.savefig(f"{args.out_dir}/te_dom_{tissue}_evidence.png", dpi=300,
-                    facecolor="white")
+        for _fmt in (args.formats or ["png"]):
+            fig.savefig(f"{args.out_dir}/te_dom_{tissue}_evidence.{_fmt}", dpi=300,
+                        facecolor="white")
         plt.close(fig)
     print("done ->", args.out_dir)
 

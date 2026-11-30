@@ -85,6 +85,9 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--root", required=True)
     ap.add_argument("--out-dir", required=True)
+    ap.add_argument("-f", "--format", action="append", dest="formats",
+                    metavar="FMT", default=None,
+                    help="output image format, repeatable (default: png)")
     args = ap.parse_args()
     os.makedirs(args.out_dir, exist_ok=True)
     dom_info = {}
@@ -121,8 +124,9 @@ def main():
         ax.legend(fontsize=9)
         ax.spines[["top", "right"]].set_visible(False)
         fig.tight_layout()
-        fig.savefig(f"{args.out_dir}/q6_{tissue}_cluster_te.png", dpi=300,
-                    facecolor="white")
+        for _fmt in (args.formats or ["png"]):
+            fig.savefig(f"{args.out_dir}/q6_{tissue}_cluster_te.{_fmt}", dpi=300,
+                        facecolor="white")
         plt.close(fig)
 
         te_idx = np.where(is_te)[0]
@@ -166,8 +170,9 @@ def main():
         ax.set_title(f"{tissue} \u2014 TE family fold-change "
                      "(top-15 families by expression)")
         fig.tight_layout()
-        fig.savefig(f"{args.out_dir}/q6_{tissue}_fam_heatmap.png", dpi=300,
-                    facecolor="white")
+        for _fmt in (args.formats or ["png"]):
+            fig.savefig(f"{args.out_dir}/q6_{tissue}_fam_heatmap.{_fmt}", dpi=300,
+                        facecolor="white")
         plt.close(fig)
 
         emb = auto.obsm["X_umap"]
@@ -186,8 +191,9 @@ def main():
         ax.set_title(f"{tissue} \u2014 TE-dominated clusters highlighted")
         ax.set_xticks([]); ax.set_yticks([])
         fig.tight_layout()
-        fig.savefig(f"{args.out_dir}/q6_{tissue}_umap.png", dpi=300,
-                    facecolor="white")
+        for _fmt in (args.formats or ["png"]):
+            fig.savefig(f"{args.out_dir}/q6_{tissue}_umap.{_fmt}", dpi=300,
+                        facecolor="white")
         plt.close(fig)
 
         n_dom = int(dom_mask.sum())
@@ -214,8 +220,9 @@ def main():
         ax.legend(fontsize=9)
         ax.spines[["top", "right"]].set_visible(False)
         fig.tight_layout()
-        fig.savefig(f"{args.out_dir}/q6_{tissue}_fam_bar.png", dpi=300,
-                    facecolor="white")
+        for _fmt in (args.formats or ["png"]):
+            fig.savefig(f"{args.out_dir}/q6_{tissue}_fam_bar.{_fmt}", dpi=300,
+                        facecolor="white")
         plt.close(fig)
 
         dom_cells = df[dom_mask]
@@ -243,8 +250,9 @@ def main():
         ax.legend(fontsize=9)
         ax.spines[["top", "right"]].set_visible(False)
         fig.tight_layout()
-        fig.savefig(f"{args.out_dir}/q6_{tissue}_share.png", dpi=300,
-                    facecolor="white")
+        for _fmt in (args.formats or ["png"]):
+            fig.savefig(f"{args.out_dir}/q6_{tissue}_share.{_fmt}", dpi=300,
+                        facecolor="white")
         plt.close(fig)
 
     import subprocess
@@ -255,7 +263,8 @@ def main():
                      "reproduce_q6_dotplot.py"),
         "--root", args.root,
         "--out-dir", args.out_dir,
-    ], check=True)
+    ] + [x for f in (args.formats or ["png"]) for x in ("--format", f)],
+        check=True)
 
     from pydeseq2.dds import DeseqDataSet
     from pydeseq2.ds import DeseqStats
@@ -340,8 +349,9 @@ def main():
                   fontsize=8, loc="lower right")
         ax.spines[["top", "right"]].set_visible(False)
         fig.tight_layout()
-        fig.savefig(f"{args.out_dir}/q6_{tissue}_deg.png", dpi=300,
-                    facecolor="white")
+        for _fmt in (args.formats or ["png"]):
+            fig.savefig(f"{args.out_dir}/q6_{tissue}_deg.{_fmt}", dpi=300,
+                        facecolor="white")
         plt.close(fig)
         res.to_csv(f"{args.out_dir}/q6_{tissue}_deg_vs_siblings.csv")
 

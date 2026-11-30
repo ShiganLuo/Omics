@@ -110,6 +110,9 @@ def main():
                     help="scRNAseq analysis root (contains common/5_combine_h5ad)")
     ap.add_argument("--out-dir", required=True)
     ap.add_argument("--out-name", default="q6_dotplot.png")
+    ap.add_argument("-f", "--format", action="append", dest="formats",
+                    metavar="FMT", default=None,
+                    help="output image format, repeatable (default: png)")
     args = ap.parse_args()
     os.makedirs(args.out_dir, exist_ok=True)
 
@@ -200,8 +203,10 @@ def main():
         s_ax.scatter([0.5], [y], s=p * 2.5 + 5, c="#999999",
                      edgecolors="k", linewidths=0.3, clip_on=False)
         s_ax.text(0.66, y, f"{p}%", ha="left", va="center", fontsize=9)
-    out = os.path.join(args.out_dir, args.out_name)
-    fig.savefig(out, dpi=300, facecolor="white")
+    _base, _ = os.path.splitext(args.out_name)
+    for _fmt in (args.formats or ["png"]):
+        out = os.path.join(args.out_dir, f"{_base}.{_fmt}")
+        fig.savefig(out, dpi=300, facecolor="white")
     plt.close(fig)
     if missing:
         print("genes not in annotation (skipped):", ", ".join(sorted(missing)))

@@ -77,6 +77,9 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--diff-root", required=True)
     ap.add_argument("--out-dir", required=True)
+    ap.add_argument("-f", "--format", action="append", dest="formats",
+                    metavar="FMT", default=None,
+                    help="output image format, repeatable (default: png)")
     args = ap.parse_args()
     os.makedirs(args.out_dir, exist_ok=True)
 
@@ -212,8 +215,10 @@ def main():
                  "(\u2013 = not significant in that contrast)", fontsize=12)
 
     fig.tight_layout()
-    png = os.path.join(args.out_dir, "shared_TEs_summary.png")
-    fig.savefig(png, dpi=300, facecolor="white")
+    for _fmt in (args.formats or ["png"]):
+        png = os.path.join(args.out_dir, f"shared_TEs_summary.{_fmt}")
+        fig.savefig(png, dpi=300, facecolor="white")
+        print("saved", png)
     print("saved", png)
     print(global_df.to_string(index=False)[:3000])
     print(ct_df.groupby(["tissue", "cell_type", "direction", "n_contrasts"])

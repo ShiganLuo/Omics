@@ -30,6 +30,24 @@ import scanpy as sc
 
 warnings.filterwarnings("ignore")
 
+VALID_FORMATS = ("png", "pdf", "svg", "ps", "eps", "tif", "tiff", "jpg", "jpeg")
+IMAGE_FORMATS = ["png"]  # set once from the CLI --format flag
+
+
+def save_fig(fig, out_base, **kwargs):
+    """Save ``<out_base>.<fmt>`` for every format in ``IMAGE_FORMATS``.
+
+    Args:
+        fig: Matplotlib figure.
+        out_base: Output path without extension.
+        kwargs: Extra ``fig.savefig`` keyword arguments (dpi defaults to 300).
+    """
+    kwargs.setdefault("dpi", 300)
+    kwargs.setdefault("facecolor", "white")
+    for fmt in IMAGE_FORMATS:
+        fig.savefig(f"{out_base}.{fmt}", **kwargs)
+
+
 MARKERS = {
     "SASP / inflammation": ["IL6", "CXCL8", "CXCL1", "CCL2", "IL1A", "IL1B"],
     "senescence / CDKi": ["CDKN1A", "CDKN2B", "CDKN1B", "RB1",
@@ -42,6 +60,13 @@ MARKERS = {
 LINEAGE = {
     "granulosa lineage": ["AMH", "CYP19A1", "FSHR", "INHA", "GJA1"],
     "glandular epithelial lineage": ["EPCAM", "KRT19", "MUC1", "PAEP", "FOXA2"],
+    "stem cell": ["POU5F1", "NANOG", "KLF4", "SALL4", "LIN28B",
+                  "DPPA4", "ZFP42", "PRDM14", "TERT"],
+    "epithelial stem/progenitor": ["SOX9", "LGR5", "PROM1", "ALDH1A1",
+                                   "MSI1", "LRIG1"],
+    "mesenchymal stem cell": ["SUSD2", "MCAM", "PDGFRB", "THY1", "NT5E",
+                              "ENG", "CD44"],
+    "oogonial / germ cell": ["DDX4", "GDF9", "BMP15", "KIT", "KITLG"],
 }
 
 
@@ -134,8 +159,7 @@ def fig_burden(tab, dom, tissue, gate_frac, outdir, method="v1"):
         ax.legend(fontsize=9)
         ax.spines[["top", "right"]].set_visible(False)
         fig.tight_layout()
-        fig.savefig(f"{outdir}/cluster_burden_{tissue}.png", dpi=300,
-                    facecolor="white")
+        save_fig(fig, f"{outdir}/cluster_burden_{tissue}")
         plt.close(fig)
         return
     order = tab.sort_values("te_abs_median", ascending=False)
@@ -153,7 +177,7 @@ def fig_burden(tab, dom, tissue, gate_frac, outdir, method="v1"):
     ax.legend(fontsize=9)
     ax.spines[["top", "right"]].set_visible(False)
     fig.tight_layout()
-    fig.savefig(f"{outdir}/cluster_burden_{tissue}.png", dpi=300, facecolor="white")
+    save_fig(fig, f"{outdir}/cluster_burden_{tissue}")
     plt.close(fig)
 
 
@@ -180,14 +204,14 @@ def fig_umap(auto, cm, dom, dom_ct, te_pct_dom, tissue, outdir, method="v1"):
     axes[1].legend(fontsize=9, markerscale=3, loc="best")
     axes[1].set_xticks([]); axes[1].set_yticks([])
     fig.tight_layout()
-    fig.savefig(f"{outdir}/umap_te_{tissue}.png", dpi=300, facecolor="white")
+    save_fig(fig, f"{outdir}/umap_te_{tissue}")
     plt.close(fig)
 
 
 def fig_dotplot(root, tissues_dom, outdir, dot_args):
     """markers x (TE / siblings / rest) per tissue; color = mean log1p of
     auto.raw.X (full gene set), size = % expressing."""
-    fig, ax = plt.subplots(figsize=(13, 11))
+    fig, ax = plt.subplots(figsize=(13, 18.5))
     fig.patch.set_facecolor("white"); ax.set_facecolor("white")
     ax.spines[:].set_visible(False); ax.tick_params(length=0)
     marker_list = [(g, n) for g, names in MARKERS.items() for n in names]
@@ -243,7 +267,7 @@ def fig_dotplot(root, tissues_dom, outdir, dot_args):
     ax.legend(handles=size_handles, title="% expressing", loc="upper left",
               bbox_to_anchor=(1.10, 1.0), frameon=False, fontsize=9,
               title_fontsize=9, labelspacing=1.2, borderpad=1.0, handletextpad=1.6)
-    fig.savefig(f"{outdir}/markers_dotplot.png", dpi=300, facecolor="white")
+    save_fig(fig, f"{outdir}/markers_dotplot")
     plt.close(fig)
     if missing:
         print("genes not in annotation (skipped):", ", ".join(sorted(missing)))
@@ -268,7 +292,12 @@ def main():
                          "median, for both siblings and tissue (default 0.5)")
     ap.add_argument("--skip-dotplot", action="store_true",
                     help="skip the marker dotplot figure")
+    ap.add_argument("-f", "--format", action="append", dest="formats",
+                    metavar="FMT", choices=VALID_FORMATS, default=None,
+                    help="output image format, repeatable (default: png)")
     args = ap.parse_args()
+    global IMAGE_FORMATS
+    IMAGE_FORMATS = list(args.formats) if args.formats else ["png"]
     os.makedirs(args.outdir, exist_ok=True)
     tissues = [t.strip() for t in args.tissues.split(",") if t.strip()]
 

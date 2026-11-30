@@ -39,6 +39,7 @@ import json
 import matplotlib
 matplotlib.use('Agg')
 from matplotlib.patches import Polygon, Rectangle
+from matplotlib.lines import Line2D
 import matplotlib.pyplot as plt
 from matplotlib.ticker import LogLocator, NullFormatter
 
@@ -928,6 +929,83 @@ def _draw_family_dots(
 	ax.set_xlabel("5' chimeric transcripts\nper 1000 (family)", fontsize=9)
 
 
+def _place_family_legend(fig, ax, groups, group_colors):
+	"""Group-colour legend for the family dot panel.
+
+	Handles are DOT markers matching the panel's mark (never rectangles).
+	The legend is placed INSIDE the panel at the candidate box covering the
+	fewest plotted points (zero-coverage preferred); if every box covers
+	data, fall back to above-panel placement so no data is occluded.
+	"""
+	handles = [
+		Line2D([0], [0], linestyle='none', marker='o', markersize=5,
+			   markerfacecolor=group_colors[group], markeredgecolor='none')
+		for group in groups
+	]
+	legend = ax.legend(
+		handles, list(groups), loc='center', fontsize=8,
+		frameon=True, framealpha=1.0, edgecolor='0.85',
+		handletextpad=0.3, borderpad=0.35, labelspacing=0.3,
+		ncol=1,
+	)
+	fig.canvas.draw()
+	renderer = fig.canvas.get_renderer()
+	inv = ax.transAxes.inverted()
+	points = []
+	for line in ax.get_lines():
+		for x, y in zip(line.get_xdata(), line.get_ydata()):
+			try:
+				if x > 0:
+					px, py = inv.transform(ax.transData.transform((x, y)))
+					points.append((px, py))
+			except (TypeError, ValueError):
+				continue
+	bbox = legend.get_window_extent(renderer)
+	x0, y0 = inv.transform((bbox.x0, bbox.y0))
+	x1, y1 = inv.transform((bbox.x1, bbox.y1))
+	w, h = abs(x1 - x0), abs(y1 - y0)
+	margin = 0.02
+	lo_x, hi_x = w / 2 + margin, 1 - w / 2 - margin
+	lo_y, hi_y = h / 2 + margin, 1 - h / 2 - margin
+	candidates = []
+	if hi_x >= lo_x and hi_y >= lo_y:
+		for i in range(5):
+			for j in range(5):
+				cx = lo_x + (hi_x - lo_x) * i / 4
+				cy = lo_y + (hi_y - lo_y) * j / 4
+				candidates.append((cx, cy))
+	best = None
+	for cx, cy in candidates:
+		left, right = cx - w / 2, cx + w / 2
+		bottom, top = cy - h / 2, cy + h / 2
+		if left < 0.01 or right > 0.99 or bottom < 0.01 or top > 0.99:
+			continue
+		pad_x, pad_y = w * 0.04, h * 0.04
+		n_inside = sum(
+			1 for px, py in points
+			if left - pad_x <= px <= right + pad_x
+			and bottom - pad_y <= py <= top + pad_y
+		)
+		if best is None or n_inside < best[0]:
+			best = (n_inside, cx, cy)
+		if n_inside == 0:
+			break
+	if best is None or best[0] > 0:
+		legend.set_bbox_to_anchor((1.0, 1.12), transform=ax.transAxes)
+		legend.set_loc('lower right')
+		logger.info(
+			"family legend: no point-free box inside the panel; "
+			"placed above the panel (best box covered %s points)",
+			best[0] if best else 'n/a')
+	else:
+		n_inside, cx, cy = best
+		legend.set_bbox_to_anchor((cx, cy), transform=ax.transAxes)
+		legend.set_loc('center')
+		logger.info(
+			"family legend inside panel at axes-frac (%.2f, %.2f); "
+			"points covered: %d", cx, cy, n_inside)
+
+
 def plot_structure_figure(
 	out_base: str,
 	dataset_specs: List[Dict[str, Any]],
@@ -986,7 +1064,8 @@ def plot_structure_figure(
 	row_height = 3.4
 	fig_h = row_height * n_rows
 	fig, axes = plt.subplots(nrows=n_rows, ncols=4,
-							 figsize=(10.0, fig_h), squeeze=False)
+							 figsize=(10.0, fig_h), squeeze=False,
+							 gridspec_kw={'width_ratios': [1, 1, 1.5, 1]})
 
 	# Explicit margins: 2.0 in tall axes with row centres at
 	# 1.69 + 3.40 * row index, so stacked y-axis labels fit the canvas.
@@ -1050,16 +1129,7 @@ def plot_structure_figure(
 			ax.text(-0.02, 1.03, letter, transform=ax.transAxes,
 					fontsize=12, fontweight='bold', fontfamily='serif',
 					ha='left', va='bottom')
-		# Group-colour legend belongs to the family dot panel only; anchor
-		# it directly above that panel (and only this row's groups) so it
-		# cannot read as a figure-wide legend.
-		ax_c.legend(
-			[Rectangle((0, 0), 1, 1, facecolor=group_colors[group])
-			 for group in groups],
-			groups,
-			loc='lower right', bbox_to_anchor=(1.0, 1.12),
-			ncol=2, fontsize=8, frameon=False,
-		)
+		_place_family_legend(fig, ax_c, groups, group_colors)
 
 	# One legend for the position categories (panels A/D); vertical so it
 	# fits inside panel A (a horizontal one overflows into panel B).

@@ -7,15 +7,12 @@ SCRIPT_DIR=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
 # --sdm apptainer \
 # --singularity-args '--bind /home/luosg/Database,/home/luosg/Data/genomeStability,/tmp'
 
-# python ${SCRIPT_DIR}/run.py \
-#     -m /data/16T/luosg/data/meta_RNAseq_Totipotency.tsv \
-#     -w RNAseq \
-#     -o /data/16T/luosg/output/Totipotency \
-#     -t 48 \
-#     --log /data/16T/luosg/log/RNAseq_Totipotency.log \
-#     --sdm \
-#     --dry-run
-
+python ${SCRIPT_DIR}/run.py \
+    -m /data/16T/luosg/data/meta_RNAseq_Totipotency.tsv \
+    -w RNAseq \
+    -o /data/16T/luosg/results/46 \
+    --log /data/16T/luosg/log/RNAseq_Totipotency.log \
+    --sdm
 # python ${SCRIPT_DIR}/run.py \
 #     -m /data/pub/zhousha/20260207_Exome/data/RNAseq/meta_input.csv \
 #     -w RNAseq \
@@ -45,13 +42,14 @@ SCRIPT_DIR=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
 #     --rerun-triggers mtime \
 #     --forcerun somatic_spectrum somatic_signature_refit somatic_signature_nmf
 
-python ${SCRIPT_DIR}/run.py \
-    -m /data/16T/luosg/data/meta_DR_Totipotency.tsv \
-    -w DR \
-    -o /data/16T/luosg/output/Totipotency \
-    --log /data/16T/luosg/log/DR_Totipotency.log \
-    --sdm \
-    --rerun-triggers mtime
+# python ${SCRIPT_DIR}/run.py \
+#     -m /data/16T/luosg/data/meta_DR_Totipotency.tsv \
+#     -w DR \
+#     -o /data/16T/luosg/output/Totipotency \
+#     --log /data/16T/luosg/log/DR_Totipotency.log \
+#     --sdm \
+#     --rerun-triggers mtime \
+#     --dry-run
 
 # python ${SCRIPT_DIR}/run.py \
 #     -m /data/pub/zhousha/20260207_Exome/data/tRNA/meta.tsv \

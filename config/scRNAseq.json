@@ -295,6 +295,11 @@
         },
         "set_focus": {
           "sets": [],
+          "figures": [
+            "ora_vs_gsea",
+            "single_panel",
+            "rank_aligned"
+          ],
           "legend": "Gene-set",
           "formats": [
             "png"

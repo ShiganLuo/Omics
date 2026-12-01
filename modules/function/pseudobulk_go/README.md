@@ -36,7 +36,9 @@ log2FC --p-col pval_adj`。`<tissue>` 目录与 `deg_<tissue>` 目录必须一�
 `enrichment_plots/`（top 基因集富集曲线图）。
 
 配置 `set_focus.sets` 时每单元每焦点基因集另有 `set_focus/<set>/` 子目录
-（`bin/ora_vs_gsea.py` 产物）：`ora_vs_gsea.<fmt>`（ORA-vs-GSEA 焦点图）、
+（`bin/ora_vs_gsea.py` 产物）：`<figure>.<fmt>`（焦点图,按 `set_focus.figures`
+每选中一种图型一份,默认三份:`ora_vs_gsea.<fmt>` ORA-vs-GSEA 焦点图、
+`single_panel.<fmt>` 单面板融合图、`rank_aligned.<fmt>` rank 对齐图）、
 `ora.tsv`（自定义 GMT 全集的 up/down 超几何 ORA 表）、`data_es_curve.tsv`
 （运行富集分数曲线数据）、`data_ranked_set_members.tsv`（排序成员表）。
 
@@ -82,6 +84,7 @@ log2FC --p-col pval_adj`。`<tissue>` 目录与 `deg_<tissue>` 目录必须一�
 | 键 | 说明 | 默认 |
 |---|---|---|
 | `sets` | 焦点基因集名称列表(GMT 内条目,字符限 `[A-Za-z0-9._-]`);非空且 `gsea.gmt` 已设时每单元每基因集产出 `set_focus/<set>/`,留空跳过 | `[]` |
+| `figures` | 焦点图型列表,可多选:`ora_vs_gsea`(GSEA 三联 + 火山图,带 NES/padj 标注)、`single_panel`(火山图 + 成员 barcode + log2FC 密度单面板)、`rank_aligned`(rank 对齐 metric landscape + barcode);后两型只标 ORA 统计、不画 GSEA 显著性(见 §2、§3.6);每图型产出 `<figure>.<fmt>` | 三者全出 |
 | `legend` | 焦点图图例中基因集的称呼(如 `Senescence`) | `Gene-set` |
 | `formats` | 焦点图格式(matplotlib savefig 全集) | `["png"]` |
 | `dpi` | 位图 DPI | 300 |
@@ -112,8 +115,12 @@ python modules/function/pseudobulk_go/bin/ora_vs_gsea.py \
   -i <contrast>_<cell_type>_DEG.csv -u up_genes.txt -d down_genes.txt \
   -g geneset.gmt -s KEGG_CELLULAR_SENESCENCE --legend-prefix Senescence \
   -c GSEA/gsea.csv --value-col stat -o set_focus/KEGG_CELLULAR_SENESCENCE \
-  -f png -f pdf --dpi 300
+  -f png -f pdf --dpi 300 \
+  -F ora_vs_gsea single_panel rank_aligned
 ```
+
+`-F/--figures` 选图型(多值或逗号拼接均可,如 `-F single_panel,rank_aligned`),
+默认三者全出;只要 `single_panel`/`rank_aligned` 时不读 `GSEA/gsea.csv`。
 
 ### 1.5 规则与运行
 
@@ -203,6 +210,18 @@ python workflow/Omics/run_module.py \
   聚集驱动、而多数成员散布中部时，ES 被稀释、GSEA 不显著而 ORA 显著——
   两法回答的问题不同（见 §3.6），图上 `NES = .., padj = ..` 直接给出 GSEA
   判定，ES 曲线永不单独出现（无标注的 ES 曲线会被读成"显著富集"）。
+- **`set_focus/<set>/single_panel.<fmt>`**：单面板融合图。火山图为主体
+  （基因级证据），顶部两层共享 x 轴窄带：barcode 毯须（139 成员按 log2FC
+  落点，红 = ORA hits）与 log2FC 密度曲线（灰 = 全基因、蓝 = 集合）。读法：
+  密度带看集合整体是否右移（描述性、无 p 值），barcode 看成员落点，火山图
+  看个体效应量与显著性。图上只标 `ORA: k/K, padj = ..`，不画 GSEA 统计
+  ——整幅图不做集合级富集推断，GSEA 结论由 `ora_vs_gsea.<fmt>` 或文字陈述。
+- **`set_focus/<set>/rank_aligned.<fmt>`**：rank 对齐图。上栏 x = 排序位置
+  的 ranking metric landscape（灰细竖线），集合成员叠放（红 = ORA hits，
+  右上空区一列基因名 + 引线；蓝 = 其余成员）；下栏同 x 轴的成员 barcode
+  （红/蓝须，两端 Positive/Negative）。竖着读一列 = 该基因的效应量（点
+  高度）、集合归属（颜色/须）、排序位置（x）。`--value-col log2FC` 时画
+  ±1 虚线（fold-change 阈值），`stat` 排序时不画。同样只标 ORA 统计。
 
 ## 3. 算法原理
 

@@ -23,6 +23,16 @@ if isinstance(gsea_formats, str):
 focus_formats = set_focus_params.get("formats") or ["png"]
 if isinstance(focus_formats, str):
     focus_formats = [focus_formats]
+focus_figures = set_focus_params.get("figures") or ["ora_vs_gsea", "single_panel", "rank_aligned"]
+if isinstance(focus_figures, str):
+    focus_figures = [focus_figures]
+if not focus_figures or any(
+        fig not in ("ora_vs_gsea", "single_panel", "rank_aligned")
+        for fig in focus_figures):
+    raise ValueError(
+        "Params.function.pseudobulk_go.set_focus.figures must be a non-empty "
+        "subset of [ora_vs_gsea, single_panel, rank_aligned] "
+        f"(got: {focus_figures}).")
 
 mode_dirs = {
     "all": "deg_pseudobulk",
@@ -320,7 +330,7 @@ rule function_pseudobulk_set_focus:
     input:
         unpack(set_focus_inputs)
     output:
-        plots=[outdir + "/function/go_kegg/{counter}/{mode}/{tissue}/{contrast}/{cell_type}/set_focus/{set}/ora_vs_gsea." + fmt for fmt in focus_formats],
+        plots=[outdir + "/function/go_kegg/{counter}/{mode}/{tissue}/{contrast}/{cell_type}/set_focus/{set}/" + fig + "." + fmt for fig in focus_figures for fmt in focus_formats],
         ora=outdir + "/function/go_kegg/{counter}/{mode}/{tissue}/{contrast}/{cell_type}/set_focus/{set}/ora.tsv",
         es_tsv=outdir + "/function/go_kegg/{counter}/{mode}/{tissue}/{contrast}/{cell_type}/set_focus/{set}/data_es_curve.tsv",
         members_tsv=outdir + "/function/go_kegg/{counter}/{mode}/{tissue}/{contrast}/{cell_type}/set_focus/{set}/data_ranked_set_members.tsv",
@@ -340,6 +350,7 @@ rule function_pseudobulk_set_focus:
         gene_col="gene",
         value_col=gsea_value_col,
         legend=set_focus_params.get("legend") or "Gene-set",
+        figures=focus_figures,
         formats=focus_formats,
         dpi=set_focus_params.get("dpi", 300),
     run:
@@ -372,6 +383,7 @@ rule function_pseudobulk_set_focus:
             ]
             for fmt in params.formats:
                 cmd += ["-f", str(fmt)]
+            cmd += ["-F"] + [str(fig) for fig in params.figures]
             script = receipt_script(
                 f"function_pseudobulk_set_focus_{wildcards.counter}_{wildcards.mode}_"
                 f"{wildcards.tissue}_{wildcards.contrast}_"
@@ -426,12 +438,12 @@ def gsea_targets(wildcards):
 
 
 def set_focus_targets(wildcards):
-    """ora_vs_gsea plot of every unit x focus set (empty list = unconfigured)."""
+    """Focus plots of every unit x set x figure (empty list = unconfigured)."""
     units_file = checkpoints.function_pseudobulk_go_index.get(**wildcards).output.units
     with open(units_file) as fh:
         lines = [ln.strip() for ln in fh if ln.strip()]
-    return [outdir + f"/function/go_kegg/{u}/set_focus/{s}/ora_vs_gsea.{focus_formats[0]}"
-            for u in lines for s in set_focus_sets]
+    return [outdir + f"/function/go_kegg/{u}/set_focus/{s}/{fig}.{focus_formats[0]}"
+            for u in lines for s in set_focus_sets for fig in focus_figures]
 
 
 rule function_pseudobulk_go_done:

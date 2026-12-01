@@ -106,6 +106,13 @@
             "required": false,
             "description": "ORA vs GSEA 焦点基因集名称列表(须为 GMT 内条目,字符限 [A-Za-z0-9._-]);非空且 gsea.gmt 已设时,每单元每基因集产出 set_focus/<set>/ 焦点图(ora_vs_gsea)与 ORA 表;留空则跳过"
           },
+          "figures": {
+            "type": "enum",
+            "values": ["ora_vs_gsea", "single_panel", "rank_aligned"],
+            "required": false,
+            "default": ["ora_vs_gsea", "single_panel", "rank_aligned"],
+            "description": "焦点图型列表(可多选):ora_vs_gsea = GSEA 三联 + 火山图(含 NES/padj 标注);single_panel = 火山图 + 成员 barcode + log2FC 密度单面板;rank_aligned = rank 对齐 metric landscape + barcode;两型新图只标 ORA 统计,不画 GSEA 显著性。每图型产出 <figure>.<fmt>,默认三者全出"
+          },
           "legend": {
             "type": "str",
             "required": false,

@@ -1,4 +1,5 @@
 include: "../common/common.smk"
+import json  # noqa: E402  (common.smk 未导入而本模块需要的包)
 
 outdir = config.get("outdir", "output")
 logdir = config.get("logdir", "log")
@@ -16,12 +17,10 @@ metrics_tsvs = ["module_scores.tsv", "robustness.tsv"] + (
 
 
 def replicationstress_inputs(wildcards):
-    """声明全部输入文件:各物种计数矩阵两表、分组 TSV、两个 geneset GMT;建图期即校验存在。"""
-    counts_dir = os.path.dirname(os.path.dirname(
-        config.get("Params", {}).get("ReplicationStress", {}).get("counts_name_tsv") or ""))
+    """声明全部输入文件:各物种计数矩阵两表、两个 geneset GMT;建图期即校验存在。"""
+    counts_dir = config.get("counts_dir") or ""
     species = config.get("Params", {}).get("ReplicationStress", {}).get("species") or []
     files = {
-        "groups_tsv": config.get("Params", {}).get("ReplicationStress", {}).get("groups_tsv"),
         "geneset_mouse": config.get("Params", {}).get("ReplicationStress", {}).get("geneset_mouse"),
         "geneset_human": config.get("Params", {}).get("ReplicationStress", {}).get("geneset_human"),
     }
@@ -55,10 +54,10 @@ rule replicationstress_figure:
         python = config.get("Procedure", {}).get("python") or "python3",
         script = os.path.join(ROOT_DIR, "modules", "ReplicationStress", "bin",
                               "replication_stress_figure.py"),
-        counts_dir = os.path.dirname(os.path.dirname(
-            config.get("Params", {}).get("ReplicationStress", {}).get("counts_name_tsv") or "")),
+        counts_dir = config.get("counts_dir"),
         basename = basename,
         species = config.get("Params", {}).get("ReplicationStress", {}).get("species") or [],
+        sample_groups = config.get("sample_groups") or {},
         exclude = config.get("Params", {}).get("ReplicationStress", {}).get("exclude") or [],
         heatmap_columns = config.get("Params", {}).get("ReplicationStress", {}).get("heatmap_columns") or "samples",
         dpi = config.get("Params", {}).get("ReplicationStress", {}).get("dpi") or 300,
@@ -81,7 +80,7 @@ rule replicationstress_figure:
                 "--geneset-mouse", str(input.geneset_mouse),
                 "--geneset-human", str(input.geneset_human),
                 "-s", *[str(x) for x in params.species],
-                "-m", str(input.groups_tsv),
+                "--group-samples", json.dumps(params.sample_groups),
                 "-e", *[str(x) for x in params.exclude],
                 "-o", out_root,
                 "-b", params.basename,

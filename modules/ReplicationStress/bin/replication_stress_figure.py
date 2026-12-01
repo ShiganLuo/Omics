@@ -45,8 +45,13 @@ direct flags the legacy dataset layout resolves from --root:
     -s/--species         species tags to score; multi-value or
                          comma-separated (default: GRCm39 GRCh38)
     -m/--groups          sample<TAB>group TSV; row order drives column
-                         order. Without it groups and column order are
-                         derived from <root>/raw.json sample_groups
+                         order
+    -a/--group-samples   JSON object group -> sample list (config-native
+                         shape of sample_params.sample_groups); group key
+                         order drives column order. Mutually exclusive
+                         with -m/--groups. Without either, groups and
+                         column order are derived from <root>/raw.json
+                         sample_groups
     -e/--exclude         samples to drop; multi-value or comma-separated;
                          omit the flag (or pass no values) to keep all
     -o/--out-dir         output dir (<root>/function/replication_stress[/tpm_version])
@@ -153,8 +158,10 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     p.add_argument("-s", "--species", nargs="+", default=["GRCm39", "GRCh38"],
                    help="species tags to score (multi-value or comma-separated)")
     p.add_argument("-m", "--groups", type=Path, default=None, metavar="TSV",
-                   help="sample<TAB>group mapping TSV (row order = column order); "
-                        "default: derive from <root>/raw.json")
+                   help="sample<TAB>group mapping TSV (row order = column order)")
+    p.add_argument("-a", "--group-samples", default=None, metavar="JSON",
+                   help="JSON object group -> sample list (config-native shape); "
+                        "mutually exclusive with --groups")
     p.add_argument("-e", "--exclude", nargs="*", default=None,
                    help="samples to drop (multi-value or comma-separated); "
                         "omit the flag or pass no values to keep all")
@@ -338,13 +345,60 @@ def load_groups_tsv(path: Path) -> GroupsMap:
     return groups
 
 
-def groups_from_raw_json(root: Path, samples: list[str]) -> Tuple[pd.Series, list[str]]:
-    """Derive sample -> group and column order from <root>/raw.json.
+def parse_group_samples(raw: str | None) -> Dict[str, List[str]] | None:
+    """Parse the --group-samples JSON object of group -> sample list."""
+    if not raw:
+        return None
+    try:
+        grouped = json.loads(raw)
+    except json.JSONDecodeError as e:
+        raise SystemExit(f"--group-samples must be a JSON object of group->sample list: {e}")
+    if not isinstance(grouped, dict):
+        raise SystemExit("--group-samples must be a JSON object of group->sample list")
+    return {str(g): ([lst] if isinstance(lst, str) else [str(s) for s in lst])
+            for g, lst in grouped.items()}
 
-    Group order follows the ``sample_groups`` key order and within-group
-    order follows each sample list. Samples absent from raw.json keep their
+
+def groups_from_mapping(grouped: Dict[str, list[str]],
+                        samples: list[str]) -> Tuple[pd.Series, list[str]]:
+    """Build sample -> group and column order from a group -> sample-list mapping.
+
+    Group order follows the mapping's key order and within-group order
+    follows each sample list. Samples absent from the mapping keep their
     matrix column order and fall back to their name with trailing digits
     stripped as group.
+
+    Parameters
+    ----------
+    grouped : dict of str to list of str
+        Group -> sample list (e.g. sample_params.sample_groups).
+    samples : list of str
+        Count-matrix sample columns.
+
+    Returns
+    -------
+    tuple of (pandas.Series, list of str)
+        Sample -> group series and the column order.
+    """
+    sample_set = set(samples)
+    groups: GroupsMap = {}
+    order: list[str] = []
+    for grp, lst in grouped.items():
+        for s in lst:
+            if s in sample_set and s not in groups:
+                groups[s] = grp
+                order.append(s)
+    for s in samples:
+        if s not in groups:
+            groups[s] = str(s).rstrip("0123456789")
+            order.append(s)
+    return pd.Series(groups), order
+
+
+def groups_from_raw_json(root: Path, samples: list[str]) -> Tuple[pd.Series, list[str]]:
+    """Derive sample -> group and column order from <root>/raw.json sample_groups.
+
+    Delegates to :func:`groups_from_mapping` with the raw.json mapping.
 
     Parameters
     ----------
@@ -363,25 +417,15 @@ def groups_from_raw_json(root: Path, samples: list[str]) -> Tuple[pd.Series, lis
         g: [str(s) for s in lst]
         for g, lst in raw["sample_params"]["sample_groups"].items()
     }
-    sample_set = set(samples)
-    groups: GroupsMap = {}
-    order: list[str] = []
-    for grp, lst in grouped.items():
-        for s in lst:
-            if s in sample_set and s not in groups:
-                groups[s] = grp
-                order.append(s)
-    for s in samples:
-        if s not in groups:
-            groups[s] = str(s).rstrip("0123456789")
-            order.append(s)
-    return pd.Series(groups), order
+    return groups_from_mapping(grouped, samples)
 
 
 def resolve_sample_groups(species: str, samples: list[str],
                           groups_map: GroupsMap | None,
+                          grouped: Dict[str, List[str]] | None,
                           root: Path | None) -> Tuple[pd.Series, list[str]]:
-    """Resolve sample -> group and column order from the groups TSV or raw.json.
+    """Resolve sample -> group and column order from the groups TSV, the
+    --group-samples mapping, or raw.json (first source that is present).
 
     Parameters
     ----------
@@ -390,7 +434,9 @@ def resolve_sample_groups(species: str, samples: list[str],
     samples : list of str
         Count-matrix sample columns.
     groups_map : dict of str to str or None
-        Mapping from --groups; ``None`` falls back to <root>/raw.json.
+        Mapping parsed from the --groups TSV.
+    grouped : dict of str to list of str or None
+        Group -> sample list from --group-samples (empty dict = absent).
     root : pathlib.Path or None
         Dataset root for the raw.json fallback.
 
@@ -398,12 +444,12 @@ def resolve_sample_groups(species: str, samples: list[str],
     -------
     tuple of (pandas.Series, list of str)
         Sample -> group series restricted to, and ordered by, the column
-        order (groups TSV row order, or raw.json-derived order).
+        order (groups TSV row order, mapping key order, or raw.json order).
 
     Raises
     ------
     ValueError
-        When the groups TSV misses a matrix sample.
+        When an explicit group source misses a matrix sample.
     """
     if groups_map is not None:
         missing = [s for s in samples if s not in groups_map]
@@ -414,8 +460,18 @@ def resolve_sample_groups(species: str, samples: list[str],
             log.warning(f"{species}: groups TSV rows absent from counts matrix ignored: {extra}")
         cols = [s for s in groups_map if s in set(samples)]
         return pd.Series({s: groups_map[s] for s in cols}), cols
+    if grouped:
+        placed = {s for lst in grouped.values() for s in lst}
+        missing = [s for s in samples if s not in placed]
+        if missing:
+            raise ValueError(f"{species}: samples missing from --group-samples: {missing}")
+        extra = sorted(placed - set(samples))
+        if extra:
+            log.warning(f"{species}: --group-samples entries absent from counts matrix ignored: {extra}")
+        return groups_from_mapping(grouped, samples)
     if root is None:
-        raise ValueError(f"{species}: no group source; pass --groups TSV or --root")
+        raise ValueError(f"{species}: no group source; pass --group-samples JSON, "
+                         "--groups TSV, or --root")
     return groups_from_raw_json(root, samples)
 
 
@@ -669,7 +725,9 @@ def robustness(counts: pd.DataFrame, te_frac: pd.Series, groups: pd.Series,
 
 
 def prepare_species(species: str, counts_dir: Path, exclude: Set[str],
-                    groups_map: GroupsMap | None, root: Path | None,
+                    groups_map: GroupsMap | None,
+                    grouped: Dict[str, List[str]] | None,
+                    root: Path | None,
                     geneset_dir: Path | None, geneset_overrides: Dict[str, Path],
                     quant: str, heatmap_unit: str) -> SpeciesData:
     """Load and analyze one species: counts, modules, scores, TE%, heatmap matrix.
@@ -684,6 +742,8 @@ def prepare_species(species: str, counts_dir: Path, exclude: Set[str],
         Samples dropped from the analysis.
     groups_map : dict of str to str or None
         Explicit sample -> group mapping (see :func:`resolve_sample_groups`).
+    grouped : dict of str to list of str or None
+        Group -> sample list source (see :func:`resolve_sample_groups`).
     root : pathlib.Path or None
         Dataset root (raw.json fallback, TPM tables).
     geneset_dir : pathlib.Path or None
@@ -710,7 +770,8 @@ def prepare_species(species: str, counts_dir: Path, exclude: Set[str],
     expr = load_tpm(species, list(counts.columns), root) if quant == "tpm" else None
     scores = module_scores(counts, species, mods, expr)
     te_frac = te_reads_fraction(counts)
-    grp, cols = resolve_sample_groups(species, list(counts.columns), groups_map, root)
+    grp, cols = resolve_sample_groups(species, list(counts.columns), groups_map,
+                                      grouped, root)
     scores = scores[cols]
     te_frac = te_frac[cols]
     grp = grp[cols]
@@ -1008,10 +1069,13 @@ def main(argv: list[str] | None = None) -> None:
     counts_dir, out_dir = resolve_paths(args)
     exclude = parse_exclusions(args.exclude)
     species_list = parse_species(args.species)
+    if args.groups is not None and args.group_samples is not None:
+        raise SystemExit("--groups and --group-samples are mutually exclusive")
     groups_map = load_groups_tsv(args.groups) if args.groups is not None else None
-    if groups_map is None and args.root is None:
-        raise SystemExit("--groups TSV is required when --root is not given "
-                         "(the legacy layout reads <root>/raw.json)")
+    grouped = parse_group_samples(args.group_samples)
+    if groups_map is None and not grouped and args.root is None:
+        raise SystemExit("a group source is required when --root is not given: "
+                         "pass --group-samples JSON or --groups TSV")
     ordering = parse_ordering(args.ordering)
     geneset_overrides = parse_geneset_overrides(args.geneset, args)
     group_colors = parse_group_colors(args.group_colors)
@@ -1022,8 +1086,8 @@ def main(argv: list[str] | None = None) -> None:
     data: Dict[str, SpeciesData] = {}
     rob_rows: list[RobRow] = []
     for species in species_list:
-        d = prepare_species(species, counts_dir, exclude, groups_map, args.root,
-                            args.geneset_dir, geneset_overrides,
+        d = prepare_species(species, counts_dir, exclude, groups_map, grouped,
+                            args.root, args.geneset_dir, geneset_overrides,
                             args.quant, args.heatmap_columns)
         data[species] = d
         for module in PANEL_MODULES:

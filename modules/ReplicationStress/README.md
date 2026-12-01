@@ -19,21 +19,25 @@ DNA 损伤响应基因集的模块评分,做 TE 读段占比与模块评分的�
 
 | 输入(config 键) | 形态与要求 |
 |---|---|
-| `Params.ReplicationStress.counts_name_tsv` | 基因符号计数矩阵;路径必须是 `<counts_dir>/<species>/<species>_TEcount_name.tsv` 形态,引擎的 counts-dir 由本键去掉两级目录名推导 |
-| `Params.ReplicationStress.counts_tsv` | 同目录的原始行掩码 `<species>_TEcount.tsv`,区分基因行与 TE 行;两键同为布局锚点(schema path=file 校验),DAG 输入按 `species` 逐物种全量声明 |
-| `Params.ReplicationStress.groups_tsv` | `sample<TAB>group` 两列 TSV;允许 `sample<TAB>group` 表头、`#` 注释行与空行 |
+| `counts_dir`(顶层键) | TEtranscripts 计数目录(subworkflow 传上游 config 的 `outdir`);引擎按 `<counts_dir>/<species>/<species>_TEcount{name}.tsv` 读两表,行掩码区分基因行与 TE 行 |
+| `sample_groups`(顶层键) | `group -> [samples]` 字典,即 `sample_params.sample_groups`(design 机制从 meta group 列派生);组键序 = 热图列序,经 `--group-samples` JSON 直传引擎 |
 | `Params.ReplicationStress.geneset_mouse` / `geneset_human` | 复制压力模块 GMT(各 7 个模块);经 `--geneset-mouse` / `--geneset-human` 直接传给引擎,不依赖目录约定 |
 | `Params.ReplicationStress.root` | 数据集根目录;计数、出图、分组都直给时引擎用不到(仅 legacy raw.json / TPM 布局需要) |
 
 规则 `input:` 声明引擎实际消费的全部文件:每个 species 的两份计数表
 (`{counts_dir}/{species}/{species}_TEcount_name.tsv` 与
-`{counts_dir}/{species}/{species}_TEcount.tsv`)、groups TSV 与两个 GMT,
-缺文件在建 DAG 期即报 MissingInputException,不会跑到一半才失败。
+`{counts_dir}/{species}/{species}_TEcount.tsv`)与两个 GMT,缺文件在建
+DAG 期即报 MissingInputException,不会跑到一半才失败。
 
-**数据要求(必须)**:groups TSV 的行必须覆盖计数矩阵的全部样本列——矩阵里
-有而 TSV 缺的样本,引擎直接报错;TSV 多出的行只告警并忽略。species 标签必须
-与 counts-dir 下的子目录名一致(`GRCm39` → `<counts_dir>/GRCm39/`);两份计数
+**数据要求(必须)**:sample_groups 必须覆盖计数矩阵的全部样本列——矩阵里
+有而分组缺的样本,引擎直接报错;分组多出的样本只告警并忽略。species 标签必须
+与 counts_dir 下的子目录名一致(`GRCm39` → `<counts_dir>/GRCm39/`);两份计数
 表必须逐行对齐(引擎按行掩码重命名索引,行数不一致报 row-count mismatch)。
+
+**流程接线**:已接入 `subworkflow/RNAseq.smk`(`function/replication_stress`)
+与 `subworkflow/DR.smk` RNA 段(`RNA/function/replication_stress`),counts_dir
+取 TEtranscripts 模块 outdir、sample_groups 取 `sample_params.sample_groups`,
+node.py 在 `Params.ReplicationStress.enabled` 且 TEcount 门打开时注册产出。
 
 ### 1.2 输出
 
@@ -66,9 +70,8 @@ config 位于 `Params.ReplicationStress`,与引擎 CLI 对应:
 
 | config 键 | 引擎 CLI | 模板默认 | 说明 |
 |---|---|---|---|
-| `counts_name_tsv` | `-c`(由本键推导) | `path/to/...` | 必填,path=file;决定引擎的 counts-dir |
-| `counts_tsv` | 经 `-c` 同目录读取 | `path/to/...` | 必填,原始行掩码,同目录 |
-| `groups_tsv` | `-m` | `path/to/...` | 必填,sample→group 映射 |
+| `counts_dir` | `-c` | `path/to/...` | 必填(顶层键),path=dir |
+| `sample_groups` | `--group-samples`(JSON) | `{}` | 顶层键,group→[samples] 字典;独立跑时也可用引擎 `-m <groups.tsv>` |
 | `geneset_mouse` | `--geneset-mouse` | `path/to/...` | 必填,小鼠模块 GMT |
 | `geneset_human` | `--geneset-human` | `path/to/...` | 必填,人类模块 GMT |
 | `species` | `-s`(多值/逗号拼接) | `["GRCm39"]` | 选择集 `GRCm39` / `GRCh38`(schema 枚举) |
@@ -82,10 +85,13 @@ config 位于 `Params.ReplicationStress`,与引擎 CLI 对应:
 | `env.ReplicationStress` | `container:` | `function.sif` | `sif()` 显式映射键(与 yaml `name:`、Params 键同名的命名耦合) |
 | `resources.replicationstress_figure` | — | threads 4 / mem_mb 16000 | threads 回填到回执里 `OMP_NUM_THREADS` 等五个线程环境变量 |
 
-引擎自带、未暴露为 config 的旗标:`-q/--quant`(默认 `cpm`;`RS_QUANT=tpm`
-可切 TPM 版,此时未给 `-o` 才落 `<out>/tpm_version`)、`-O/--ordering`(组序
-单调性校验;groups 模式未给时 robustness 的 `ordering_violations=NA`)、
-`-g/--geneset-dir`(目录约定,模块不走)、`-h`。
+引擎自带、未暴露为 config 的旗标:`-m/--groups`(sample<TAB>group TSV,
+独立跑备用,与 `--group-samples` 互斥)、`-q/--quant`(默认 `cpm`;
+`RS_QUANT=tpm` 可切 TPM 版,此时未给 `-o` 才落 `<out>/tpm_version`)、
+`-O/--ordering`(组序单调性校验;未给时 robustness 的
+`ordering_violations=NA`)、`-g/--geneset-dir`(目录约定,模块不走)、
+`-G/--geneset TAG=PATH`(任意物种 tag 的 GMT)、`-C/--group-colors`
+(配色 JSON 覆盖)、`-h`。
 
 直接调用引擎(脱离流程):
 
@@ -94,8 +100,9 @@ python modules/ReplicationStress/bin/replication_stress_figure.py \
   -c <counts_dir> \
   --geneset-mouse <replication_stress_mouse.gmt> \
   --geneset-human <replication_stress_human.gmt> \
-  -s GRCm39 -m <groups.tsv> -e \
+  -s GRCm39 --group-samples '{"E14": ["E14-1", "E14-2"], "KSR": ["KSR-1", "KSR-2"]}' \
   -o <outdir> -b replication_stress_overview -f png -d 300 -H groups
+# 等价的 TSV 形态: -m <groups.tsv>(sample<TAB>group,行序=列序)
 ```
 
 流程调用:

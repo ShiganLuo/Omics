@@ -19,6 +19,19 @@
     "nullable": true,
     "required": false
   },
+  "counts_dir": {
+    "type": "str",
+    "nullable": false,
+    "required": true,
+    "path": "dir",
+    "description": "TEtranscripts 计数目录(上游 config 的 outdir);引擎按 <counts_dir>/<species>/<species>_TEcount{name}.tsv 读取"
+  },
+  "sample_groups": {
+    "type": "dict",
+    "nullable": true,
+    "required": false,
+    "description": "样本分组 group -> [samples](即 sample_params.sample_groups,design 机制派生);组键序 = 热图列序"
+  },
   "Procedure": {
     "type": "dict",
     "nullable": true,
@@ -42,27 +55,6 @@
         "nullable": true,
         "required": false,
         "properties": {
-          "counts_name_tsv": {
-            "type": "str",
-            "nullable": false,
-            "required": true,
-            "path": "file",
-            "description": "TEtranscripts 基因符号计数矩阵 <counts_dir>/<species>/<species>_TEcount_name.tsv"
-          },
-          "counts_tsv": {
-            "type": "str",
-            "nullable": false,
-            "required": true,
-            "path": "file",
-            "description": "原始行掩码矩阵 <counts_dir>/<species>/<species>_TEcount.tsv(与 counts_name_tsv 同目录)"
-          },
-          "groups_tsv": {
-            "type": "str",
-            "nullable": false,
-            "required": true,
-            "path": "file",
-            "description": "sample<TAB>group 两列 TSV,行必须覆盖计数矩阵全部样本列"
-          },
           "geneset_mouse": {
             "type": "str",
             "nullable": false,
@@ -85,7 +77,7 @@
               "type": "str",
               "enum": ["GRCm39", "GRCh38"]
             },
-            "description": "参与评分的物种标签(与计数矩阵子目录名一致)"
+            "description": "参与评分的物种标签(与 counts_dir 子目录名一致);subworkflow 缺省按流程 genomes 派生"
           },
           "exclude": {
             "type": "list",
@@ -127,7 +119,7 @@
             "nullable": true,
             "required": false,
             "path": "dir",
-            "description": "数据集根目录(raw.json/counts/function 布局);直接给了 counts/out/groups 时可空"
+            "description": "数据集根目录(raw.json/counts/function 布局);流程接线时可空"
           }
         }
       }

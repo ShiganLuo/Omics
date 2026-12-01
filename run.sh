@@ -45,13 +45,13 @@ SCRIPT_DIR=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
 #     --rerun-triggers mtime \
 #     --forcerun somatic_spectrum somatic_signature_refit somatic_signature_nmf
 
-# python ${SCRIPT_DIR}/run.py \
-#     -m /data/16T/luosg/data/meta_DR_Totipotency.tsv \
-#     -w DR \
-#     -o /data/16T/luosg/output/Totipotency \
-#     --log /data/16T/luosg/log/DR_Totipotency.log \
-#     --sdm \
-#     --rerun-triggers mtime
+python ${SCRIPT_DIR}/run.py \
+    -m /data/16T/luosg/data/meta_DR_Totipotency.tsv \
+    -w DR \
+    -o /data/16T/luosg/output/Totipotency \
+    --log /data/16T/luosg/log/DR_Totipotency.log \
+    --sdm \
+    --rerun-triggers mtime
 
 # python ${SCRIPT_DIR}/run.py \
 #     -m /data/pub/zhousha/20260207_Exome/data/tRNA/meta.tsv \
@@ -101,18 +101,18 @@ SCRIPT_DIR=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
 #     --sdm \
 #     --dry-run
 
-python ${SCRIPT_DIR}/run.py \
-    -m /data/16T/luosg/data/meta_scRNAseq_luancao.tsv \
-    -w scRNAseq \
-    -o /data/16T/luosg/output/luanchao_mulatta \
-    -t 48 \
-    --log /data/16T/luosg/log/mulatta_scRNAseq.log \
-    --sdm \
-    --counters scTE cellranger \
-    --aligner cellranger \
-    --rerun-triggers mtime \
-    --design /data/16T/luosg/data/scRNAseq/design_scRNAseq_luancao.json \
-    --forcerun te_profile
+# python ${SCRIPT_DIR}/run.py \
+#     -m /data/16T/luosg/data/meta_scRNAseq_luancao.tsv \
+#     -w scRNAseq \
+#     -o /data/16T/luosg/output/luanchao_mulatta \
+#     -t 48 \
+#     --log /data/16T/luosg/log/mulatta_scRNAseq.log \
+#     --sdm \
+#     --counters scTE cellranger \
+#     --aligner cellranger \
+#     --rerun-triggers mtime \
+#     --design /data/16T/luosg/data/scRNAseq/design_scRNAseq_luancao.json \
+#     --forcerun te_profile
             #     scanpy_auto:tissue=Uterus,counter=scTE \
     #     scanpy_auto:tissue=Uterus,counter=cellranger
 

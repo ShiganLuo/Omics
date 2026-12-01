@@ -2,7 +2,6 @@
   "indir": "input",
   "outdir": "output",
   "logdir": "logs",
-  "logdir_combine": "logs",
   "samples": [],
   "outfiles": [
     "output/replication_stress_overview.png",

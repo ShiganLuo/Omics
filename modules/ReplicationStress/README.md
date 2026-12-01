@@ -20,13 +20,15 @@ DNA 损伤响应基因集的模块评分,做 TE 读段占比与模块评分的�
 | 输入(config 键) | 形态与要求 |
 |---|---|
 | `Params.ReplicationStress.counts_name_tsv` | 基因符号计数矩阵;路径必须是 `<counts_dir>/<species>/<species>_TEcount_name.tsv` 形态,引擎的 counts-dir 由本键去掉两级目录名推导 |
-| `Params.ReplicationStress.counts_tsv` | 同目录的原始行掩码 `<species>_TEcount.tsv`,区分基因行与 TE 行;引擎经同一 counts-dir 读取,本键作为 DAG 输入锚点声明 |
+| `Params.ReplicationStress.counts_tsv` | 同目录的原始行掩码 `<species>_TEcount.tsv`,区分基因行与 TE 行;两键同为布局锚点(schema path=file 校验),DAG 输入按 `species` 逐物种全量声明 |
 | `Params.ReplicationStress.groups_tsv` | `sample<TAB>group` 两列 TSV;允许 `sample<TAB>group` 表头、`#` 注释行与空行 |
 | `Params.ReplicationStress.geneset_mouse` / `geneset_human` | 复制压力模块 GMT(各 7 个模块);经 `--geneset-mouse` / `--geneset-human` 直接传给引擎,不依赖目录约定 |
 | `Params.ReplicationStress.root` | 数据集根目录;计数、出图、分组都直给时引擎用不到(仅 legacy raw.json / TPM 布局需要) |
 
-五个文件全部在规则 `input:` 中声明,缺文件在建 DAG 期即报
-MissingInputException,不会跑到一半才失败。
+规则 `input:` 声明引擎实际消费的全部文件:每个 species 的两份计数表
+(`{counts_dir}/{species}/{species}_TEcount_name.tsv` 与
+`{counts_dir}/{species}/{species}_TEcount.tsv`)、groups TSV 与两个 GMT,
+缺文件在建 DAG 期即报 MissingInputException,不会跑到一半才失败。
 
 **数据要求(必须)**:groups TSV 的行必须覆盖计数矩阵的全部样本列——矩阵里
 有而 TSV 缺的样本,引擎直接报错;TSV 多出的行只告警并忽略。species 标签必须
@@ -48,12 +50,13 @@ MissingInputException,不会跑到一半才失败。
 - 三张 group 级表只在 `heatmap_columns=groups` 时由引擎写出,规则 `output:`
   随配置展开;模板默认 `groups`(与论文附图一致),`samples` 模式下规则只声明
   前两张表。
-- 日志 `{logdir_combine}/ReplicationStress/replicationstress_figure.log`;
+- 日志 `{logdir}/ReplicationStress/replicationstress_figure.log`(纯多样本
+  模块,subworkflow 把 `logdir` 指到 group 分段);
   时间戳回执按「命令回执双写」落到 `{OUTDIR_ROOT}/log/cmd/`。
 - 回执为跨样本固定名 `replicationstress_figure.sh`,内容是五个线程环境变量
   + 一条引擎命令 + 完成 echo;`run_module.py --test shell` 只落回执不执行
   工具,产物占位由运行器事后清理。
-- 其余 config 键(`outdir` / `logdir` / `logdir_combine` / `ROOT_DIR` /
+- 其余 config 键(`outdir` / `logdir` / `ROOT_DIR` /
   `tmp_dir` / `outfiles` / `samples` / `indir`)是流程基础设施,按仓库 config
   契约填写,不参与引擎传参。
 
@@ -68,8 +71,8 @@ config 位于 `Params.ReplicationStress`,与引擎 CLI 对应:
 | `groups_tsv` | `-m` | `path/to/...` | 必填,sample→group 映射 |
 | `geneset_mouse` | `--geneset-mouse` | `path/to/...` | 必填,小鼠模块 GMT |
 | `geneset_human` | `--geneset-human` | `path/to/...` | 必填,人类模块 GMT |
-| `species` | `-s`(逗号拼接) | `["GRCm39"]` | 选择集 `GRCm39` / `GRCh38`(schema 枚举) |
-| `exclude` | `-e`(逗号拼接) | `[]` | 剔除样本,`[]` = 全保留;模块一律显式传 `-e`,引擎裸跑时的 legacy 排除表(TLSC2、成纤维细胞)因此不生效 |
+| `species` | `-s`(多值/逗号拼接) | `["GRCm39"]` | 选择集 `GRCm39` / `GRCh38`(schema 枚举) |
+| `exclude` | `-e`(多值/逗号拼接) | `[]` | 剔除样本,`[]` = 全保留。引擎无内置剔除名单;复刻论文总览图需显式 `-e TLSC2`(降解假象样本,见图 S1),旧版内置名单中的成纤维细胞条目对当前数据集本就不匹配 |
 | `heatmap_columns` | `-H` | `"groups"` | `samples` = 每样本 z 作列;`groups` = 组均值作列(才产出三张 group 级表) |
 | `basename` | `-b` | `replication_stress_overview` | 图文件名前缀(不含扩展名) |
 | `formats` | `-f`(逐项展开) | `["png"]` | 合法值 `png` `pdf` `svg` `eps`(引擎选择集,schema 枚举;dpi 只对位图生效) |
@@ -91,7 +94,7 @@ python modules/ReplicationStress/bin/replication_stress_figure.py \
   -c <counts_dir> \
   --geneset-mouse <replication_stress_mouse.gmt> \
   --geneset-human <replication_stress_human.gmt> \
-  -s GRCm39 -m <groups.tsv> -e '' \
+  -s GRCm39 -m <groups.tsv> -e \
   -o <outdir> -b replication_stress_overview -f png -d 300 -H groups
 ```
 

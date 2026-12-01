@@ -2,30 +2,33 @@ include: "../common/common.smk"
 
 outdir = config.get("outdir", "output")
 logdir = config.get("logdir", "log")
-logdir_combine = config.get("logdir_combine") or logdir
-samples = config.get("samples", [])
 
-ReplicationStress = config.get("Params", {}).get("ReplicationStress", {})
-basename = ReplicationStress.get("basename") or "replication_stress_overview"
-heatmap_columns = ReplicationStress.get("heatmap_columns") or "samples"
-formats = ReplicationStress.get("formats") or ["png"]
+basename = (config.get("Params", {}).get("ReplicationStress", {}).get("basename")
+            or "replication_stress_overview")
+formats = config.get("Params", {}).get("ReplicationStress", {}).get("formats") or ["png"]
 if isinstance(formats, str):
     formats = [formats]
-# 引擎只在 heatmap_columns=groups 时写三张 group 级表,输出声明随配置展开
 metrics_tsvs = ["module_scores.tsv", "robustness.tsv"] + (
     ["module_scores_group_mean.tsv", "module_scores_by_group.tsv",
-     "te_reads_fraction.tsv"] if heatmap_columns == "groups" else [])
+     "te_reads_fraction.tsv"]
+    if (config.get("Params", {}).get("ReplicationStress", {}).get("heatmap_columns")
+        or "samples") == "groups" else [])
 
 
 def replicationstress_inputs(wildcards):
-    """声明全部输入文件:计数矩阵两表、分组 TSV、两个 geneset GMT;建图期即校验存在。"""
-    return {
-        "counts_name_tsv": ReplicationStress.get("counts_name_tsv"),
-        "counts_tsv": ReplicationStress.get("counts_tsv"),
-        "groups_tsv": ReplicationStress.get("groups_tsv"),
-        "geneset_mouse": ReplicationStress.get("geneset_mouse"),
-        "geneset_human": ReplicationStress.get("geneset_human"),
+    """声明全部输入文件:各物种计数矩阵两表、分组 TSV、两个 geneset GMT;建图期即校验存在。"""
+    counts_dir = os.path.dirname(os.path.dirname(
+        config.get("Params", {}).get("ReplicationStress", {}).get("counts_name_tsv") or ""))
+    species = config.get("Params", {}).get("ReplicationStress", {}).get("species") or []
+    files = {
+        "groups_tsv": config.get("Params", {}).get("ReplicationStress", {}).get("groups_tsv"),
+        "geneset_mouse": config.get("Params", {}).get("ReplicationStress", {}).get("geneset_mouse"),
+        "geneset_human": config.get("Params", {}).get("ReplicationStress", {}).get("geneset_human"),
     }
+    for sp in species:
+        files[f"counts_name_{sp}"] = f"{counts_dir}/{sp}/{sp}_TEcount_name.tsv"
+        files[f"counts_{sp}"] = f"{counts_dir}/{sp}/{sp}_TEcount.tsv"
+    return files
 
 
 rule replicationstress_figure:
@@ -35,9 +38,9 @@ rule replicationstress_figure:
         plots = [outdir + "/" + basename + "." + fmt for fmt in formats],
         metrics = [outdir + "/" + f for f in metrics_tsvs],
     log:
-        logdir_combine + "/ReplicationStress/replicationstress_figure.log"
+        logdir + "/ReplicationStress/replicationstress_figure.log"
     benchmark:
-        logdir_combine + "/ReplicationStress/replicationstress_figure.benchmark.tsv"
+        logdir + "/ReplicationStress/replicationstress_figure.benchmark.tsv"
     threads:
         rule_res("replicationstress_figure").get("threads", 4)
     resources:
@@ -53,14 +56,13 @@ rule replicationstress_figure:
         script = os.path.join(ROOT_DIR, "modules", "ReplicationStress", "bin",
                               "replication_stress_figure.py"),
         counts_dir = os.path.dirname(os.path.dirname(
-            str(ReplicationStress.get("counts_name_tsv")))),
-        out_dir = outdir,
+            config.get("Params", {}).get("ReplicationStress", {}).get("counts_name_tsv") or "")),
         basename = basename,
-        species = ReplicationStress.get("species") or [],
-        exclude = ReplicationStress.get("exclude") or [],
-        heatmap_columns = heatmap_columns,
-        dpi = ReplicationStress.get("dpi") or 300,
-        root = ReplicationStress.get("root"),
+        species = config.get("Params", {}).get("ReplicationStress", {}).get("species") or [],
+        exclude = config.get("Params", {}).get("ReplicationStress", {}).get("exclude") or [],
+        heatmap_columns = config.get("Params", {}).get("ReplicationStress", {}).get("heatmap_columns") or "samples",
+        dpi = config.get("Params", {}).get("ReplicationStress", {}).get("dpi") or 300,
+        root = config.get("Params", {}).get("ReplicationStress", {}).get("root"),
         formats = formats,
     run:
         log_path = str(log)
@@ -69,18 +71,19 @@ rule replicationstress_figure:
         try:
             current_time = time.strftime("%Y%m%d_%H%M%S", time.localtime())
             rule_logger.info(f"Start replication stress figure at {current_time}")
-            os.makedirs(outdir, exist_ok=True)
+            out_root = os.path.dirname(str(output.metrics[0]))
+            os.makedirs(out_root, exist_ok=True)
             script = receipt_script(f"replicationstress_figure_{current_time}.sh")
-            plain_script = os.path.join(outdir, "replicationstress_figure.sh")
+            plain_script = os.path.join(out_root, "replicationstress_figure.sh")
             cmd = [
                 params.python, params.script,
                 "-c", params.counts_dir,
                 "--geneset-mouse", str(input.geneset_mouse),
                 "--geneset-human", str(input.geneset_human),
-                "-s", ",".join(str(x) for x in params.species),
+                "-s", *[str(x) for x in params.species],
                 "-m", str(input.groups_tsv),
-                "-e", ",".join(str(x) for x in params.exclude),
-                "-o", params.out_dir,
+                "-e", *[str(x) for x in params.exclude],
+                "-o", out_root,
                 "-b", params.basename,
                 "-f", *[str(x) for x in params.formats],
                 "-d", str(params.dpi),

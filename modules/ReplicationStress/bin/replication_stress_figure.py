@@ -4,8 +4,8 @@
 Builds a two-part figure from raw TEcount gene+TE count matrices:
 
 - Panel A: module-score heatmap (per-gene z of log2-CPM, module mean).
-  Modules are authoritative gene sets only (Reactome + MSigDB Hallmark,
-  human/mouse matched, see replication_stress_{human,mouse}.gmt):
+  Modules come from the species' GMT in file order (Reactome + MSigDB
+  Hallmark, human/mouse matched, see replication_stress_{human,mouse}.gmt):
   replication-stress response arm ATR activation -> Fanconi/fork
   protection -> translesion synthesis -> HRR/fork restart; damage arm
   DSB response + p53 pathway; proliferation load (E2F targets) as
@@ -21,8 +21,11 @@ lands in replication_stress/tpm_version/.
 
 Notes
 -----
-TLSC2 is excluded (RNA-degradation library artifact, long-gene bias), see
-thesis figure S1.
+No dataset identity (sample names, group lists, column layouts, exclusion
+lists) is built in; everything dataset-specific arrives on the CLI. To
+reproduce the delivered thesis overview figure exactly, pass the groups TSV
+whose row order sets the column order and ``-e TLSC2`` (TLSC2 is an
+RNA-degradation library artifact, long-gene bias, see thesis figure S1).
 
 Command line
 ------------
@@ -33,23 +36,30 @@ direct flags the legacy dataset layout resolves from --root:
     -r/--root            dataset root (raw.json, counts/, function/)
     -c/--counts-dir      TEtranscripts dir (<root>/counts/TEtranscripts)
     -g/--geneset-dir     directory holding replication_stress_{mouse,human}.gmt
-    --geneset-mouse      explicit replication_stress_mouse.gmt (overrides
-                         --geneset-dir for GRCm39)
-    --geneset-human      explicit replication_stress_human.gmt (overrides
-                         --geneset-dir for GRCh38)
-    -s/--species         comma-separated species tags (default: both layouts)
-    -m/--groups          sample<TAB>group TSV; default resolves raw.json
-    -e/--exclude         comma-separated samples to drop; '' keeps all
+    -G/--geneset         TAG=PATH GMT for an arbitrary species tag
+                         (repeatable; overrides --geneset-dir for TAG)
+    --geneset-mouse      explicit replication_stress_mouse.gmt (alias of
+                         -G GRCm39=PATH)
+    --geneset-human      explicit replication_stress_human.gmt (alias of
+                         -G GRCh38=PATH)
+    -s/--species         species tags to score; multi-value or
+                         comma-separated (default: GRCm39 GRCh38)
+    -m/--groups          sample<TAB>group TSV; row order drives column
+                         order. Without it groups and column order are
+                         derived from <root>/raw.json sample_groups
+    -e/--exclude         samples to drop; multi-value or comma-separated;
+                         omit the flag (or pass no values) to keep all
     -o/--out-dir         output dir (<root>/function/replication_stress[/tpm_version])
     -b/--basename        figure basename (default replication_stress_overview)
     -f/--formats         figure formats (png pdf svg eps)
     -d/--dpi             raster dpi for png (300)
     -q/--quant           cpm (default, or $RS_QUANT) or tpm
-    -H/--heatmap-columns heatmap column unit: per-sample z (legacy) or
-                         per-group mean z across replicates
+    -H/--heatmap-columns heatmap column unit: per-sample z (samples) or
+                         per-group mean z across replicates (groups)
     -O/--ordering        comma-separated group order for the ATR ordering
-                         check; default = built-in ordering for known species,
-                         no ordering check otherwise
+                         check; omitted = no ordering check
+    -C/--group-colors    JSON object mapping group -> color, overriding the
+                         built-in palette entries
 """
 from __future__ import annotations
 
@@ -58,76 +68,56 @@ import json
 import logging
 import os
 from pathlib import Path
+from typing import Any, Dict, List, Optional, Set, Tuple
 
-import matplotlib
 import matplotlib.pyplot as plt
-import matplotlib.text
 import numpy as np
 import pandas as pd
+from matplotlib.artist import Artist
+from matplotlib.axes import Axes
+from matplotlib.figure import Figure
+from matplotlib.lines import Line2D
 from matplotlib.patches import Patch, Rectangle
 
 logging.basicConfig(level=logging.INFO, format="%(levelname)s %(message)s")
 log = logging.getLogger(__name__)
 
-# No built-in dataset paths: every path arrives on the CLI (the Omics
-# ReplicationStress module passes its config values).
 QUANT = os.environ.get("RS_QUANT", "cpm")
-EXCLUDE = {
-    "TLSC2",
-    "hFibroblasts1", "hFibroblasts2", "hFibroblasts3",
-    "mFibroblasts1", "mFibroblasts2",
-}
+
+GroupsMap = Dict[str, str]
+ModuleGenes = Dict[str, List[str]]
+RobRow = Dict[str, Any]
+SpeciesData = Dict[str, Any]
 
 GENESET_FILES = {"GRCm39": "replication_stress_mouse.gmt", "GRCh38": "replication_stress_human.gmt"}
-MODULE_ORDER = [
-    "ATR activation (Reactome)",
-    "Fork protection / Fanconi anemia (Reactome)",
-    "Translesion synthesis (Reactome)",
-    "Fork restart / HRR (Reactome)",
-    "DNA double strand break response (Reactome)",
-    "p53 pathway (Hallmark)",
-    "Proliferation load (E2F/G2M, Hallmark)",
-]
 B_MODULE = "ATR activation (Reactome)"
 C_MODULE = "p53 pathway (Hallmark)"
 PANEL_MODULES = [B_MODULE, C_MODULE]
-ORDERINGS = {"GRCm39": ["mFibroblasts", "mESC", "ciTotiSC"],
-             "GRCh38": ["hFibroblasts", "hESC", "hTBLC"]}
-
+PANEL_DESIGN = [
+    (B_MODULE, "ATR / replication-stress response (z)",
+     "Replication-stress response\ntracks TE load"),
+    (C_MODULE, "p53 pathway (Hallmark, z)",
+     "DNA damage response\nvs TE load"),
+]
+SPECIES_DISPLAY = {"GRCm39": "Mus musculus", "GRCh38": "Homo sapiens"}
+SPECIES_TAG = {"GRCm39": "mouse", "GRCh38": "human"}
 GROUP_COLORS = {
     "mFibroblasts": "#7f7f7f", "hFibroblasts": "#bdbdbd",
     "mESC": "#1f77b4", "hESC": "#1f77b4", "prEpiSC": "#9ecae1",
     "TLSC": "#2ca02c", "ciTotiSC": "#d62728",
     "ci8CLC": "#ff7f0e", "hTBLC": "#d62728",
 }
-SPECIES_LAYOUT = {
-    "GRCm39": {
-        "order": ["mFibroblasts", "mESC", "TLSC", "ciTotiSC"],
-        "blocks": ["mFibroblasts1", "mFibroblasts2", "mFibroblasts3", "mFibroblasts4",
-                   "mFibroblasts5", "mESC", "mESC1", "mESC2", "TLSC1"]
-                 + [f"ciTotiSC{i}-{j}" for i in range(1, 5) for j in (1, 2)],
-    },
-    "GRCh38": {
-        "order": ["hFibroblasts", "hESC", "prEpiSC", "ci8CLC", "hTBLC"],
-        "blocks": [f"hFibroblasts{i}" for i in range(1, 8)]
-                  + ["WIBR3_E8_hESC1", "WIBR3_E8_hESC2", "WIBR3_E8_hESC3",
-                     "prEpiSC_r1", "prEpiSC_r2"]
-                  + [f"ci8CLC_r{i}" for i in range(1, 5)]
-                  + [f"WIBR3_E8_hTBLC{i}" for i in range(1, 6)],
-    },
-}
-SPECIES_DISPLAY = {"GRCm39": "Mus musculus", "GRCh38": "Homo sapiens"}
-SPECIES_TAG = {"GRCm39": "mouse", "GRCh38": "human"}
-# Groups without a dedicated palette entry get these in first-appearance order.
 FALLBACK_COLORS = ["#1f77b4", "#ff7f0e", "#2ca02c", "#9467bd",
                    "#8c564b", "#e377c2", "#17becf", "#bcbd22"]
+MARKERS = ["o", "^", "s", "D", "v", "P", "X"]
 
 
 def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
-    """Parse CLI arguments; defaults reproduce the legacy hardcoded layout.
+    """Parse CLI arguments.
 
     Path arguments carry no built-in defaults; ``--root`` only resolves the
-    legacy layout for the flags left unset.
+    legacy layout for the flags left unset. No dataset identity (samples,
+    groups, layouts, exclusions) has a built-in default either.
 
     Parameters
     ----------
@@ -150,20 +140,24 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
                    help="TEtranscripts counts dir (default: <root>/counts/TEtranscripts)")
     p.add_argument("-g", "--geneset-dir", type=Path, default=None,
                    help="directory with replication_stress_{mouse,human}.gmt "
-                        "(used when --geneset-mouse/--geneset-human are absent)")
+                        "(used when no explicit per-species GMT is given)")
+    p.add_argument("-G", "--geneset", action="append", default=None, metavar="TAG=PATH",
+                   help="GMT file for species tag TAG (repeatable); overrides "
+                        "--geneset-dir for that tag")
     p.add_argument("--geneset-mouse", type=Path, default=None,
-                   help="explicit replication_stress_mouse.gmt; overrides "
-                        "--geneset-dir for GRCm39")
+                   help="explicit replication_stress_mouse.gmt; alias of "
+                        "-G GRCm39=PATH")
     p.add_argument("--geneset-human", type=Path, default=None,
-                   help="explicit replication_stress_human.gmt; overrides "
-                        "--geneset-dir for GRCh38")
-    p.add_argument("-s", "--species", default=",".join(SPECIES_LAYOUT),
-                   help="comma-separated species tags to score")
+                   help="explicit replication_stress_human.gmt; alias of "
+                        "-G GRCh38=PATH")
+    p.add_argument("-s", "--species", nargs="+", default=["GRCm39", "GRCh38"],
+                   help="species tags to score (multi-value or comma-separated)")
     p.add_argument("-m", "--groups", type=Path, default=None, metavar="TSV",
-                   help="sample<TAB>group mapping TSV; default: parse <root>/raw.json")
-    p.add_argument("-e", "--exclude", default=None,
-                   help="comma-separated samples to drop; '' keeps all "
-                        "(default: legacy exclude list)")
+                   help="sample<TAB>group mapping TSV (row order = column order); "
+                        "default: derive from <root>/raw.json")
+    p.add_argument("-e", "--exclude", nargs="*", default=None,
+                   help="samples to drop (multi-value or comma-separated); "
+                        "omit the flag or pass no values to keep all")
     p.add_argument("-o", "--out-dir", type=Path, default=None,
                    help="output dir (default: <root>/function/replication_stress)")
     p.add_argument("-b", "--basename", default="replication_stress_overview",
@@ -178,8 +172,106 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
                    help="heatmap column unit: per-sample z or per-group mean z")
     p.add_argument("-O", "--ordering", default=None,
                    help="comma-separated group order for the ATR ordering check; "
-                        "default: built-in ordering for known species, no check otherwise")
+                        "omitted = no ordering check")
+    p.add_argument("-C", "--group-colors", default=None, metavar="JSON",
+                   help="JSON object of group->color overriding the built-in palette")
     return p.parse_args(argv)
+
+
+def resolve_paths(args: argparse.Namespace) -> Tuple[Path, Path]:
+    """Resolve counts dir and output dir from the direct flags or --root layout.
+
+    Parameters
+    ----------
+    args : argparse.Namespace
+        Parsed CLI arguments.
+
+    Returns
+    -------
+    tuple of (pathlib.Path, pathlib.Path)
+        (counts_dir, out_dir); the tpm quantification appends the
+        ``tpm_version`` subdir when --out-dir was not given explicitly.
+
+    Raises
+    ------
+    SystemExit
+        When a required path cannot be resolved without --root.
+    """
+    counts_dir = args.counts_dir
+    if counts_dir is None:
+        if args.root is None:
+            raise SystemExit("--counts-dir is required when --root is not given")
+        counts_dir = args.root / "counts" / "TEtranscripts"
+    out_dir = args.out_dir
+    if out_dir is None:
+        if args.root is None:
+            raise SystemExit("--out-dir is required when --root is not given")
+        out_dir = args.root / "function" / "replication_stress"
+    if args.quant == "tpm" and args.out_dir is None:
+        out_dir = out_dir / "tpm_version"
+    return counts_dir, out_dir
+
+
+def flatten_tags(raw: list[str] | None) -> list[str]:
+    """Flatten multi-value CLI tokens, splitting comma-separated ones.
+
+    Both invocation shapes are accepted for convenience: ``-s GRCm39 GRCh38``
+    (what the module rule emits) and ``-s GRCm39,GRCh38`` (legacy receipts).
+    """
+    return [s.strip() for tok in (raw or []) for s in str(tok).split(",") if s.strip()]
+
+
+def parse_exclusions(raw: list[str] | None) -> Set[str]:
+    """Parse --exclude values; unset or empty keeps every sample."""
+    return set(flatten_tags(raw))
+
+
+def parse_species(raw: list[str]) -> list[str]:
+    """Parse --species values into a non-empty ordered tag list."""
+    species_list = flatten_tags(raw)
+    if not species_list:
+        raise ValueError("--species resolved to an empty list")
+    return species_list
+
+
+def parse_ordering(raw: str | None) -> list[str] | None:
+    """Parse the --ordering CSV; ``None`` disables the ordering check."""
+    if not raw:
+        return None
+    return [g.strip() for g in raw.split(",") if g.strip()]
+
+
+def parse_geneset_overrides(raw: list[str] | None,
+                            args: argparse.Namespace) -> Dict[str, Path]:
+    """Build the species tag -> GMT map from --geneset/--geneset-{mouse,human}.
+
+    The --geneset-mouse/--geneset-human flags are convenience aliases of
+    ``-G GRCm39=PATH`` / ``-G GRCh38=PATH`` and win on conflict.
+    """
+    overrides: Dict[str, Path] = {}
+    for item in raw or []:
+        tag, sep, path = item.partition("=")
+        if not sep or not tag or not path:
+            raise SystemExit(f"--geneset expects TAG=PATH, got: {item!r}")
+        overrides[tag] = Path(path)
+    if args.geneset_mouse is not None:
+        overrides["GRCm39"] = args.geneset_mouse
+    if args.geneset_human is not None:
+        overrides["GRCh38"] = args.geneset_human
+    return overrides
+
+
+def parse_group_colors(raw: str | None) -> Dict[str, str]:
+    """Parse the --group-colors JSON object of group -> color."""
+    if not raw:
+        return {}
+    try:
+        colors = json.loads(raw)
+    except json.JSONDecodeError as e:
+        raise SystemExit(f"--group-colors must be a JSON object of group->color: {e}")
+    if not isinstance(colors, dict):
+        raise SystemExit("--group-colors must be a JSON object of group->color")
+    return {str(k): str(v) for k, v in colors.items()}
 
 
 def load_counts(species: str, counts_dir: Path) -> pd.DataFrame:
@@ -188,11 +280,11 @@ def load_counts(species: str, counts_dir: Path) -> pd.DataFrame:
     Parameters
     ----------
     species : str
-        ``GRCm39`` or ``GRCh38``.
+        Species tag matching a subdirectory of ``counts_dir`` (e.g. GRCm39).
     counts_dir : pathlib.Path
-        Directory holding ``{species}_TEcount_name.tsv`` (gene-symbol rows)
-        and the raw ``{species}_TEcount.tsv`` used as the row mask that
-        separates gene rows from TE rows.
+        Directory holding ``{species}/{species}_TEcount_name.tsv`` (gene-symbol
+        rows) and the raw ``{species}/{species}_TEcount.tsv`` used as the row
+        mask that separates gene rows from TE rows.
 
     Returns
     -------
@@ -214,17 +306,7 @@ def load_counts(species: str, counts_dir: Path) -> pd.DataFrame:
     return df
 
 
-def sample_groups(root: Path) -> dict[str, str]:
-    """Resolve sample -> group from raw.json, fibroblasts via name prefix."""
-    raw = json.loads((root / "raw.json").read_text())
-    groups: dict[str, str] = {}
-    for grp, samples in raw["sample_params"]["sample_groups"].items():
-        for s in samples:
-            groups[s] = grp
-    return groups
-
-
-def load_groups_tsv(path: Path) -> dict[str, str]:
+def load_groups_tsv(path: Path) -> GroupsMap:
     """Read a ``sample<TAB>group`` mapping TSV, preserving file order.
 
     Parameters
@@ -239,7 +321,7 @@ def load_groups_tsv(path: Path) -> dict[str, str]:
         Sample -> group, in file order (file order drives heatmap column
         order when --heatmap-columns groups is used).
     """
-    groups: dict[str, str] = {}
+    groups: GroupsMap = {}
     lines = [ln for ln in path.read_text().splitlines()
              if ln.strip() and not ln.startswith("#")]
     if lines:
@@ -256,40 +338,140 @@ def load_groups_tsv(path: Path) -> dict[str, str]:
     return groups
 
 
-def te_reads_fraction(counts: pd.DataFrame) -> pd.Series:
-    """Per-sample fraction of counted reads overlapping TEs (percent)."""
-    is_te = counts.index.astype(str).str.contains(":")
-    return counts.loc[is_te].sum() / counts.sum() * 100.0
+def groups_from_raw_json(root: Path, samples: list[str]) -> Tuple[pd.Series, list[str]]:
+    """Derive sample -> group and column order from <root>/raw.json.
+
+    Group order follows the ``sample_groups`` key order and within-group
+    order follows each sample list. Samples absent from raw.json keep their
+    matrix column order and fall back to their name with trailing digits
+    stripped as group.
+
+    Parameters
+    ----------
+    root : pathlib.Path
+        Dataset root holding ``raw.json``.
+    samples : list of str
+        Count-matrix sample columns.
+
+    Returns
+    -------
+    tuple of (pandas.Series, list of str)
+        Sample -> group series and the column order.
+    """
+    raw = json.loads((root / "raw.json").read_text())
+    grouped: Dict[str, list[str]] = {
+        g: [str(s) for s in lst]
+        for g, lst in raw["sample_params"]["sample_groups"].items()
+    }
+    sample_set = set(samples)
+    groups: GroupsMap = {}
+    order: list[str] = []
+    for grp, lst in grouped.items():
+        for s in lst:
+            if s in sample_set and s not in groups:
+                groups[s] = grp
+                order.append(s)
+    for s in samples:
+        if s not in groups:
+            groups[s] = str(s).rstrip("0123456789")
+            order.append(s)
+    return pd.Series(groups), order
 
 
-def load_modules(species: str, geneset_dir: Path | None,
-                 geneset_path: Path | None = None) -> dict[str, list[str]]:
-    """Read module gene lists from the species' geneset GMT file.
+def resolve_sample_groups(species: str, samples: list[str],
+                          groups_map: GroupsMap | None,
+                          root: Path | None) -> Tuple[pd.Series, list[str]]:
+    """Resolve sample -> group and column order from the groups TSV or raw.json.
 
     Parameters
     ----------
     species : str
-        ``GRCm39`` or ``GRCh38``.
+        Reporting tag for error messages.
+    samples : list of str
+        Count-matrix sample columns.
+    groups_map : dict of str to str or None
+        Mapping from --groups; ``None`` falls back to <root>/raw.json.
+    root : pathlib.Path or None
+        Dataset root for the raw.json fallback.
+
+    Returns
+    -------
+    tuple of (pandas.Series, list of str)
+        Sample -> group series restricted to, and ordered by, the column
+        order (groups TSV row order, or raw.json-derived order).
+
+    Raises
+    ------
+    ValueError
+        When the groups TSV misses a matrix sample.
+    """
+    if groups_map is not None:
+        missing = [s for s in samples if s not in groups_map]
+        if missing:
+            raise ValueError(f"{species}: samples missing from groups TSV: {missing}")
+        extra = [s for s in groups_map if s not in set(samples)]
+        if extra:
+            log.warning(f"{species}: groups TSV rows absent from counts matrix ignored: {extra}")
+        cols = [s for s in groups_map if s in set(samples)]
+        return pd.Series({s: groups_map[s] for s in cols}), cols
+    if root is None:
+        raise ValueError(f"{species}: no group source; pass --groups TSV or --root")
+    return groups_from_raw_json(root, samples)
+
+
+def resolve_geneset_path(species: str, geneset_dir: Path | None,
+                         overrides: Dict[str, Path]) -> Path:
+    """Pick the GMT file for one species: explicit override, then dir convention.
+
+    Parameters
+    ----------
+    species : str
+        Species tag (e.g. GRCm39).
     geneset_dir : pathlib.Path or None
-        Directory holding ``replication_stress_{mouse,human}.gmt``; used
-        when ``geneset_path`` is not given.
-    geneset_path : pathlib.Path, optional
-        Explicit GMT file, overriding ``geneset_dir`` for this species
-        (module wiring passes the configured per-species file here).
+        Directory holding the conventional ``GENESET_FILES`` names.
+    overrides : dict of str to pathlib.Path
+        Explicit tag -> GMT map from --geneset/--geneset-{mouse,human}.
+
+    Returns
+    -------
+    pathlib.Path
+        GMT file to read.
+
+    Raises
+    ------
+    ValueError
+        When no source resolves for this species tag.
+    """
+    if species in overrides:
+        return overrides[species]
+    if geneset_dir is not None and species in GENESET_FILES:
+        return geneset_dir / GENESET_FILES[species]
+    raise ValueError(f"{species}: no geneset source; pass --geneset {species}=<gmt>, "
+                     "--geneset-mouse/--geneset-human, or --geneset-dir with "
+                     + "/".join(GENESET_FILES.values()))
+
+
+def load_modules(species: str, path: Path) -> ModuleGenes:
+    """Read module gene lists from a GMT file, preserving file order.
+
+    Parameters
+    ----------
+    species : str
+        Reporting tag for error messages.
+    path : pathlib.Path
+        GMT file: ``name<TAB>description<TAB>gene...`` per line.
 
     Returns
     -------
     dict of str to list of str
         Module name -> member gene symbols, in file order.
+
+    Raises
+    ------
+    ValueError
+        When the file is empty or a panel module (B/C) is missing.
     """
-    if geneset_path is None:
-        if geneset_dir is None:
-            raise ValueError(f"{species}: no geneset source; pass --geneset-dir "
-                             "or --geneset-mouse/--geneset-human")
-        path = geneset_dir / GENESET_FILES[species]
-    else:
-        path = geneset_path
-    modules: dict[str, list[str]] = {}
+    modules: ModuleGenes = {}
     for line in path.read_text().splitlines():
         if not line.strip():
             continue
@@ -297,11 +479,12 @@ def load_modules(species: str, geneset_dir: Path | None,
         modules[name] = genes
     if not modules:
         raise ValueError(f"no modules parsed from {path}")
-    missing = [m for m in MODULE_ORDER if m not in modules]
+    missing = [m for m in PANEL_MODULES if m not in modules]
     if missing:
-        raise ValueError(f"{species}: modules missing from GMT files: {missing}")
-    log.info(f"{species}: {len(MODULE_ORDER)} modules from {path.name}")
-    return {m: modules[m] for m in MODULE_ORDER}
+        raise ValueError(f"{species}: panel modules missing from {path.name}: {missing} "
+                         f"(panels need {PANEL_MODULES})")
+    log.info(f"{species}: {len(modules)} modules from {path.name}")
+    return modules
 
 
 def gene_z(counts: pd.DataFrame, expr: pd.DataFrame | None = None) -> pd.DataFrame:
@@ -329,16 +512,16 @@ def gene_z(counts: pd.DataFrame, expr: pd.DataFrame | None = None) -> pd.DataFra
     return logexpr.T.apply(lambda s: (s - s.mean()) / s.std(ddof=0), axis=0)
 
 
-def load_tpm(species: str, samples: list[str], root: Path) -> pd.DataFrame:
+def load_tpm(species: str, samples: list[str], root: Path | None) -> pd.DataFrame:
     """Load the precomputed gene-level TPM table, restricted to ``samples``.
 
     Parameters
     ----------
     species : str
-        ``GRCm39`` or ``GRCh38``.
-    samples : list[str]
+        Species tag matching the ``function/`` subdirectory.
+    samples : list of str
         Sample names to keep (columns).
-    root : pathlib.Path
+    root : pathlib.Path or None
         Dataset root holding ``function/{species}/gsva/expression_tpm.tsv``.
 
     Returns
@@ -359,7 +542,7 @@ def load_tpm(species: str, samples: list[str], root: Path) -> pd.DataFrame:
 
 def resolve_genes(columns: pd.Index, genes: list[str]) -> list[str]:
     """Map requested symbols to matrix rows (case-insensitive, genes only)."""
-    lookup: dict[str, str] = {}
+    lookup: Dict[str, str] = {}
     for sym in columns:
         sym = str(sym)
         if ":" not in sym:
@@ -367,7 +550,7 @@ def resolve_genes(columns: pd.Index, genes: list[str]) -> list[str]:
     return [lookup[g.upper()] for g in genes if g.upper() in lookup]
 
 
-def module_scores(counts: pd.DataFrame, species: str, modules: dict[str, list[str]],
+def module_scores(counts: pd.DataFrame, species: str, modules: ModuleGenes,
                   expr: pd.DataFrame | None = None) -> pd.DataFrame:
     """Mean per-gene z-score (log2 expression, within-species) per module.
 
@@ -379,11 +562,18 @@ def module_scores(counts: pd.DataFrame, species: str, modules: dict[str, list[st
         Species tag for logging.
     modules : dict of str to list of str
         Module name -> gene symbols (from :func:`load_modules`).
+    expr : pandas.DataFrame, optional
+        Precomputed expression table (see :func:`gene_z`).
 
     Returns
     -------
     pandas.DataFrame
         Modules x samples mean z-scores.
+
+    Raises
+    ------
+    ValueError
+        When too few module genes resolve in the matrix.
     """
     z = gene_z(counts, expr)
     rows = {}
@@ -396,10 +586,16 @@ def module_scores(counts: pd.DataFrame, species: str, modules: dict[str, list[st
     return pd.DataFrame(rows).T
 
 
+def te_reads_fraction(counts: pd.DataFrame) -> pd.Series:
+    """Per-sample fraction of counted reads overlapping TEs (percent)."""
+    is_te = counts.index.astype(str).str.contains(":")
+    return counts.loc[is_te].sum() / counts.sum() * 100.0
+
+
 def robustness(counts: pd.DataFrame, te_frac: pd.Series, groups: pd.Series,
                species: str, module: str, genes: list[str],
                ordering: list[str] | None = None, n_half: int = 50,
-               expr: pd.DataFrame | None = None) -> dict:
+               expr: pd.DataFrame | None = None) -> RobRow:
     """Leave-one-out and random half-split stability of the TE%-module link.
 
     Parameters
@@ -418,6 +614,8 @@ def robustness(counts: pd.DataFrame, te_frac: pd.Series, groups: pd.Series,
         Groups expected to increase in this order; ``None`` skips the check.
     n_half : int
         Number of random half-split resamples (two halves each).
+    expr : pandas.DataFrame, optional
+        Precomputed expression table (see :func:`gene_z`).
 
     Returns
     -------
@@ -454,7 +652,7 @@ def robustness(counts: pd.DataFrame, te_frac: pd.Series, groups: pd.Series,
     if ordering is not None:
         n_bad = sum(0 if ordering_ok(gs) else 1 for gs in resamples)
         viol = f"{n_bad}/{len(resamples)}"
-    row = {
+    row: RobRow = {
         "species": species, "module": module, "n_genes": len(present),
         "r_base": round(r_base, 3),
         "r_loo_min": round(min(loo), 3), "r_loo_max": round(max(loo), 3),
@@ -470,95 +668,73 @@ def robustness(counts: pd.DataFrame, te_frac: pd.Series, groups: pd.Series,
     return row
 
 
-def main(argv: list[str] | None = None) -> None:
-    args = parse_args(argv)
-    counts_dir = args.counts_dir
-    if counts_dir is None:
-        if args.root is None:
-            raise SystemExit("--counts-dir is required when --root is not given")
-        counts_dir = args.root / "counts" / "TEtranscripts"
-    out_dir = args.out_dir
-    if out_dir is None:
-        if args.root is None:
-            raise SystemExit("--out-dir is required when --root is not given")
-        out_dir = args.root / "function" / "replication_stress"
-    if args.quant == "tpm" and args.out_dir is None:
-        out_dir = out_dir / "tpm_version"
-    exclude = EXCLUDE if args.exclude is None else {s for s in args.exclude.split(",") if s}
-    species_list = [s.strip() for s in args.species.split(",") if s.strip()]
-    if not species_list:
-        raise ValueError("--species resolved to an empty list")
-    groups_map = load_groups_tsv(args.groups) if args.groups is not None else None
-    if groups_map is None and args.root is None:
-        raise SystemExit("--groups TSV is required when --root is not given "
-                         "(the legacy layout reads <root>/raw.json)")
-    legacy_groups = sample_groups(args.root) if groups_map is None else {}
-    geneset_overrides = {sp: p for sp, p in
-                         {"GRCm39": args.geneset_mouse,
-                          "GRCh38": args.geneset_human}.items()
-                         if p is not None}
-    group_unit = args.heatmap_columns
-    out_dir.mkdir(parents=True, exist_ok=True)
-    log.info(f"counts={counts_dir} geneset={args.geneset_dir} "
-             f"quant={args.quant} heatmap={group_unit} out={out_dir}")
+def prepare_species(species: str, counts_dir: Path, exclude: Set[str],
+                    groups_map: GroupsMap | None, root: Path | None,
+                    geneset_dir: Path | None, geneset_overrides: Dict[str, Path],
+                    quant: str, heatmap_unit: str) -> SpeciesData:
+    """Load and analyze one species: counts, modules, scores, TE%, heatmap matrix.
 
-    data = {}
-    rob_rows = []
-    for species in species_list:
-        counts = load_counts(species, counts_dir)
-        counts = counts.loc[:, [c for c in counts.columns if c not in exclude]]
-        if counts.shape[1] == 0:
-            raise ValueError(f"{species}: no samples left after --exclude")
-        mods = load_modules(species, args.geneset_dir, geneset_overrides.get(species))
-        expr = load_tpm(species, list(counts.columns), args.root) if args.quant == "tpm" else None
-        scores = module_scores(counts, species, mods, expr)
-        te_frac = te_reads_fraction(counts)
-        if groups_map is not None:
-            missing = [c for c in counts.columns if c not in groups_map]
-            if missing:
-                raise ValueError(f"{species}: samples missing from groups TSV: {missing}")
-            extra = [s for s in groups_map if s not in set(counts.columns)]
-            if extra:
-                log.warning(f"{species}: groups TSV rows absent from counts matrix ignored: {extra}")
-            cols = [s for s in groups_map if s in set(counts.columns)]
-            grp = pd.Series({s: groups_map[s] for s in cols})
-        else:
-            if species not in SPECIES_LAYOUT:
-                raise ValueError(f"{species}: no built-in layout; pass --groups TSV")
-            grp = pd.Series({s: legacy_groups.get(s, s.rstrip("0123456789"))
-                             for s in counts.columns})
-            cols = [c for c in SPECIES_LAYOUT[species]["blocks"] if c in counts.columns]
-            missing = set(counts.columns) - set(cols)
-            if missing:
-                raise ValueError(f"{species}: samples not placed in layout: {sorted(missing)}")
-        scores = scores[cols]
-        te_frac = te_frac[cols]
-        grp = grp[cols]
-        if group_unit == "groups":
-            group_order = list(dict.fromkeys(grp.tolist()))
-            hm = scores.T.groupby(grp).mean().T.reindex(columns=group_order)
-            hm_groups = group_order
-        else:
-            hm = scores
-            hm_groups = grp.tolist()
-        data[species] = {"scores": scores, "hm": hm, "hm_groups": hm_groups,
-                         "te_frac": te_frac, "group": grp}
-        for g in grp.unique():
-            vals = te_frac[grp[grp == g].index]
-            log.info(f"{species} {g}: TE reads% = {vals.min():.2f}-{vals.max():.2f}")
-        for module in PANEL_MODULES:
-            if module != B_MODULE:
-                ordering = None
-            elif args.ordering:
-                ordering = [g.strip() for g in args.ordering.split(",") if g.strip()]
-            elif groups_map is None:
-                ordering = ORDERINGS[species]
-            else:
-                ordering = None
-            rob_rows.append(robustness(counts, te_frac, grp, species, module,
-                                       mods[module], ordering, expr=expr))
-    pd.DataFrame(rob_rows).to_csv(out_dir / "robustness.tsv", sep="\t", index=False)
+    Parameters
+    ----------
+    species : str
+        Species tag (counts-dir subdirectory name).
+    counts_dir : pathlib.Path
+        TEtranscripts counts dir (see :func:`load_counts`).
+    exclude : set of str
+        Samples dropped from the analysis.
+    groups_map : dict of str to str or None
+        Explicit sample -> group mapping (see :func:`resolve_sample_groups`).
+    root : pathlib.Path or None
+        Dataset root (raw.json fallback, TPM tables).
+    geneset_dir : pathlib.Path or None
+        Directory with the conventional GMT names.
+    geneset_overrides : dict of str to pathlib.Path
+        Explicit tag -> GMT map.
+    quant : str
+        ``cpm`` or ``tpm``.
+    heatmap_unit : str
+        ``samples`` or ``groups`` (heatmap column unit).
 
+    Returns
+    -------
+    dict
+        Keys ``counts``, ``mods``, ``expr``, ``scores``, ``hm``,
+        ``hm_groups``, ``te_frac``, ``group`` (all restricted to the final
+        column order).
+    """
+    counts = load_counts(species, counts_dir)
+    counts = counts.loc[:, [c for c in counts.columns if c not in exclude]]
+    if counts.shape[1] == 0:
+        raise ValueError(f"{species}: no samples left after --exclude")
+    mods = load_modules(species, resolve_geneset_path(species, geneset_dir, geneset_overrides))
+    expr = load_tpm(species, list(counts.columns), root) if quant == "tpm" else None
+    scores = module_scores(counts, species, mods, expr)
+    te_frac = te_reads_fraction(counts)
+    grp, cols = resolve_sample_groups(species, list(counts.columns), groups_map, root)
+    scores = scores[cols]
+    te_frac = te_frac[cols]
+    grp = grp[cols]
+    if heatmap_unit == "groups":
+        group_order = list(dict.fromkeys(grp.tolist()))
+        hm = scores.T.groupby(grp).mean().T.reindex(columns=group_order)
+        hm_groups = group_order
+    else:
+        hm = scores
+        hm_groups = grp.tolist()
+    for g in grp.unique():
+        vals = te_frac[grp[grp == g].index]
+        log.info(f"{species} {g}: TE reads% = {vals.min():.2f}-{vals.max():.2f}")
+    return {"counts": counts, "mods": mods, "expr": expr, "scores": scores,
+            "hm": hm, "hm_groups": hm_groups, "te_frac": te_frac, "group": grp}
+
+
+def write_robustness_table(rows: list[RobRow], out_dir: Path) -> None:
+    """Write robustness.tsv (one row per species x panel module)."""
+    pd.DataFrame(rows).to_csv(out_dir / "robustness.tsv", sep="\t", index=False)
+
+
+def write_sample_score_table(data: Dict[str, SpeciesData], out_dir: Path) -> None:
+    """Write module_scores.tsv: per-sample module z, TE reads %, group."""
     out_tbl = []
     for species, d in data.items():
         t = d["scores"].T.join(d["te_frac"].rename("te_reads_pct")).join(d["group"].rename("group"))
@@ -567,58 +743,78 @@ def main(argv: list[str] | None = None) -> None:
     pd.concat(out_tbl, ignore_index=True).to_csv(out_dir / "module_scores.tsv",
                                                  sep="\t", index=False)
 
-    # Group-level metrics only for the per-group heatmap mode, so the legacy
-    # output set stays byte-identical.
-    if group_unit == "groups":
-        mean_rows, wide_rows, te_rows = [], [], []
-        for species, d in data.items():
-            scores, grp_s = d["scores"], d["group"]
-            group_cols = list(d["hm"].columns)
-            wide = scores.T.groupby(grp_s).mean().T.reindex(columns=group_cols)
-            wide = wide.reset_index(names="module")
-            wide.insert(0, "species", species)
-            wide_rows.append(wide)
-            for module in scores.index:
-                for g in group_cols:
-                    vals = scores.loc[module, grp_s[grp_s == g].index]
-                    mean_rows.append({
-                        "species": species, "module": module, "group": g,
-                        "n_samples": int(vals.size),
-                        "z_mean": round(float(vals.mean()), 4),
-                        "z_sd": round(float(vals.std(ddof=1)), 4),
-                    })
-            for s in d["te_frac"].index:
-                te_rows.append({"level": "sample", "name": s, "group": grp_s[s],
-                                "n": 1,
-                                "te_reads_pct": round(float(d["te_frac"][s]), 4),
-                                "te_reads_pct_sd": "NA"})
-            for g in group_cols:
-                vals = d["te_frac"][grp_s == g]
-                te_rows.append({"level": "group", "name": g, "group": g,
-                                "n": int(vals.size),
-                                "te_reads_pct": round(float(vals.mean()), 4),
-                                "te_reads_pct_sd": round(float(vals.std(ddof=1)), 4)})
-        pd.concat(wide_rows, ignore_index=True).to_csv(
-            out_dir / "module_scores_group_mean.tsv", sep="\t", index=False)
-        pd.DataFrame(mean_rows).to_csv(out_dir / "module_scores_by_group.tsv",
-                                       sep="\t", index=False)
-        pd.DataFrame(te_rows).to_csv(out_dir / "te_reads_fraction.tsv",
-                                     sep="\t", index=False)
 
-    # Group palette: legacy entries first, unknown groups in first-appearance
-    # order so scatter and strip colours stay consistent.
-    colors = dict(GROUP_COLORS)
+def write_group_tables(data: Dict[str, SpeciesData], out_dir: Path) -> None:
+    """Write the three group-level tables (heatmap_columns=groups mode only).
+
+    Called only in the per-group heatmap mode, so the samples-mode output set
+    keeps exactly two tables.
+    """
+    mean_rows, wide_rows, te_rows = [], [], []
+    for species, d in data.items():
+        scores, grp_s = d["scores"], d["group"]
+        group_cols = list(d["hm"].columns)
+        wide = scores.T.groupby(grp_s).mean().T.reindex(columns=group_cols)
+        wide = wide.reset_index(names="module")
+        wide.insert(0, "species", species)
+        wide_rows.append(wide)
+        for module in scores.index:
+            for g in group_cols:
+                vals = scores.loc[module, grp_s[grp_s == g].index]
+                mean_rows.append({
+                    "species": species, "module": module, "group": g,
+                    "n_samples": int(vals.size),
+                    "z_mean": round(float(vals.mean()), 4),
+                    "z_sd": round(float(vals.std(ddof=1)), 4),
+                })
+        for s in d["te_frac"].index:
+            te_rows.append({"level": "sample", "name": s, "group": grp_s[s],
+                            "n": 1,
+                            "te_reads_pct": round(float(d["te_frac"][s]), 4),
+                            "te_reads_pct_sd": "NA"})
+        for g in group_cols:
+            vals = d["te_frac"][grp_s == g]
+            te_rows.append({"level": "group", "name": g, "group": g,
+                            "n": int(vals.size),
+                            "te_reads_pct": round(float(vals.mean()), 4),
+                            "te_reads_pct_sd": round(float(vals.std(ddof=1)), 4)})
+    pd.concat(wide_rows, ignore_index=True).to_csv(
+        out_dir / "module_scores_group_mean.tsv", sep="\t", index=False)
+    pd.DataFrame(mean_rows).to_csv(out_dir / "module_scores_by_group.tsv",
+                                   sep="\t", index=False)
+    pd.DataFrame(te_rows).to_csv(out_dir / "te_reads_fraction.tsv",
+                                 sep="\t", index=False)
+
+
+def resolve_palette(species_list: list[str], data: Dict[str, SpeciesData],
+                    overrides: Dict[str, str]) -> Dict[str, str]:
+    """Merge palette entries and assign fallback colors to unknown groups.
+
+    Built-in entries come first, --group-colors overrides them; groups still
+    without a palette entry take FALLBACK_COLORS in first-appearance order so
+    scatter and strip colours stay consistent.
+    """
+    colors = {**GROUP_COLORS, **overrides}
     fallback_i = 0
     for g in [g for sp in species_list for g in data[sp]["hm_groups"]]:
         if g not in colors:
             colors[g] = FALLBACK_COLORS[fallback_i % len(FALLBACK_COLORS)]
             fallback_i += 1
+    return colors
 
-    hm = pd.concat([data[s]["hm"] for s in species_list], axis=1)
-    # Compact layout when the heatmap has few columns (group means, small
-    # sample sets); the legacy multi-species panel keeps its exact geometry.
-    compact = hm.shape[1] <= 8
-    fig_w, hm_ratio = (10.5, 1.2) if compact else (13.5, 2.6)
+
+def create_layout(n_cols: int) -> Tuple[Figure, Axes, Axes, Axes, Axes]:
+    """Create the overview figure axes for a heatmap of ``n_cols`` columns.
+
+    Compact layout when the heatmap has few columns (group means, small
+    sample sets); the legacy multi-species panel keeps its exact geometry.
+
+    Returns
+    -------
+    tuple
+        (fig, ax_hm, ax_strip, ax_b, ax_c).
+    """
+    fig_w, hm_ratio = (10.5, 1.2) if n_cols <= 8 else (13.5, 2.6)
     fig = plt.figure(figsize=(fig_w, 8.0))
     gs = fig.add_gridspec(2, 3, width_ratios=[hm_ratio, 0.5, 1.0], wspace=0.05, hspace=0.32)
     gs_left = gs[:, 0].subgridspec(2, 1, height_ratios=[14, 0.7], hspace=0.0)
@@ -628,15 +824,20 @@ def main(argv: list[str] | None = None) -> None:
     ax_cb = fig.add_axes([pos.x1 + 0.006, pos.y0, 0.012, pos.height])
     ax_b = fig.add_subplot(gs[0, 2])
     ax_c = fig.add_subplot(gs[1, 2])
+    return fig, ax_hm, ax_strip, ax_b, ax_c
 
+
+def draw_heatmap(fig: Figure, ax_hm: Axes, ax_cb: Axes,
+                 data: Dict[str, SpeciesData], species_list: list[str]) -> None:
+    """Draw the module-score heatmap, per-species separators and colorbar."""
+    hm = pd.concat([data[s]["hm"] for s in species_list], axis=1)
     vmax = 2.0
     im = ax_hm.imshow(np.clip(hm.values, -vmax, vmax), aspect="auto",
                       cmap="RdBu_r", vmin=-vmax, vmax=vmax)
     ax_hm.set_yticks(range(hm.shape[0]))
-    ax_hm.set_yticklabels(hm.index, fontsize=9)
+    ax_hm.set_yticklabels(hm.index, fontsize=14)
     ax_hm.set_xticks([])
-    ax_strip.set_xticks([])
-    ax_hm.set_ylabel("module score (z)", fontsize=10)
+    ax_hm.set_ylabel("module score (z)", fontsize=15)
     for spine in ax_hm.spines.values():
         spine.set_visible(False)
     total_cols = hm.shape[1]
@@ -648,17 +849,20 @@ def main(argv: list[str] | None = None) -> None:
         center = (start + n_sp / 2) / total_cols
         ax_hm.text(center, 1.03, SPECIES_DISPLAY.get(species, species),
                    transform=ax_hm.transAxes, ha="center", va="bottom",
-                   fontsize=10, fontweight="bold", clip_on=False)
+                   fontsize=15, fontweight="bold", clip_on=False)
         start += n_sp
     cb = fig.colorbar(im, cax=ax_cb)
-    cb.set_label("module score (z, per-species)", fontsize=9)
+    cb.set_label("module score (z, per-species)", fontsize=14)
 
+
+def draw_group_strip(ax_strip: Axes, groups_all: list[str],
+                     colors: Dict[str, str]) -> None:
+    """Draw the group color strip under the heatmap with group-name labels."""
     ax_strip.set_ylim(0, 1)
     ax_strip.set_yticks([])
     ax_strip.set_xticks([])
     for spine in ax_strip.spines.values():
         spine.set_visible(False)
-    groups_all = [g for sp in species_list for g in data[sp]["hm_groups"]]
     for x, g in enumerate(groups_all):
         ax_strip.add_patch(Rectangle((x - 0.5, 0.15), 1.0, 0.7,
                                      facecolor=colors.get(g, "#cccccc"), edgecolor="none"))
@@ -666,118 +870,185 @@ def main(argv: list[str] | None = None) -> None:
     for x in range(1, len(groups_all) + 1):
         if x == len(groups_all) or groups_all[x] != groups_all[start]:
             ax_strip.text((start + x - 1) / 2, -0.12, groups_all[start],
-                          ha="center", va="top", fontsize=6.5, clip_on=False)
+                          ha="center", va="top", fontsize=7, clip_on=False)
             start = x
-    ax_strip.set_xlim(-0.5, hm.shape[1] - 0.5)
+    ax_strip.set_xlim(-0.5, len(groups_all) - 0.5)
 
-    # ---- Panels B/C: TE reads fraction vs module z.
-    def place_r_text(ax, text_str: str) -> None:
-        """Put the Spearman-r annotation in the first corner free of points.
 
-        The legacy bottom-right anchor is tried first, so datasets whose data
-        leave that corner empty (the original figure) render unchanged.
-        """
-        anchors = [(0.97, 0.05, "right", "bottom"),
-                   (0.03, 0.05, "left", "bottom"),
-                   (0.97, 0.95, "right", "top"),
-                   (0.03, 0.95, "left", "top")]
-        renderer = ax.figure.canvas.get_renderer()
-        # Marker data coordinates come straight from the collections. The
-        # text box is mapped back into data space through transAxes + the
-        # current view limits: ax.transData can still be mid-layout while the
-        # figure is being assembled, so it is not trusted here.
-        markers: list[tuple[float, float]] = []
-        for c in ax.collections:
-            off = c.get_offsets()
-            if off is np.ma.masked or len(off) == 0:
-                continue
-            markers += [(float(a), float(b)) for a, b in np.asarray(off, float)]
-        inv_axes = ax.transAxes.inverted()
-        xlim, ylim = ax.get_xlim(), ax.get_ylim()
-        mx = 8.0 / max(float(ax.bbox.width), 1.0) * (xlim[1] - xlim[0])
-        my = 8.0 / max(float(ax.bbox.height), 1.0) * (ylim[1] - ylim[0])
+def place_r_text(ax: Axes, text_str: str) -> None:
+    """Put the Spearman-r annotation in the first corner free of points.
 
-        def hits(bb) -> bool:
-            (fx0, fy0), (fx1, fy1) = inv_axes.transform([(bb.x0, bb.y0),
-                                                          (bb.x1, bb.y1)])
-            dx0, dx1 = xlim[0] + fx0 * (xlim[1] - xlim[0]), xlim[0] + fx1 * (xlim[1] - xlim[0])
-            dy0, dy1 = ylim[0] + fy0 * (ylim[1] - ylim[0]), ylim[0] + fy1 * (ylim[1] - ylim[0])
-            return any(dx0 - mx <= px <= dx1 + mx and dy0 - my <= py <= dy1 + my
-                       for px, py in markers)
+    The legacy bottom-right anchor is tried first, so datasets whose data
+    leave that corner empty (the original figure) render unchanged. Marker
+    data coordinates come straight from the collections. The text box is
+    mapped back into data space through transAxes + the current view limits:
+    ax.transData can still be mid-layout while the figure is being
+    assembled, so it is not trusted here.
+    """
+    anchors = [(0.97, 0.05, "right", "bottom"),
+               (0.03, 0.05, "left", "bottom"),
+               (0.97, 0.95, "right", "top"),
+               (0.03, 0.95, "left", "top")]
+    renderer = ax.figure.canvas.get_renderer()  # type: ignore[reportAttributeAccessIssue]
+    markers: list[tuple[float, float]] = []
+    for c in ax.collections:
+        off = c.get_offsets()
+        if off is np.ma.masked:
+            continue
+        arr = np.asarray(off, float)
+        if arr.size == 0:
+            continue
+        markers += [(float(a), float(b)) for a, b in arr]
+    inv_axes = ax.transAxes.inverted()
+    xlim, ylim = ax.get_xlim(), ax.get_ylim()
+    mx = 8.0 / max(float(ax.bbox.width), 1.0) * (xlim[1] - xlim[0])
+    my = 8.0 / max(float(ax.bbox.height), 1.0) * (ylim[1] - ylim[0])
 
-        for x, y, ha, va in anchors:
-            t = ax.text(x, y, text_str, transform=ax.transAxes, ha=ha, va=va,
-                        fontsize=8, color="#333333")
-            bb = t.get_window_extent(renderer)
-            if not hits(bb):
-                log.info(f"r annotation anchored at ({x}, {y})")
-                return
-            t.remove()
-        log.warning("r annotation: every corner has data points; using legacy anchor")
-        ax.text(0.97, 0.05, text_str, transform=ax.transAxes, ha="right",
-                va="bottom", fontsize=8, color="#333333",
-                bbox=dict(facecolor="white", alpha=0.7, edgecolor="none", pad=1.5))
+    def hits(bb) -> bool:
+        (fx0, fy0), (fx1, fy1) = inv_axes.transform([(bb.x0, bb.y0),
+                                                      (bb.x1, bb.y1)])
+        dx0, dx1 = xlim[0] + fx0 * (xlim[1] - xlim[0]), xlim[0] + fx1 * (xlim[1] - xlim[0])
+        dy0, dy1 = ylim[0] + fy0 * (ylim[1] - ylim[0]), ylim[0] + fy1 * (ylim[1] - ylim[0])
+        return any(dx0 - mx <= px <= dx1 + mx and dy0 - my <= py <= dy1 + my
+                   for px, py in markers)
 
-    def scatter(ax, module: str, ylabel: str) -> None:
-        r_text = []
-        for species in species_list:
-            d = data[species]
-            marker = "o" if species == "GRCm39" else "^"
-            for g, idx in d["group"].groupby(d["group"]).groups.items():
-                ax.scatter(d["te_frac"].loc[idx], d["scores"].loc[module, idx],
-                           c=colors.get(g, "#cccccc"), marker=marker,
-                           s=34, edgecolors="white", linewidths=0.5, label=g, zorder=3)
-            r = d["te_frac"].corr(d["scores"].loc[module], method="spearman")
-            tag = SPECIES_TAG.get(species, species)
-            r_text.append(f"{tag} r={r:.2f}")
-            log.info(f"{species} TE% vs {module}: Spearman r = {r:.2f}")
-        place_r_text(ax, "\n".join(r_text))
-        ax.axhline(0, color="#999999", lw=0.8, ls="--", zorder=1)
-        ax.set_xlabel("TE reads fraction (%)", fontsize=9)
-        ax.set_ylabel(ylabel, fontsize=9)
-        ax.tick_params(labelsize=8)
+    for x, y, ha, va in anchors:
+        t = ax.text(x, y, text_str, transform=ax.transAxes, ha=ha, va=va,
+                    fontsize=12, color="#333333")
+        bb = t.get_window_extent(renderer)
+        if not hits(bb):
+            log.info(f"r annotation anchored at ({x}, {y})")
+            return
+        t.remove()
+    log.warning("r annotation: every corner has data points; using legacy anchor")
+    ax.text(0.97, 0.05, text_str, transform=ax.transAxes, ha="right",
+            va="bottom", fontsize=12, color="#333333",
+            bbox=dict(facecolor="white", alpha=0.7, edgecolor="none", pad=1.5))
 
-    scatter(ax_b, B_MODULE, "ATR / replication-stress response (z)")
-    scatter(ax_c, C_MODULE, "p53 pathway (Hallmark, z)")
-    ax_b.set_title("Replication-stress response tracks TE load", fontsize=10)
-    ax_c.set_title("DNA damage response vs TE load", fontsize=10)
 
-    if args.groups is None:
-        handles = [Patch(facecolor=GROUP_COLORS[g], edgecolor="white", label=g)
-                   for g in ["mFibroblasts", "hFibroblasts", "mESC", "hESC", "prEpiSC",
-                             "TLSC", "ci8CLC", "ciTotiSC", "hTBLC"]]
-        handles += [plt.Line2D([], [], marker="o", color="#333333", ls="", label="mouse"),
-                    plt.Line2D([], [], marker="^", color="#333333", ls="", label="human")]
-    else:
-        present_groups = list(dict.fromkeys(
-            g for sp in species_list for g in data[sp]["group"].tolist()))
-        handles = [Patch(facecolor=colors[g], edgecolor="white", label=g)
-                   for g in present_groups]
-        if len(species_list) > 1:
-            handles += [plt.Line2D([], [], marker="o", color="#333333", ls="", label="mouse"),
-                        plt.Line2D([], [], marker="^", color="#333333", ls="", label="human")]
-    ax_b.legend(handles=handles, fontsize=7, ncol=1, frameon=False,
-                loc="upper left", bbox_to_anchor=(1.22, 1.02))
+def draw_scatter_panel(ax: Axes, module: str, ylabel: str,
+                       data: Dict[str, SpeciesData], species_list: list[str],
+                       colors: Dict[str, str]) -> None:
+    """Draw one TE%-vs-module-z scatter panel with per-species Spearman r.
 
-    if os.environ.get("RS_DEBUG"):
-        fig.canvas.draw()
-        bb_hm = ax_hm.get_window_extent()
-        print(f"AX_HM x{bb_hm.x0:.0f}-{bb_hm.x1:.0f} y{bb_hm.y0:.0f}-{bb_hm.y1:.0f}")
-        for a in fig.findobj():
-            try:
-                bb = a.get_window_extent()
-            except Exception:
-                continue
-            if bb.y0 < bb_hm.y0 + 20 and bb.y1 > bb_hm.y0 - 20 and bb.width > 0:
-                print(f"NEAR {type(a).__name__} x{bb.x0:.0f}-{bb.x1:.0f} y{bb.y0:.0f}-{bb.y1:.0f} "
-                      f"vis={a.get_visible()} parent={getattr(a, 'axes', None)}")
-    for fmt in args.formats:
-        path = out_dir / f"{args.basename}.{fmt}"
+    Points are colored per group (palette colors), one marker per species
+    (MARKERS in --species order), white-edged; the r annotation is placed by
+    :func:`place_r_text` and a y=0 guide line is drawn.
+    """
+    r_text = []
+    for i, species in enumerate(species_list):
+        d = data[species]
+        marker = MARKERS[i % len(MARKERS)]
+        for g, idx in d["group"].groupby(d["group"]).groups.items():
+            ax.scatter(d["te_frac"].loc[idx], d["scores"].loc[module, idx],
+                       c=colors.get(g, "#cccccc"), marker=marker,
+                       s=34, edgecolors="white", linewidths=0.5, label=g, zorder=3)
+        r = d["te_frac"].corr(d["scores"].loc[module], method="spearman")
+        tag = SPECIES_TAG.get(species, species)
+        r_text.append(f"{tag} r={r:.2f}")
+        log.info(f"{species} TE% vs {module}: Spearman r = {r:.2f}")
+    place_r_text(ax, "\n".join(r_text))
+    ax.axhline(0, color="#999999", lw=0.8, ls="--", zorder=1)
+    ax.set_xlabel("TE reads fraction (%)", fontsize=14)
+    ax.set_ylabel(ylabel, fontsize=14)
+    ax.tick_params(labelsize=12)
+
+
+def legend_handles(species_list: list[str], data: Dict[str, SpeciesData],
+                   colors: Dict[str, str]) -> list[Artist]:
+    """Build legend handles: one color block per group, one marker per species.
+
+    Groups appear in first-appearance order; species marker handles are added
+    only for multi-species figures and are labeled with SPECIES_TAG (falling
+    back to the species tag itself).
+    """
+    present_groups = list(dict.fromkeys(
+        g for sp in species_list for g in data[sp]["group"].tolist()))
+    handles: list[Artist] = [Patch(facecolor=colors[g], edgecolor="white", label=g)
+                             for g in present_groups]
+    if len(species_list) > 1:
+        handles += [Line2D([], [], marker=MARKERS[i % len(MARKERS)],
+                           color="#333333", ls="", label=SPECIES_TAG.get(sp, sp))
+                    for i, sp in enumerate(species_list)]
+    return handles
+
+
+def draw_debug_geometry(fig: Figure, ax_hm: Axes) -> None:
+    """With RS_DEBUG set, log the heatmap bbox and artists overlapping its edge."""
+    if not os.environ.get("RS_DEBUG"):
+        return
+    fig.canvas.draw()
+    bb_hm = ax_hm.get_window_extent()
+    log.info(f"AX_HM x{bb_hm.x0:.0f}-{bb_hm.x1:.0f} y{bb_hm.y0:.0f}-{bb_hm.y1:.0f}")
+    for a in fig.findobj():
+        try:
+            bb = a.get_window_extent()
+        except Exception:
+            continue
+        if bb.y0 < bb_hm.y0 + 20 and bb.y1 > bb_hm.y0 - 20 and bb.width > 0:
+            log.info(f"NEAR {type(a).__name__} x{bb.x0:.0f}-{bb.x1:.0f} y{bb.y0:.0f}-{bb.y1:.0f} "
+                     f"vis={a.get_visible()} parent={getattr(a, 'axes', None)}")
+
+
+def save_figure(fig: Figure, out_dir: Path, basename: str,
+                formats: list[str], dpi: int) -> None:
+    """Save the figure in every requested format (dpi applies to png only)."""
+    for fmt in formats:
+        path = out_dir / f"{basename}.{fmt}"
         if fmt == "png":
-            fig.savefig(path, dpi=args.dpi, bbox_inches="tight")
+            fig.savefig(path, dpi=dpi, bbox_inches="tight")
         else:
             fig.savefig(path, bbox_inches="tight")
         log.info(f"written: {path}")
+
+
+def main(argv: list[str] | None = None) -> None:
+    """Parse arguments, run the per-species analysis, write tables, draw figure."""
+    args = parse_args(argv)
+    counts_dir, out_dir = resolve_paths(args)
+    exclude = parse_exclusions(args.exclude)
+    species_list = parse_species(args.species)
+    groups_map = load_groups_tsv(args.groups) if args.groups is not None else None
+    if groups_map is None and args.root is None:
+        raise SystemExit("--groups TSV is required when --root is not given "
+                         "(the legacy layout reads <root>/raw.json)")
+    ordering = parse_ordering(args.ordering)
+    geneset_overrides = parse_geneset_overrides(args.geneset, args)
+    group_colors = parse_group_colors(args.group_colors)
+    out_dir.mkdir(parents=True, exist_ok=True)
+    log.info(f"counts={counts_dir} geneset={args.geneset_dir} "
+             f"quant={args.quant} heatmap={args.heatmap_columns} out={out_dir}")
+
+    data: Dict[str, SpeciesData] = {}
+    rob_rows: list[RobRow] = []
+    for species in species_list:
+        d = prepare_species(species, counts_dir, exclude, groups_map, args.root,
+                            args.geneset_dir, geneset_overrides,
+                            args.quant, args.heatmap_columns)
+        data[species] = d
+        for module in PANEL_MODULES:
+            rob_rows.append(robustness(d["counts"], d["te_frac"], d["group"],
+                                       species, module, d["mods"][module],
+                                       ordering if module == B_MODULE else None,
+                                       expr=d["expr"]))
+    write_robustness_table(rob_rows, out_dir)
+    write_sample_score_table(data, out_dir)
+    if args.heatmap_columns == "groups":
+        write_group_tables(data, out_dir)
+
+    colors = resolve_palette(species_list, data, group_colors)
+    groups_all = [g for sp in species_list for g in data[sp]["hm_groups"]]
+    fig, ax_hm, ax_strip, ax_b, ax_c = create_layout(len(groups_all))
+    draw_heatmap(fig, ax_hm, fig.axes[2], data, species_list)
+    draw_group_strip(ax_strip, groups_all, colors)
+    for ax, (module, ylabel, title) in zip((ax_b, ax_c), PANEL_DESIGN):
+        draw_scatter_panel(ax, module, ylabel, data, species_list, colors)
+        ax.set_title(title, fontsize=15)
+    ax_b.legend(handles=legend_handles(species_list, data, colors), fontsize=11,
+                ncol=1, frameon=False, loc="upper left", bbox_to_anchor=(1.22, 1.02))
+    draw_debug_geometry(fig, ax_hm)
+    save_figure(fig, out_dir, args.basename, args.formats, args.dpi)
+    log.info(f"done: outputs in {out_dir}")
 
 
 if __name__ == "__main__":

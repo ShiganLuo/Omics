@@ -1,22 +1,39 @@
 {
   "indir": "",
-  "outdir": "output/function",
-  "logdir": "log",
-  "ROOT_DIR": "/path/to/workflow/directory",
+  "outdir": "",
+  "logdir": "",
+  "ROOT_DIR": "",
+  "env": {
+    "env_dir": "/data/16T/Database/env",
+    "function": "/data/16T/Database/env/function/function.sif"
+  },
   "Params": {
     "function": {
       "pseudobulk_go": {
-        "root": null,
+        "root": "",
         "modes": ["all", "gene", "te"],
-        "species": "macaque",
-        "lfc_cut": 1,
-        "p_cut": 0.05,
-        "top": 10,
-        "formats": ["png"],
-        "gsea_gmt": "/path/to/geneset.gmt",
-        "gsea_value_col": "stat",
-        "gsea_min_size": 15,
-        "gsea_max_size": 500
+        "go_kegg": {
+          "species": "macaque",
+          "lfc_cut": 1,
+          "p_cut": 0.05,
+          "top": 10,
+          "formats": ["png"],
+          "dpi": 300
+        },
+        "gsea": {
+          "gmt": "/path/to/geneset.gmt",
+          "value_col": "stat",
+          "min_size": 15,
+          "max_size": 500,
+          "formats": ["png"],
+          "dpi": 300
+        },
+        "set_focus": {
+          "sets": [],
+          "legend": "Gene-set",
+          "formats": ["png"],
+          "dpi": 300
+        }
       }
     }
   }

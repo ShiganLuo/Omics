@@ -31,9 +31,14 @@ log2FC --p-col pval_adj`。`<tissue>` 目录与 `deg_<tissue>` 目录必须一�
 `go_up.csv` `go_down.csv` `kegg_up.csv` `kegg_down.csv`
 `go_back_to_back.<fmt>` `kegg_back_to_back.<fmt>` `up_genes.txt` `down_genes.txt`
 
-配置 `gsea_gmt` 时每单元另有 `GSEA/` 子目录（gsea.r 产物）：
+配置 `gsea.gmt` 时每单元另有 `GSEA/` 子目录(gsea.r 产物)：
 `gsea.rnk`（排序列表）、`gsea.csv`（fgsea 结果表）、`gsea.<fmt>`（瀑布图）、
 `enrichment_plots/`（top 基因集富集曲线图）。
+
+配置 `set_focus.sets` 时每单元每焦点基因集另有 `set_focus/<set>/` 子目录
+（`bin/ora_vs_gsea.py` 产物）：`ora_vs_gsea.<fmt>`（ORA-vs-GSEA 焦点图）、
+`ora.tsv`（自定义 GMT 全集的 up/down 超几何 ORA 表）、`data_es_curve.tsv`
+（运行富集分数曲线数据）、`data_ranked_set_members.tsv`（排序成员表）。
 
 图按 `formats` 每种格式一份（默认 png）。单元清单
 `<outdir>/function/go_kegg/units.txt` 与完成哨兵
@@ -44,16 +49,42 @@ log2FC --p-col pval_adj`。`<tissue>` 目录与 `deg_<tissue>` 目录必须一�
 
 | 键 | 说明 | 默认 |
 |---|---|---|
-| `enabled` | node.py 读取；true 才注册 `enrichment.done` 进 DAG | 必填 |
-| `root` | pseudobulk 根目录；空则用 `indir` | null |
-| `modes` | 参与富集的模式（all/gene/te） | `["all","gene","te"]` |
-| `species` | human / mouse / macaque（必填，不猜；node.py 生成期校验） | macaque |
+| `enabled` | node.py 读取;true 才注册 `enrichment.done` 进 DAG | 必填 |
+| `root` | pseudobulk 根目录;空则用 `indir` | null |
+| `modes` | 参与富集的模式(all/gene/te) | `["all","gene","te"]` |
+
+按规则分段(每段独立出图,各带 `formats`/`dpi`;参照 modules.md
+「嵌套参数段」与 decoil 的 structure/plot/compare):
+
+`go_kegg`(function_pseudobulk_go,GO/KEGG 超几何 ORA):
+
+| 键 | 说明 | 默认 |
+|---|---|---|
+| `species` | human / mouse / macaque(必填,不猜;node.py 生成期校验) | macaque |
 | `lfc_cut` / `p_cut` | 上下调基因阈值 | 1 / 0.05 |
 | `top` | 图中每方向条目数 | 10 |
-| `formats` | 图格式，多种同时输出（合法值 png pdf svg ps eps tif tiff jpg jpeg；go-kegg.r 为 R 脚本，ggsave 设备集，pgf/raw/rgba 传入即报错）。旧单数键 `format` 仍受理 | `["png"]` |
-| `gsea_gmt` | GSEA 基因集 GMT 路径；设置后每单元运行 preranked GSEA（`function_pseudobulk_gsea`），留空跳过 | null |
-| `gsea_value_col` | GSEA 排序列（`stat` = DESeq2 Wald 统计量，推荐；`log2FC` = 效应量） | `stat` |
-| `gsea_min_size` / `gsea_max_size` | fgsea 基因集与排序列表交集大小上下限 | 15 / 500 |
+| `formats` | 双向条形图格式,多种同时输出(合法值 png pdf svg ps eps tif tiff jpg jpeg;go-kegg.r 为 R 脚本,ggsave 设备集,pgf/raw/rgba 传入即报错) | `["png"]` |
+| `dpi` | 位图 DPI | 300 |
+
+`gsea`(function_pseudobulk_gsea,fgsea;`set_focus` 复用其 `gmt` 与
+`value_col`,单一来源,禁止在 set_focus 段重复配置):
+
+| 键 | 说明 | 默认 |
+|---|---|---|
+| `gmt` | GSEA 基因集 GMT 路径;设置后每单元运行 preranked GSEA,留空跳过 GSEA 与 set_focus | null |
+| `value_col` | GSEA 排序列(`stat` = DESeq2 Wald 统计量,推荐;`log2FC` = 效应量) | `stat` |
+| `min_size` / `max_size` | fgsea 基因集与排序列表交集大小上下限 | 15 / 500 |
+| `formats` | 瀑布图格式(gsea.r,ggsave 设备集) | `["png"]` |
+| `dpi` | 位图 DPI | 300 |
+
+`set_focus`(function_pseudobulk_set_focus,ORA-vs-GSEA 焦点图):
+
+| 键 | 说明 | 默认 |
+|---|---|---|
+| `sets` | 焦点基因集名称列表(GMT 内条目,字符限 `[A-Za-z0-9._-]`);非空且 `gsea.gmt` 已设时每单元每基因集产出 `set_focus/<set>/`,留空跳过 | `[]` |
+| `legend` | 焦点图图例中基因集的称呼(如 `Senescence`) | `Gene-set` |
+| `formats` | 焦点图格式(matplotlib savefig 全集) | `["png"]` |
+| `dpi` | 位图 DPI | 300 |
 
 ### 1.4 直接调用引擎
 
@@ -73,19 +104,33 @@ python modules/function/pseudobulk_go/bin/discover_units.py \
   --out units.txt
 ```
 
+ORA-vs-GSEA 焦点图引擎(NES/padj 读自该单元 `GSEA/gsea.csv`,须先跑
+`function_pseudobulk_gsea`;`--value-col` 必须与其 `gsea.value_col` 一致):
+
+```bash
+python modules/function/pseudobulk_go/bin/ora_vs_gsea.py \
+  -i <contrast>_<cell_type>_DEG.csv -u up_genes.txt -d down_genes.txt \
+  -g geneset.gmt -s KEGG_CELLULAR_SENESCENCE --legend-prefix Senescence \
+  -c GSEA/gsea.csv --value-col stat -o set_focus/KEGG_CELLULAR_SENESCENCE \
+  -f png -f pdf --dpi 300
+```
+
 ### 1.5 规则与运行
 
 规则：`function_pseudobulk_go_index`（checkpoint，发现单元）→
 `function_pseudobulk_go`（每单元富集）→ `function_pseudobulk_gsea`
-（每单元 GSEA，仅 `gsea_gmt` 配置时调度）→ `function_pseudobulk_go_done`
-（哨兵）→ `function_pseudobulk_go_result`（面板聚合点，仅 input）。
+（每单元 GSEA，仅 `gsea.gmt` 配置时调度）→ `function_pseudobulk_set_focus`
+（每单元每焦点基因集 ORA-vs-GSEA 图，仅 `set_focus.sets` 非空时调度）→
+`function_pseudobulk_go_done`（哨兵）→ `function_pseudobulk_go_result`
+（面板聚合点，仅 input）。
 
 直接 snakemake（脚本化调用推荐，配置不经 run_module 物化）：
 
 ```bash
 snakemake -s workflow/Omics/modules/function/pseudobulk_go/pseudobulk_go.smk \
   --configfile /path/to/pseudobulk_go.config.json \
-  --cores 24 --resources mem_mb=900000 --sdm=apptainer \
+  --cores 24 --resources mem_mb=900000 \
+  --sdm=apptainer --apptainer-args "--bind /data/16T" \
   function_pseudobulk_go_result
 ```
 
@@ -118,7 +163,11 @@ python workflow/Omics/run_module.py \
     "function": {
       "pseudobulk_go": {
         "modes": ["all", "gene", "te"],
-        "species": "macaque"
+        "go_kegg": {"species": "macaque"},
+        "gsea": {"gmt": "/data/16T/Database/Reference/geneset/aging_human.gmt",
+                 "value_col": "log2FC"},
+        "set_focus": {"sets": ["KEGG_CELLULAR_SENESCENCE"],
+                      "legend": "Senescence"}
       }
     }
   }
@@ -143,6 +192,17 @@ python workflow/Omics/run_module.py \
   清理与换行后标注在纵轴。条形越长表示富集越显著。两侧均无条目时图中央
   显示 `No enriched terms` 占位文字。看图要点：两侧条目不对称属正常
   （up/down 基因数不同）；te 模式常见占位图（TE 名无法映射基因库）。
+- **`set_focus/<set>/ora.tsv`**：自定义 GMT 的超几何 ORA 表（GMT 全部条目
+  × up/down 两方向），列 `set`、`direction`、`k/K/n/N`（命中数/集合在背景
+  中的基因数/列表基因数/背景基因数）、`GeneRatio`/`BgRatio`、`pvalue`、
+  `padj`（方向内 BH）、`focus`（是否焦点集）。与 go-kegg.r 的
+  `{go,kegg}_{up,down}.csv` 同构，但注释库是 GMT 本身，不经物种基因库映射。
+- **`set_focus/<set>/ora_vs_gsea.<fmt>`**：左三联图（运行富集分数曲线 +
+  基因集 barcode + 排名度量渐变面板，gsea.r/gseapy 风格）解释 GSEA 结论，
+  右火山图（ORA 视角）标注显著差异的集合成员。曲线峰值被 barcode 的头部
+  聚集驱动、而多数成员散布中部时，ES 被稀释、GSEA 不显著而 ORA 显著——
+  两法回答的问题不同（见 §3.6），图上 `NES = .., padj = ..` 直接给出 GSEA
+  判定，ES 曲线永不单独出现（无标注的 ES 曲线会被读成"显著富集"）。
 
 ## 3. 算法原理
 
@@ -155,6 +215,24 @@ python workflow/Omics/run_module.py \
    `p.adjust`/`qvalue`。
 3. **空结果语义**：基因列表为空或无富集条目时按契约仍产出全部 8 个文件
    （空表 + 占位图），te 模式的 TE 名大多无法映射基因库，空表属预期结果。
+4. **焦点 ORA（超几何检验，`ora.tsv`）**：背景 `N` = DEG 表全部基因，
+   列表 `n` = up/down 基因（与背景取交集后），集合 `K` = GMT 条目基因∩背景，
+   命中 `k` = 集合∩列表。上尾概率 `p = P(X >= k)`，`X ~ Hypergeom(N, K, n)`，
+   即 `p = Σ_{i=k}^{min(n,K)} C(K,i)·C(N-K,n-i) / C(N,n)`（scipy
+   `hypergeom.sf(k-1, N, K, n)`）。同一方向内对 GMT 全部条目做 BH 得 `padj`
+   ——焦点集的显著性是在整个基因集库语境下的，不是单条目的裸 p 值。
+5. **GSEA 运行富集分数（加权 KS，三联图左）**：与 gsea.r/fgsea 同一约定：
+   按 `gsea.value_col` 降序排序（同名基因取均值），命中步长
+   `|v_i| / Σ_{hits}|v_j|`，未命中步长 `-1 / (N - n_hits)`，逐位累加得运行
+   曲线；`ES = max|running|`（峰位即曲线转折）。图上标注的 `NES`/`padj`
+   来自该单元 `GSEA/gsea.csv`（fgsea 基因集置换零分布 + 全库 BH），作图
+   排序列必须与其 `gsea_value_col` 一致，否则曲线与统计量不同源；引擎对
+   文字压曲线、标签碰撞、出界做程序化自检。
+6. **ORA 与 GSEA 分歧的机制（§2 焦点图）**：ORA 问"过阈值的差异基因里
+   该集合是否超代表"，只受少数强信号基因驱动；GSEA 问"集合整体是否偏向
+   排序一端"，多数成员散布中部会把运行分数稀释掉。少数成员过阈值、其余
+   不动时，ORA 显著而 GSEA 不显著是自洽的——两法回答不同问题，报告时
+   并列陈述，不作矛盾处理。
 
 ## 4. 参考文献
 
@@ -164,3 +242,13 @@ python workflow/Omics/run_module.py \
 - clusterProfiler / org.Hs.eg.db / org.Mm.eg.db / org.Mmu.eg.db:
   Bioconductor annotation packages (https://bioconductor.org/packages/clusterProfiler)
 - 本模块引擎：`modules/function/bin/go-kegg.r`（脚本头注明功能与依赖）
+- 本模块引擎：`modules/function/pseudobulk_go/bin/ora_vs_gsea.py`（焦点图 +
+  自定义 GMT ORA；图风格对齐 `modules/function/bin/gsea.r`
+  `plot_enrichment_gseapy_style`）
+- Subramanian A, et al. Gene set enrichment analysis: a knowledge-based
+  approach for interpreting genome-wide expression profiles. PNAS.
+  2005;102(43):15545-15550. doi:10.1073/pnas.0506580102（GSEA 加权 KS）
+- Korotkevich G, et al. Fast gene set enrichment analysis. bioRxiv.
+  2021. doi:10.1101/060012（fgsea 置换零分布与 NES）
+- Benjamini Y, Hochberg Y. Controlling the false discovery rate. JRSS-B.
+  1995;57(1):289-300.（BH 多重检验校正）

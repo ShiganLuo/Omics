@@ -1,0 +1,51 @@
+{
+  "indir": "input",
+  "outdir": "output",
+  "logdir": "logs",
+  "logdir_combine": "logs",
+  "samples": [],
+  "outfiles": [
+    "output/replication_stress_overview.png",
+    "output/module_scores.tsv",
+    "output/module_scores_group_mean.tsv",
+    "output/module_scores_by_group.tsv",
+    "output/te_reads_fraction.tsv",
+    "output/robustness.tsv"
+  ],
+  "ROOT_DIR": ".",
+  "tmp_dir": "tmp",
+  "resources": {
+    "replicationstress_figure": {
+      "threads": 4,
+      "mem_mb": 16000
+    }
+  },
+  "env": {
+    "env_dir": "/data/16T/Database/env",
+    "ReplicationStress": "/data/16T/Database/env/function/function.sif"
+  },
+  "Procedure": {
+    "python": "python"
+  },
+  "genome": {},
+  "Params": {
+    "ReplicationStress": {
+      "counts_name_tsv": "path/to/counts/TEtranscripts/GRCm39/GRCm39_TEcount_name.tsv",
+      "counts_tsv": "path/to/counts/TEtranscripts/GRCm39/GRCm39_TEcount.tsv",
+      "groups_tsv": "path/to/groups/sample_group.tsv",
+      "geneset_mouse": "path/to/geneset/replication_stress_mouse.gmt",
+      "geneset_human": "path/to/geneset/replication_stress_human.gmt",
+      "species": [
+        "GRCm39"
+      ],
+      "exclude": [],
+      "heatmap_columns": "groups",
+      "basename": "replication_stress_overview",
+      "formats": [
+        "png"
+      ],
+      "dpi": 300,
+      "root": "path/to/dataset_root"
+    }
+  }
+}

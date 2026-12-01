@@ -30,56 +30,97 @@
           "values": ["all", "gene", "te"],
           "required": false
         },
-        "species": {
-          "type": "enum",
-          "values": ["human", "mouse", "macaque"],
-          "required": true
-        },
-        "lfc_cut": {
-          "type": "float",
-          "required": false
-        },
-        "p_cut": {
-          "type": "float",
-          "required": false
-        },
-        "top": {
-          "type": "int",
-          "required": false
-        },
-        "formats": {
-          "type": "list",
-          "nullable": true,
+        "go_kegg": {
+          "type": "dict",
           "required": false,
-          "description": "图片格式(多种同时输出);合法值: png pdf svg ps eps tif tiff jpg jpeg pgf raw rgba(matplotlib 全集;R 侧 ggsave 设备集)"
+          "species": {
+            "type": "enum",
+            "values": ["human", "mouse", "macaque"],
+            "required": true
+          },
+          "lfc_cut": {
+            "type": "float",
+            "required": false
+          },
+          "p_cut": {
+            "type": "float",
+            "required": false
+          },
+          "top": {
+            "type": "int",
+            "required": false
+          },
+          "formats": {
+            "type": "list",
+            "nullable": true,
+            "required": false,
+            "description": "图格式(多种同时输出);go-kegg.r 为 R 脚本,ggsave 设备集: png pdf svg ps eps tif tiff jpg jpeg"
+          },
+          "dpi": {
+            "type": "int",
+            "required": false
+          }
         },
-        "format": {
-          "type": "enum",
-          "values": ["png", "pdf", "svg"],
+        "gsea": {
+          "type": "dict",
           "required": false,
-          "description": "兼容旧配置的单数键(单格式);优先使用 formats"
+          "gmt": {
+            "type": "str",
+            "nullable": true,
+            "required": false,
+            "description": "GSEA 基因集 GMT 文件路径;设置后每单元额外运行 preranked GSEA(function_pseudobulk_gsea),留空则跳过 GSEA 与 set_focus"
+          },
+          "value_col": {
+            "type": "enum",
+            "values": ["stat", "log2FC"],
+            "required": false,
+            "description": "GSEA 排序列;stat 为 DESeq2 Wald 统计量(推荐),log2FC 为效应量。set_focus 复用同一取值,禁止两处配置"
+          },
+          "min_size": {
+            "type": "int",
+            "required": false,
+            "description": "GSEA 基因集与排序列表最小交集大小(fgsea minSize)"
+          },
+          "max_size": {
+            "type": "int",
+            "required": false,
+            "description": "GSEA 基因集与排序列表最大交集大小(fgsea maxSize)"
+          },
+          "formats": {
+            "type": "list",
+            "nullable": true,
+            "required": false,
+            "description": "GSEA 瀑布图格式(gsea.r 为 R 脚本,ggsave 设备集)"
+          },
+          "dpi": {
+            "type": "int",
+            "required": false
+          }
         },
-        "gsea_gmt": {
-          "type": "str",
-          "nullable": true,
+        "set_focus": {
+          "type": "dict",
           "required": false,
-          "description": "GSEA 基因集 GMT 文件路径;设置后每单元额外运行 preranked GSEA(function_pseudobulk_gsea),留空则跳过 GSEA"
-        },
-        "gsea_value_col": {
-          "type": "enum",
-          "values": ["stat", "log2FC"],
-          "required": false,
-          "description": "GSEA 排序列;stat 为 DESeq2 Wald 统计量(推荐),log2FC 为效应量"
-        },
-        "gsea_min_size": {
-          "type": "int",
-          "required": false,
-          "description": "GSEA 基因集与排序列表最小交集大小(fgsea minSize)"
-        },
-        "gsea_max_size": {
-          "type": "int",
-          "required": false,
-          "description": "GSEA 基因集与排序列表最大交集大小(fgsea maxSize)"
+          "sets": {
+            "type": "list",
+            "nullable": true,
+            "required": false,
+            "description": "ORA vs GSEA 焦点基因集名称列表(须为 GMT 内条目,字符限 [A-Za-z0-9._-]);非空且 gsea.gmt 已设时,每单元每基因集产出 set_focus/<set>/ 焦点图(ora_vs_gsea)与 ORA 表;留空则跳过"
+          },
+          "legend": {
+            "type": "str",
+            "required": false,
+            "description": "焦点图图例中基因集的称呼(如 Senescence),默认 Gene-set"
+          },
+          "formats": {
+            "type": "list",
+            "nullable": true,
+            "required": false,
+            "description": "焦点图格式(matplotlib savefig 全集: png pdf svg ps eps tif tiff jpg jpeg pgf raw rgba)"
+          },
+          "dpi": {
+            "type": "int",
+            "required": false
+          }
         }
       }
     }

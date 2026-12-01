@@ -1335,48 +1335,111 @@
           "required": false,
           "description": "pseudobulk feature modes to enrich (DEG table prefixes deg_pseudobulk{,_gene,_te})"
         },
-        "species": {
-          "type": "enum",
-          "values": [
-            "human",
-            "mouse",
-            "macaque"
-          ],
-          "required": false
-        },
-        "lfc_cut": {
-          "type": "float",
-          "required": false
-        },
-        "p_cut": {
-          "type": "float",
-          "required": false
-        },
-        "top": {
-          "type": "int",
-          "required": false
-        },
-        "format": {
-          "type": "enum",
-          "values": [
-            "png",
-            "pdf",
-            "svg"
-          ],
-          "required": false
-        },
-        "formats": {
-          "type": "list",
+        "go_kegg": {
+          "type": "dict",
           "required": false,
-          "default": [
-            "png"
-          ],
-          "description": "图片格式(多种同时输出);R 侧 ggsave 设备集: png pdf svg ps eps tif tiff jpg jpeg(pgf/raw/rgba 为 matplotlib 专属,R 规则上快速失败)"
+          "species": {
+            "type": "enum",
+            "values": [
+              "human",
+              "mouse",
+              "macaque"
+            ],
+            "required": false
+          },
+          "lfc_cut": {
+            "type": "float",
+            "required": false
+          },
+          "p_cut": {
+            "type": "float",
+            "required": false
+          },
+          "top": {
+            "type": "int",
+            "required": false
+          },
+          "formats": {
+            "type": "list",
+            "required": false,
+            "default": [
+              "png"
+            ],
+            "description": "GO/KEGG 双向条形图格式(多种同时输出);go-kegg.r 为 R 脚本,ggsave 设备集: png pdf svg ps eps tif tiff jpg jpeg(pgf/raw/rgba 为 matplotlib 专属,R 规则上快速失败)"
+          },
+          "dpi": {
+            "type": "int",
+            "required": false,
+            "default": 300
+          }
         },
-        "dpi": {
-          "type": "int",
+        "gsea": {
+          "type": "dict",
           "required": false,
-          "default": 300
+          "gmt": {
+            "type": "str",
+            "nullable": true,
+            "required": false,
+            "description": "GSEA 基因集 GMT 路径;设置后每单元运行 preranked GSEA(function_pseudobulk_gsea),留空跳过"
+          },
+          "value_col": {
+            "type": "enum",
+            "values": [
+              "stat",
+              "log2FC"
+            ],
+            "required": false,
+            "description": "GSEA 排序列(stat = DESeq2 Wald 统计量,推荐;log2FC = 效应量);set_focus 复用同一取值"
+          },
+          "min_size": {
+            "type": "int",
+            "required": false
+          },
+          "max_size": {
+            "type": "int",
+            "required": false
+          },
+          "formats": {
+            "type": "list",
+            "required": false,
+            "default": [
+              "png"
+            ],
+            "description": "GSEA 瀑布图格式(gsea.r 为 R 脚本,ggsave 设备集)"
+          },
+          "dpi": {
+            "type": "int",
+            "required": false,
+            "default": 300
+          }
+        },
+        "set_focus": {
+          "type": "dict",
+          "required": false,
+          "sets": {
+            "type": "list",
+            "nullable": true,
+            "required": false,
+            "description": "ORA vs GSEA 焦点基因集名称列表(须为 GMT 内条目,字符限 [A-Za-z0-9._-]);非空且 gsea.gmt 已设时每单元每基因集产出 set_focus/<set>/,留空跳过"
+          },
+          "legend": {
+            "type": "str",
+            "required": false,
+            "description": "焦点图图例中基因集的称呼(如 Senescence),默认 Gene-set"
+          },
+          "formats": {
+            "type": "list",
+            "required": false,
+            "default": [
+              "png"
+            ],
+            "description": "焦点图格式(matplotlib savefig 全集: png pdf svg ps eps tif tiff jpg jpeg pgf raw rgba)"
+          },
+          "dpi": {
+            "type": "int",
+            "required": false,
+            "default": 300
+          }
         }
       }
     },

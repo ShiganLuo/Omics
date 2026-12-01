@@ -68,6 +68,9 @@ LINEAGE = {
                               "ENG", "CD44"],
     "oogonial / germ cell": ["DDX4", "GDF9", "BMP15", "KIT", "KITLG"],
 }
+EXTRA_MARKERS = {
+    "granulosa stem cell": ["LGR5", "FOXL2", "WNT5A", "FST", "PROCR"],
+}
 
 
 def load(root, tissue):
@@ -209,19 +212,16 @@ def fig_umap(auto, cm, dom, dom_ct, te_pct_dom, tissue, outdir, method="v1"):
 
 
 def fig_dotplot(root, tissues_dom, outdir, dot_args):
-    """markers x (TE / siblings / rest) per tissue; color = mean log1p of
-    auto.raw.X (full gene set), size = % expressing."""
-    fig, ax = plt.subplots(figsize=(13, 18.5))
-    fig.patch.set_facecolor("white"); ax.set_facecolor("white")
-    ax.spines[:].set_visible(False); ax.tick_params(length=0)
-    marker_list = [(g, n) for g, names in MARKERS.items() for n in names]
-    marker_list += [(cat, n) for cat, genes in LINEAGE.items() for n in genes]
-    cat_bounds, seen, y_labels = [], set(), []
-    for i, (g, _) in enumerate(marker_list):
-        if g not in seen:
-            cat_bounds.append(i); seen.add(g)
-    y_labels = [f"{n} ({g})" for g, n in marker_list]
-    xticks, xlabels, col, missing = [], [], 0, set()
+    """markers x (TE / siblings / rest) per tissue, two side-by-side panels
+    (left: senescence/stress markers; right: lineage + additional markers);
+    color = mean log1p of auto.raw.X (full gene set), size = % expressing."""
+    panel_rows = [
+        [(g, n) for g, names in MARKERS.items() for n in names],
+        [(g, n) for g, names in LINEAGE.items() for n in names]
+        + [(g, n) for g, names in EXTRA_MARKERS.items() for n in names],
+    ]
+    all_genes = {n for rows in panel_rows for _, n in rows}
+    col_labels, stats, missing = [], {}, set()
     for tissue in tissues_dom:
         merged, auto = load(root, tissue)
         dom, dom_ct = tissues_dom[tissue]
@@ -236,42 +236,56 @@ def fig_dotplot(root, tissues_dom, outdir, dot_args):
             if "." in g:
                 name2idx.setdefault(g.split(".")[0], j)
         Xn = ref.X
-        for grp, mask in (("TE", dom_mask), ("siblings", sib_mask), ("rest", rest_mask)):
-            xticks.append(col)
-            xlabels.append(f"{tissue}\nLeiden {dom}\n{grp}")
-            for (cat, gene), y in zip(marker_list, range(len(marker_list))):
+        for grp, mask in (("TE", dom_mask), ("siblings", sib_mask),
+                          ("rest", rest_mask)):
+            col_labels.append(f"{tissue}\nLeiden {dom}\n{grp}")
+            st = stats.setdefault(len(col_labels) - 1, {})
+            for gene in all_genes:
                 j = name2idx.get(gene)
                 if j is None:
                     missing.add(gene); continue
                 v = Xn[mask][:, j]
                 v = np.asarray(v.todense() if hasattr(v, "todense") else v).ravel()
-                pct, mean = float((v > 0).mean() * 100), float(v.mean())
-                ax.scatter(col, y, s=pct * 2.5 + 5, c=mean, cmap="RdYlBu_r",
+                st[gene] = (float((v > 0).mean() * 100), float(v.mean()))
+    xs = [0.0, 1.0, 2.0, 3.6, 4.6, 5.6][:len(col_labels)]
+    fig, axes = plt.subplots(1, 2, figsize=(17.5, 13))
+    fig.patch.set_facecolor("white")
+    for ax, rows in zip(axes, panel_rows):
+        ax.set_facecolor("white")
+        ax.spines[:].set_visible(False); ax.tick_params(length=0)
+        for ci, x in enumerate(xs):
+            for y, (_, gene) in enumerate(rows):
+                if gene not in stats.get(ci, {}):
+                    continue
+                pct, mean = stats[ci][gene]
+                ax.scatter(x, y, s=pct * 2.5 + 5, c=mean, cmap="RdYlBu_r",
                            vmin=0, vmax=1.8, edgecolors="k", linewidths=0.3)
-            col += 1
-        col += 0.6
-    ax.set_xticks(xticks); ax.set_xticklabels(xlabels, fontsize=8)
-    ax.set_yticks(range(len(y_labels))); ax.set_yticklabels(y_labels, fontsize=8.5)
-    ax.invert_yaxis()
-    for b in cat_bounds[1:]:
-        ax.axhline(b - 0.5, color="#cccccc", lw=0.8)
-    fig.tight_layout(rect=(0, 0.02, 0.86, 1))
+        labels = [f"{n} ({g})" for g, n in rows]
+        ax.set_xticks(xs); ax.set_xticklabels(col_labels, fontsize=8)
+        ax.set_yticks(range(len(labels))); ax.set_yticklabels(labels, fontsize=8.5)
+        ax.invert_yaxis()
+        cat_bounds, seen = [], set()
+        for i, (g, _) in enumerate(rows):
+            if g not in seen:
+                cat_bounds.append(i); seen.add(g)
+        for b in cat_bounds[1:]:
+            ax.axhline(b - 0.5, color="#cccccc", lw=0.8)
     import matplotlib.cm as mcm
     from matplotlib.colors import Normalize
     sm = mcm.ScalarMappable(cmap="RdYlBu_r", norm=Normalize(0, 1.8))
-    cb = fig.colorbar(sm, ax=ax, fraction=0.04, pad=0.02)
+    cb = fig.colorbar(sm, ax=axes[1], fraction=0.04, pad=0.02)
     cb.set_label("mean log1p", fontsize=9)
-    size_handles = [ax.scatter([], [], s=p * 2.5 + 5, c="#999999", edgecolors="k",
-                               linewidths=0.3, label=f"{p}%")
+    size_handles = [axes[0].scatter([], [], s=p * 2.5 + 5, c="#999999",
+                                    edgecolors="k", linewidths=0.3, label=f"{p}%")
                     for p in (25, 50, 75, 100)]
-    ax.legend(handles=size_handles, title="% expressing", loc="upper left",
-              bbox_to_anchor=(1.10, 1.0), frameon=False, fontsize=9,
-              title_fontsize=9, labelspacing=1.2, borderpad=1.0, handletextpad=1.6)
+    fig.legend(handles=size_handles, title="% expressing", loc="lower center",
+               ncol=4, frameon=False, fontsize=9, title_fontsize=9,
+               bbox_to_anchor=(0.5, 0.0))
+    fig.tight_layout(rect=(0, 0.06, 1, 1))
     save_fig(fig, f"{outdir}/markers_dotplot")
     plt.close(fig)
     if missing:
         print("genes not in annotation (skipped):", ", ".join(sorted(missing)))
-
 
 def main():
     ap = argparse.ArgumentParser(description=__doc__,

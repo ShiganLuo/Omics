@@ -2282,6 +2282,20 @@ def runRNAseq(
                     f"{outdir}/venn/{organism}/venn_{_ov_panel}", _ov_fmts)
                 outfiles.append(
                     f"{outdir}/venn/{organism}/venn_{_ov_panel}_shared.tsv")
+    _rs = datajson.get("Params", {}).get("ReplicationStress", {})
+    if (_rs.get("enabled", False) and (enable_te or enable_deseq2) and sample_groups
+            and _rs.get("geneset_mouse") and _rs.get("geneset_human")):
+        _rs_fmts = _rs.get("formats") or ["png"]
+        if isinstance(_rs_fmts, str):
+            _rs_fmts = [_rs_fmts]
+        _rs_base = _rs.get("basename") or "replication_stress_overview"
+        outfiles += _figs(f"{outdir}/function/replication_stress/{_rs_base}", _rs_fmts)
+        outfiles.append(f"{outdir}/function/replication_stress/module_scores.tsv")
+        outfiles.append(f"{outdir}/function/replication_stress/robustness.tsv")
+        if (_rs.get("heatmap_columns") or "samples") == "groups":
+            outfiles.append(f"{outdir}/function/replication_stress/module_scores_group_mean.tsv")
+            outfiles.append(f"{outdir}/function/replication_stress/module_scores_by_group.tsv")
+            outfiles.append(f"{outdir}/function/replication_stress/te_reads_fraction.tsv")
     outfiles.append(f"{outdir}/QC/sexcheck/sexcheck.tsv")
     outfiles.append(f"{outdir}/QC/qc_summary/qc_summary.tsv")
     outfiles.append(f"{outdir}/QC/qc_summary/qc_summary.html")
@@ -3437,6 +3451,20 @@ def runDR(
             outfiles.append(f"{outdir}/RNA/counts/TEtranscripts/{_org}/{_org}_TElocal_name.tsv")
         outfiles.append(f"{outdir}/RNA/counts/featureCounts/{_org}/{_org}_featureCounts.tsv")
 
+    _rs = datajson.get("Params", {}).get("ReplicationStress", {})
+    if (_rs.get("enabled", False) and (enable_te or enable_deseq2) and _sample_groups
+            and _rs.get("geneset_mouse") and _rs.get("geneset_human")):
+        _rs_fmts = _rs.get("formats") or ["png"]
+        if isinstance(_rs_fmts, str):
+            _rs_fmts = [_rs_fmts]
+        _rs_base = _rs.get("basename") or "replication_stress_overview"
+        outfiles += _figs(f"{outdir}/RNA/function/replication_stress/{_rs_base}", _rs_fmts)
+        outfiles.append(f"{outdir}/RNA/function/replication_stress/module_scores.tsv")
+        outfiles.append(f"{outdir}/RNA/function/replication_stress/robustness.tsv")
+        if (_rs.get("heatmap_columns") or "samples") == "groups":
+            outfiles.append(f"{outdir}/RNA/function/replication_stress/module_scores_group_mean.tsv")
+            outfiles.append(f"{outdir}/RNA/function/replication_stress/module_scores_by_group.tsv")
+            outfiles.append(f"{outdir}/RNA/function/replication_stress/te_reads_fraction.tsv")
 
     outfiles.append(f"{outdir}/RNA/QC/sexcheck/sexcheck.tsv")
     outfiles.append(f"{outdir}/RNA/QC/qc_summary/qc_summary.tsv")

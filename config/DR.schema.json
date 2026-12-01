@@ -2620,6 +2620,64 @@
           }
         }
       },
+      "ReplicationStress": {
+           "type": "dict",
+           "required": false,
+           "properties": {
+             "enabled": {
+               "type": "bool",
+               "required": false,
+               "default": false,
+               "description": "复制压力/损伤响应总览图开关"
+         },
+             "geneset_mouse": {
+               "type": "str",
+               "required": false,
+               "default": "/data/16T/Database/Reference/geneset/replication_stress_mouse.gmt",
+               "description": "小鼠复制压力模块 GMT"
+         },
+             "geneset_human": {
+               "type": "str",
+               "required": false,
+               "default": "/data/16T/Database/Reference/geneset/replication_stress_human.gmt",
+               "description": "人类复制压力模块 GMT"
+         },
+             "species": {
+               "type": "list",
+               "required": false,
+               "default": [],
+               "description": "物种标签(= counts 子目录名);空 = 按流程 genomes 派生"
+         },
+             "exclude": {
+               "type": "list",
+               "required": false,
+               "default": [],
+               "description": "剔除的样本 ID;[] = 全部保留"
+         },
+             "heatmap_columns": {
+               "type": "str",
+               "required": false,
+               "default": "groups",
+               "description": "热图列单位: samples / groups;groups 才产出三张 group 级表"
+         },
+             "basename": {
+               "type": "str",
+               "required": false,
+               "default": "replication_stress_overview"
+         },
+             "formats": {
+               "type": "list",
+               "required": false,
+               "default": ["png"],
+               "description": "图片格式;合法值 png pdf svg eps"
+         },
+             "dpi": {
+               "type": "int",
+               "required": false,
+               "default": 300
+         }
+       }
+      },
       "sexcheck_RNAseq": {
         "type": "dict",
         "nullable": true,

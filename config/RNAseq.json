@@ -21,6 +21,17 @@
       "outdir": null,
       "logdir": null
     },
+    "ReplicationStress": {
+      "enabled": true,
+      "geneset_mouse": "/data/16T/Database/Reference/geneset/replication_stress_mouse.gmt",
+      "geneset_human": "/data/16T/Database/Reference/geneset/replication_stress_human.gmt",
+      "species": [],
+      "exclude": [],
+      "heatmap_columns": "groups",
+      "basename": "replication_stress_overview",
+      "formats": ["png"],
+      "dpi": 300
+    },
     "trim_galore": {
       "trimming_Paired": {
         "quality": 25

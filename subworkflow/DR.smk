@@ -888,6 +888,29 @@ use rule DESeq2_TElocal_manhattan from rna_DESeq2 as DR_RNA_DESeq2_TElocal_manha
 use rule DESeq2_TElocal_locus_boxplot from rna_DESeq2 as DR_RNA_DESeq2_TElocal_locus_boxplot
 use rule DESeq2_TElocal_subfamily_bar from rna_DESeq2 as DR_RNA_DESeq2_TElocal_subfamily_bar
 
+_rna_rs_params = dict(config.get("Params", {}).get("ReplicationStress", {}))
+_rna_rs_params["species"] = _rna_rs_params.get("species") or sorted(genomes)
+rna_ReplicationStress_config = {
+    "ROOT_DIR": ROOT_DIR,
+    "OUTDIR_ROOT": outdir,
+    "env": config.get("env", {}),
+    "outdir": f"{outdir}/RNA/function/replication_stress",
+    "logdir": os.path.join(logdir, "group"),
+    "counts_dir": rna_TEtranscripts_config["outdir"],
+    "sample_groups": config.get("sample_params", {}).get("sample_groups"),
+    "Params": {
+        "ReplicationStress": _rna_rs_params
+    },
+    "genome": config.get("genome", {}),
+    "resources": config.get("resources", {}),
+}
+module rna_ReplicationStress:
+    snakefile: "../modules/ReplicationStress/ReplicationStress.smk"
+    config: rna_ReplicationStress_config
+logger.debug(f"rna_ReplicationStress_config: {rna_ReplicationStress_config}")
+use rule replicationstress_figure from rna_ReplicationStress as DR_RNA_replicationstress_figure
+use rule replicationstress_result from rna_ReplicationStress as DR_RNA_replicationstress_result
+
 rna_function_config = {
     "ROOT_DIR": ROOT_DIR,
     "OUTDIR_ROOT": outdir,

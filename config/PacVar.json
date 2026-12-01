@@ -611,8 +611,8 @@
     },
     "MarkDuplicates": {
       "threads": 8,
-      "mem_mb": 32000,
-      "io_bandwidth_mb_s": 11
+      "mem_mb": 23986,
+      "io_bandwidth_mb_s": 14
     },
     "SplitNCigarReads": {
       "threads": 8,
@@ -624,7 +624,7 @@
     },
     "addReadsGroup": {
       "threads": 8,
-      "mem_mb": 16000
+      "mem_mb": 11200
     },
     "assembly_telomere_scan": {
       "threads": 1,
@@ -632,7 +632,7 @@
     },
     "bamCoverage": {
       "threads": 8,
-      "mem_mb": 16000
+      "mem_mb": 11200
     },
     "bigwig_ratio": {
       "threads": 4
@@ -653,23 +653,23 @@
     },
     "decoil_igv": {
       "threads": 1,
-      "mem_mb": 4000
+      "mem_mb": 2800
     },
     "decoil_plot": {
       "threads": 4,
-      "mem_mb": 8000
+      "mem_mb": 5600
     },
     "decoil_reconstruct": {
       "threads": 16,
-      "mem_mb": 32000
+      "mem_mb": 22400
     },
     "decoil_structure": {
       "threads": 4,
-      "mem_mb": 12000
+      "mem_mb": 8400
     },
     "decoil_ucsc": {
       "threads": 1,
-      "mem_mb": 4000
+      "mem_mb": 2800
     },
     "deepvariant_run": {
       "threads": 8,
@@ -736,15 +736,15 @@
     },
     "pbmm2_align": {
       "threads": 16,
-      "mem_mb": 32000
+      "mem_mb": 23724
     },
     "pbsv_call": {
       "threads": 8,
-      "mem_mb": 16000
+      "mem_mb": 20800
     },
     "pbsv_discover": {
       "threads": 4,
-      "mem_mb": 16000
+      "mem_mb": 20800
     },
     "sawfish_cnv_filter": {
       "threads": 2,
@@ -784,7 +784,7 @@
     },
     "sexcheck_idxstats": {
       "threads": 1,
-      "mem_mb": 8000
+      "mem_mb": 5600
     },
     "somaticMutect2": {
       "threads": 10
@@ -793,24 +793,24 @@
       "mem_mb": 8000
     },
     "sv_exp_circos": {
-      "mem_mb": 8000
+      "mem_mb": 5600
     },
     "sv_exp_enrichment": {
       "mem_mb": 8000
     },
     "sv_exp_specific": {
-      "mem_mb": 8000
+      "mem_mb": 5600
     },
     "sv_gene_model": {
       "mem_mb": 8000
     },
     "sv_go_kegg": {
       "threads": 1,
-      "mem_mb": 8000
+      "mem_mb": 5600
     },
     "sv_mei": {
       "threads": 4,
-      "mem_mb": 16000
+      "mem_mb": 11200
     },
     "sv_oncoprint": {
       "mem_mb": 8000

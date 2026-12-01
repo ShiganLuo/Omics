@@ -149,6 +149,11 @@ class _CountsView:
     def __init__(self, X):
         self.X = X
 
+    def __getitem__(self, idx):
+        """Row-subset the wrapped matrix (pseudo-replicate masks in
+        :func:`_split_pseudo_reps`), returning another view."""
+        return _CountsView(self.X[idx])
+
 
 def _is_integer_matrix(X) -> bool:
     """Check (sparingly) whether a matrix holds only integer values."""
@@ -250,18 +255,27 @@ def aggregate_pseudobulk(adata, cell_type, sample_col="sample_id",
     else:
         raw_sub = sub.copy()
     counts_matrix = _resolve_count_matrix(sub, raw_sub)
-    if counts_matrix is not None and counts_matrix.shape[1] == raw_sub.n_vars:
-        raw_sub = raw_sub[:, :0].copy()
-        use_counts_layer = True
-    else:
-        use_counts_layer = False
+    use_counts_layer = (counts_matrix is not None
+                        and counts_matrix.shape[1] == raw_sub.n_vars)
 
     if feature_mode != "all" and "gene_type" in raw_sub.var.columns:
-        te_mask = raw_sub.var["gene_type"] == "TE"
+        te_mask = (raw_sub.var["gene_type"] == "TE").to_numpy()
         if feature_mode == "gene":
-            raw_sub = raw_sub[:, ~te_mask].copy()
+            keep = ~te_mask
         elif feature_mode == "te":
-            raw_sub = raw_sub[:, te_mask].copy()
+            keep = te_mask
+        else:
+            keep = np.ones(raw_sub.n_vars, dtype=bool)
+        raw_sub = raw_sub[:, keep].copy()
+        if use_counts_layer:
+            counts_matrix = counts_matrix[:, keep]
+
+    if use_counts_layer:
+        # counts_matrix carries the data: free the duplicate X but KEEP var
+        # (gene names + gene_type). The old ``raw_sub[:, :0]`` also dropped
+        # the gene axis, which emptied var_names (pseudobulk rows lost every
+        # gene column) and skipped the TE filter on the count matrix itself.
+        raw_sub.X = None
 
     counts_by_sample = {}
     for sample in samples_by_cells:

@@ -447,7 +447,7 @@
     },
     "DESeq2_TElocal_manhattan": {
       "threads": 2,
-      "mem_mb": 8000
+      "mem_mb": 5600
     },
     "DESeq2_TElocal_subfamily_bar": {
       "threads": 2,
@@ -470,15 +470,22 @@
     },
     "SplitNCigarReads": {
       "threads": 8,
-      "mem_mb": 11200
+      "mem_mb": 8159,
+      "scale": {
+        "size_metric": "bam_mb",
+        "ref_input_size": 1696,
+        "fixed_frac": 0.947,
+        "min_mem_mb": 4080,
+        "max_mem_mb": 32636
+      }
     },
     "TEChimericPlot": {
       "threads": 1,
-      "mem_mb": 8000
+      "mem_mb": 5600
     },
     "TEChimericTranscripts": {
       "threads": 5,
-      "mem_mb": 5600
+      "mem_mb": 3920
     },
     "TEcount": {
       "threads": 2,
@@ -504,26 +511,33 @@
     },
     "VarientCalling": {
       "threads": 8,
-      "mem_mb": 11200
+      "mem_mb": 7840
     },
     "XenofilteR": {
       "threads": 8,
-      "mem_mb": 11200
+      "mem_mb": 7840
     },
     "addReadsGroup": {
       "threads": 8,
-      "mem_mb": 11200
+      "mem_mb": 7840
     },
     "arriba": {
       "threads": 4,
-      "mem_mb": 5600
+      "mem_mb": 5687,
+      "scale": {
+        "size_metric": "bam_mb",
+        "ref_input_size": 460,
+        "fixed_frac": 0.937,
+        "min_mem_mb": 2844,
+        "max_mem_mb": 22748
+      }
     },
     "arriba_report": {
-      "mem_mb": 8000
+      "mem_mb": 5600
     },
     "bowtie2_align_paired": {
       "threads": 8,
-      "mem_mb": 11200,
+      "mem_mb": 7840,
       "io_bandwidth_mb_s": 3
     },
     "bowtie2_align_single": {
@@ -533,18 +547,18 @@
     },
     "bowtie2_index": {
       "threads": 12,
-      "mem_mb": 8000
+      "mem_mb": 7601
     },
     "collectHsMetrics": {
       "threads": 4
     },
     "combine_TEcount": {
       "threads": 1,
-      "mem_mb": 8000
+      "mem_mb": 5600
     },
     "combine_TElocal": {
       "threads": 1,
-      "mem_mb": 8000
+      "mem_mb": 10400
     },
     "extract_rRNA": {
       "threads": 2,
@@ -552,11 +566,11 @@
     },
     "featureCounts_merge": {
       "threads": 2,
-      "mem_mb": 8000
+      "mem_mb": 5600
     },
     "featureCounts_paired_noMultiple": {
       "threads": 10,
-      "mem_mb": 8000
+      "mem_mb": 5600
     },
     "featureCounts_single_noMultiple": {
       "threads": 10,
@@ -570,15 +584,15 @@
     },
     "function_go_kegg": {
       "threads": 1,
-      "mem_mb": 8000
+      "mem_mb": 5600
     },
     "function_gsea": {
       "threads": 1,
-      "mem_mb": 8000
+      "mem_mb": 5600
     },
     "function_gsva": {
       "threads": 1,
-      "mem_mb": 8000
+      "mem_mb": 5600
     },
     "function_pseudobulk_go": {
       "threads": 1,
@@ -599,31 +613,45 @@
     },
     "generate_report": {
       "threads": 1,
-      "mem_mb": 8000
+      "mem_mb": 5600
     },
     "germline_resource_strain": {
       "threads": 2
     },
     "hisat2_align": {
       "threads": 12,
-      "mem_mb": 22400,
-      "io_bandwidth_mb_s": 6
+      "mem_mb": 17355,
+      "io_bandwidth_mb_s": 6,
+      "scale": {
+        "size_metric": "fastq_mb",
+        "ref_input_size": 2796,
+        "fixed_frac": 0.929,
+        "min_mem_mb": 8678,
+        "max_mem_mb": 69420
+      }
     },
     "hisat2_index": {
       "threads": 8,
-      "mem_mb": 8000
+      "mem_mb": 7808
     },
     "qc_summary": {
       "threads": 1,
-      "mem_mb": 8000
+      "mem_mb": 5600
     },
     "sexcheck": {
       "threads": 1,
-      "mem_mb": 8000
+      "mem_mb": 5600
     },
     "sexcheck_idxstats": {
       "threads": 1,
-      "mem_mb": 5600
+      "mem_mb": 3919,
+      "scale": {
+        "size_metric": "bam_mb",
+        "ref_input_size": 460,
+        "fixed_frac": 1.0,
+        "min_mem_mb": 1960,
+        "max_mem_mb": 15676
+      }
     },
     "somaticMutect2": {
       "threads": 10
@@ -636,7 +664,7 @@
     },
     "star_align": {
       "threads": 12,
-      "mem_mb": 36078,
+      "mem_mb": 38420,
       "scale": {
         "size_metric": "fastq_mb",
         "ref_input_size": 5000,
@@ -652,11 +680,11 @@
     },
     "stringTie": {
       "threads": 5,
-      "mem_mb": 11200
+      "mem_mb": 7840
     },
     "stringTieMerge": {
       "threads": 1,
-      "mem_mb": 32000
+      "mem_mb": 22400
     },
     "stringtie_lr_assemble": {
       "threads": 8
@@ -670,7 +698,7 @@
     },
     "trimming_Paired": {
       "threads": 6,
-      "mem_mb": 5600
+      "mem_mb": 3920
     },
     "trimming_Single": {
       "threads": 6,
@@ -686,7 +714,7 @@
     },
     "vcf_filter": {
       "threads": 8,
-      "mem_mb": 5863
+      "mem_mb": 5044
     }
   },
   "Procedure": {

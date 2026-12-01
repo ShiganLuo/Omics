@@ -200,8 +200,10 @@ def cnv_analysis(genes, expressed, cnv_dir, samples, groups, sex_chroms):
         path = os.path.join(cnv_dir, s, f"{s}.cns")
         with open_text(path) as fh:
             for r in csv.DictReader(fh, delimiter="\t"):
+                cn = (int(float(r["cn"])) if r.get("cn") not in (None, "")
+                      else int(round(2 * 2 ** float(r["log2"]))))
                 segs.append((r["chromosome"], int(r["start"]), int(r["end"]),
-                             int(float(r["cn"]))))
+                             cn))
         segments[s] = segs
         others = [t for t in members[groups[s]] if t != s]
         by_class = {"gain": [], "loss": [], "neutral": []}

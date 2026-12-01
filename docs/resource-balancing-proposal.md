@@ -213,6 +213,53 @@ makespan 由两条路径受声明值影响：过低 → OOM 重试浪费时间�
 1. **静态规则**：单值 = 历史 max_rss **p90 × 安全系数**（默认 1.3，数据充分后可降 1.2）；
 2. **配 scale 的规则**：校准对象是**整条曲线** mem = A + B×size——对（input_size, max_rss）观测做稳健仿射拟合 a+b×size（OOM 删失点只抬升、不压低），安全系数乘在拟合曲线上，再按**基准点等值重算**换回三参数：`ref_input_size` = 观测规模中位数，`base_mem_mb` = A + B×ref，`fixed_frac` = A / base。动 fixed_frac / ref_input_size 的门槛：n≥3、≥2 个不同规模、跨度 ≥3×——窄带内斜率不可辨识，门槛不足时按旧 scale 形状归一化只校 base；拟合只用单一规模口径（job_input 优先，不混 raw 回退口径）与单一 size_metric 的观测。
 
+**更新公式（逐次校准的计算链，与 `calibrate_resources.py` 逐行对应）**。记号：n = 有效观测数，p90 = 历史 max_rss 90 分位（排序取秩），S = 安全系数（默认 1.3），d = 单次限幅（0.3），观测对 (xᵢ, rᵢ) = （输入规模, max_rss），删失（OOM）观测集合 C：
+
+```
+静态规则（无 scale）：
+    suggest = p90 × S
+    有删失：suggest = max(suggest, max{r_c × S | c ∈ C})        # 只抬不压
+
+配 scale 且拟合达标（n≥3、不同规模≥2、跨度≥3×）：
+    拟合      (a, b) = 最小二乘 Σ(rᵢ − a − b·xᵢ)²               # 仅非删失点
+    加安全    (A₀, B₀) = (a·S, b·S)
+    删失下限  A₀ += max(0, r_c·S − (A₀ + B₀·x_c))  对每个 c ∈ C # 只抬截距
+    曲线护栏  keep = max{k ∈ [0,1] | k·新 + (1−k)·旧 在每个观测
+              规模（含旧 ref）处 ∈ [0.7, 1.3]×旧曲线}            # 二分求解
+              (A, B) = keep·(A₀, B₀) + (1−keep)·旧(A, B)
+    等值重锚  ref_new = median{xᵢ}
+              base_new = A + B·ref_new
+              fixed_frac_new = A / base_new
+    新建 scale 时 min/max = 0.5×/4× base_new（暂定，待人工审定）
+
+配 scale 但门槛不足（只校 base，ref/fixed_frac 不动）：
+    折回基准口径 vᵢ = rᵢ ÷ (fixed_frac + (1−fixed_frac)·xᵢ/ref)
+    suggest = p90{vᵢ} × S（删失同样只抬不压）
+
+统一收尾（两类共用）：
+    suggest = clamp(suggest, prev·(1−d), prev·(1+d))            # 已有声明值时
+    取整、无变化不动；已有声明须 n≥3，全新键 n≥1 可锚定，家族聚合名不合入
+
+io（只出建议，人工合入，见 §10）：
+    速率 rᵢ = (io_in+io_out) ÷ seconds
+    suggest_io = clamp(p90{rᵢ}, prev_io×0.7, prev_io×1.3)
+```
+
+数值算例（SplitNCigarReads，结果 7/46/51，n=47，规模 451→5930 MB，新建 scale）：
+
+```
+拟合        a = 3464, b = 0.381
+×S=1.3      (A₀, B₀) = (4503, 0.496)
+曲线护栏    旧值 = 静态 11200（平线，B=0）→ 二分 keep = 52%
+            (A, B) ≈ (7718, 0.258)
+等值重锚    ref = median = 1696
+            base = 7718 + 0.258×1696 ≈ 8155（写回 8159）
+            fixed_frac = 7718 ÷ base ≈ 0.946（写回 0.947）
+单次限幅    11200×[0.7, 1.3] = [7840, 14560] ∋ 8159 → 写回 −27%
+```
+
+（表内 fit/keep 列为舍入值，按上式重算与写回值存在舍入级差异，以 `resources_suggest.tsv` 与 config 实值为准。）
+
 全局超参：安全系数、p90、跨度门槛（后两者见 §1 自查条款）。
 
 ### 6.3 建议与合入

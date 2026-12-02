@@ -1,0 +1,48 @@
+{
+  "outdir": "aging_remodel_analysis",
+  "logdir": "log",
+  "samples": [],
+  "ROOT_DIR": ".",
+  "inputs": {
+    "aging_remodel": {
+      "contacts": {},
+      "contacts_100k": {}
+    }
+  },
+  "Procedure": {},
+  "Params": {
+    "aging_remodel": {
+      "ages": "2mo,9mo,18mo",
+      "te_table": "aging_remodel_analysis/te_meth_long.tsv",
+      "gc_track": null,
+      "aging_remodel_te": {
+        "meth_thresh": 0.75,
+        "n_comp": 30,
+        "resolution": 1.0,
+        "seed": 0,
+        "formats": [
+          "png"
+        ],
+        "dpi": 300
+      },
+      "aging_remodel_tad": {
+        "bin_size": 25000,
+        "window": 10,
+        "smooth": 3,
+        "db_fdr": 0.001,
+        "db_prob_diff": 0.05
+      },
+      "aging_remodel_compartment": {
+        "bin_size": 100000,
+        "min_contacts": 5,
+        "formats": [
+          "png"
+        ],
+        "dpi": 300
+      }
+    }
+  },
+  "env": {
+    "aging_remodel": "/data/16T/Database/env/scanpy/scanpy.sif"
+  }
+}

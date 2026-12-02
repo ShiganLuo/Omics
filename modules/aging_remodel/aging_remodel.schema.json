@@ -1,0 +1,190 @@
+{
+  "outdir": {
+    "type": "str",
+    "nullable": true,
+    "required": true
+  },
+  "logdir": {
+    "type": "str",
+    "nullable": true,
+    "required": true
+  },
+  "samples": {
+    "type": "list",
+    "nullable": true,
+    "required": false
+  },
+  "ROOT_DIR": {
+    "type": "str",
+    "nullable": true,
+    "required": false
+  },
+  "inputs": {
+    "type": "dict",
+    "nullable": true,
+    "required": false,
+    "properties": {
+      "aging_remodel": {
+        "type": "dict",
+        "nullable": true,
+        "required": false,
+        "properties": {
+          "contacts": {
+            "type": "dict",
+            "nullable": true,
+            "required": false
+          },
+          "contacts_100k": {
+            "type": "dict",
+            "nullable": true,
+            "required": false
+          }
+        }
+      }
+    }
+  },
+  "Procedure": {
+    "type": "dict",
+    "nullable": true,
+    "required": false,
+    "properties": {}
+  },
+  "Params": {
+    "type": "dict",
+    "nullable": true,
+    "required": false,
+    "properties": {
+      "aging_remodel": {
+        "type": "dict",
+        "nullable": true,
+        "required": false,
+        "properties": {
+          "ages": {
+            "type": "str",
+            "nullable": true,
+            "required": false
+          },
+          "te_table": {
+            "type": "str",
+            "nullable": true,
+            "required": true
+          },
+          "gc_track": {
+            "type": "str",
+            "nullable": true,
+            "required": false
+          },
+          "aging_remodel_te": {
+            "type": "dict",
+            "nullable": true,
+            "required": false,
+            "properties": {
+              "meth_thresh": {
+                "type": "float",
+                "nullable": true,
+                "required": false
+              },
+              "n_comp": {
+                "type": "int",
+                "nullable": true,
+                "required": false
+              },
+              "resolution": {
+                "type": "float",
+                "nullable": true,
+                "required": false
+              },
+              "seed": {
+                "type": "int",
+                "nullable": true,
+                "required": false
+              },
+              "formats": {
+                "type": "list",
+                "nullable": true,
+                "required": false
+              },
+              "dpi": {
+                "type": "int",
+                "nullable": true,
+                "required": false
+              }
+            }
+          },
+          "aging_remodel_tad": {
+            "type": "dict",
+            "nullable": true,
+            "required": false,
+            "properties": {
+              "bin_size": {
+                "type": "int",
+                "nullable": true,
+                "required": false
+              },
+              "window": {
+                "type": "int",
+                "nullable": true,
+                "required": false
+              },
+              "smooth": {
+                "type": "int",
+                "nullable": true,
+                "required": false
+              },
+              "db_fdr": {
+                "type": "float",
+                "nullable": true,
+                "required": false
+              },
+              "db_prob_diff": {
+                "type": "float",
+                "nullable": true,
+                "required": false
+              }
+            }
+          },
+          "aging_remodel_compartment": {
+            "type": "dict",
+            "nullable": true,
+            "required": false,
+            "properties": {
+              "bin_size": {
+                "type": "int",
+                "nullable": true,
+                "required": false
+              },
+              "min_contacts": {
+                "type": "int",
+                "nullable": true,
+                "required": false
+              },
+              "formats": {
+                "type": "list",
+                "nullable": true,
+                "required": false
+              },
+              "dpi": {
+                "type": "int",
+                "nullable": true,
+                "required": false
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  "env": {
+    "type": "dict",
+    "nullable": true,
+    "required": false,
+    "properties": {
+      "env_dir": {
+        "type": "str",
+        "path": "dir",
+        "nullable": true,
+        "required": false
+      }
+    }
+  }
+}

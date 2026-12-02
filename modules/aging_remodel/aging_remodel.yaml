@@ -1,0 +1,15 @@
+name: aging_remodel
+channels:
+  - conda-forge
+  - bioconda
+  - defaults
+dependencies:
+  - python=3.11
+  - scanpy
+  - leidenalg
+  - python-igraph
+  - scikit-learn
+  - numpy
+  - scipy
+  - pandas
+  - matplotlib

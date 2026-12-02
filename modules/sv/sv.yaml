@@ -22,7 +22,6 @@ dependencies:
   - bcftools       # SUPP_VEC extraction (utils/VEP_SV.py)
   - ensembl-vep    # vep / vep_install annotation (utils/VEP_SV.py)
   - repeatmasker>=4.1   # TE annotation (utils/repeatmasker_analysis.py; pairs with the Dfam FamDB h5)
-  - bedtools       # hotspot intersect (run_enrichment.py)
   - htslib         # tabix indexing (utils/sv_circos_prepare.py)
   # R plotting (utils/circos.r, utils/OncoPrint.r)
   - r-base

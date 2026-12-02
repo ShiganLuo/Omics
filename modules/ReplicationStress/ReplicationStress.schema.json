@@ -88,6 +88,33 @@
             },
             "description": "剔除的样本 ID;[] = 全部保留"
           },
+          "column_order": {
+            "type": "list",
+            "nullable": true,
+            "required": false,
+            "items": {
+              "type": "str"
+            },
+            "description": "热图列序(groups 模式 = 组名,samples 模式 = 样本名);[] = 源序"
+          },
+          "font_size": {
+            "type": "number",
+            "required": false,
+            "default": 15.0,
+            "description": "基准字号(pt,tick/标签角色);其余文字角色按比例缩放"
+          },
+          "sample_source": {
+            "type": "dict",
+            "required": false,
+            "default": {},
+            "description": "来源标记 {label: [samples]}:散点标记与图例按数据来源区分(键序 = 标记/图例序);{} = 按物种"
+          },
+          "group_colors": {
+            "type": "dict",
+            "required": false,
+            "default": {},
+            "description": "组名 -> 颜色覆盖 {group: #RRGGBB};{} = 内置调色板"
+          },
           "heatmap_columns": {
             "type": "str",
             "nullable": true,

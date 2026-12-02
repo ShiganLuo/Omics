@@ -2158,8 +2158,6 @@ def runRNAseq(
                     outfiles += _figs(
                         f"{te_figures_dir}/{te_fig_dir}/{group_pair.ctr_group_name}_vs_{group_pair.exp_group_name}.{te_fig_dir}",
                         te_fig_fmts)
-        sample_groups.setdefault(group_pair.ctr_group_name, []).extend(group_pair.ctr_sample_ids)
-        sample_groups.setdefault(group_pair.exp_group_name, []).extend(group_pair.exp_sample_ids)
 
         if datajson.get("Params", {}).get("function", {}).get(group_pair.organism, {}).get("enabled", False):
             pair_dir = f"{outdir}/function/{group_pair.organism}/{group_pair.ctr_group_name}_vs_{group_pair.exp_group_name}"
@@ -2183,6 +2181,9 @@ def runRNAseq(
             outfiles.append(f"{pair_dir}/up_genes.txt")
             outfiles.append(f"{pair_dir}/down_genes.txt")
             outfiles.append(f"{pair_dir}/GSEA/TEcount_Gene_GSEA.csv")
+    for _sid, _sinfo in samples_info_dict.items():
+        _g = (getattr(_sinfo, "group", "") or "").strip() or str(_sinfo.sample_id).rstrip("0123456789")
+        sample_groups.setdefault(_g, []).append(_sinfo.sample_id)
     datajson["sample_params"]["sample_groups"] = sample_groups
     Organisms = set()
     for sample_id, sample_info in samples_info_dict.items():

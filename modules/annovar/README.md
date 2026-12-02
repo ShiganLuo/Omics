@@ -54,8 +54,7 @@ annovar_table `-remove -protocol refGene -operation g -nastring . -csvout`
 
 注意:`annovar.json` 中的 `genome.gtf` / `genome.TE_gtf` / `Params.annovar.db`
 / `Params.annovar.buildver` 与 .smk 实际读取的 `bed.human.*` / `annovar.human.*`
-键不一致,接线以 .smk 为准;.smk 引用的 `scripts/SNP/run-NormCountMat.R`、
-`commonExpression.py`、`getBed.py` 当前仓库中不存在,启用前需补齐。
+键不一致,接线以 .smk 为准。
 
 线程/内存经 `rule_res(...)` 配置:vcfIntersectBed / annovar_convert /
 annovar_table threads 默认 4;mem_mb 默认 8000(annovar_table 16000)。

@@ -5,8 +5,7 @@ DNA 损伤响应基因集的模块评分,做 TE 读段占比与模块评分的�
 检验,输出总览图与五张指标表;论文附图 figS5 即由本模块的引擎产出。
 两个规则:`replicationstress_figure`(出图 + 表)与收尾
 `replicationstress_result`(只声明 input 的依赖聚合,供 subworkflow
-`use rule` 引用)。引擎 `bin/replication_stress_figure.py` 自包含,原
-`src/function/replication_stress_figure.py` 已改为指向它的弃用桩。
+`use rule` 引用)。引擎 `bin/replication_stress_figure.py` 自包含。
 
 运行环境为 python + numpy + pandas + scipy + matplotlib,复用镜像
 `function.sif`(探针:四个依赖 import 全覆盖,引擎 `--help` 冒烟通过),
@@ -76,6 +75,9 @@ config 位于 `Params.ReplicationStress`,与引擎 CLI 对应:
 | `geneset_human` | `--geneset-human` | `path/to/...` | 必填,人类模块 GMT |
 | `species` | `-s`(多值/逗号拼接) | `["GRCm39"]` | 选择集 `GRCm39` / `GRCh38`(schema 枚举) |
 | `exclude` | `-e`(多值/逗号拼接) | `[]` | 剔除样本,`[]` = 全保留。引擎无内置剔除名单;复刻论文总览图需显式 `-e TLSC2`(降解假象样本,见图 S1),旧版内置名单中的成纤维细胞条目对当前数据集本就不匹配 |
+| `column_order` | `-R`(多值/逗号拼接) | `[]` | 热图列序:groups 模式填组名、samples 模式填样本名,组内样本保持源序;跨物种全局生效(物种块先后也按本参数);列出的集合必须与实际列完全一致(多列/缺列都报错);`[]` = 源序 |
+| `font_size` | `-z`(float) | `15.0` | 基准字号(pt,tick/标签角色);图例、轴标签、色条标签、热图 y 轴标签按固定比例联动缩放。分组色带标签固定旋转 45° 防碰撞 |
+| `sample_source` | `-S`(JSON) | `{}` | 数据来源标记 `{label: [samples]}`:散点标记形状与图例按来源区分(如自测序/公共数据),键序即标记与图例顺序;必须恰好覆盖全部入图样本;`{}` = 按物种区分(原行为) |
 | `heatmap_columns` | `-H` | `"groups"` | `samples` = 每样本 z 作列;`groups` = 组均值作列(才产出三张 group 级表) |
 | `basename` | `-b` | `replication_stress_overview` | 图文件名前缀(不含扩展名) |
 | `formats` | `-f`(逐项展开) | `["png"]` | 合法值 `png` `pdf` `svg` `eps`(引擎选择集,schema 枚举;dpi 只对位图生效) |
@@ -128,11 +130,11 @@ env -u PYTHONPATH python3 run_module.py -m ReplicationStress \
   多物种时列间以黑竖线分隔。
 - 热图正下方是分组色带:每列一格,颜色查组色表,格下标组名(E14/KSR/TLSC
   等);组色表没有的组按首次出现顺序取调色板余色。
-- 右栏上下面板都是散点图,共享 x 轴 "TE reads fraction (%)":上面板标题
-  "Replication-stress response tracks TE load",y 轴为 ATR 模块 z;下面板标题
-  "DNA damage response vs TE load",y 轴为 p53 模块 z。点按组着色(与色带同
-  色),小鼠样本为圆点、人类样本为三角,点带白色描边;每个面板有一条 y=0 灰色
-  虚线;Spearman r 以文本标在面板首个没有数据点的角落(常见左下或左上)。
+- 右栏上下面板都是散点图,共享 x 轴 "TE reads fraction (%)":上面板 y 轴为
+  ATR 模块 z,下面板 y 轴为 p53 模块 z。面板**不设标题**,含义由 y 轴标签
+  表达(标题会与轴标签挤叠,2026-12 移除)。点按组着色(与色带同色),物种
+  标记见图例,点带白色描边;每个面板有一条 y=0 灰色虚线;Spearman r 以文本
+  标在面板首个没有数据点的角落(常见左下或左上)。
 - 图例在上面板右侧外,列出各组色块;单物种时不含物种标记图例。
 
 看图要点:热图看哪个模块在哪一组整体偏红或偏蓝;上面板 r 为负说明复制压力

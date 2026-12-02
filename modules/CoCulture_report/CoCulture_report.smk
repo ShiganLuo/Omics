@@ -39,7 +39,7 @@ rule HRT:
         genome2_samples = genome2_samples,
         formats = _formats,
         dpi = _dpi,
-        HTR_script = ROOT_DIR + "/modules/CoCulture_report/HRT.py"
+        HTR_script = ROOT_DIR + "/modules/CoCulture_report/bin/HRT.py"
     conda:
         "CoCulture_report.yaml"
     container:

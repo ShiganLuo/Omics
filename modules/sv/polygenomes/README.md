@@ -1,9 +1,9 @@
 # sv/polygenomes — 多基因组结构变异(SV)比较分析子模块
 
 对成对(control vs experiment)结构变异 VCF 做实验特异 SV 提取、VEP 注释、
-GO/KEGG 富集、Circos 图、基因模型图、跨比较差异分析与 OncoPrint。C 形态
+Circos 图、基因模型图、跨比较差异分析与 OncoPrint。C 形态
 子模块,共享父目录 `../sv.yaml` 环境与 `modules/sv/bin/` 脚本
-(exp_specific.py、run_enrichment.py、run_circos.py、utils/gene_model.py、
+(exp_specific.py、run_circos.py、utils/gene_model.py、
 pbsv_sv_diff_analysis.py、run_OncoPrint.py)。
 
 ## 1. 模块输入输出与参数
@@ -62,8 +62,6 @@ pbsv_sv_diff_analysis.py、run_OncoPrint.py)。
 python modules/sv/bin/exp_specific.py \
   -c control.vcf -e experiment.vcf -o out/cmp1 -d 500 \
   --vep_cache ~/.vep --species mus_musculus --assembly GRCm39 --annotate_format tab
-python modules/sv/bin/run_enrichment.py \
-  -a out/cmp1_annotated.tab -o out/enrichment -g annotation.gtf -fi genome.fa.fai
 python modules/sv/bin/run_circos.py \
   --vcf out/cmp1_only.vcf --fasta genome.fa --outdir out/circos \
   --genome mm39 --ins_bin_size 100000
@@ -75,8 +73,7 @@ python modules/sv/bin/run_OncoPrint.py --cosmic_file cosmic.txt -o out/sv_oncopr
 
 围绕「实验特异 SV」的下游解读链:`exp_specific.py` 合并 control/experiment
 VCF,提取只在实验组出现的 SV(距离阈值 `dist` 内判同一位点),用 VEP 注释
-断点邻近基因与功能影响;`run_enrichment.py` 对受影响基因做 GO/KEGG 富集并
-找突变热点;`run_circos.py` 全基因组环视图展示 SV 类型与密度;`gene_model.py`
+断点邻近基因与功能影响;`run_circos.py` 全基因组环视图展示 SV 类型与密度;`gene_model.py`
 在目标基因(`Params.genes`)结构图上叠加 SV 位置;`pbsv_sv_diff_analysis.py`
 跨比较组做差异 SV(按 `large_sv_threshold` 区分大小 SV);`run_OncoPrint.py`
 把 SV × 基因事件矩阵与 COSMIC 癌基因、DESeq2 表达联合可视化。结果怎么读:

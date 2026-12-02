@@ -795,9 +795,6 @@
     "sv_exp_circos": {
       "mem_mb": 5600
     },
-    "sv_exp_enrichment": {
-      "mem_mb": 8000
-    },
     "sv_exp_specific": {
       "mem_mb": 5600
     },

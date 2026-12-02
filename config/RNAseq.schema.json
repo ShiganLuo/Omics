@@ -822,8 +822,8 @@
             },
             "comparisons": {
               "type": "dict",
-              "required": true,
-              "nullable": false,
+              "required": false,
+              "nullable": true,
               "description": "对比定义 {对比名: {groups, ref?, coding?}};对比名参与输出命名",
               "additionalProperties": {
                 "type": "dict",
@@ -1504,6 +1504,18 @@
             "required": false,
             "default": [],
             "description": "剔除的样本 ID;[] = 全部保留"
+          },
+          "column_order": {
+            "type": "list",
+            "required": false,
+            "default": [],
+            "description": "热图列序(groups 模式 = 组名,samples 模式 = 样本名);[] = 源序"
+          },
+          "font_size": {
+            "type": "number",
+            "required": false,
+            "default": 15.0,
+            "description": "基准字号(pt);其余文字角色按比例缩放"
           },
           "heatmap_columns": {
             "type": "str",

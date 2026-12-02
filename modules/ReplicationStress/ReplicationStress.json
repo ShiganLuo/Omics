@@ -37,6 +37,10 @@
         "GRCm39"
       ],
       "exclude": [],
+      "column_order": [],
+      "font_size": 15.0,
+      "sample_source": {},
+      "group_colors": {},
       "heatmap_columns": "groups",
       "basename": "replication_stress_overview",
       "formats": [

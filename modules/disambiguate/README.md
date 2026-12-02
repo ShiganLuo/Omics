@@ -43,9 +43,6 @@ QC 汇总。典型用途:人-鼠异种移植(xenograft)、宿主-微生物混合
 | `ROOT_DIR` | — | `.` | 拼汇总脚本路径(见下注) |
 | 线程/内存 | `-@` | `threads=4`,`mem_mb=16000` | `rule_res(...)` 可覆盖 |
 
-注:`disambiguate_report` 规则的组合脚本路径为
-`ROOT_DIR/modules/disambiguate/combineDisambiguateQC.py`,而脚本实际位于
-`bin/combineDisambiguateQC.py` —— 接线/拷贝模块时注意该路径差异。
 环境:`conda: "disambiguate.yaml"`(模块目录内);模块另有 `tests.sh`。
 
 直接调用示例(等价引擎命令):

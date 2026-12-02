@@ -3,9 +3,7 @@
 GO/KEGG enrichment over the gene list carried by a VEP-annotated SV tab
 (`<comparison>_annotated.tab`, produced by modules/sv `sv_exp_specific`).
 Engine is `bin/sv_go-kegg.r` (clusterProfiler + `org.Hs/Mm/Mmu.eg.db`),
-so **macaque is a first-class species** (`-s macaque`, KEGG organism `mcc`) —
-unlike the gseapy/Enrichr route in modules/sv `sv_exp_enrichment`, which only
-knows human/mouse.
+so **macaque is a first-class species** (`-s macaque`, KEGG organism `mcc`).
 
 Mirrors `modules/function/pseudobulk_go` (same module family, same wiring
 shape): the parent subworkflow registers one `sv_go_kegg` job per SV
@@ -60,7 +58,7 @@ comparison and gates it behind `Params.function.sv_go`.
 Run:
 
 ```bash
-snakemake -s modules/function/sv_go/sv_go.smk --configfile sv_go.json \
+snakemake -s modules/function/sv_go_kegg/sv_go_kegg.smk --configfile sv_go.json \
   --cores 4 --sdm apptainer \
   --singularity-args "--bind /data/16T/Database,/data/16T/luosg/output"
 ```

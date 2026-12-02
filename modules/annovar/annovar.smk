@@ -22,7 +22,7 @@ rule TEcoutCPM:
             "TEcoutCPM", input_size=input_size_mb(input),
             attempt=attempt).get("mem_mb", 8000),
     params:
-        script = MODULE_DIR + "/scripts/SNP/run-NormCountMat.R",
+        script = ROOT_DIR + "/src/SNP/Rscript/run-NormCountMat.R",
         Rscript = config["Procedure"]["Rscript"]
     conda:
         "annovar.yaml"
@@ -71,7 +71,7 @@ rule commonExpression:
     conda:
         config.get('conda', {}).get('RNA-SNP') or 'annovar.yaml'
     params:
-        script = MODULE_DIR + "scripts/SNP/commonExpression.py"
+        script = ROOT_DIR + "/src/SNP/python/commonExpression.py"
     run:
         log_path = str(log)
         open(log_path, "a").close()
@@ -118,7 +118,7 @@ rule getBed:
     conda:
         config.get('conda', {}).get('RNA-SNP') or 'annovar.yaml'
     params:
-        script = MODULE_DIR + "scripts/SNP/getBed.py",
+        script = ROOT_DIR + "/src/SNP/python/getBed.py",
         gtf = config.get('bed', {}).get('human', {}).get('gtf'),
         TE_gtf = config.get('bed', {}).get('human', {}).get('TE_gtf')
     run:

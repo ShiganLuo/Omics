@@ -245,16 +245,17 @@ class MetadataUtils:
         """meta design 列(ctr_/exp_TAG)归一到 design 模型表示。
 
         简写语义与 build_design_pairs 同源:data_type/组织分区内词元交集
-        配对、同标签攒组、组名取 group 列(缺省 <tag>_ctr/_exp)。同名异
-        样本按认领顺序加数字后缀消歧(mESC1、mESC2…)。返回
-        {tissue: {groups: {组名: [样本键,...]}, comparisons:
+        配对。对比与组名分离:groups 为组注册表,按 group 列登记(缺省回退
+        分组型 design 值,再缺省 <tag>_ctr/_exp),同名异样本按认领顺序加
+        数字后缀消歧(mESC1、mESC2…);ctr_/exp_ 标签只参与配对,派生
+        comparisons(参照组名_vs_检验组名,两两 entry,检验组按组注册名
+        拆分)。返回 {tissue: {groups: {组名: [样本键,...]}, comparisons:
         {对比名: {groups: [参照组, 检验组], ref: 参照组}}}};再经
-        build_design_model_pairs 派生 group_pairs / designPairs,与旧列
-        配对逐条等价(assests/test/design_model_pairs_test.py 校验)。
+        build_design_model_pairs 派生 group_pairs / designPairs(逐样本
+        对 = 检验组样本 ↔ 参照组首样本)。
         """
-        buckets: Dict[Tuple[str, str, str, str],
-                      List[Tuple[str, SampleInfo]]] = defaultdict(list)
-        tagged: Set[str] = set()
+        buckets: Dict[Tuple[str, str, str], List[Tuple[str, SampleInfo]]] = defaultdict(list)
+        tags: Dict[str, Tuple[str, str, str]] = {}
         for sample_key, info in self.samples_dict.items():
             design_val = getattr(info, self.design_col, "")
             if design_val is None:
@@ -264,37 +265,33 @@ class MetadataUtils:
             if isinstance(design_val, float) and math.isnan(design_val):
                 continue
             design_val = str(design_val).strip()
+            role = contrast = None
             m = DESIGN_PATTERN.match(design_val)
-            if not m:
-                if design_val:
-                    logger.warning(f"Invalid design format for {sample_key}: {design_val}")
-                continue
-            role, contrast = m.groups()
-            role = "ctr" if role in ("ctr", "ctrl") else "exp"
-            dt = (getattr(info, "data_type", None) or "").strip().upper()
-            tissue = str(getattr(info, "tissue", None) or "UNKNOWN")
-            buckets[(tissue, dt, role, contrast)].append((sample_key, info))
-            tagged.add(sample_key)
-        for sample_key, info in self.samples_dict.items():
-            if sample_key in tagged:
-                continue
+            if m:
+                role, contrast = m.groups()
+                role = "ctr" if role in ("ctr", "ctrl") else "exp"
+            elif design_val:
+                logger.warning(f"Invalid design format for {sample_key}: {design_val}")
             grp = (getattr(info, "group", None) or "").strip()
+            if not grp:
+                if contrast is not None:
+                    grp = f"{contrast}_{'ctr' if role == 'ctr' else 'exp'}"
+                else:
+                    grp = design_val
             if not grp:
                 continue
             dt = (getattr(info, "data_type", None) or "").strip().upper()
             tissue = str(getattr(info, "tissue", None) or "UNKNOWN")
-            buckets[(tissue, dt, "", grp)].append((sample_key, info))
+            key_str = str(sample_key)
+            buckets[(tissue, dt, grp)].append((key_str, info))
+            if contrast is not None:
+                tags[key_str] = (dt, role, contrast)
 
         registry: Dict[str, Dict[str, List[str]]] = defaultdict(dict)
-        names: Dict[Tuple[str, str, str, str], str] = {}
-        preferred: Dict[Tuple[str, str, str, str], str] = {}
+        names: Dict[Tuple[str, str, str], str] = {}
+        claimants: Dict[Tuple[str, str], List[Tuple[str, str, str]]] = defaultdict(list)
         for key in sorted(buckets):
-            tissue, dt, role, tag = key
-            members = buckets[key]
-            preferred[key] = members[0][1].group or f"{tag}_{'ctr' if role == 'ctr' else 'exp'}"
-        claimants: Dict[Tuple[str, str], List[Tuple[str, str, str, str]]] = defaultdict(list)
-        for key in sorted(buckets):
-            claimants[(key[0], preferred[key])].append(key)
+            claimants[(key[0], key[2])].append(key)
         taken: Dict[str, Set[str]] = defaultdict(set)
         for (tissue, base), keys in sorted(claimants.items()):
             if len(keys) == 1:
@@ -310,23 +307,29 @@ class MetadataUtils:
                     n += 1
                 taken[tissue].add(f"{base}{n}")
                 names[key] = f"{base}{n}"
+        name_of: Dict[str, str] = {}
+        tissue_of: Dict[str, str] = {}
         for key in sorted(buckets):
-            registry[key[0]][names[key]] = [k for k, _ in buckets[key]]
-
-        def _tokens(tag: str) -> set:
-            return set(tag.split("_"))
+            tissue = key[0]
+            registry[tissue][names[key]] = [k for k, _ in buckets[key]]
+            for k, _ in buckets[key]:
+                name_of[k] = names[key]
+                tissue_of[k] = tissue
 
         out: Dict[str, Any] = {t: {"groups": reg, "comparisons": {}}
                                for t, reg in registry.items()}
         seen_contrasts: Dict[Tuple[str, str], Tuple[str, str]] = {}
-        exp_keys = [k for k in buckets if k[2] == "exp"]
-        for ekey in sorted(exp_keys):
-            tissue, dt, _, exp_tag = ekey
-            exp_tokens = _tokens(exp_tag)
-            for ckey in sorted(k for k in buckets
-                               if k[0] == tissue and k[1] == dt and k[2] == "ctr"):
-                ctr_tag = ckey[3]
-                shared = exp_tokens & _tokens(ctr_tag)
+        exp_by_tag: Dict[Tuple[str, str, str], List[str]] = defaultdict(list)
+        ctr_by_tag: Dict[Tuple[str, str, str], List[str]] = defaultdict(list)
+        for key, (dt, role, contrast) in tags.items():
+            bucket = exp_by_tag if role == "exp" else ctr_by_tag
+            bucket[(tissue_of[key], dt, contrast)].append(key)
+        for ekey in sorted(exp_by_tag):
+            tissue, dt, exp_tag = ekey
+            exp_tokens = set(exp_tag.split("_"))
+            for ckey in sorted(k for k in ctr_by_tag if k[0] == tissue and k[1] == dt):
+                ctr_tag = ckey[2]
+                shared = exp_tokens & set(ctr_tag.split("_"))
                 if not shared:
                     continue
                 if not {t for t in shared if not REP_PATTERN.match(t)}:
@@ -334,23 +337,24 @@ class MetadataUtils:
                         f"Suspicious match: exp '{exp_tag}' and ctr '{ctr_tag}' "
                         f"share only rep-like tokens {shared}. "
                         "Consider providing a 'group' column or adjusting design format.")
-                ctr_name = names[ckey]
-                exp_name = names[ekey]
-                cname = f"{ctr_name}_vs_{exp_name}"
-                scope = out[tissue]
-                entry = {"groups": [ctr_name, exp_name], "ref": ctr_name}
-                prev = seen_contrasts.get((tissue, cname))
-                if prev is not None:
-                    if prev == (ctr_tag, exp_tag) or scope["comparisons"].get(cname) == entry:
+                ctr_samples = ctr_by_tag[ckey]
+                ctr_name = name_of[ctr_samples[0]]
+                for exp_name in dict.fromkeys(name_of[k] for k in exp_by_tag[ekey]):
+                    cname = f"{ctr_name}_vs_{exp_name}"
+                    entry = {"groups": [ctr_name, exp_name], "ref": ctr_name}
+                    scope = out[tissue]
+                    prev = seen_contrasts.get((tissue, cname))
+                    if prev is not None:
+                        if prev == (ctr_tag, exp_tag) or scope["comparisons"].get(cname) == entry:
+                            continue
+                        logger.warning(
+                            f"design column: duplicate contrast '{cname}' from tags "
+                            f"{prev} and {(ctr_tag, exp_tag)}; merging into one comparison.")
                         continue
-                    logger.warning(
-                        f"design column: duplicate contrast '{cname}' from tags "
-                        f"{prev} and {(ctr_tag, exp_tag)}; merging into one comparison.")
-                    continue
-                seen_contrasts[(tissue, cname)] = (ctr_tag, exp_tag)
-                scope["comparisons"][cname] = entry
+                    seen_contrasts[(tissue, cname)] = (ctr_tag, exp_tag)
+                    scope["comparisons"][cname] = entry
 
-        if any(k[2] in ("ctr", "exp") for k in buckets) and not any(
+        if any(v[1] in ("ctr", "exp") for v in tags.values()) and not any(
                 b["comparisons"] for b in out.values()):
             logger.warning(
                 "Design column has ctr_/exp_ values but no comparison was derived. "
@@ -364,8 +368,7 @@ class MetadataUtils:
         ) -> Tuple[List[DesignPair], List[CompareGroupPair]]:
         """design 模型(sample_params.design 形状)派生 group_pairs + designPairs。
 
-        唯一实验对比设计入口(run.py --design 装载;meta design 列的配对与
-        --comparison JSON 均已退役)。展开语义与 rule 层
+        展开语义与 rule 层
         common.smk::comparison_design() 的 pairwise 视图一致(四种 coding;
         派生对比名 = 参照组名_vs_检验组名,helmert 的参照侧组名为 prev_mean):
 
@@ -375,7 +378,7 @@ class MetadataUtils:
             helmert      第 k 组对此前 k-1 组样本合并(prev_mean)
 
         designPairs(逐样本对)只从两两 entry 派生:实验样本 ↔ 该对比第一个
-        对照样本(与旧 build_design_pairs / build_comparison_pairs 同语义);
+        对照样本(与旧 build_design_pairs 同语义);
         多组序列不派生逐样本对。
 
         校验(语义错误直接 raise,与 rule 层同严):scope 键 = 样本 tissue

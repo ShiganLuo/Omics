@@ -10,7 +10,7 @@
 
 | 输入 | 说明 |
 |---|---|
-| `indir`(config)/ 布局参数 | 上游输出目录;模块按形态 A 自行拼 `{indir}/{sample_id}/{sample_id}.bam`。样本集合不由模块声明,由 subworkflow/node.py 注册的目标文件驱动 |
+| `indir`(config)/ 布局参数 | 上游输出目录;模块按形态 A 自行拼 `{indir}/{sample_id}/{sample_id}.bam`。样本集合不由模块声明,由 node.py 注册的目标文件驱动 |
 
 文件形态:BAM(`samtools flagstat` 读 BAM 头与比对记录,无需索引)。
 

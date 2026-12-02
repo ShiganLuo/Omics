@@ -7,12 +7,12 @@ SCRIPT_DIR=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
 # --sdm apptainer \
 # --singularity-args '--bind /home/luosg/Database,/home/luosg/Data/genomeStability,/tmp'
 
-python ${SCRIPT_DIR}/run.py \
-    -m /data/16T/luosg/data/meta_RNAseq_Totipotency.tsv \
-    -w RNAseq \
-    -o /data/16T/luosg/results/46 \
-    --log /data/16T/luosg/log/RNAseq_Totipotency.log \
-    --sdm
+# python ${SCRIPT_DIR}/run.py \
+#     -m /data/16T/luosg/data/meta_RNAseq_Totipotency.tsv \
+#     -w RNAseq \
+#     -o /data/16T/luosg/results/46 \
+#     --log /data/16T/luosg/log/RNAseq_Totipotency.log \
+#     --sdm
 # python ${SCRIPT_DIR}/run.py \
 #     -m /data/pub/zhousha/20260207_Exome/data/RNAseq/meta_input.csv \
 #     -w RNAseq \
@@ -50,6 +50,15 @@ python ${SCRIPT_DIR}/run.py \
 #     --sdm \
 #     --rerun-triggers mtime \
 #     --dry-run
+
+python ${SCRIPT_DIR}/run.py \
+    -m /data/16T/luosg/data/meta_DR_mESC.tsv \
+    -w DR \
+    -o /data/16T/luosg/results/22 \
+    --log /data/16T/luosg/log/DR_mESC.log \
+    --sdm \
+    --rerun-triggers mtime \
+    --dry-run
 
 # python ${SCRIPT_DIR}/run.py \
 #     -m /data/pub/zhousha/20260207_Exome/data/tRNA/meta.tsv \

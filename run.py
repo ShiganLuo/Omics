@@ -297,9 +297,8 @@ def parse_args() -> argparse.Namespace:
     parser.add_argument('-m','--meta', type=str, default=None, help='meta input file or data dir which condatain fastq file')
     parser.add_argument('--design', '--design-file', dest='design', type=str, default=None,
         help='experiment design JSON (sample_params.design shape: per-tissue '
-             'groups + comparisons with groups/ref/coding). The single entry for '
-             'experiment comparison design; loaded into sample_params.design and '
-             'derived into group_pairs / designPairs')
+             'groups + comparisons with groups/ref/coding); loaded into '
+             'sample_params.design and derived into group_pairs / designPairs')
     parser.add_argument('-w','--workflow_name', type=str, nargs='+',
         choices=["all", "CoCulture", "MERIP", "RNAseq", "ncRNAseq", "scRNAseq", "tRNAseq", "CLIP", "Mutation", "PacVar", "KARRseq", "PeakCalling", "QuantMS", "Fiberseq", "LRtranscriptome", "DR", "RIPseq", "Population_genomics", "spatial_transcriptomics"],
         default=['CoCulture'], help='workflow name(s), multiple for parallel execution; "all" = every registered workflow')

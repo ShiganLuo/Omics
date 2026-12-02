@@ -611,7 +611,7 @@ def is_instantiated(datajson):
 
 
 
-def instantiate_from_meta(meta, workflow, config_path, outdir, comparison=None):
+def instantiate_from_meta(meta, workflow, config_path, outdir):
     """Generate the instantiated run json for meta + workflow.
 
     Args:
@@ -620,7 +620,6 @@ def instantiate_from_meta(meta, workflow, config_path, outdir, comparison=None):
         config_path: uninstantiated config template (config/<wf>.json).
         outdir: run output dir; node.run<Workflow>() writes raw.json here
             and pre-creates log/ and tmp/ exactly like a real run.
-        comparison: optional comparison file (--comparison of run.py).
 
     Returns:
         (datajson, raw_json_path) of the generated instance.
@@ -637,7 +636,7 @@ def instantiate_from_meta(meta, workflow, config_path, outdir, comparison=None):
         template = json.load(fh)
     os.makedirs(outdir, exist_ok=True)
     meta_util = MetadataUtils(outdir=os.path.abspath(outdir), meta=meta,
-                              workflow=workflow, comparison_file=comparison)
+                              workflow=workflow)
     (samples_info_dict, sample_pairs, group_pairs, raw_fastq_dir,
      raw_files, cellranger_input_dict) = meta_util.run()
     _smk, raw_json_path = WORKFLOW_DISPATCH[workflow](
@@ -823,7 +822,7 @@ def do_estimate(args):
         else:
             outdir = tempfile.mkdtemp(prefix="estimate_storage_")
         datajson, instance_path = instantiate_from_meta(
-            args.meta, workflow, config_path, outdir, comparison=args.comparison)
+            args.meta, workflow, config_path, outdir)
         print(f"instance: generated {instance_path}"
               + ("" if args.outdir else " (scratch dir; use --outdir to keep it "
                                        "as the real run dir)"))
@@ -1314,9 +1313,6 @@ def main(argv=None):
                         "scratch dir; pass the real dir to keep raw.json)")
     e.add_argument("-s", "--save-json", default=None, metavar="JSON",
                    help="write a copy of the instantiated json here")
-    e.add_argument("-p", "--comparison", default=None, metavar="FILE",
-                   help="comparison file (run.py --comparison), used during "
-                        "instantiation")
     e.add_argument("-x", "--manifest", default=None, metavar="JSON",
                    help="extra product-class manifest merged into MANIFESTS")
     e.add_argument("-t", "--calibration", default=None, metavar="TSV",

@@ -2,7 +2,7 @@
 """Build telomere / centromere-satellite region BEDs for Fiber-seq region analysis.
 
 Subcommand `telomere`: convert the contig-end scan TSV from
-`modules/telomere/bin/scan_assembly_telomere.py` into a region BED with
+`modules/telomere/length/bin/scan_assembly_telomere.py` into a region BED with
 classes `telomere_core` (the telomeric repeat tract) and `subtelomere`
 (a fixed window proximal to the tract).
 

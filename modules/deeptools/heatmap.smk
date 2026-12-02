@@ -11,7 +11,7 @@ regions_cfg = config.get("Params", {}).get("computeMatrix", {}).get("regions", "
 gtf = config.get("genome", {}).get("gtf")
 te_gtf = config.get("genome", {}).get("te_gtf")
 tss_bed = config.get("genome", {}).get("tss_bed")
-MODULE_DIR = os.path.join(config.get("ROOT_DIR", "."), "modules", "deeptools_heatmap")
+MODULE_DIR = os.path.join(config.get("ROOT_DIR", "."), "modules", "deeptools")
 HEATMAP_SCRIPT = os.path.join(MODULE_DIR, "bin", "run_heatmap.py")
 
 _formats_heatmap = config.get("Params", {}).get("plotHeatmap", {}).get("heatmap", {}).get("formats", ["png"])

@@ -27,8 +27,6 @@
 日志:`{logdir}/CoCulture_report/CoCulture_report.log`。
 
 已知问题(接线前对齐):
-- .smk 中脚本路径为 `modules/CoCulture_report/HRT.py`,实际脚本在
-  `modules/CoCulture_report/bin/HRT.py`;
 - .smk 传参(`--genome1_count/--genome2_count/--genome1/--genome2/
   --output`)与 `bin/HRT.py` 的 argparse(`-i1/-i2/-g1/-g2/-o` 等)不
   一致;且 HRT.py 的 `-o` 是输出目录(写图与中间表),与声明的 HTML

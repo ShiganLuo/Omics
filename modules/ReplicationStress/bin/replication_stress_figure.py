@@ -65,6 +65,15 @@ direct flags the legacy dataset layout resolves from --root:
                          check; omitted = no ordering check
     -C/--group-colors    JSON object mapping group -> color, overriding the
                          built-in palette entries
+    -S/--sample-source   JSON object source-label -> sample list; scatter
+                         markers + legend distinguish data provenance
+                         (label order = marker/legend order)
+    -z/--font-size       base font size in pt (tick/label text role = 1.00);
+                         all text roles scale proportionally (default 15)
+    -R/--column-order    explicit column order: group names in groups mode,
+                         sample names in samples mode (multi-value or
+                         comma-separated); orders species blocks too, omit
+                         = source order
 """
 from __future__ import annotations
 
@@ -99,15 +108,14 @@ B_MODULE = "ATR activation (Reactome)"
 C_MODULE = "p53 pathway (Hallmark)"
 PANEL_MODULES = [B_MODULE, C_MODULE]
 PANEL_DESIGN = [
-    (B_MODULE, "ATR / replication-stress response (z)",
-     "Replication-stress response\ntracks TE load"),
-    (C_MODULE, "p53 pathway (Hallmark, z)",
-     "DNA damage response\nvs TE load"),
+    (B_MODULE, "ATR / replication-stress\nresponse (z)"),
+    (C_MODULE, "p53 pathway\n(Hallmark, z)"),
 ]
 SPECIES_DISPLAY = {"GRCm39": "Mus musculus", "GRCh38": "Homo sapiens"}
 SPECIES_TAG = {"GRCm39": "mouse", "GRCh38": "human"}
 GROUP_COLORS = {
     "mFibroblasts": "#7f7f7f", "hFibroblasts": "#bdbdbd",
+    "mFibroblast": "#7f7f7f", "hFibroblast": "#bdbdbd",
     "mESC": "#1f77b4", "hESC": "#1f77b4", "prEpiSC": "#9ecae1",
     "TLSC": "#2ca02c", "ciTotiSC": "#d62728",
     "ci8CLC": "#ff7f0e", "hTBLC": "#d62728",
@@ -182,6 +190,16 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
                         "omitted = no ordering check")
     p.add_argument("-C", "--group-colors", default=None, metavar="JSON",
                    help="JSON object of group->color overriding the built-in palette")
+    p.add_argument("-S", "--sample-source", default=None, metavar="JSON",
+                   help="JSON object source-label -> sample list; scatter markers "
+                        "and legend then distinguish data provenance instead of "
+                        "species (labels become legend entries)")
+    p.add_argument("-z", "--font-size", type=float, default=15.0,
+                   help="base font size in pt for tick/label text; every text "
+                        "role scales proportionally (default 15)")
+    p.add_argument("-R", "--column-order", nargs="*", default=None,
+                   help="explicit column order (group names in groups mode, sample "
+                        "names in samples mode); omit to keep source order")
     return p.parse_args(argv)
 
 
@@ -724,12 +742,60 @@ def robustness(counts: pd.DataFrame, te_frac: pd.Series, groups: pd.Series,
     return row
 
 
+def order_columns(cols: list[str], grp: pd.Series, column_order: list[str],
+                  heatmap_unit: str) -> list[str]:
+    """Reorder sample columns to an explicit column order.
+
+    In groups mode ``column_order`` lists group names (columns become
+    group-major, within-group order preserved); in samples mode it lists
+    sample names. The listed set must equal the present set exactly.
+
+    Parameters
+    ----------
+    cols : list of str
+        Current sample column order.
+    grp : pandas.Series
+        Sample -> group for ``cols``.
+    column_order : list of str
+        Desired order; empty keeps ``cols``.
+    heatmap_unit : str
+        ``samples`` or ``groups``.
+
+    Returns
+    -------
+    list of str
+        Reordered sample columns.
+
+    Raises
+    ------
+    ValueError
+        When the listed labels and the present labels differ.
+    """
+    if not column_order:
+        return cols
+    if len(set(column_order)) != len(column_order):
+        raise ValueError(f"--column-order contains duplicates: {column_order}")
+    if heatmap_unit == "groups":
+        labels = list(dict.fromkeys(grp.tolist()))
+    else:
+        labels = list(cols)
+    unlisted = [x for x in labels if x not in column_order]
+    if unlisted:
+        raise ValueError(f"--column-order does not list {unlisted} "
+                         f"(every present column must be listed)")
+    keep = [x for x in column_order if x in set(labels)]
+    if heatmap_unit == "groups":
+        return [s for lab in keep for s in cols if grp[s] == lab]
+    return keep
+
+
 def prepare_species(species: str, counts_dir: Path, exclude: Set[str],
                     groups_map: GroupsMap | None,
                     grouped: Dict[str, List[str]] | None,
                     root: Path | None,
                     geneset_dir: Path | None, geneset_overrides: Dict[str, Path],
-                    quant: str, heatmap_unit: str) -> SpeciesData:
+                    quant: str, heatmap_unit: str,
+                    column_order: list[str] | None = None) -> SpeciesData:
     """Load and analyze one species: counts, modules, scores, TE%, heatmap matrix.
 
     Parameters
@@ -754,6 +820,8 @@ def prepare_species(species: str, counts_dir: Path, exclude: Set[str],
         ``cpm`` or ``tpm``.
     heatmap_unit : str
         ``samples`` or ``groups`` (heatmap column unit).
+    column_order : list of str or None
+        Explicit column order (see :func:`order_columns`).
 
     Returns
     -------
@@ -772,6 +840,7 @@ def prepare_species(species: str, counts_dir: Path, exclude: Set[str],
     te_frac = te_reads_fraction(counts)
     grp, cols = resolve_sample_groups(species, list(counts.columns), groups_map,
                                       grouped, root)
+    cols = order_columns(cols, grp, column_order or [], heatmap_unit)
     scores = scores[cols]
     te_frac = te_frac[cols]
     grp = grp[cols]
@@ -847,6 +916,50 @@ def write_group_tables(data: Dict[str, SpeciesData], out_dir: Path) -> None:
                                  sep="\t", index=False)
 
 
+def resolve_sources(sample_source: Dict[str, list[str]] | None,
+                    plotted: list[str]) -> Tuple[Dict[str, str], list[str]]:
+    """Map every plotted sample to exactly one source label.
+
+    Parameters
+    ----------
+    sample_source : dict of str to list of str or None
+        Source label -> sample list (JSON ``--sample-source`` shape); the
+        label order drives the marker cycle and legend order. ``None`` or
+        empty disables provenance marking.
+    plotted : list of str
+        Samples actually drawn (after exclusions).
+
+    Returns
+    -------
+    tuple
+        (sample -> label, label order).
+
+    Raises
+    ------
+    ValueError
+        When the labels do not partition ``plotted`` exactly.
+    """
+    if not sample_source:
+        return {}, []
+    order = list(sample_source)
+    seen: Dict[str, str] = {}
+    duplicated: list[str] = []
+    unknown: list[str] = []
+    plotted_set = set(plotted)
+    for label, samples in sample_source.items():
+        for s in samples:
+            if s in seen:
+                duplicated.append(s)
+            seen[s] = label
+            if s not in plotted_set:
+                unknown.append(s)
+    uncovered = [s for s in plotted if s not in seen]
+    if duplicated or unknown or uncovered:
+        raise ValueError(f"--sample-source mismatch (duplicated: {duplicated}, "
+                         f"not plotted: {unknown}, uncovered: {uncovered})")
+    return seen, order
+
+
 def resolve_palette(species_list: list[str], data: Dict[str, SpeciesData],
                     overrides: Dict[str, str]) -> Dict[str, str]:
     """Merge palette entries and assign fallback colors to unknown groups.
@@ -864,6 +977,32 @@ def resolve_palette(species_list: list[str], data: Dict[str, SpeciesData],
     return colors
 
 
+FONT_ROLES = {
+    "ticks": 1.00,       # tick labels, heatmap row labels, group strip labels
+    "small": 0.87,       # legend text
+    "axis": 1.13,        # scatter axis labels, colorbar label
+    "hm_ylabel": 1.20,   # heatmap ylabel
+    "text": 1.00,        # r annotations, species headers
+}
+
+
+def scaled_fonts(base: float) -> Dict[str, float]:
+    """Scale every text role proportionally from one base font size.
+
+    Parameters
+    ----------
+    base : float
+        Font size in pt for the ``ticks`` role (1.00); all other roles keep
+        their relative hierarchy from :data:`FONT_ROLES`.
+
+    Returns
+    -------
+    dict of str to float
+        Resolved font size per role.
+    """
+    return {role: round(ratio * base, 1) for role, ratio in FONT_ROLES.items()}
+
+
 def create_layout(n_cols: int) -> Tuple[Figure, Axes, Axes, Axes, Axes]:
     """Create the overview figure axes for a heatmap of ``n_cols`` columns.
 
@@ -876,8 +1015,8 @@ def create_layout(n_cols: int) -> Tuple[Figure, Axes, Axes, Axes, Axes]:
         (fig, ax_hm, ax_strip, ax_b, ax_c).
     """
     fig_w, hm_ratio = (10.5, 1.2) if n_cols <= 8 else (13.5, 2.6)
-    fig = plt.figure(figsize=(fig_w, 8.0))
-    gs = fig.add_gridspec(2, 3, width_ratios=[hm_ratio, 0.5, 1.0], wspace=0.05, hspace=0.32)
+    fig = plt.figure(figsize=(fig_w, 8.5))
+    gs = fig.add_gridspec(2, 3, width_ratios=[hm_ratio, 0.9, 1.0], wspace=0.18, hspace=0.32)
     gs_left = gs[:, 0].subgridspec(2, 1, height_ratios=[14, 0.7], hspace=0.0)
     ax_hm = fig.add_subplot(gs_left[0])
     ax_strip = fig.add_subplot(gs_left[1])
@@ -889,16 +1028,17 @@ def create_layout(n_cols: int) -> Tuple[Figure, Axes, Axes, Axes, Axes]:
 
 
 def draw_heatmap(fig: Figure, ax_hm: Axes, ax_cb: Axes,
-                 data: Dict[str, SpeciesData], species_list: list[str]) -> None:
+                 data: Dict[str, SpeciesData], species_list: list[str],
+                 fonts: Dict[str, float]) -> None:
     """Draw the module-score heatmap, per-species separators and colorbar."""
     hm = pd.concat([data[s]["hm"] for s in species_list], axis=1)
     vmax = 2.0
     im = ax_hm.imshow(np.clip(hm.values, -vmax, vmax), aspect="auto",
                       cmap="RdBu_r", vmin=-vmax, vmax=vmax)
     ax_hm.set_yticks(range(hm.shape[0]))
-    ax_hm.set_yticklabels(hm.index, fontsize=14)
+    ax_hm.set_yticklabels(hm.index, fontsize=fonts["ticks"])
     ax_hm.set_xticks([])
-    ax_hm.set_ylabel("module score (z)", fontsize=15)
+    ax_hm.set_ylabel("module score (z)", fontsize=fonts["hm_ylabel"])
     for spine in ax_hm.spines.values():
         spine.set_visible(False)
     total_cols = hm.shape[1]
@@ -910,14 +1050,15 @@ def draw_heatmap(fig: Figure, ax_hm: Axes, ax_cb: Axes,
         center = (start + n_sp / 2) / total_cols
         ax_hm.text(center, 1.03, SPECIES_DISPLAY.get(species, species),
                    transform=ax_hm.transAxes, ha="center", va="bottom",
-                   fontsize=15, fontweight="bold", clip_on=False)
+                   fontsize=fonts["text"], fontweight="bold", clip_on=False)
         start += n_sp
     cb = fig.colorbar(im, cax=ax_cb)
-    cb.set_label("module score (z, per-species)", fontsize=14)
+    cb.set_label("module score (z, per-species)", fontsize=fonts["axis"])
+    cb.ax.tick_params(labelsize=fonts["ticks"])
 
 
 def draw_group_strip(ax_strip: Axes, groups_all: list[str],
-                     colors: Dict[str, str]) -> None:
+                     colors: Dict[str, str], fonts: Dict[str, float]) -> None:
     """Draw the group color strip under the heatmap with group-name labels."""
     ax_strip.set_ylim(0, 1)
     ax_strip.set_yticks([])
@@ -931,12 +1072,13 @@ def draw_group_strip(ax_strip: Axes, groups_all: list[str],
     for x in range(1, len(groups_all) + 1):
         if x == len(groups_all) or groups_all[x] != groups_all[start]:
             ax_strip.text((start + x - 1) / 2, -0.12, groups_all[start],
-                          ha="center", va="top", fontsize=7, clip_on=False)
+                          ha="right", va="top", rotation=45,
+                          fontsize=fonts["ticks"], clip_on=False)
             start = x
     ax_strip.set_xlim(-0.5, len(groups_all) - 0.5)
 
 
-def place_r_text(ax: Axes, text_str: str) -> None:
+def place_r_text(ax: Axes, text_str: str, fonts: Dict[str, float]) -> None:
     """Put the Spearman-r annotation in the first corner free of points.
 
     The legacy bottom-right anchor is tried first, so datasets whose data
@@ -975,7 +1117,7 @@ def place_r_text(ax: Axes, text_str: str) -> None:
 
     for x, y, ha, va in anchors:
         t = ax.text(x, y, text_str, transform=ax.transAxes, ha=ha, va=va,
-                    fontsize=12, color="#333333")
+                    fontsize=fonts["text"], color="#333333")
         bb = t.get_window_extent(renderer)
         if not hits(bb):
             log.info(f"r annotation anchored at ({x}, {y})")
@@ -983,13 +1125,15 @@ def place_r_text(ax: Axes, text_str: str) -> None:
         t.remove()
     log.warning("r annotation: every corner has data points; using legacy anchor")
     ax.text(0.97, 0.05, text_str, transform=ax.transAxes, ha="right",
-            va="bottom", fontsize=12, color="#333333",
+            va="bottom", fontsize=fonts["text"], color="#333333",
             bbox=dict(facecolor="white", alpha=0.7, edgecolor="none", pad=1.5))
 
 
 def draw_scatter_panel(ax: Axes, module: str, ylabel: str,
                        data: Dict[str, SpeciesData], species_list: list[str],
-                       colors: Dict[str, str]) -> None:
+                       colors: Dict[str, str], fonts: Dict[str, float],
+                       source_of: Dict[str, str] | None = None,
+                       source_order: list[str] | None = None) -> None:
     """Draw one TE%-vs-module-z scatter panel with per-species Spearman r.
 
     Points are colored per group (palette colors), one marker per species
@@ -999,24 +1143,35 @@ def draw_scatter_panel(ax: Axes, module: str, ylabel: str,
     r_text = []
     for i, species in enumerate(species_list):
         d = data[species]
-        marker = MARKERS[i % len(MARKERS)]
         for g, idx in d["group"].groupby(d["group"]).groups.items():
-            ax.scatter(d["te_frac"].loc[idx], d["scores"].loc[module, idx],
-                       c=colors.get(g, "#cccccc"), marker=marker,
-                       s=34, edgecolors="white", linewidths=0.5, label=g, zorder=3)
+            if source_of is None:
+                parts = [(list(idx), MARKERS[i % len(MARKERS)])]
+            else:
+                by_src: Dict[str, list[str]] = {}
+                for s in idx:
+                    by_src.setdefault(source_of[s], []).append(s)
+                order = source_order or list(dict.fromkeys(source_of.values()))
+                parts = [(ss, MARKERS[order.index(k) % len(MARKERS)])
+                         for k, ss in by_src.items()]
+            for samples, marker in parts:
+                ax.scatter(d["te_frac"].loc[samples], d["scores"].loc[module, samples],
+                           c=colors.get(g, "#cccccc"), marker=marker,
+                           s=34, edgecolors="white", linewidths=0.5, label=g,
+                           zorder=3)
         r = d["te_frac"].corr(d["scores"].loc[module], method="spearman")
         tag = SPECIES_TAG.get(species, species)
         r_text.append(f"{tag} r={r:.2f}")
         log.info(f"{species} TE% vs {module}: Spearman r = {r:.2f}")
-    place_r_text(ax, "\n".join(r_text))
+    place_r_text(ax, "\n".join(r_text), fonts)
     ax.axhline(0, color="#999999", lw=0.8, ls="--", zorder=1)
-    ax.set_xlabel("TE reads fraction (%)", fontsize=14)
-    ax.set_ylabel(ylabel, fontsize=14)
-    ax.tick_params(labelsize=12)
+    ax.set_xlabel("TE reads fraction (%)", fontsize=fonts["axis"])
+    ax.set_ylabel(ylabel, fontsize=fonts["axis"])
+    ax.tick_params(labelsize=fonts["ticks"])
 
 
 def legend_handles(species_list: list[str], data: Dict[str, SpeciesData],
-                   colors: Dict[str, str]) -> list[Artist]:
+                   colors: Dict[str, str],
+                   source_order: list[str] | None = None) -> list[Artist]:
     """Build legend handles: one color block per group, one marker per species.
 
     Groups appear in first-appearance order; species marker handles are added
@@ -1027,7 +1182,11 @@ def legend_handles(species_list: list[str], data: Dict[str, SpeciesData],
         g for sp in species_list for g in data[sp]["group"].tolist()))
     handles: list[Artist] = [Patch(facecolor=colors[g], edgecolor="white", label=g)
                              for g in present_groups]
-    if len(species_list) > 1:
+    if source_order:
+        handles += [Line2D([], [], marker=MARKERS[i % len(MARKERS)],
+                           color="#333333", ls="", label=lab)
+                    for i, lab in enumerate(source_order)]
+    elif len(species_list) > 1:
         handles += [Line2D([], [], marker=MARKERS[i % len(MARKERS)],
                            color="#333333", ls="", label=SPECIES_TAG.get(sp, sp))
                     for i, sp in enumerate(species_list)]
@@ -1077,6 +1236,9 @@ def main(argv: list[str] | None = None) -> None:
         raise SystemExit("a group source is required when --root is not given: "
                          "pass --group-samples JSON or --groups TSV")
     ordering = parse_ordering(args.ordering)
+    column_order = flatten_tags(args.column_order)
+    fonts = scaled_fonts(args.font_size)
+    sample_source = json.loads(args.sample_source) if args.sample_source else None
     geneset_overrides = parse_geneset_overrides(args.geneset, args)
     group_colors = parse_group_colors(args.group_colors)
     out_dir.mkdir(parents=True, exist_ok=True)
@@ -1088,27 +1250,41 @@ def main(argv: list[str] | None = None) -> None:
     for species in species_list:
         d = prepare_species(species, counts_dir, exclude, groups_map, grouped,
                             args.root, args.geneset_dir, geneset_overrides,
-                            args.quant, args.heatmap_columns)
+                            args.quant, args.heatmap_columns, column_order)
         data[species] = d
         for module in PANEL_MODULES:
             rob_rows.append(robustness(d["counts"], d["te_frac"], d["group"],
                                        species, module, d["mods"][module],
                                        ordering if module == B_MODULE else None,
                                        expr=d["expr"]))
+    if column_order:
+        present = [x for sp in species_list for x in data[sp]["hm_groups"]]
+        absent = [x for x in column_order if x not in set(present)]
+        if absent:
+            raise ValueError(f"--column-order lists {absent} but no species provides them")
     write_robustness_table(rob_rows, out_dir)
     write_sample_score_table(data, out_dir)
     if args.heatmap_columns == "groups":
         write_group_tables(data, out_dir)
 
-    colors = resolve_palette(species_list, data, group_colors)
-    groups_all = [g for sp in species_list for g in data[sp]["hm_groups"]]
+    figure_species = species_list
+    if column_order:
+        first_pos = {sp: min(column_order.index(x) for x in data[sp]["hm_groups"])
+                     for sp in species_list}
+        figure_species = sorted(species_list, key=lambda sp: first_pos[sp])
+    source_of, source_order = resolve_sources(
+        sample_source,
+        [s for sp in figure_species for s in data[sp]["scores"].columns])
+    colors = resolve_palette(figure_species, data, group_colors)
+    groups_all = [g for sp in figure_species for g in data[sp]["hm_groups"]]
     fig, ax_hm, ax_strip, ax_b, ax_c = create_layout(len(groups_all))
-    draw_heatmap(fig, ax_hm, fig.axes[2], data, species_list)
-    draw_group_strip(ax_strip, groups_all, colors)
-    for ax, (module, ylabel, title) in zip((ax_b, ax_c), PANEL_DESIGN):
-        draw_scatter_panel(ax, module, ylabel, data, species_list, colors)
-        ax.set_title(title, fontsize=15)
-    ax_b.legend(handles=legend_handles(species_list, data, colors), fontsize=11,
+    draw_heatmap(fig, ax_hm, fig.axes[2], data, figure_species, fonts)
+    draw_group_strip(ax_strip, groups_all, colors, fonts)
+    for ax, (module, ylabel) in zip((ax_b, ax_c), PANEL_DESIGN):
+        draw_scatter_panel(ax, module, ylabel, data, figure_species, colors, fonts,
+                           source_of or None, source_order)
+    ax_b.legend(handles=legend_handles(figure_species, data, colors, source_order),
+                fontsize=fonts["small"],
                 ncol=1, frameon=False, loc="upper left", bbox_to_anchor=(1.22, 1.02))
     draw_debug_geometry(fig, ax_hm)
     save_figure(fig, out_dir, args.basename, args.formats, args.dpi)

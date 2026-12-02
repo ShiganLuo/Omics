@@ -25,7 +25,7 @@
 
 日志:`{logdir}/analysis/vcftools_diversity_{population}.log`、
 `{logdir}/analysis/vcftools_fst_{population_a}_vs_{population_b}.log`。
-成对 Fst 的群体对通配符目标由 subworkflow/node.py 注册(模块含
+成对 Fst 的群体对通配符目标由 node.py 注册(模块含
 `itertools.combinations` 导入)。
 
 ### 1.3 参数

@@ -134,7 +134,7 @@ fire BAM 直接扫读末端（TTAGGG|CCCTAA 滑窗，60% 阈值），长度分�
 motif 组成（TTAGGG/TCAGGG/TTGGGG/... 比例）+ 双样本对比。
 
 ```
-$SIF src/fiberseq/telomere_profile.py \
+$SIF modules/telomere/composition/bin/telomere_profile.py \
   -s DMSO=$A/results/DMSO/DMSO.fire.sorted.bam \
   -s PlaB=$A/results/PlaB/PlaB.fire.sorted.bam \
   -o $A/analysis/telomere -f png pdf --max-reads 2000000

@@ -13,9 +13,6 @@ comparison_names = [c["name"] for c in comparisons]
 _formats_sv_exp_specific = config.get("Params", {}).get("sv_exp_specific", {}).get("formats") or ["png"]
 if isinstance(_formats_sv_exp_specific, str):
     _formats_sv_exp_specific = [_formats_sv_exp_specific]
-_formats_sv_exp_enrichment = config.get("Params", {}).get("sv_exp_enrichment", {}).get("formats") or ["png"]
-if isinstance(_formats_sv_exp_enrichment, str):
-    _formats_sv_exp_enrichment = [_formats_sv_exp_enrichment]
 _formats_sv_exp_circos = config.get("Params", {}).get("sv_exp_circos", {}).get("formats") or ["png"]
 if isinstance(_formats_sv_exp_circos, str):
     _formats_sv_exp_circos = [_formats_sv_exp_circos]
@@ -81,58 +78,6 @@ rule sv_exp_specific:
                 "--species", params.species,
                 "--assembly", params.assembly,
                 "--annotate_format", "tab",
-            ] + fmt_args
-            with open(script_path, "w") as f:
-                f.write("#!/usr/bin/env bash\nset -euo pipefail\n")
-                f.write(" ".join(cmd) + "\n")
-                f.write(f'echo "script completed successfully"\n')
-            shutil.copyfile(script_path, plain_script)
-            if SCRIPT_ONLY:
-                script_only_touch(output)
-            else:
-                shell(f"bash {plain_script} >> {log_path} 2>&1")
-        except Exception as e:
-            raise
-
-rule sv_exp_enrichment:
-    """Run GO/KEGG enrichment and hotspot analysis on annotated SVs."""
-    input:
-        annotated_tab = outdir + "/{genome}/{comparison}/{comparison}_annotated.tab",
-        gtf = lambda wildcards: config["genome"][wildcards.genome].get("gtf", ""),
-        fai = lambda wildcards: config["genome"][wildcards.genome].get("fai", ""),
-    output:
-        enrichment_dir = directory(outdir + "/{genome}/{comparison}/enrichment"),
-    log:
-        logdir + "/{genome}/{comparison}/sv_exp_enrichment.log"
-    benchmark: logdir + "/{genome}/{comparison}/sv_exp_enrichment.benchmark.tsv",
-    resources:
-        mem_mb = lambda wildcards, input, attempt: rule_res(
-            "sv_exp_enrichment", input_size=input_size_mb(input),
-            attempt=attempt).get("mem_mb", 8000),
-    params:
-        script = os.path.join(ROOT_DIR, "modules/sv/bin/run_enrichment.py"),
-        formats = _formats_sv_exp_enrichment,
-    conda:
-        "../sv.yaml"
-    container:
-        sif("../sv.yaml", "sv_exp_enrichment")
-    run:
-        log_path = str(log)
-        open(log_path, "a").close()
-        try:
-            current_time = time.strftime("%Y%m%d_%H%M%S", time.localtime())
-            enrichment_outdir = f"{outdir}/{wildcards.genome}/{wildcards.comparison}/enrichment"
-            script_path = receipt_script(f"sv_exp_enrichment_{wildcards.genome}_{current_time}.sh")
-            plain_script = os.path.join(outdir, f"{wildcards.genome}/{wildcards.comparison}/sv_exp_enrichment.sh")
-            fmt_args = []
-            for fmt in params.formats:
-                fmt_args += ["-f", fmt]
-            cmd = [
-                "python", params.script,
-                "-a", input.annotated_tab,
-                "-o", enrichment_outdir,
-                "-g", input.gtf,
-                "-fi", input.fai,
             ] + fmt_args
             with open(script_path, "w") as f:
                 f.write("#!/usr/bin/env bash\nset -euo pipefail\n")
@@ -378,7 +323,6 @@ rule sv_result:
     """Aggregate all SV analysis outputs as dependency endpoint."""
     input:
         annotated_tabs = expand(outdir + "/{{genome}}/{comp}/{comp}_annotated.tab", comp=comparison_names),
-        enrichment_dirs = expand(outdir + "/{{genome}}/{comp}/enrichment", comp=comparison_names),
         circos_dirs = expand(outdir + "/{{genome}}/{comp}/circos", comp=comparison_names),
         gene_model_dirs = expand(outdir + "/{{genome}}/{comp}/gene_model", comp=comparison_names),
         diff_dir = outdir + "/{genome}/sv_diff_analysis",

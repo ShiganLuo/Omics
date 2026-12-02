@@ -8,7 +8,7 @@ bigwig_dir = config.get("bigwig_dir", "")
 sample_ip_input_map = config.get("sample_ip_input_map", {})
 
 regions_cfg = config.get("Params", {}).get("computeMatrix", {}).get("regions", "tss")
-MODULE_DIR = os.path.join(config.get("ROOT_DIR", "."), "modules", "deeptools_heatmap")
+MODULE_DIR = os.path.join(config.get("ROOT_DIR", "."), "modules", "deeptools")
 HEATMAP_SCRIPT = os.path.join(MODULE_DIR, "bin", "run_heatmap.py")
 
 _formats_heatmap = config.get("Params", {}).get("plotHeatmap", {}).get("heatmap", {}).get("formats", ["png"])
@@ -75,8 +75,8 @@ rule bigwig_ratio:
         mem_mb = lambda wildcards, input, attempt: rule_res(
             "bigwig_ratio", input_size=input_size_mb(input),
             attempt=attempt).get("mem_mb", 8000),
-    conda: "../deeptools_heatmap.yaml"
-    container: sif("../deeptools_heatmap.yaml", "bigwig_ratio")
+    conda: "../deeptools.yaml"
+    container: sif("../deeptools.yaml", "bigwig_ratio")
     run:
         log_path = str(log)
         open(log_path, "a").close()
@@ -211,8 +211,8 @@ rule heatmap:
         formats = _formats_heatmap,
         dpi = _dpi_heatmap,
         out_base = outdir + "/{genome}/{sample_id}/{sample_id}_" + HEATMAP_SUFFIX + "_heatmap",
-    conda: "../deeptools_heatmap.yaml"
-    container: sif("../deeptools_heatmap.yaml", "heatmap")
+    conda: "../deeptools.yaml"
+    container: sif("../deeptools.yaml", "heatmap")
     run:
         log_path = str(log)
         open(log_path, "a").close()
@@ -262,8 +262,8 @@ rule heatmap_gene:
         formats = _formats_heatmap_gene,
         dpi = _dpi_heatmap_gene,
         out_base = outdir + "/{genome}/{sample_id}/{sample_id}_{gene_name}_heatmap",
-    conda: "../deeptools_heatmap.yaml"
-    container: sif("../deeptools_heatmap.yaml", "heatmap_gene")
+    conda: "../deeptools.yaml"
+    container: sif("../deeptools.yaml", "heatmap_gene")
     run:
         log_path = str(log)
         open(log_path, "a").close()

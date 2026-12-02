@@ -1321,52 +1321,6 @@
           }
         }
       },
-      "sv_exp_enrichment": {
-        "type": "dict",
-        "required": false,
-        "properties": {
-          "threads": {
-            "type": "int",
-            "required": false
-          },
-          "mem_mb": {
-            "type": "int",
-            "required": false
-          },
-          "scale": {
-            "type": "dict",
-            "nullable": true,
-            "required": false,
-            "properties": {
-              "size_metric": {
-                "type": "str",
-                "nullable": true,
-                "required": false
-              },
-              "ref_input_size": {
-                "type": "int",
-                "nullable": true,
-                "required": false
-              },
-              "fixed_frac": {
-                "type": "float",
-                "nullable": true,
-                "required": false
-              },
-              "min_mem_mb": {
-                "type": "int",
-                "nullable": true,
-                "required": false
-              },
-              "max_mem_mb": {
-                "type": "int",
-                "nullable": true,
-                "required": false
-              }
-            }
-          }
-        }
-      },
       "sv_exp_specific": {
         "type": "dict",
         "required": false,
@@ -1883,8 +1837,8 @@
             },
             "comparisons": {
               "type": "dict",
-              "required": true,
-              "nullable": false,
+              "required": false,
+              "nullable": true,
               "description": "对比定义 {对比名: {groups, ref?, coding?}};对比名参与输出命名",
               "additionalProperties": {
                 "type": "dict",

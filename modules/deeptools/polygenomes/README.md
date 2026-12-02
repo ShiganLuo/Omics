@@ -2,8 +2,8 @@
 
 按基因组分层的 deepTools 信号热图:先把 IP bigWig 与 Input bigWig 相除得
 富集比值 bigWig,再围绕 TSS / peak 中心 / 基因(TE)列表画富集热图。stem 为
-`heatmap`。C 形态子模块,共享父目录 `../deeptools_heatmap.yaml` 环境与
-`modules/deeptools_heatmap/bin/run_heatmap.py` 脚本(computeMatrix +
+`heatmap`。C 形态子模块,共享父目录 `../deeptools.yaml` 环境与
+`modules/deeptools/bin/run_heatmap.py` 脚本(computeMatrix +
 plotHeatmap 统一封装)。
 
 ## 1. 模块输入输出与参数
@@ -69,7 +69,7 @@ config 位于 `Params.computeMatrix`(矩阵)与 `Params.plotHeatmap`(出图):
 ```bash
 bigwigCompare -b1 s1.bigwig -b2 input.bigwig --operation ratio --pseudocount 1 \
   -o s1_IP_over_Input.bigwig -p 4
-python3 modules/deeptools_heatmap/bin/run_heatmap.py \
+python3 modules/deeptools/bin/run_heatmap.py \
   --ip-bigwig s1_IP_over_Input.bigwig --output s1_tss_heatmap \
   -f png -f pdf \
   --mode reference-point --reference-point TSS \

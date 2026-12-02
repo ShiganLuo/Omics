@@ -108,8 +108,8 @@
             },
             "comparisons": {
               "type": "dict",
-              "required": true,
-              "nullable": false,
+              "required": false,
+              "nullable": true,
               "description": "对比定义 {对比名: {groups, ref?, coding?}};对比名参与输出命名",
               "additionalProperties": {
                 "type": "dict",
@@ -3346,20 +3346,6 @@
         }
       },
       "sv_exp_circos": {
-        "type": "dict",
-        "required": false,
-        "properties": {
-          "threads": {
-            "type": "int",
-            "required": false
-          },
-          "mem_mb": {
-            "type": "int",
-            "required": false
-          }
-        }
-      },
-      "sv_exp_enrichment": {
         "type": "dict",
         "required": false,
         "properties": {

@@ -147,7 +147,7 @@ rule disambiguate_report:
     output:
         report = outdir + "/disambiguate_qc.tsv"
     params:
-        combine_script = ROOT_DIR + "/modules/disambiguate/combineDisambiguateQC.py"
+        combine_script = ROOT_DIR + "/modules/disambiguate/bin/combineDisambiguateQC.py"
     log:
         logdir + "/disambiguate_report.log"
     conda:

@@ -1,0 +1,199 @@
+{
+  "outdir": {
+    "type": "str",
+    "nullable": true,
+    "required": true
+  },
+  "logdir": {
+    "type": "str",
+    "nullable": true,
+    "required": true
+  },
+  "samples": {
+    "type": "list",
+    "nullable": true,
+    "required": false
+  },
+  "ROOT_DIR": {
+    "type": "str",
+    "nullable": true,
+    "required": false
+  },
+  "inputs": {
+    "type": "dict",
+    "nullable": true,
+    "required": false,
+    "properties": {
+      "chainet": {
+        "type": "dict",
+        "nullable": true,
+        "required": false,
+        "properties": {
+          "msp": {
+            "type": "dict",
+            "nullable": true,
+            "required": false
+          }
+        }
+      }
+    }
+  },
+  "Procedure": {
+    "type": "dict",
+    "nullable": true,
+    "required": false,
+    "properties": {}
+  },
+  "Params": {
+    "type": "dict",
+    "nullable": true,
+    "required": false,
+    "properties": {
+      "chainet": {
+        "type": "dict",
+        "nullable": true,
+        "required": false,
+        "properties": {
+          "windows_bed": {
+            "type": "str",
+            "nullable": true,
+            "required": true
+          },
+          "chainet_data": {
+            "type": "dict",
+            "nullable": true,
+            "required": false,
+            "properties": {
+              "seq_len": {
+                "type": "int",
+                "nullable": true,
+                "required": false
+              },
+              "bin_size": {
+                "type": "int",
+                "nullable": true,
+                "required": false
+              },
+              "bin_cov_min": {
+                "type": "float",
+                "nullable": true,
+                "required": false
+              },
+              "min_fibers": {
+                "type": "int",
+                "nullable": true,
+                "required": false
+              }
+            }
+          },
+          "chainet_train": {
+            "type": "dict",
+            "nullable": true,
+            "required": false,
+            "properties": {
+              "seq_len": {
+                "type": "int",
+                "nullable": true,
+                "required": false
+              },
+              "lr": {
+                "type": "float",
+                "nullable": true,
+                "required": false
+              },
+              "batch_size": {
+                "type": "int",
+                "nullable": true,
+                "required": false
+              },
+              "epochs": {
+                "type": "int",
+                "nullable": true,
+                "required": false
+              },
+              "patience": {
+                "type": "int",
+                "nullable": true,
+                "required": false
+              },
+              "shift_bins": {
+                "type": "int",
+                "nullable": true,
+                "required": false
+              },
+              "seed": {
+                "type": "int",
+                "nullable": true,
+                "required": false
+              }
+            }
+          },
+          "chainet_predict": {
+            "type": "dict",
+            "nullable": true,
+            "required": false,
+            "properties": {
+              "fold": {
+                "type": "str",
+                "nullable": true,
+                "required": false
+              }
+            }
+          },
+          "chainet_perturb": {
+            "type": "dict",
+            "nullable": true,
+            "required": false,
+            "properties": {
+              "motif_fasta": {
+                "type": "str",
+                "nullable": true,
+                "required": true
+              },
+              "backgrounds": {
+                "type": "str",
+                "nullable": true,
+                "required": true
+              },
+              "insert_offset": {
+                "type": "int",
+                "nullable": true,
+                "required": false
+              },
+              "bin_size": {
+                "type": "int",
+                "nullable": true,
+                "required": false
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  "genome": {
+    "type": "dict",
+    "nullable": true,
+    "required": false,
+    "properties": {
+      "fasta": {
+        "type": "str",
+        "nullable": true,
+        "required": false
+      }
+    }
+  },
+  "env": {
+    "type": "dict",
+    "nullable": true,
+    "required": false,
+    "properties": {
+      "env_dir": {
+        "type": "str",
+        "path": "dir",
+        "nullable": true,
+        "required": false
+      }
+    }
+  }
+}

@@ -1,0 +1,12 @@
+name: chainet
+channels:
+  - conda-forge
+  - bioconda
+  - defaults
+dependencies:
+  - python=3.11
+  - pytorch
+  - numpy
+  - scipy
+  - pandas
+  - matplotlib

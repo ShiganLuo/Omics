@@ -1,0 +1,48 @@
+{
+  "outdir": "chainet_analysis",
+  "logdir": "log",
+  "samples": [],
+  "ROOT_DIR": ".",
+  "inputs": {
+    "chainet": {
+      "msp": {}
+    }
+  },
+  "Procedure": {},
+  "Params": {
+    "chainet": {
+      "windows_bed": "chainet_analysis/windows.bed",
+      "chainet_data": {
+        "seq_len": 2048,
+        "bin_size": 16,
+        "bin_cov_min": 0.5,
+        "min_fibers": 8
+      },
+      "chainet_train": {
+        "seq_len": 2048,
+        "lr": 0.0065,
+        "batch_size": 16,
+        "epochs": 60,
+        "patience": 12,
+        "shift_bins": 1,
+        "seed": 8
+      },
+      "chainet_predict": {
+        "fold": "test"
+      },
+      "chainet_perturb": {
+        "motif_fasta": "chainet_analysis/motifs.fa",
+        "backgrounds": "chainet_analysis/backgrounds.fa",
+        "insert_offset": 1024,
+        "bin_size": 16
+      }
+    }
+  },
+  "genome": {
+    "fasta": "chainet_analysis/genome.fa",
+    "fai": null
+  },
+  "env": {
+    "chainet": "/data/16T/Database/env/scanpy/scanpy.sif"
+  }
+}

@@ -129,13 +129,50 @@ def get_strain_for_pair(wildcards):
     return strain
 
 
+def contig_alias_map(fai_index, auto_map_path, manual_map_path=None):
+    """Derive a contig alias map from the reference .fai so any naming style
+    (Ensembl 1/MT, GENCODE chr1/chrM, UCSC) resolves to the reference's own
+    names. A manual map file next to the source VCF, if present, overrides.
+    Returns the map path, or None when nothing needs renaming."""
+    if manual_map_path and os.path.exists(manual_map_path):
+        return manual_map_path
+    if not fai_index or not os.path.exists(str(fai_index)):
+        return None
+    aliases = {}
+    with open(str(fai_index)) as fh:
+        for line in fh:
+            ref = line.split("\t", 1)[0].strip()
+            if not ref:
+                continue
+            if ref.startswith("chr"):
+                core = ref[3:]
+                if core:
+                    aliases.setdefault(core, ref)
+            else:
+                aliases.setdefault("chr" + ref, ref)
+    for name in ("M", "MT"):
+        for ref in ("chrM", "chrMT", "M", "MT"):
+            if ref in aliases.values():
+                aliases.setdefault(name, ref)
+    aliases = {k: v for k, v in aliases.items() if k != v}
+    if not aliases:
+        return None
+    with open(auto_map_path, "w") as fh:
+        for k in sorted(aliases):
+            fh.write(f"{k}\t{aliases[k]}\n")
+    return auto_map_path
+
+
 rule germline_resource_strain:
     """Build a strain-specific germline resource (variants carried by one strain).
 
     Filters the full-genotype source VCF (one sample column per strain, e.g.
     MGP REL-2112) down to sites where the given strain carries an ALT allele;
     AF becomes that strain's allele dosage (0.5 het / 1.0 hom). Sites-only
-    output, bgzip+tabix, ready as --germline-resource.
+    output, bgzip+tabix, ready as --germline-resource. Contig naming is
+    aligned to the reference via a map derived from the reference .fai
+    (covers Ensembl/GENCODE/UCSC styles alike); a contig_rename.txt next to
+    the source VCF overrides the derived map when present.
     """
     input:
         src = lambda wildcards: _require(strain_resource_src, "genome.strain_resource", "gatk_somatic"),
@@ -168,10 +205,19 @@ rule germline_resource_strain:
             os.makedirs(sample_outdir, exist_ok=True)
             plain_script = os.path.join(sample_outdir, f"germline_resource_strain_{wildcards.strain}.sh")
             strain_expr = shlex.quote('GT[0]="alt"')
+            rename_map = contig_alias_map(fai_index,
+                                          os.path.join(sample_outdir, "contig_rename.auto.txt"),
+                                          os.path.join(os.path.dirname(str(input.src)), "contig_rename.txt"))
             cmd = [
                 "bcftools", "view", "-s", params.strain,
                 "-i", strain_expr, "-Ou", str(input.src), "|",
+                "bcftools", "+fill-tags", "-Ou", "--", "-t", "AF", "|",
                 "bcftools", "annotate", "-x", "FORMAT", "-Ou", "|",
+            ]
+            if rename_map:
+                cmd += ["bcftools", "annotate", "--rename-chrs", rename_map, "-Ou", "|"]
+                rule_logger.info(f"Contig rename map applied: {rename_map}")
+            cmd += [
                 "bcftools", "view", "-G", "-Oz", "-o", str(output.vcf),
                 "&&", "bcftools", "index", "-t", "-f", str(output.vcf),
             ]

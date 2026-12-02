@@ -53,7 +53,7 @@ rule gatk_index:
                 "-O", output.dict_index
             ]
             if params.tmp_dir:
-                cmd2.extend(["--tmp-dir", params.tmp_dir])
+                cmd2.extend(["--TMP_DIR", params.tmp_dir])
             cmd3 = [
                 "samtools", "faidx",
                 input.fasta,
@@ -130,7 +130,7 @@ rule addReadsGroup:
                 "--RGSM", params.id
             ]
             if params.tmp_dir:
-                cmd1.extend(["--tmp-dir", params.tmp_dir])
+                cmd1.extend(["--TMP_DIR", params.tmp_dir])
             cmd2 = [
                 params.samtools, "index",
                 "-@", str(threads),
@@ -196,7 +196,7 @@ rule MarkDuplicates:
                 "--METRICS_FILE", output.metrics
             ]
             if params.tmp_dir:
-                cmd.extend(["--tmp-dir", params.tmp_dir])
+                cmd.extend(["--TMP_DIR", params.tmp_dir])
             with open(script, "w") as f:
                 f.write("#!/bin/bash\n")
                 f.write("set -euo pipefail\n")

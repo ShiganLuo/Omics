@@ -1,0 +1,49 @@
+{
+  "indir": "common/4_elements",
+  "outdir": "fiberseq_analysis/spacing",
+  "logdir": "log",
+  "logdir_combine": "log",
+  "samples": [],
+  "ROOT_DIR": ".",
+  "Procedure": {},
+  "Params": {
+    "fiberseq_spacing": {
+      "pairs_tsv": "fiberseq_analysis/spacing/pairs.tsv",
+      "type_nrl": null,
+      "fiberseq_spacing_typing": {
+        "window": 1000,
+        "max_lag": 300,
+        "min_nuc": 6,
+        "min_fibers": 200,
+        "resolution": 0.4,
+        "n_neighbors": 15,
+        "n_pcs": 20,
+        "max_removed_frac": 0.1,
+        "min_nrl": 140,
+        "max_nrl": 240,
+        "ir_prominence": 0.05,
+        "seed": 0,
+        "formats": [
+          "png",
+          "pdf"
+        ],
+        "dpi": 300
+      },
+      "fiberseq_spacing_homotypy": {
+        "n_shuffle": 100,
+        "n_bins": 12,
+        "min_pairs": 200,
+        "min_pairs_bin": 50,
+        "seed": 8,
+        "formats": [
+          "png",
+          "pdf"
+        ],
+        "dpi": 300
+      }
+    }
+  },
+  "env": {
+    "spacing": "/data/16T/Database/env/scanpy/scanpy.sif"
+  }
+}

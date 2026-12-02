@@ -1,0 +1,64 @@
+{
+  "indir": "common/4_elements",
+  "outdir": "fiberseq_analysis/rnap",
+  "logdir": "log",
+  "logdir_combine": "log",
+  "samples": [],
+  "ROOT_DIR": ".",
+  "Procedure": {},
+  "Params": {
+    "fiberseq_rnap": {
+      "genes_bed": "fiberseq_analysis/rnap/genes.bed",
+      "pro_peaks": null,
+      "cage_peaks": null,
+      "tf_peaks": null,
+      "trna_bed": null,
+      "tads_bed": null,
+      "fiberseq_rnap_footprint": {
+        "flank_tss": 400,
+        "min_fp": 20,
+        "max_fp": 400,
+        "nuc_min_len": 90,
+        "ppp_lo": 40,
+        "ppp_hi": 60,
+        "ppp_pos": 100,
+        "pic_lo": 60,
+        "pic_hi": 80,
+        "cage_pos": 50,
+        "tf_lo": 20,
+        "tf_hi": 60,
+        "elong_lo": 40,
+        "elong_hi": 60,
+        "elong_tss_excl": 300,
+        "peak_mid_frac": 0.7,
+        "pol3_lo": 30,
+        "pol3_max": 140,
+        "pol3_up_lo": 45,
+        "pol3_up_hi": 55,
+        "fiveS_max": 160,
+        "promoter_acc": 10,
+        "shifted_lo": 70,
+        "shifted_hi": 150,
+        "gmm_components": 2,
+        "gmm_min_reads": 100,
+        "gmm_seeds": 50,
+        "seed": 0
+      },
+      "fiberseq_rnap_coupling": {
+        "feature": "ppp",
+        "max_distance": 10000,
+        "n_bins": 8,
+        "n_boot": 1000,
+        "seed": 0,
+        "formats": [
+          "png",
+          "pdf"
+        ],
+        "dpi": 300
+      }
+    }
+  },
+  "env": {
+    "rnap": "/data/16T/Database/env/scanpy/scanpy.sif"
+  }
+}

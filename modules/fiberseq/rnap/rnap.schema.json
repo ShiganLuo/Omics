@@ -1,0 +1,284 @@
+{
+  "indir": {
+    "type": "str",
+    "nullable": true,
+    "required": true
+  },
+  "outdir": {
+    "type": "str",
+    "nullable": true,
+    "required": true
+  },
+  "logdir": {
+    "type": "str",
+    "nullable": true,
+    "required": true
+  },
+  "logdir_combine": {
+    "type": "str",
+    "nullable": true,
+    "required": false
+  },
+  "samples": {
+    "type": "list",
+    "nullable": true,
+    "required": false
+  },
+  "ROOT_DIR": {
+    "type": "str",
+    "nullable": true,
+    "required": false
+  },
+  "Procedure": {
+    "type": "dict",
+    "nullable": true,
+    "required": false,
+    "properties": {}
+  },
+  "Params": {
+    "type": "dict",
+    "nullable": true,
+    "required": false,
+    "properties": {
+      "fiberseq_rnap": {
+        "type": "dict",
+        "nullable": true,
+        "required": false,
+        "properties": {
+          "genes_bed": {
+            "type": "str",
+            "nullable": true,
+            "required": true
+          },
+          "pro_peaks": {
+            "type": "str",
+            "nullable": true,
+            "required": false
+          },
+          "cage_peaks": {
+            "type": "str",
+            "nullable": true,
+            "required": false
+          },
+          "tf_peaks": {
+            "type": "str",
+            "nullable": true,
+            "required": false
+          },
+          "trna_bed": {
+            "type": "str",
+            "nullable": true,
+            "required": false
+          },
+          "tads_bed": {
+            "type": "str",
+            "nullable": true,
+            "required": false
+          },
+          "fiberseq_rnap_footprint": {
+            "type": "dict",
+            "nullable": true,
+            "required": false,
+            "properties": {
+              "flank_tss": {
+                "type": "int",
+                "nullable": true,
+                "required": false
+              },
+              "min_fp": {
+                "type": "int",
+                "nullable": true,
+                "required": false
+              },
+              "max_fp": {
+                "type": "int",
+                "nullable": true,
+                "required": false
+              },
+              "nuc_min_len": {
+                "type": "int",
+                "nullable": true,
+                "required": false
+              },
+              "ppp_lo": {
+                "type": "int",
+                "nullable": true,
+                "required": false
+              },
+              "ppp_hi": {
+                "type": "int",
+                "nullable": true,
+                "required": false
+              },
+              "ppp_pos": {
+                "type": "int",
+                "nullable": true,
+                "required": false
+              },
+              "pic_lo": {
+                "type": "int",
+                "nullable": true,
+                "required": false
+              },
+              "pic_hi": {
+                "type": "int",
+                "nullable": true,
+                "required": false
+              },
+              "cage_pos": {
+                "type": "int",
+                "nullable": true,
+                "required": false
+              },
+              "tf_lo": {
+                "type": "int",
+                "nullable": true,
+                "required": false
+              },
+              "tf_hi": {
+                "type": "int",
+                "nullable": true,
+                "required": false
+              },
+              "elong_lo": {
+                "type": "int",
+                "nullable": true,
+                "required": false
+              },
+              "elong_hi": {
+                "type": "int",
+                "nullable": true,
+                "required": false
+              },
+              "elong_tss_excl": {
+                "type": "int",
+                "nullable": true,
+                "required": false
+              },
+              "peak_mid_frac": {
+                "type": "float",
+                "nullable": true,
+                "required": false
+              },
+              "pol3_lo": {
+                "type": "int",
+                "nullable": true,
+                "required": false
+              },
+              "pol3_max": {
+                "type": "int",
+                "nullable": true,
+                "required": false
+              },
+              "pol3_up_lo": {
+                "type": "int",
+                "nullable": true,
+                "required": false
+              },
+              "pol3_up_hi": {
+                "type": "int",
+                "nullable": true,
+                "required": false
+              },
+              "fiveS_max": {
+                "type": "int",
+                "nullable": true,
+                "required": false
+              },
+              "promoter_acc": {
+                "type": "int",
+                "nullable": true,
+                "required": false
+              },
+              "shifted_lo": {
+                "type": "int",
+                "nullable": true,
+                "required": false
+              },
+              "shifted_hi": {
+                "type": "int",
+                "nullable": true,
+                "required": false
+              },
+              "gmm_components": {
+                "type": "int",
+                "nullable": true,
+                "required": false
+              },
+              "gmm_min_reads": {
+                "type": "int",
+                "nullable": true,
+                "required": false
+              },
+              "gmm_seeds": {
+                "type": "int",
+                "nullable": true,
+                "required": false
+              },
+              "seed": {
+                "type": "int",
+                "nullable": true,
+                "required": false
+              }
+            }
+          },
+          "fiberseq_rnap_coupling": {
+            "type": "dict",
+            "nullable": true,
+            "required": false,
+            "properties": {
+              "feature": {
+                "type": "str",
+                "nullable": true,
+                "required": false
+              },
+              "max_distance": {
+                "type": "int",
+                "nullable": true,
+                "required": false
+              },
+              "n_bins": {
+                "type": "int",
+                "nullable": true,
+                "required": false
+              },
+              "n_boot": {
+                "type": "int",
+                "nullable": true,
+                "required": false
+              },
+              "seed": {
+                "type": "int",
+                "nullable": true,
+                "required": false
+              },
+              "formats": {
+                "type": "list",
+                "nullable": true,
+                "required": false
+              },
+              "dpi": {
+                "type": "int",
+                "nullable": true,
+                "required": false
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  "env": {
+    "type": "dict",
+    "nullable": true,
+    "required": false,
+    "properties": {
+      "env_dir": {
+        "type": "str",
+        "path": "dir",
+        "nullable": true,
+        "required": false
+      }
+    }
+  }
+}

@@ -1,0 +1,42 @@
+{
+  "indir": "common/4_elements",
+  "outdir": "fiberseq_analysis/idli",
+  "logdir": "log",
+  "samples": [],
+  "ROOT_DIR": ".",
+  "Procedure": {},
+  "Params": {
+    "fiberseq_idli": {
+      "anchor_bed": "fiberseq_analysis/idli/anchors.bed",
+      "fiberseq_idli_run": {
+        "flank": 500,
+        "window": 140,
+        "feature_bin": 5,
+        "scales": "1,5,15",
+        "max_footprint": 200,
+        "min_footprint": 20,
+        "mdr_min": 10,
+        "resolution": 0.5,
+        "n_neighbors": 15,
+        "n_pcs": 20,
+        "max_removed_frac": 0.1,
+        "min_footprints": 500,
+        "size_bin": 10,
+        "pos_bin": 5,
+        "seed": 0
+      },
+      "fiberseq_idli_fig": {
+        "formats": [
+          "png",
+          "pdf"
+        ],
+        "dpi": 300,
+        "ncols": 4,
+        "q_grey": 0.1
+      }
+    }
+  },
+  "env": {
+    "idli": "/data/16T/Database/env/scanpy/scanpy.sif"
+  }
+}

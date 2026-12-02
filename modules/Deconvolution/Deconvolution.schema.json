@@ -1,0 +1,174 @@
+{
+  "indir": {
+    "type": "str",
+    "nullable": true,
+    "required": false
+  },
+  "outdir": {
+    "type": "str",
+    "nullable": true,
+    "required": true
+  },
+  "logdir": {
+    "type": "str",
+    "nullable": true,
+    "required": true
+  },
+  "samples": {
+    "type": "list",
+    "nullable": true,
+    "required": false
+  },
+  "counts_matrix": {
+    "type": "str",
+    "nullable": false,
+    "required": true,
+    "path": "file",
+    "description": "基因计数矩阵 TSV(featureCounts 布局或普通矩阵;引擎按样本 ID 匹配样本列)"
+  },
+  "sample_groups": {
+    "type": "dict",
+    "nullable": true,
+    "required": false,
+    "description": "样本分组 group -> [samples](键序 = 分组/样本展示顺序)"
+  },
+  "Procedure": {
+    "type": "dict",
+    "nullable": true,
+    "required": false,
+    "properties": {
+      "python": {
+        "type": "str",
+        "nullable": true,
+        "required": false,
+        "description": "python 可执行文件(容器/conda 环境内);缺省回退 python3"
+      }
+    }
+  },
+  "Params": {
+    "type": "dict",
+    "nullable": true,
+    "required": false,
+    "properties": {
+      "Deconvolution": {
+        "type": "dict",
+        "nullable": true,
+        "required": false,
+        "properties": {
+          "signature": {
+            "type": "str",
+            "nullable": true,
+            "required": false,
+            "path": "file",
+            "description": "数值签名 TSV(gene x states);与 signature_gmt 二选一"
+          },
+          "signature_gmt": {
+            "type": "str",
+            "nullable": true,
+            "required": false,
+            "path": "file",
+            "description": "marker 集签名 GMT(每个 state 一个基因集);与 signature 二选一"
+          },
+          "gene_names": {
+            "type": "str",
+            "nullable": true,
+            "required": false,
+            "path": "file",
+            "description": "gene_id -> gene_name 映射 TSV;计数按基因名聚合后再拟合"
+          },
+          "normalize": {
+            "type": "str",
+            "nullable": false,
+            "required": true,
+            "enum": ["cpm", "tpm"],
+            "description": "混合模型的线性尺度归一化;tpm 需要计数表含 Length 列"
+          },
+          "min_expression": {
+            "type": "number",
+            "nullable": false,
+            "required": true,
+            "description": "基因进入分析的归一化表达下限(CPM/TPM 单位)"
+          },
+          "min_samples": {
+            "type": "int",
+            "nullable": false,
+            "required": true,
+            "description": "至少达到 min_expression 的样本数"
+          },
+          "permutations": {
+            "type": "int",
+            "nullable": false,
+            "required": true,
+            "description": "fraction p 值的置换次数(0 = 不算 p 值)"
+          },
+          "seed": {
+            "type": "int",
+            "nullable": false,
+            "required": true,
+            "description": "置换检验随机种子"
+          },
+          "top_genes": {
+            "type": "int",
+            "nullable": true,
+            "required": false,
+            "default": 25,
+            "description": "状态热图每个 state 展示的基因数"
+          },
+          "min_fit_r2": {
+            "type": "number",
+            "nullable": true,
+            "required": false,
+            "default": 0.5,
+            "description": "展示用拟合门槛:热图行优先从 fit_r2 >= 该值的基因选取;不配置走引擎默认 0.5"
+          },
+          "exclude": {
+            "type": "list",
+            "nullable": true,
+            "required": false,
+            "items": {
+              "type": "str"
+            },
+            "description": "剔除的样本 ID;[] = 全部保留"
+          },
+          "group_colors": {
+            "type": "dict",
+            "required": false,
+            "default": {},
+            "description": "组名 -> 颜色覆盖 {group: #RRGGBB};{} = 内置调色板"
+          },
+          "state_colors": {
+            "type": "dict",
+            "required": false,
+            "default": {},
+            "description": "state 名 -> 颜色覆盖 {state: #RRGGBB};{} = 内置调色板"
+          },
+          "basename": {
+            "type": "str",
+            "nullable": true,
+            "required": false,
+            "description": "图文件名前缀(不含扩展名)"
+          },
+          "formats": {
+            "type": "list",
+            "nullable": true,
+            "required": false,
+            "description": "图片格式(多种同时输出);合法值: png pdf svg eps",
+            "enum": ["png", "pdf", "svg", "eps"]
+          },
+          "dpi": {
+            "type": "int",
+            "nullable": true,
+            "required": false,
+            "description": "位图(png)分辨率"
+          },
+          "font_size": {
+            "type": "number",
+            "required": false,
+            "default": 15.0,
+            "description": "基准字号(pt,tick/标签角色)"
+          }
+        }
+      }
+    }
+  }
+}

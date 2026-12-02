@@ -1,0 +1,55 @@
+{
+  "indir": "input",
+  "outdir": "output",
+  "logdir": "logs",
+  "samples": [],
+  "counts_matrix": "path/to/counts/GRCm39_paired_featureCounts.tsv",
+  "sample_groups": {},
+  "outfiles": [
+    "output/fractions.tsv",
+    "output/state_expression.tsv",
+    "output/state_group_expression.tsv",
+    "output/state_contrast.tsv",
+    "output/state_group_contrast.tsv",
+    "output/deconvolution_fractions.png",
+    "output/deconvolution_state_heatmap.png",
+    "output/deconvolution_markers.png"
+  ],
+  "ROOT_DIR": ".",
+  "tmp_dir": "tmp",
+  "resources": {
+    "deconvolution_run": {
+      "threads": 4,
+      "mem_mb": 16000
+    }
+  },
+  "env": {
+    "env_dir": "/data/16T/Database/env",
+    "Deconvolution": "/data/16T/Database/env/function/function.sif"
+  },
+  "Procedure": {
+    "python": "python"
+  },
+  "genome": {},
+  "Params": {
+    "Deconvolution": {
+      "signature": null,
+      "signature_gmt": "path/to/geneset/proliferation_states_mouse.gmt",
+      "gene_names": "path/to/geneset/gencode.vM38.gene_id2name.tsv",
+      "normalize": "tpm",
+      "min_expression": 1.0,
+      "min_samples": 3,
+      "permutations": 100,
+      "seed": 20260101,
+      "top_genes": 25,
+      "min_fit_r2": 0.5,
+      "exclude": [],
+      "group_colors": {},
+      "state_colors": {},
+      "basename": "deconvolution",
+      "formats": ["png"],
+      "dpi": 300,
+      "font_size": 15.0
+    }
+  }
+}

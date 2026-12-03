@@ -19,6 +19,13 @@ Filtering policy (drop reasons are counted in the sample-stats table):
     Somatic spectrum claims must rest on the same high-confidence callset
     as burden statistics; ``--filter all`` keeps every record when the
     caller's unfiltered output is genuinely wanted.
+  - Contig scope: only canonical autosomes are counted by default
+    (``--contig-scope autosome``), matching the burden module's counting
+    universe; ``--contig-scope all`` restores every reference contig.
+  - Allele fraction: ALT alleles whose tumor AF (FORMAT ``AF``, or the
+    AD-derived fraction) is below ``--min-vaf`` (default 0.05) are
+    dropped, aligning the spectrum callset with the burden module's
+    high-confidence somatic scope; ``--min-vaf 0`` disables the floor.
   - non-SNV records (REF or any ALT allele not a single A/C/G/T base),
   - records on contigs absent from the reference FASTA,
   - contexts whose flanks contain non-ACGT bases (N stretches, edges).
@@ -33,6 +40,7 @@ Usage:
 
 import argparse
 import csv
+import gzip
 import logging
 import sys
 from collections import Counter
@@ -150,48 +158,185 @@ def get_trinucleotide(ref_seq: Dict[str, str], chrom: str, pos: int, ref: str, a
     return f"{tri[0]}[{ref_base}>{alt_base}]{tri[2]}"
 
 
+# _chrom_universe and _sample_allele_fraction copied verbatim from
+# modules/burden/bin/burden.py (module bin scripts are self-contained;
+# see modules.md 脚本撰写规范 #0) so the spectrum callset follows the
+# same counting universe and allele-fraction semantics as burden.
+def _chrom_universe(include_sex: bool) -> set[str]:
+    """Build the set of chromosome names eligible for counting.
+
+    Canonical human (1-22) and mouse (1-19) autosomes, with and without the
+    ``chr`` prefix; X/Y are only included when ``include_sex`` is set.
+    Non-canonical scaffolds are always excluded.
+
+    Parameters
+    ----------
+    include_sex : bool
+        Include X/Y alongside the autosomes.
+
+    Returns
+    -------
+    set[str]
+        Eligible chromosome names.
+    """
+    chroms = {str(i) for i in range(1, 23)} | {f"chr{i}" for i in range(1, 23)}
+    chroms |= {str(i) for i in range(1, 20)} | {f"chr{i}" for i in range(1, 20)}
+    if include_sex:
+        chroms |= {"X", "Y", "chrX", "chrY"}
+    return chroms
+
+
+def _sample_allele_fraction(format_field: str, sample_field: str,
+                            alt_idx: int) -> Optional[float]:
+    """Extract one ALT allele's fraction in the tumor sample column.
+
+    Uses the FORMAT ``AF`` field (comma-separated per ALT); falls back to a
+    fraction computed from ``AD`` (ref + alt depths) when AF is absent.
+
+    Parameters
+    ----------
+    format_field : str
+        VCF FORMAT column value (``AF:AD:...``).
+    sample_field : str
+        Tumor sample column value.
+    alt_idx : int
+        Zero-based index of the ALT allele within the record.
+
+    Returns
+    -------
+    Optional[float]
+        Allele fraction, or None when not computable from AF/AD.
+    """
+    keys = format_field.split(":")
+    parts = sample_field.split(":")
+
+    def _get(key: str) -> Optional[str]:
+        if key not in keys:
+            return None
+        idx = keys.index(key)
+        return parts[idx] if idx < len(parts) else None
+
+    af = _get("AF")
+    if af is not None:
+        values = af.split(",")
+        if alt_idx < len(values):
+            try:
+                return float(values[alt_idx])
+            except ValueError:
+                pass
+    ad = _get("AD")
+    if ad is not None:
+        try:
+            depths = [float(t) for t in ad.split(",")]
+        except ValueError:
+            return None
+        if alt_idx + 1 < len(depths):
+            total = depths[0] + depths[alt_idx + 1]
+            if total > 0:
+                return depths[alt_idx + 1] / total
+    return None
+
+
+def _vcf_column_names(vcf_file: str) -> List[str]:
+    """Return the ``#CHROM`` header column names of a (gzipped) VCF.
+
+    Parameters
+    ----------
+    vcf_file : str
+        VCF path; ``.gz`` files are opened as gzip streams.
+
+    Returns
+    -------
+    List[str]
+        Tab-split column names of the ``#CHROM`` line.
+
+    Raises
+    ------
+    ValueError
+        When no ``#CHROM`` header line is present.
+    """
+    opener = gzip.open if str(vcf_file).endswith(".gz") else open
+    with opener(vcf_file, "rt") as fh:
+        for line in fh:
+            if line.startswith("#CHROM"):
+                names = line.rstrip("\n").split("\t")
+                names[0] = names[0].lstrip("#")
+                return names
+    raise ValueError(f"{vcf_file} has no #CHROM header line")
+
+
 def process_vcf(vcf_file: str, ref_seq: Dict[str, str], sample_id: str,
-                pass_only: bool = True) -> Dict[str, object]:
+                pass_only: bool = True,
+                min_vaf: float = 0.05,
+                contig_scope: str = "autosome") -> Dict[str, object]:
     """Count SBS96 contexts of one sample's VCF and account for dropped records.
 
     Multi-allelic ALT fields (``G,T``) are split and each SNV allele counted
     separately. With ``pass_only``, records whose FILTER is neither ``PASS``
-    nor ``.`` are dropped before counting. Records are further dropped as
-    non-SNV (REF/ALT allele is not a single A/C/G/T base), unknown contig,
+    nor ``.`` are dropped before counting. With ``contig_scope`` =
+    ``autosome`` only canonical autosomes are counted; ALT alleles whose
+    tumor fraction (FORMAT ``AF`` or AD-derived) is below ``min_vaf`` (or
+    not computable) are dropped. Records are further dropped as non-SNV
+    (REF/ALT allele is not a single A/C/G/T base), unknown contig,
     or context-unavailable (N flank / edge).
 
     Returns
     -------
     dict with keys: counts (Counter of context label), n_records,
     n_filter_fail, n_snv_alleles, n_counted, n_non_snv, n_unknown_contig,
-    n_no_context.
+    n_no_context, n_contig_scope, n_no_af, n_vaf_fail.
     """
     import pandas as pd
 
-    cols = ["CHROM", "POS", "ID", "REF", "ALT", "QUAL", "FILTER"]
-    df = pd.read_csv(vcf_file, sep="\t", comment="#", header=None, usecols=range(7), names=cols)
+    columns = _vcf_column_names(vcf_file)
+    if sample_id not in columns:
+        raise ValueError(
+            f"Tumor sample column {sample_id!r} not found in {vcf_file}; "
+            f"available columns: {columns[9:]}")
+    tumor_idx = columns.index(sample_id)
+    df = pd.read_csv(vcf_file, sep="\t", comment="#", header=None,
+                     names=columns, dtype=str)
     n_records = len(df)
     n_filter_fail = 0
     if pass_only:
         keep = df["FILTER"].isin(("PASS", "."))
         n_filter_fail = int((~keep).sum())
         df = df[keep]
+    n_contig_scope = 0
+    if contig_scope == "autosome":
+        universe = _chrom_universe(include_sex=False)
+        keep = df["CHROM"].isin(universe)
+        n_contig_scope = int((~keep).sum())
+        df = df[keep]
     n_snv_alleles = 0
     n_non_snv = 0
     n_unknown_contig = 0
     n_no_context = 0
+    n_no_af = 0
+    n_vaf_fail = 0
     counts: Counter = Counter()
-    for row in df.itertuples(index=False):
-        ref = str(row.REF).upper()
-        for alt in str(row.ALT).upper().split(","):
+    for row in df.itertuples(index=False, name=None):
+        chrom, _pos, _id, ref, alt_field = row[0], row[1], row[2], row[3], row[4]
+        fmt = row[8] if len(row) > 8 else ""
+        tumor = row[tumor_idx] if len(row) > tumor_idx else ""
+        ref = str(ref).upper()
+        for alt_idx, alt in enumerate(str(alt_field).upper().split(",")):
             if len(ref) != 1 or len(alt) != 1 or ref not in "ACGT" or alt not in "ACGT":
                 n_non_snv += 1
                 continue
             n_snv_alleles += 1
-            if row.CHROM not in ref_seq:
+            if min_vaf > 0:
+                af = _sample_allele_fraction(str(fmt), str(tumor), alt_idx)
+                if af is None:
+                    n_no_af += 1
+                    continue
+                if af < min_vaf:
+                    n_vaf_fail += 1
+                    continue
+            if chrom not in ref_seq:
                 n_unknown_contig += 1
                 continue
-            tri = get_trinucleotide(ref_seq, row.CHROM, int(row.POS), ref, alt)
+            tri = get_trinucleotide(ref_seq, chrom, int(_pos), ref, alt)
             if tri is None:
                 n_no_context += 1
                 continue
@@ -200,8 +345,9 @@ def process_vcf(vcf_file: str, ref_seq: Dict[str, str], sample_id: str,
     logger.info(
         f"{sample_id}: {n_records} records -> {n_snv_alleles} SNV alleles, "
         f"{n_counted} counted (dropped: {n_filter_fail} FILTER, "
-        f"{n_non_snv} non-SNV, {n_unknown_contig} unknown contig, "
-        f"{n_no_context} no context)"
+        f"{n_contig_scope} contig scope, {n_non_snv} non-SNV, "
+        f"{n_unknown_contig} unknown contig, {n_no_af} no AF, "
+        f"{n_vaf_fail} low AF, {n_no_context} no context)"
     )
     return {
         "counts": counts,
@@ -212,6 +358,9 @@ def process_vcf(vcf_file: str, ref_seq: Dict[str, str], sample_id: str,
         "n_non_snv": n_non_snv,
         "n_unknown_contig": n_unknown_contig,
         "n_no_context": n_no_context,
+        "n_contig_scope": n_contig_scope,
+        "n_no_af": n_no_af,
+        "n_vaf_fail": n_vaf_fail,
     }
 
 
@@ -327,6 +476,7 @@ def write_sample_stats(stats: Dict[str, Dict[str, object]], sample_groups: Dict[
     fields = [
         "sample_id", "group", "n_records", "n_filter_fail", "n_snv_alleles",
         "n_counted", "n_non_snv", "n_unknown_contig", "n_no_context",
+        "n_contig_scope", "n_no_af", "n_vaf_fail",
     ]
     with open(output_file, "w", newline="") as handle:
         writer = csv.writer(handle)
@@ -337,13 +487,16 @@ def write_sample_stats(stats: Dict[str, Dict[str, object]], sample_groups: Dict[
                 sample, sample_groups.get(sample, ""),
                 s["n_records"], s["n_filter_fail"], s["n_snv_alleles"],
                 s["n_counted"], s["n_non_snv"], s["n_unknown_contig"],
-                s["n_no_context"],
+                s["n_no_context"], s["n_contig_scope"], s["n_no_af"],
+                s["n_vaf_fail"],
             ])
 
 
 def mutation_spectrum_analysis(vcf_files: Dict[str, str], sample_groups: Dict[str, str],
                                ref_fasta: str, output_prefix: str,
                                pass_only: bool = True,
+                               min_vaf: float = 0.05,
+                               contig_scope: str = "autosome",
                                image_formats: Optional[List[PlotFormat]] = None,
                                dpi: int = 300) -> None:
     """Run the full spectrum analysis and write per-sample + per-group outputs.
@@ -366,7 +519,8 @@ def mutation_spectrum_analysis(vcf_files: Dict[str, str], sample_groups: Dict[st
     stats: Dict[str, Dict[str, object]] = {}
     for sample in sample_order:
         logger.info(f"Processing {sample} ...")
-        res = process_vcf(vcf_files[sample], ref_seq, sample, pass_only=pass_only)
+        res = process_vcf(vcf_files[sample], ref_seq, sample, pass_only=pass_only,
+                          min_vaf=min_vaf, contig_scope=contig_scope)
         all_counts[sample] = res["counts"]
         stats[sample] = res
 
@@ -416,6 +570,17 @@ def parse_args():
                         help="FILTER scope: PASS counts only records passing "
                              "the VCF filters (PASS/'.'); all keeps every "
                              "record (default: PASS)")
+    parser.add_argument("-m", "--min-vaf", type=float, default=0.05,
+                        help="Minimum tumor allele fraction (FORMAT AF or "
+                             "AD-derived) for an ALT allele to be counted, "
+                             "matching the burden module's canonical somatic "
+                             "scope; 0 disables the floor (default: 0.05)")
+    parser.add_argument("-c", "--contig-scope", choices=["autosome", "all"],
+                        default="autosome",
+                        help="Contig scope: autosome counts only canonical "
+                             "autosomes (burden module's counting universe); "
+                             "all keeps every reference contig "
+                             "(default: autosome)")
     parser.add_argument("-f", "--format", action="append", dest="formats", metavar="FMT",
                         help="Image format (png/pdf/svg/...). Repeatable. Default: png.")
     parser.add_argument("--dpi", type=int, default=300,
@@ -443,6 +608,8 @@ def main():
         )
     mutation_spectrum_analysis(vcf_files, sample_groups, args.ref_fasta,
                                args.output_prefix, pass_only=(args.filter == "PASS"),
+                               min_vaf=args.min_vaf,
+                               contig_scope=args.contig_scope,
                                image_formats=args.formats if args.formats else ["png"],
                                dpi=args.dpi)
 

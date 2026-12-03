@@ -26,6 +26,8 @@ def _spectrum_cfg():
         "signature_matrix": (config.get("genome") or {}).get("signature_matrix"),
         "signature": dict(config.get("signature") or {}),
     }
+    cfg["min_vaf"] = config.get("min_vaf", 0.05)
+    cfg["contig_scope"] = config.get("contig_scope", "autosome")
     cfg["signature"].setdefault("mode", "both")
     cfg["signature"].setdefault("min_mutations", 200)
     cfg["signature"].setdefault("min_exposure_frac", 0.02)
@@ -119,6 +121,8 @@ rule somatic_spectrum:
                    "--group-map", experiment_group_map_file,
                    "--ref-fasta", str(input.fasta),
                    "--output-prefix", params.outprefix,
+                   "--min-vaf", str(params.cfg["min_vaf"]),
+                   "--contig-scope", str(params.cfg["contig_scope"]),
                    "--dpi", str(params.dpi),
                    ]
             for fmt in params.formats:

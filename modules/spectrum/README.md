@@ -18,7 +18,7 @@ somatic_spectrum ──> somatic_signature_refit     （NNLS 拟合 COSMIC 已�
 
 | 文件 | 来源 | 说明 |
 |---|---|---|
-| 体细胞 VCF | `sample_somatic_vcf_dict`（node.py 从 tumor/normal 配对自动派生） | 每样本一个，仅读前 6 列 |
+| 体细胞 VCF | `sample_somatic_vcf_dict`（node.py 从 tumor/normal 配对自动派生） | 每样本一个,读全行(按 `#CHROM` 列名定位肿瘤样本列以取 FORMAT AF/AD) |
 | `genome.fasta` | `genome.references.<asm>.fasta` | 三核苷酸上下文提取 |
 | `genome.signature_matrix` | `genome.references.<asm>.signature_matrix` | COSMIC 签名矩阵 TSV（SBS 96 通道） |
 
@@ -40,6 +40,8 @@ WES 数据用同目录 `_exome.txt` 变体（外显子机会数归一化版本�
     "plot": {
       "formats": ["png"]
     },
+    "min_vaf": 0.05,
+    "contig_scope": "autosome",
     "signature": {
       "enabled": true,
       "mode": "both",
@@ -65,6 +67,8 @@ WES 数据用同目录 `_exome.txt` 变体（外显子机会数归一化版本�
 | 键 | 默认 | 说明 |
 |---|---|---|
 | `plot.formats` | `["png"]` | `somatic_spectrum` 组级谱图(`_stacked_bar`/`_heatmap`)的输出格式,可多种同时输出;合法值: png pdf svg ps eps tif tiff jpg jpeg pgf raw rgba(matplotlib 全集) |
+| `min_vaf` | 0.05 | ALT 等位基因最低肿瘤分数(FORMAT `AF`,缺省时按 `AD` 推导),把谱计数口径与 burden 模块的规范 somatic 集(PASS + 常染色体 + VAF≥0.05)对齐,同节正文不再出现"谱表突变数 vs 负担表计数"两套分母;`0` 关闭下限。CLI 侧 `--min-vaf`/`-m` |
+| `contig_scope` | `autosome` | 计数染色体范围:`autosome` 仅数常染色体(与 burden 计数宇宙一致,`_chrom_universe` 逐字同源),`all` 保留全部参考 contig。CLI 侧 `--contig-scope`/`-c` |
 | `signature.formats` | `["png"]` | 签名图(refit 3 图 + NMF 3 图)的输出格式,同上;CLI 侧 refit 用 `--format`(可重复,`-f` 已被 `--family-map` 占用),nmf/spectrum 用 `-f/--format` |
 | `enabled` | false | 签名分析总开关；false 时 node.py 不注册 refit/NMF 产出，规则不进 DAG |
 | `mode` | `both` | `refit` / `nmf` / `both`，控制注册哪组产出 |
@@ -84,7 +88,7 @@ WES 数据用同目录 `_exome.txt` 变体（外显子机会数归一化版本�
 | 文件 | 内容 |
 |---|---|
 | `somatic_spectrum_per_sample.csv` | 96 通道 × 样本计数矩阵（refit/NMF 的输入契约） |
-| `somatic_spectrum_sample_stats.csv` | 每样本 SNV 计数与丢弃账目（非 SNV / 未知 contig / 无上下文） |
+| `somatic_spectrum_sample_stats.csv` | 每样本 SNV 计数与丢弃账目（FILTER / contig 范围 / 非 SNV / 未知 contig / 无 AF / 低 AF / 无上下文） |
 | `somatic_spectrum.csv` | 96 通道 × 分组计数 |
 | `somatic_spectrum_stacked_bar.<fmt>` / `_heatmap.<fmt>` | 组级谱图;`<fmt>` 取自 `plot.formats`(默认 png,可多格式同时输出) |
 
@@ -117,7 +121,8 @@ WES 数据用同目录 `_exome.txt` 变体（外显子机会数归一化版本�
 # 1. 谱计数（somatic_spectrum 规则内部;每种 -f 格式各出一张 _stacked_bar 与 _heatmap）
 python modules/spectrum/bin/spectrum.py \
     -v experiment_vcf_map.tsv -g experiment_group_map.tsv \
-    -r GRCm39.primary_assembly.genome.fa -o somatic_spectrum -f png -f pdf
+    -r GRCm39.primary_assembly.genome.fa -o somatic_spectrum \
+    -m 0.05 -c autosome -f png -f pdf
 
 # 2. refit（somatic_signature_refit 规则内部;--format 可重复,-f 已被 --family-map 占用）
 python modules/spectrum/bin/signature_refit.py \

@@ -364,6 +364,8 @@ somatic_spectrum_config = {
     },
     "signature": config.get("Params", {}).get("somatic_spectrum", {}).get("signature", {}),
     "plot": config.get("Params", {}).get("somatic_spectrum", {}).get("plot", {}),
+    "min_vaf": config.get("Params", {}).get("somatic_spectrum", {}).get("min_vaf", 0.05),
+    "contig_scope": config.get("Params", {}).get("somatic_spectrum", {}).get("contig_scope", "autosome"),
 }
 module somatic_spectrum:
     snakefile: "../modules/spectrum/spectrum.smk"

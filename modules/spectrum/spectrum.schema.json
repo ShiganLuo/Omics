@@ -64,6 +64,21 @@
       }
     }
   },
+  "min_vaf": {
+    "type": "float",
+    "nullable": false,
+    "required": false,
+    "description": "ALT 等位基因最低肿瘤分数(FORMAT AF 或 AD 推导),与 burden 模块规范 somatic 口径对齐;0 关闭下限"
+  },
+  "contig_scope": {
+    "type": "enum",
+    "values": [
+      "autosome",
+      "all"
+    ],
+    "required": false,
+    "description": "计数染色体范围:autosome 仅常染色体(burden 计数宇宙),all 保留全部参考 contig"
+  },
   "signature": {
     "type": "dict",
     "nullable": true,

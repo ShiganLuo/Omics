@@ -29,7 +29,7 @@ _all_paired = {s for ss in genome_paired_samples.values() for s in ss}
 _all_single = {s for ss in genome_single_samples.values() for s in ss}
 genome_paired_samples_mixed = {g: _all_paired for g in genome_paired_samples}
 genome_single_samples_mixed = {g: _all_single for g in genome_single_samples}
-logger.info(f"DR workflow: outdir={outdir}, rna_genomes={genomes}, dna_n={len(dna_paired_samples)+len(dna_single_samples)}, dr_pairs={dr_pairs}, trimmer={trimmer}, aligner_TEtranscripts={aligner_TEtranscripts}")
+logger.debug(f"DR workflow: outdir={outdir}, rna_genomes={genomes}, dna_n={len(dna_paired_samples)+len(dna_single_samples)}, dr_pairs={dr_pairs}, trimmer={trimmer}, aligner_TEtranscripts={aligner_TEtranscripts}")
 
 rule all:
     input:
@@ -102,7 +102,7 @@ elif trimmer == "trimmomatic":
     use rule trimmomatic_Paired from dna_trimmomatic as DR_DNA_trimmomatic_Paired
     use rule trimmomatic_Single from dna_trimmomatic as DR_DNA_trimmomatic_Single
 else:
-    logger.info("use default trimmer: trim_galore")
+    logger.debug("use default trimmer: trim_galore")
     dna_trim_galore_config = {
         "resources": config.get("resources", {}),
         "ROOT_DIR": ROOT_DIR,
@@ -366,11 +366,13 @@ somatic_spectrum_config = {
     },
     "signature": config.get("Params", {}).get("somatic_spectrum", {}).get("signature", {}),
     "plot": config.get("Params", {}).get("somatic_spectrum", {}).get("plot", {}),
+    "min_vaf": config.get("Params", {}).get("somatic_spectrum", {}).get("min_vaf", 0.05),
+    "contig_scope": config.get("Params", {}).get("somatic_spectrum", {}).get("contig_scope", "autosome"),
 }
 module somatic_spectrum:
     snakefile: "../modules/spectrum/spectrum.smk"
     config: somatic_spectrum_config
-logger.info(f"somatic_spectrum parameters: {somatic_spectrum_config}")
+logger.debug(f"somatic_spectrum parameters: {somatic_spectrum_config}")
 use rule somatic_spectrum from somatic_spectrum as DR_DNA_somatic_spectrum
 use rule somatic_signature_refit from somatic_spectrum as DR_DNA_somatic_signature_refit
 use rule somatic_signature_nmf from somatic_spectrum as DR_DNA_somatic_signature_nmf
@@ -397,7 +399,7 @@ fragment_size_config = {
 module fragment_size:
     snakefile: "../modules/fragment_size/fragment_size.smk"
     config: fragment_size_config
-logger.info(f"fragment_size_config: {fragment_size_config}")
+logger.debug(f"fragment_size_config: {fragment_size_config}")
 use rule samtools_stats from fragment_size as DR_DNA_samtools_stats
 use rule getFragmentSize from fragment_size as DR_DNA_getFragmentSize
 use rule plotFragmentSize from fragment_size as DR_DNA_plotFragmentSize
@@ -426,7 +428,7 @@ manta_config = {
 module manta:
     snakefile: "../modules/manta/manta.smk"
     config: manta_config
-logger.info(f"manta_config: {manta_config}")
+logger.debug(f"manta_config: {manta_config}")
 use rule manta_config_germline from manta as DR_DNA_manta_config_germline
 use rule manta_run_germline from manta as DR_DNA_manta_run_germline
 
@@ -454,7 +456,7 @@ manta_somatic_config = {
 module manta_somatic:
     snakefile: "../modules/manta/manta.smk"
     config: manta_somatic_config
-logger.info(f"manta_somatic_config: {manta_somatic_config}")
+logger.debug(f"manta_somatic_config: {manta_somatic_config}")
 use rule manta_config_somatic from manta_somatic as DR_DNA_manta_config_somatic
 use rule manta_run_somatic from manta_somatic as DR_DNA_manta_run_somatic
 
@@ -487,7 +489,7 @@ cnvkit_config = {
 module cnvkit:
     snakefile: "../modules/cnvkit/cnvkit.smk"
     config: cnvkit_config
-logger.info(f"cnvkit_config: {cnvkit_config}")
+logger.debug(f"cnvkit_config: {cnvkit_config}")
 use rule cnvkit_targets from cnvkit as DR_DNA_cnvkit_targets
 use rule cnvkit_reference from cnvkit as DR_DNA_cnvkit_reference
 use rule cnvkit_batch from cnvkit as DR_DNA_cnvkit_batch
@@ -515,7 +517,7 @@ burden_config = {
 module burden:
     snakefile: "../modules/burden/burden.smk"
     config: burden_config
-logger.info(f"burden_config: {burden_config}")
+logger.debug(f"burden_config: {burden_config}")
 use rule burden_snv_indel from burden as DR_DNA_burden_snv_indel
 use rule burden_sv from burden as DR_DNA_burden_sv
 use rule burden_cnv from burden as DR_DNA_burden_cnv
@@ -547,7 +549,7 @@ sexcheck_config = {
 module sexcheck:
     snakefile: "../modules/sexcheck/sexcheck.smk"
     config: sexcheck_config
-logger.info(f"sexcheck_config: {sexcheck_config}")
+logger.debug(f"sexcheck_config: {sexcheck_config}")
 use rule sexcheck_idxstats from sexcheck as DR_DNA_sexcheck_idxstats
 use rule sexcheck from sexcheck as DR_DNA_sexcheck
 
@@ -606,7 +608,7 @@ else:
 module qc_summary:
     snakefile: "../modules/qc_summary/qc_summary.smk"
     config: qc_summary_config
-logger.info(f"qc_summary_config: {qc_summary_config}")
+logger.debug(f"qc_summary_config: {qc_summary_config}")
 use rule qc_summary from qc_summary as DR_DNA_qc_summary
 
 
@@ -674,7 +676,7 @@ elif trimmer == "trimmomatic":
     use rule trimmomatic_Paired from rna_trimmomatic as DR_RNA_trimmomatic_Paired
     use rule trimmomatic_Single from rna_trimmomatic as DR_RNA_trimmomatic_Single
 else:
-    logger.info("use default trimmer: trim_galore")
+    logger.debug("use default trimmer: trim_galore")
     rna_trim_galore_config = {
         "ROOT_DIR": ROOT_DIR,
         "OUTDIR_ROOT": outdir,
@@ -1282,7 +1284,7 @@ rna_sexcheck_config = {
 module rna_sexcheck:
     snakefile: "../modules/sexcheck/sexcheck.smk"
     config: rna_sexcheck_config
-logger.info(f"rna_sexcheck_config: {rna_sexcheck_config}")
+logger.debug(f"rna_sexcheck_config: {rna_sexcheck_config}")
 use rule sexcheck_idxstats from rna_sexcheck as DR_RNA_sexcheck_idxstats
 use rule sexcheck from rna_sexcheck as DR_RNA_sexcheck
 
@@ -1311,7 +1313,7 @@ else:
 module rna_qc_summary:
     snakefile: "../modules/qc_summary/qc_summary.smk"
     config: rna_qc_summary_config
-logger.info(f"rna_qc_summary_config: {rna_qc_summary_config}")
+logger.debug(f"rna_qc_summary_config: {rna_qc_summary_config}")
 use rule qc_summary from rna_qc_summary as DR_RNA_qc_summary
 
 
@@ -1400,6 +1402,6 @@ DR_report_config = {
 module DR_report:
     snakefile: "../modules/DR_report/DR_report.smk"
     config: DR_report_config
-logger.info(f"DR_report_config: {DR_report_config}")
+logger.debug(f"DR_report_config: {DR_report_config}")
 use rule generate_report from DR_report as DR_generate_report
 use rule report_result from DR_report as DR_report_result

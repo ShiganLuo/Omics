@@ -14,8 +14,12 @@
         "signature_matrix": "/data/16T/Database/Reference/human/cosmic_signatures/GRCh38/COSMIC_v3.6_SBS_GRCh38.txt"
     },
     "plot": {
-        "formats": ["png"]
+        "formats": [
+            "png"
+        ]
     },
+    "min_vaf": 0.05,
+    "contig_scope": "autosome",
     "signature": {
         "enabled": true,
         "mode": "both",
@@ -26,6 +30,8 @@
         "restarts": 20,
         "seed": 42,
         "rank": null,
-        "formats": ["png"]
+        "formats": [
+            "png"
+        ]
     }
 }

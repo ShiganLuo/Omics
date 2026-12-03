@@ -36,6 +36,8 @@
             "rank_aligned"
           ],
           "legend": "Gene-set",
+          "chain": true,
+          "chain_max_labels": 14,
           "formats": ["png"],
           "dpi": 300
         }

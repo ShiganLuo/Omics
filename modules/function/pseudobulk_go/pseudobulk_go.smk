@@ -46,6 +46,8 @@ gsea_value_col = gsea_params.get("value_col") or "stat"
 gsea_min_size = gsea_params.get("min_size", 15)
 gsea_max_size = gsea_params.get("max_size", 500)
 set_focus_sets = set_focus_params.get("sets") or []
+set_focus_chain = set_focus_params.get("chain", True)
+set_focus_chain_max_labels = set_focus_params.get("chain_max_labels", 14)
 prerequisites = config.get("prerequisites") or []
 
 
@@ -83,6 +85,57 @@ def set_focus_inputs(wildcards):
         "gsea": unit_dir + "/GSEA/gsea.csv",
         "gmt": gsea_gmt,
     }
+
+
+def chain_design_inputs(wildcards):
+    """units.txt plus every compare_design.json under the pseudobulk tree."""
+    units_file = (checkpoints.function_pseudobulk_go_index
+                  .get(**wildcards).output.units)
+    with open(units_file) as fh:
+        lines = [ln.strip() for ln in fh if ln.strip()]
+    designs = []
+    for ln in lines:
+        counter, _mode, tissue, _contrast, _cell_type = ln.split("/")
+        candidate = os.path.join(root, tissue, counter, "compare_design.json")
+        if os.path.isfile(candidate) and candidate not in designs:
+            designs.append(candidate)
+    return {"units": units_file, "designs": designs}
+
+
+def set_locus_chain_units(wildcards):
+    """Chain files of one comparison x cell type x set (from chains.tsv)."""
+    chains_file = (checkpoints.function_pseudobulk_set_locus_chain_index
+                   .get(**wildcards).output.chains)
+    with open(chains_file) as fh:
+        fh.readline()
+        rows = [ln.rstrip("\n").split("\t") for ln in fh if ln.strip()]
+    for row in rows:
+        if (row[0] == wildcards.counter and row[1] == wildcards.mode
+                and row[2] == wildcards.tissue
+                and row[3] == wildcards.comparison
+                and row[4] == wildcards.cell_type
+                and row[5] == wildcards.set):
+            contrasts = row[6].split(",")
+            design = os.path.join(root, wildcards.tissue, wildcards.counter,
+                                  "compare_design.json")
+            unit_dir = (outdir + f"/function/go_kegg/{wildcards.counter}"
+                        f"/{wildcards.mode}/{wildcards.tissue}")
+            focus = (unit_dir + "/{c}/" + wildcards.cell_type
+                     + "/set_focus/" + wildcards.set)
+            return {
+                "design": design,
+                "members": [focus.format(c=c)
+                            + "/data_ranked_set_members.tsv"
+                            for c in contrasts],
+                "es": [focus.format(c=c) + "/data_es_curve.tsv"
+                       for c in contrasts],
+                "ora": [focus.format(c=c) + "/ora.tsv" for c in contrasts],
+                "gsea": [unit_dir + f"/{c}/{wildcards.cell_type}/GSEA/gsea.csv"
+                         for c in contrasts],
+            }
+    raise ValueError(
+        f"no set_locus_chain row for {wildcards.comparison}/"
+        f"{wildcards.cell_type}/{wildcards.set} in {chains_file}")
 
 
 wildcard_constraints:
@@ -419,6 +472,157 @@ rule function_pseudobulk_set_focus:
                 f"{log_path} for more details.")
 
 
+checkpoint function_pseudobulk_set_locus_chain_index:
+    """Discover design comparison chains (>= 2 consecutive contrasts)."""
+    input:
+        unpack(chain_design_inputs)
+    output:
+        chains = outdir + "/function/go_kegg/set_locus_chains.tsv"
+    log:
+        logdir + "/function/function_pseudobulk_set_locus_chain_index.log"
+    threads: rule_res("function_pseudobulk_set_locus_chain_index").get("threads", 1)
+    resources:
+        mem_mb=rule_res("function_pseudobulk_set_locus_chain_index").get("mem_mb", 8000),
+    params:
+        python=config.get("Procedure", {}).get("python") or "python",
+        script=ROOT_DIR + "/modules/function/pseudobulk_go/bin/discover_chains.py",
+        sets=set_focus_sets,
+    run:
+        log_path = str(log)
+        open(log_path, "w").close()
+        rule_logger = setup_logger(
+            "function_pseudobulk_set_locus_chain_index", log_file=log_path)
+        try:
+            current_time = time.strftime("%Y%m%d_%H%M%S", time.localtime())
+            rule_logger.info(
+                f"Start set_locus chain discovery at {current_time}")
+            out_chains = str(output.chains)
+            os.makedirs(os.path.dirname(out_chains), exist_ok=True)
+            cmd = [
+                params.python, params.script,
+                "--units", str(input.units),
+                "--sets", *[str(x) for x in params.sets],
+                "--out", out_chains,
+            ]
+            if input.designs:
+                cmd += ["--designs", *[str(x) for x in input.designs]]
+            script = receipt_script(
+                f"function_pseudobulk_set_locus_chain_index_{current_time}.sh")
+            plain_script = os.path.join(
+                os.path.dirname(out_chains),
+                "function_pseudobulk_set_locus_chain_index.sh")
+            with open(script, "w") as f:
+                f.write("#!/bin/bash\nset -euo pipefail\n")
+                f.write(f"export OMP_NUM_THREADS={threads}\n")
+                f.write(f"export OPENBLAS_NUM_THREADS={threads}\n")
+                f.write(f"export MKL_NUM_THREADS={threads}\n")
+                f.write(f"export NUMBA_NUM_THREADS={threads}\n")
+                f.write(f"export VECLIB_MAXIMUM_THREADS={threads}\n")
+                f.write(" ".join(shlex.quote(str(item)) for item in cmd) + "\n")
+                f.write('echo "set_locus chain discovery was completed successfully"\n')
+            rule_logger.info("Executing: " + " ".join(cmd))
+            shutil.copyfile(script, plain_script)
+            if SCRIPT_ONLY:
+                script_only_touch(output)
+            else:
+                shell(f"bash {plain_script} >> {log_path} 2>&1")
+        except Exception as e:
+            rule_logger.error(f"Error during set_locus chain discovery: {e}")
+            raise RuntimeError(
+                f"Error during set_locus chain discovery: {e}, you can "
+                f"check the log file {log_path} for more details.")
+
+
+rule function_pseudobulk_set_locus_chain:
+    """Stacked set-locus figure for one design comparison chain x cell type x set."""
+    input:
+        unpack(set_locus_chain_units)
+    output:
+        plots=[outdir + "/function/go_kegg/{counter}/{mode}/{tissue}/set_locus_chain/{comparison}/{cell_type}/{set}/set_locus_chain." + fmt for fmt in focus_formats],
+    log:
+        logdir + "/function/{counter}/{mode}/{tissue}/{comparison}/{cell_type}/function_pseudobulk_set_locus_chain_{set}.log"
+    benchmark: logdir + "/function/{counter}/{mode}/{tissue}/{comparison}/{cell_type}/function_pseudobulk_set_locus_chain_{set}.benchmark.tsv"
+    threads: rule_res("function_pseudobulk_set_locus_chain").get("threads", 1)
+    resources:
+        mem_mb=rule_res("function_pseudobulk_set_locus_chain").get("mem_mb", 8000),
+    conda:
+        "../function.yaml"
+    container:
+        sif("../function.yaml", "function_pseudobulk_set_locus_chain")
+    params:
+        python=config.get("Procedure", {}).get("python") or "python",
+        script=ROOT_DIR + "/modules/function/pseudobulk_go/bin/set_locus_chain.py",
+        legend=set_focus_params.get("legend") or "Gene-set",
+        value_col=gsea_value_col,
+        max_labels=set_focus_chain_max_labels,
+        formats=focus_formats,
+        dpi=set_focus_params.get("dpi", 300),
+    run:
+        log_path = str(log)
+        open(log_path, "w").close()
+        rule_logger = setup_logger(
+            "function_pseudobulk_set_locus_chain", log_file=log_path)
+        unit = (f"{wildcards.counter}/{wildcards.mode}/{wildcards.tissue}"
+                f"/{wildcards.comparison}/{wildcards.cell_type}"
+                f"/{wildcards.set}")
+        try:
+            current_time = time.strftime("%Y%m%d_%H%M%S", time.localtime())
+            rule_logger.info(
+                f"Start set_locus chain figure for {unit} at {current_time}")
+            unit_outdir = os.path.dirname(str(output.plots[0]))
+            os.makedirs(unit_outdir, exist_ok=True)
+            out_base = os.path.join(unit_outdir, "set_locus_chain")
+            cmd = [
+                params.python, params.script,
+                "--design", str(input.design),
+                "--tissue", wildcards.tissue,
+                "--comparison", wildcards.comparison,
+                "--set", wildcards.set,
+                "--legend-prefix", params.legend,
+                "--members", *[str(x) for x in input.members],
+                "--es-curves", *[str(x) for x in input.es],
+                "--ora-tables", *[str(x) for x in input.ora],
+                "--gsea-tables", *[str(x) for x in input.gsea],
+                "--value-col", str(params.value_col),
+                "--max-labels", str(params.max_labels),
+                "-o", out_base,
+            ]
+            for fmt in params.formats:
+                cmd += ["-f", str(fmt)]
+            cmd += ["--dpi", str(params.dpi)]
+            script = receipt_script(
+                f"function_pseudobulk_set_locus_chain_{wildcards.counter}_"
+                f"{wildcards.mode}_{wildcards.tissue}_{wildcards.comparison}_"
+                f"{wildcards.cell_type}_{wildcards.set}_{current_time}.sh")
+            plain_script = os.path.join(
+                unit_outdir,
+                f"function_pseudobulk_set_locus_chain_{wildcards.counter}_"
+                f"{wildcards.mode}_{wildcards.tissue}_{wildcards.comparison}_"
+                f"{wildcards.cell_type}_{wildcards.set}.sh")
+            with open(script, "w") as f:
+                f.write("#!/bin/bash\nset -euo pipefail\n")
+                f.write(f"export OMP_NUM_THREADS={threads}\n")
+                f.write(f"export OPENBLAS_NUM_THREADS={threads}\n")
+                f.write(f"export MKL_NUM_THREADS={threads}\n")
+                f.write(f"export NUMBA_NUM_THREADS={threads}\n")
+                f.write(f"export VECLIB_MAXIMUM_THREADS={threads}\n")
+                f.write(" ".join(shlex.quote(str(item)) for item in cmd) + "\n")
+                f.write(f'echo "set_locus chain figure for {unit} '
+                        f'was completed successfully"\n')
+            rule_logger.info("Executing: " + " ".join(cmd))
+            shutil.copyfile(script, plain_script)
+            if SCRIPT_ONLY:
+                script_only_touch(output)
+            else:
+                shell(f"bash {plain_script} >> {log_path} 2>&1")
+        except Exception as e:
+            rule_logger.error(
+                f"Error occurred during set_locus chain figure for {unit}: {e}")
+            raise RuntimeError(
+                f"Error occurred during set_locus chain figure for {unit}: "
+                f"{e}, you can check the log file {log_path} for more details.")
+
+
 def go_kegg_targets(wildcards):
     """go_up.csv of every discovered unit (resolved after the checkpoint)."""
     units_file = checkpoints.function_pseudobulk_go_index.get(**wildcards).output.units
@@ -446,12 +650,27 @@ def set_focus_targets(wildcards):
             for u in lines for s in set_focus_sets for fig in focus_figures]
 
 
+def set_locus_chain_targets(wildcards):
+    """Chain figure of every discovered chain row (empty = unconfigured)."""
+    if not (set_focus_sets and set_focus_chain):
+        return []
+    chains_file = (checkpoints.function_pseudobulk_set_locus_chain_index
+                   .get(**wildcards).output.chains)
+    with open(chains_file) as fh:
+        fh.readline()
+        rows = [ln.rstrip("\n").split("\t") for ln in fh if ln.strip()]
+    return [outdir + f"/function/go_kegg/{r[0]}/{r[1]}/{r[2]}/"
+            f"set_locus_chain/{r[3]}/{r[4]}/{r[5]}/"
+            f"set_locus_chain.{focus_formats[0]}" for r in rows]
+
+
 rule function_pseudobulk_go_done:
     """Write the sentinel node.py registers once every unit finished."""
     input:
         go_kegg_targets,
         gsea_targets,
-        set_focus_targets
+        set_focus_targets,
+        set_locus_chain_targets
     output:
         done = outdir + "/function/go_kegg/enrichment.done"
     log:
@@ -472,4 +691,5 @@ rule function_pseudobulk_go_result:
         units=go_kegg_targets,
         gsea=gsea_targets,
         focus=set_focus_targets,
+        chains=set_locus_chain_targets,
         done=outdir + "/function/go_kegg/enrichment.done"

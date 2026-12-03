@@ -27,7 +27,11 @@
         },
         "modes": {
           "type": "enum",
-          "values": ["all", "gene", "te"],
+          "values": [
+            "all",
+            "gene",
+            "te"
+          ],
           "required": false
         },
         "go_kegg": {
@@ -35,7 +39,11 @@
           "required": false,
           "species": {
             "type": "enum",
-            "values": ["human", "mouse", "macaque"],
+            "values": [
+              "human",
+              "mouse",
+              "macaque"
+            ],
             "required": true
           },
           "lfc_cut": {
@@ -72,7 +80,10 @@
           },
           "value_col": {
             "type": "enum",
-            "values": ["stat", "log2FC"],
+            "values": [
+              "stat",
+              "log2FC"
+            ],
             "required": false,
             "description": "GSEA 排序列;stat 为 DESeq2 Wald 统计量(推荐),log2FC 为效应量。set_focus 复用同一取值,禁止两处配置"
           },
@@ -108,9 +119,17 @@
           },
           "figures": {
             "type": "enum",
-            "values": ["ora_vs_gsea", "single_panel", "rank_aligned"],
+            "values": [
+              "ora_vs_gsea",
+              "single_panel",
+              "rank_aligned"
+            ],
             "required": false,
-            "default": ["ora_vs_gsea", "single_panel", "rank_aligned"],
+            "default": [
+              "ora_vs_gsea",
+              "single_panel",
+              "rank_aligned"
+            ],
             "description": "焦点图型列表(可多选):ora_vs_gsea = GSEA 三联 + 火山图(含 NES/padj 标注);single_panel = 火山图 + 成员 barcode + log2FC 密度单面板;rank_aligned = rank 对齐 metric landscape + barcode;两型新图只标 ORA 统计,不画 GSEA 显著性。每图型产出 <figure>.<fmt>,默认三者全出"
           },
           "legend": {
@@ -127,6 +146,16 @@
           "dpi": {
             "type": "int",
             "required": false
+          },
+          "chain": {
+            "type": "bool",
+            "required": false,
+            "description": "是否产出设计链合并图 set_locus_chain:消费 pseudobulk 步骤写出的 compare_design.json,把同一 comparison 下 >=2 个连续对比(experimental[i] == control[i+1])的 set-locus 面板竖直堆叠为一张图,位于 .../<tissue>/set_locus_chain/<comparison>/<cell_type>/<set>/;默认 true"
+          },
+          "chain_max_labels": {
+            "type": "int",
+            "required": false,
+            "description": "链图与 rank_aligned 单图中引线标签的基因数上限(按首面板 |秩次指标| 取最大的若干个),默认 14"
           }
         }
       }

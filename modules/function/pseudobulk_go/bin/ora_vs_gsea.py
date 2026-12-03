@@ -56,6 +56,8 @@ matplotlib.use("Agg")
 import matplotlib.collections as mcoll
 import matplotlib.pyplot as plt
 import matplotlib.text as mtext
+
+import set_locus_chain
 import numpy as np
 import pandas as pd
 from matplotlib.colors import LinearSegmentedColormap, TwoSlopeNorm
@@ -194,6 +196,8 @@ def parse_args(argv: List[str]) -> argparse.Namespace:
                         help="figure variants to render (multi-token or "
                              "comma-separated): " + " ".join(FIGURE_NAMES) +
                              " (default: all three)")
+    parser.add_argument("-m", "--max-labels", type=int, default=14,
+                        help="cap on gutter-labelled genes in rank_aligned")
     parser.add_argument("-l", "--log", default="",
                         help="optional log file path (also logs to stdout)")
     args = parser.parse_args(argv)
@@ -360,13 +364,19 @@ def draw_gsea_stack(fig: plt.Figure, ranked: pd.DataFrame,
     ax_es.plot(x, running, color="#D62728", lw=1.2, zorder=3)
     ax_es.axhline(0, color="#666666", lw=0.6, ls="--", zorder=1)
     ax_es.axvline(peak, color="#7F7F7F", lw=0.6, ls=":", zorder=1)
-    ann_xy, ann_ha = ((0.98, 0.95), "right") if es >= 0 else ((0.02, 0.95), "left")
+    q = max(len(running) // 4, 1)
+    if float(running[:q].max()) < float(running[-q:].max()):
+        ann_xy, ann_ha = (0.02, 0.95), "left"
+    else:
+        ann_xy, ann_ha = (0.98, 0.95), "right"
     ax_es.annotate(nes_txt, xy=ann_xy, xycoords="axes fraction",
                    fontsize=9, color=DARK, ha=ann_ha, va="top")
     ax_es.set_ylabel("Enrichment score")
     ax_es.set_xlim(0, N + 1)
-    ax_es.set_ylim(min(running.min() * 1.25, -0.02), es * 1.3 if es >= 0
-                   else 0.02, auto=False)
+    lo = float(min(running.min(), es, 0.0))
+    hi = float(max(running.max(), es, 0.0))
+    pad = (hi - lo) * 0.15
+    ax_es.set_ylim(lo - pad, hi + pad, auto=False)
     ax_es.tick_params(labelbottom=False)
     ax_es.spines[["top", "right"]].set_visible(False)
 
@@ -592,53 +602,6 @@ def verify_texts(fig: plt.Figure, tag: str, gene_labels: List[str],
         f"min_gene_label_gap_px={gap_txt}")
 
 
-def label_hits_gutter(fig: plt.Figure, ax: Any,
-                      hit: pd.DataFrame, value_col: str) -> List[Any]:
-    """Gutter ladder labels for the ORA hits of the rank panel.
-
-    The hits form one tight monotone diagonal cluster (top ranks of a
-    metric-sorted list), so nearest-point offsets always collide. The
-    panel's upper-right beyond the hit cluster is empty, so labels stack
-    there volcano-gutter style: one vertical column, non-crossing leaders,
-    3 px edge gap at 100 dpi draw scale, step auto-shrinks to fit below
-    the ORA annotation / legend.
-
-    Returns
-    -------
-    list of matplotlib.text.Annotation
-        The placed labels.
-    """
-    pts = hit.sort_values("rank").reset_index(drop=True)
-    if pts.empty:
-        return []
-    fig.canvas.draw()
-    rend = fig.canvas.get_renderer()
-    x0, x1 = ax.get_xlim()
-    y0, y1 = ax.get_ylim()
-    inv = ax.transData.inverted()
-    x_lab = x0 + 0.205 * (x1 - x0)
-    pxy = ax.transData.transform(pts[["rank", value_col]].values)
-    probe = ax.text(0, 0, "SERPINE1", fontsize=7.5)
-    th = probe.get_window_extent(rend).height
-    probe.remove()
-    n = len(pts)
-    top_lim = ax.transData.transform((0.0, y1))[1] - 2.0 - th / 2
-    bot_lim = ax.transData.transform((0.0, max(1.15, y0)))[1] + 4.0 + th / 2
-    band = top_lim - bot_lim
-    step = th + 3.0
-    if (n - 1) * step + th > band:
-        step = max((band - th) / (n - 1), th)
-    lab_px = [bot_lim + (n - 1 - i) * step for i in range(n)]
-    kept = []
-    for (_, r), y_lab in zip(pts.iterrows(), lab_px):
-        y_lab_data = inv.transform((0.0, y_lab))[1]
-        kept.append(ax.annotate(
-            r["gene"], xy=(r["rank"], r[value_col]),
-            xytext=(x_lab, y_lab_data),
-            fontsize=7.5, color="#8B2620", ha="left", va="center", zorder=6,
-            arrowprops=dict(arrowstyle="-", lw=0.5, color="#B08080",
-                            shrinkA=1, shrinkB=3)))
-    return kept
 
 
 def draw_single_panel(ranked: pd.DataFrame, ora_txt: str,
@@ -698,72 +661,6 @@ def draw_single_panel(ranked: pd.DataFrame, ora_txt: str,
     plt.close(fig)
 
 
-def draw_rank_aligned(ranked: pd.DataFrame, ora_txt: str,
-                      legend_prefix: str, value_col: str, out_base: str,
-                      formats: List[str], dpi: int,
-                      logger: _logging.Logger) -> None:
-    """Rank-aligned metric landscape + set barcode on one shared rank axis.
-
-    Top: every gene's ranking metric as thin grey stems with the set
-    members overlaid (ORA hits red and gutter-labelled, other members
-    blue); bottom: the set-membership barcode at the same ranks. The
-    figure locates set members in the ranked transcriptome and carries no
-    GSEA statistic; the ORA result is annotated. The +/-1 guides mark the
-    log2FC fold-change threshold and are drawn only when the ranking
-    metric is log2FC.
-    """
-    mem = ranked[ranked["in_set"]]
-    hit = mem[mem["ora_hit"]]
-    oth = mem[~mem["ora_hit"]]
-    N = len(ranked)
-    score = ranked[value_col].values
-    fig = plt.figure(figsize=(8.6, 6.4))
-    top = figure_legend(fig, legend_prefix) - 0.022
-    gs = fig.add_gridspec(2, 1, height_ratios=[3.0, 0.6], hspace=0.12,
-                          left=0.185, right=0.97, top=top, bottom=0.15)
-    ax_top = fig.add_subplot(gs[0])
-    ax_bc = fig.add_subplot(gs[1], sharex=ax_top)
-
-    x = ranked["rank"].values
-    segs = [((xi, 0), (xi, yi)) for xi, yi in zip(x, score)]
-    ax_top.add_collection(mcoll.LineCollection(
-        segs, colors=GREY, linewidths=0.7, zorder=1))
-    ax_top.scatter(oth["rank"], oth[value_col], s=9, color=BLUE, lw=0, zorder=3)
-    ax_top.scatter(hit["rank"], hit[value_col], s=26, color=RED, lw=0, zorder=4)
-    if value_col == "log2FC":
-        ax_top.axhline(1, color="grey", lw=0.7, ls="--", zorder=2)
-        ax_top.axhline(-1, color="grey", lw=0.7, ls="--", zorder=2)
-    ax_top.set_xlim(0.5, N + 0.5)
-    ylo, yhi = float(np.min(score)), float(np.max(score))
-    span = yhi - ylo
-    ax_top.set_ylim(ylo - 0.06 * span, yhi + 0.16 * span)
-    ax_top.set_ylabel(f"Rank metric ({value_col})")
-    ax_top.tick_params(labelbottom=False)
-    ax_top.spines[["top", "right"]].set_visible(False)
-    ax_top.text(0.012, 0.97, ora_txt, transform=ax_top.transAxes,
-                fontsize=9, color=DARK, ha="left", va="top",
-                bbox=STAT_BBOX, zorder=7)
-    label_hits_gutter(fig, ax_top, hit, value_col)
-
-    ax_bc.vlines(oth["rank"], 0, 1, color=BLUE, lw=0.8)
-    ax_bc.vlines(hit["rank"], 0, 1, color=RED, lw=1.4)
-    ax_bc.set_ylim(0, 1)
-    ax_bc.set_yticks([])
-    ax_bc.spines[:].set_visible(False)
-    ticks = [t for t in (1, 5000, 10000, N) if t <= N]
-    ax_bc.set_xticks(ticks)
-    ax_bc.set_xticklabels([f"{t:,}" for t in ticks])
-    ax_bc.set_xlabel("Rank in ordered dataset")
-    ax_bc.annotate("Positive", xy=(0.015, 0.08), xycoords="axes fraction",
-                   fontsize=8.5, color=RED, ha="left", va="bottom",
-                   bbox=STAT_BBOX, zorder=5)
-    ax_bc.annotate("Negative", xy=(0.985, 0.08), xycoords="axes fraction",
-                   fontsize=8.5, color=BLUE, ha="right", va="bottom",
-                   bbox=STAT_BBOX, zorder=5)
-
-    save_figure(fig, out_base, formats, dpi, logger)
-    verify_texts(fig, "rank_aligned", list(hit["gene"]), logger)
-    plt.close(fig)
 
 
 def verify_layout(fig: plt.Figure, ax_es: Any, x: np.ndarray,
@@ -815,7 +712,7 @@ def draw_figure(ranked: pd.DataFrame, running: np.ndarray, peak: int,
 
     fig.legend(handles=class_legend_handles(legend_prefix),
                loc="lower center", ncol=3, frameon=False, fontsize=8.5,
-               bbox_to_anchor=(0.52, 0.925))
+               bbox_to_anchor=(0.5, 0.925))
 
     save_figure(fig, out_base, formats, dpi, logger)
     verify_layout(fig, ax_es, x, running, logger)
@@ -884,9 +781,10 @@ def render_figures(figures: List[str], ranked: pd.DataFrame,
             draw_single_panel(ranked, ora_txt, args.legend_prefix, out_base,
                               formats, args.dpi, logger)
         else:
-            draw_rank_aligned(ranked, ora_txt, args.legend_prefix,
-                              args.value_col, out_base, formats, args.dpi,
-                              logger)
+            set_locus_chain.render_single(
+                ranked, running, ora, args.set_name, args.gsea_csv,
+                args.legend_prefix, out_base, formats, args.dpi,
+                args.max_labels, logger, args.value_col)
 
 
 def main() -> None:

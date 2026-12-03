@@ -38,9 +38,19 @@ log2FC --p-col pval_adj`。`<tissue>` 目录与 `deg_<tissue>` 目录必须一�
 配置 `set_focus.sets` 时每单元每焦点基因集另有 `set_focus/<set>/` 子目录
 （`bin/ora_vs_gsea.py` 产物）：`<figure>.<fmt>`（焦点图,按 `set_focus.figures`
 每选中一种图型一份,默认三份:`ora_vs_gsea.<fmt>` ORA-vs-GSEA 焦点图、
-`single_panel.<fmt>` 单面板融合图、`rank_aligned.<fmt>` rank 对齐图）、
+`single_panel.<fmt>` 单面板融合图、`rank_aligned.<fmt>` set-locus 单图）、
 `ora.tsv`（自定义 GMT 全集的 up/down 超几何 ORA 表）、`data_es_curve.tsv`
 （运行富集分数曲线数据）、`data_ranked_set_members.tsv`（排序成员表）。
+
+配置 `set_focus.sets` 且 `set_focus.chain` 为 true 时,凡 design 中同一
+comparison 含 >= 2 个连续对比(experimental[i] == control[i+1])的链,每
+`(comparison, cell_type, set)` 另产一张链图（`bin/set_locus_chain.py` CLI,
+消费 pseudobulk 步骤写出的 `compare_design.json` 与各对比的 set_focus 数据表）：
+`<outdir>/function/go_kegg/{counter}/{mode}/{tissue}/set_locus_chain/
+{comparison}/{cell_type}/{set}/set_locus_chain.<fmt>` + 同目录回执 `.sh`。
+链清单 `<outdir>/function/go_kegg/set_locus_chains.tsv` 由
+`bin/discover_chains.py` 在 `function_pseudobulk_set_locus_chain_index`
+checkpoint 里产出。单对比 comparison 不产链图(rank_aligned 单图已覆盖)。
 
 图按 `formats` 每种格式一份（默认 png）。单元清单
 `<outdir>/function/go_kegg/units.txt` 与完成哨兵
@@ -84,8 +94,10 @@ log2FC --p-col pval_adj`。`<tissue>` 目录与 `deg_<tissue>` 目录必须一�
 | 键 | 说明 | 默认 |
 |---|---|---|
 | `sets` | 焦点基因集名称列表(GMT 内条目,字符限 `[A-Za-z0-9._-]`);非空且 `gsea.gmt` 已设时每单元每基因集产出 `set_focus/<set>/`,留空跳过 | `[]` |
-| `figures` | 焦点图型列表,可多选:`ora_vs_gsea`(GSEA 三联 + 火山图,带 NES/padj 标注)、`single_panel`(火山图 + 成员 barcode + log2FC 密度单面板)、`rank_aligned`(rank 对齐 metric landscape + barcode);后两型只标 ORA 统计、不画 GSEA 显著性(见 §2、§3.6);每图型产出 `<figure>.<fmt>` | 三者全出 |
+| `figures` | 焦点图型列表,可多选:`ora_vs_gsea`(GSEA 三联 + 火山图)、`single_panel`(火山图 + 成员 barcode + log2FC 密度单面板)、`rank_aligned`(set-locus 单图:rank metric + running ES + barcode 三层,委托 `bin/set_locus_chain.py`,标注 ORA 统计与 GSEA NES/padj);每图型产出 `<figure>.<fmt>` | 三者全出 |
 | `legend` | 焦点图图例中基因集的称呼(如 `Senescence`) | `Gene-set` |
+| `chain` | 是否产出设计链合并图 set_locus_chain(同一 comparison >=2 个连续对比的面板竖直堆叠为一图;面板标签/正负侧注自动取 design 组名,翻转核心基因 = 首面板 ORA 方向显著且末面板反号显著,两面板同标);false 关闭 | true |
+| `chain_max_labels` | 链图与 rank_aligned 单图中引线标签基因数上限(按首面板 \|秩次指标\| 取最大) | 14 |
 | `formats` | 焦点图格式(matplotlib savefig 全集) | `["png"]` |
 | `dpi` | 位图 DPI | 300 |
 
@@ -128,8 +140,19 @@ python modules/function/pseudobulk_go/bin/ora_vs_gsea.py \
 `function_pseudobulk_go`（每单元富集）→ `function_pseudobulk_gsea`
 （每单元 GSEA，仅 `gsea.gmt` 配置时调度）→ `function_pseudobulk_set_focus`
 （每单元每焦点基因集 ORA-vs-GSEA 图，仅 `set_focus.sets` 非空时调度）→
-`function_pseudobulk_go_done`（哨兵）→ `function_pseudobulk_go_result`
+`function_pseudobulk_set_locus_chain_index`（checkpoint，发现设计链，读
+`compare_design.json`）→ `function_pseudobulk_set_locus_chain`（每链每细胞
+类型每集合的堆叠 set-locus 图，仅 `set_focus.sets` 非空且 `chain` 为 true 时
+调度）→ `function_pseudobulk_go_done`（哨兵）→ `function_pseudobulk_go_result`
 （面板聚合点，仅 input）。
+
+set-locus 图（rank_aligned 单图与 set_locus_chain 链图共用
+`bin/set_locus_chain.py` 一套渲染）风格约定：注释文字一律无底衬(透明)、
+positive/negative 侧注黑色且固定"左=正端(实验组高)、右=负端"、组名过长自动
+换行、图例单行三项、GSEA 统计只标 NES 与 padj、ES 面板不画基因 rug(位置由
+barcode 层承担)、不画 log2FC=0 竖线；`value_col` 目前仅支持 `log2FC` 排序
+语义。目标文件须用绝对路径(相对路径在 snakemake 9 规则匹配会报
+MissingRuleException)。
 
 直接 snakemake（脚本化调用推荐，配置不经 run_module 物化）：
 

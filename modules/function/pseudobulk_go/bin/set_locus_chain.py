@@ -1,0 +1,516 @@
+#!/usr/bin/env python3
+"""Set-locus enrichment figure: rank metric + running ES + barcode per contrast.
+
+Single rendering implementation for both shapes:
+- CLI: one figure per design comparison chain, N panels stacked vertically
+  (N = consecutive contrasts of one comparison; consumes compare_design.json
+  written by the pseudobulk step plus each contrast's set_focus data tables
+  and fgsea table).
+- render_single(): in-memory API used by ora_vs_gsea.py for the
+  rank_aligned variant (single contrast).
+
+Style contract: transparent annotation text (no white bbox), black
+positive/negative side texts pinned to the left/right ends of the rank
+axis, one-row legend, GSEA statistic carries NES + padj only, ES panel has
+no gene rug (the barcode layer locates set members).
+"""
+import argparse
+import json
+import os
+import sys
+import typing as _t
+
+import numpy as np
+import pandas as pd
+import matplotlib.pyplot as plt
+import matplotlib.text as mtext
+from matplotlib.collections import LineCollection
+
+RED = "#D73027"
+BLUE = "#4575B4"
+GREY = "#C4C4C4"
+DARK = "#333333"
+LABEL_RED = "#8B2620"
+LFC_CUT = 1.0
+PADJ_CUT = 0.05
+
+
+def fmt_p(p: float) -> str:
+    return f"{p:.2e}" if p < 0.01 else f"{p:.3g}"
+
+
+def load_gsea_table(path: str):
+    """fgsea result table (csv or tsv); None when absent."""
+    if not path or not os.path.exists(path):
+        return None
+    return pd.read_csv(path, sep=None, engine="python")
+
+
+def gsea_row(table, set_name: str):
+    """Row of one set, or None when the set was not tested."""
+    if table is None or "pathway" not in table.columns:
+        return None
+    row = table[table["pathway"] == set_name]
+    if row.empty or pd.isna(row.iloc[0].get("NES")):
+        return None
+    return row.iloc[0]
+
+
+def gsea_stat_text(row) -> str:
+    if row is None:
+        return "GSEA: NES = NA (set not tested)"
+    return f"GSEA: NES = {row['NES']:+.2f}, padj = {fmt_p(row['padj'])}"
+
+
+def load_ranked(path: str) -> pd.DataFrame:
+    ranked = pd.read_csv(path, sep="\t")
+    for col in ("in_set", "ora_hit"):
+        ranked[col] = ranked[col].astype(str).str.lower() == "true"
+    ranked["frac"] = ranked["rank"] / len(ranked)
+    ranked["down_sig"] = (ranked["in_set"]
+                          & (ranked["log2FC"] <= -LFC_CUT)
+                          & (ranked["pval_adj"] < PADJ_CUT))
+    return ranked
+
+
+def dominant_ora(ora: pd.DataFrame, set_name: str) -> _t.Tuple[str, _t.Any]:
+    """Focus rows of the set; direction with the smaller padj wins."""
+    focus = ora["focus"].astype(str).str.lower() == "true"
+    rows = ora[(ora["set"] == set_name) & focus]
+    if rows.empty:
+        return "up", None
+    up = rows[rows["direction"] == "up"].iloc[0]
+    down = rows[rows["direction"] == "down"].iloc[0]
+    return ("up", up) if up["padj"] <= down["padj"] else ("down", down)
+
+
+def ora_stat_text(ora: pd.DataFrame, set_name: str, n_genes: int) -> str:
+    direction, row = dominant_ora(ora, set_name)
+    if row is None:
+        return f"ORA: not tested | N = {n_genes:,} genes"
+    return (f"ORA {direction}: {int(row['k'])}/{int(row['K'])}, "
+            f"padj = {fmt_p(row['padj'])} | N = {n_genes:,} genes")
+
+
+def chain_from_design(design: dict, tissue: str, comparison: str
+                      ) -> _t.List[dict]:
+    """Ordered consecutive contrasts of one comparison (chain walk).
+
+    Each item: {contrast, control, experimental}; the chain starts at the
+    contrast whose control group is nobody else's experimental group and
+    follows experimental[i] == control[i+1].
+    """
+    contrasts = design.get(tissue, {})
+    items = []
+    for name in contrasts:
+        if "." not in name:
+            continue
+        comp, _pair = name.split(".", 1)
+        if comp != comparison:
+            continue
+        info = contrasts[name]
+        items.append(dict(contrast=name,
+                          unit_contrast=f"{tissue}_{name}",
+                          control=info["control_group_name"],
+                          experimental=info["experimental_group_name"]))
+    if len(items) < 2:
+        return items
+    heads = [i for i, it in enumerate(items)
+             if not any(j != i and items[j]["experimental"] == it["control"]
+                        for j in range(len(items)))]
+    if len(heads) != 1:
+        raise ValueError(
+            f"comparison {comparison!r} in {tissue!r} has no unique chain "
+            f"head (candidates: {[items[h]['contrast'] for h in heads]})")
+    chain = [items[heads[0]]]
+    used = {heads[0]}
+    while True:
+        nxt = [i for i, it in enumerate(items)
+               if i not in used and it["control"] == chain[-1]["experimental"]]
+        if not nxt:
+            break
+        chain.append(items[nxt[0]])
+        used.add(nxt[0])
+    if len(chain) != len(items):
+        missing = [it["contrast"] for i, it in enumerate(items) if i not in used]
+        raise ValueError(
+            f"comparison {comparison!r} in {tissue!r} has contrasts outside "
+            f"the walk: {missing}")
+    return chain
+
+
+def ladder_labels(fig, ax, pts: pd.DataFrame, x_frac: float,
+                  value_col: str, top_margin: float = 0.18):
+    """Vertical label ladder at x_frac (axis-width fraction) for pts rows."""
+    pts = pts.sort_values(value_col, ascending=False).reset_index(drop=True)
+    if pts.empty:
+        return
+    fig.canvas.draw()
+    rend = fig.canvas.get_renderer()
+    probe = ax.text(0, 0, "SERPINE1", fontsize=7.5)
+    th = probe.get_window_extent(rend).height
+    probe.remove()
+    inv = ax.transData.inverted()
+    x0, x1 = ax.get_xlim()
+    y0, y1 = ax.get_ylim()
+    x_lab = x0 + x_frac * (x1 - x0)
+    top_px = ax.transData.transform(
+        (0.0, y0 + (1 - top_margin) * (y1 - y0)))[1] - 2.0 - th / 2
+    bot_px = ax.transData.transform((0.0, y0))[1] + 4.0 + th / 2
+    n = len(pts)
+    step = th + 3.0
+    if (n - 1) * step + th > top_px - bot_px:
+        step = max((top_px - bot_px - th) / max(n - 1, 1), th)
+    for (_, r), y_px in zip(pts.iterrows(),
+                            [top_px - i * step for i in range(n)]):
+        y_lab = inv.transform((0.0, y_px))[1]
+        ax.annotate(
+            r["gene"], xy=(r["frac"], r[value_col]),
+            xytext=(x_lab, y_lab), fontsize=7.5, color=LABEL_RED,
+            ha="left", va="center", zorder=6,
+            arrowprops=dict(arrowstyle="-", lw=0.5, color="#B08080",
+                            shrinkA=1, shrinkB=3))
+
+
+def wrap_side_text(pole: str, verb: str, group: str) -> str:
+    """'positive = higher in <group>', wrapped when the group name is long."""
+    if len(group) > 24:
+        return f"{pole} = {verb} in\n{group}"
+    return f"{pole} = {verb} in {group}"
+
+
+def draw_metric(fig, ax, ranked: pd.DataFrame, tag: str, side_pos: str,
+                side_neg: str, ora_txt: str, hit_col: str, value_col: str):
+    """Rank-metric landscape + set-member dots for one contrast."""
+    score = ranked[value_col].values
+    segs = [((xi, 0), (xi, yi)) for xi, yi in zip(ranked["frac"], score)]
+    ax.add_collection(LineCollection(segs, colors=GREY, linewidths=0.7, zorder=1))
+    mem = ranked[ranked["in_set"]]
+    hit = mem[mem[hit_col]]
+    oth = mem[~mem[hit_col]]
+    ax.scatter(oth["frac"], oth[value_col], s=9, color=BLUE, lw=0, zorder=3)
+    ax.scatter(hit["frac"], hit[value_col], s=26, color=RED, lw=0, zorder=4)
+    ax.axhline(0, color="#666666", lw=0.6, zorder=2)
+    if value_col == "log2FC":
+        ax.axhline(LFC_CUT, color="grey", lw=0.7, ls="--", zorder=2)
+        ax.axhline(-LFC_CUT, color="grey", lw=0.7, ls="--", zorder=2)
+    ax.set_xlim(0, 1)
+    ylo, yhi = float(np.min(score)), float(np.max(score))
+    span = yhi - ylo
+    ax.set_ylim(ylo - 0.12 * span, yhi + 0.30 * span)
+    ax.set_ylabel(f"Rank metric ({value_col})")
+    ax.tick_params(labelbottom=False)
+    ax.spines[["top", "right"]].set_visible(False)
+    if tag:
+        ax.text(0.012, 0.985, f"{tag}\n{ora_txt}", transform=ax.transAxes,
+                fontsize=8.6, color=DARK, ha="left", va="top",
+                zorder=7, linespacing=1.4)
+    else:
+        ax.text(0.012, 0.985, ora_txt, transform=ax.transAxes,
+                fontsize=8.6, color=DARK, ha="left", va="top", zorder=7)
+    pos_txt = wrap_side_text("positive", "higher", side_pos)
+    neg_txt = wrap_side_text("negative", "lower", side_neg)
+    ax.text(0.01, 0.06, pos_txt, transform=ax.transAxes,
+            fontsize=8, color=DARK, ha="left", va="bottom", zorder=5,
+            linespacing=1.25)
+    ax.text(0.99, 0.06, neg_txt, transform=ax.transAxes,
+            fontsize=8, color=DARK, ha="right", va="bottom", zorder=5,
+            linespacing=1.25)
+
+
+def draw_es(fig, ax, running: np.ndarray, ranked: pd.DataFrame,
+            gsea_txt: str):
+    """Running-ES curve (classic GSEA middle panel) for one contrast."""
+    x = np.arange(1, len(running) + 1) / len(ranked)
+    ax.plot(x, running, color=DARK, lw=1.0, zorder=3)
+    ax.axhline(0, color="#666666", lw=0.6, ls="--", zorder=1)
+    pk = int(np.argmax(np.abs(running)))
+    ax.scatter([x[pk]], [running[pk]], s=22, color=RED, lw=0, zorder=4)
+    ax.annotate(f"ES = {running[pk]:+.2f}", xy=(x[pk], running[pk]),
+                xytext=(8, -14 if running[pk] > 0 else 10),
+                textcoords="offset points", fontsize=7.5, color=DARK,
+                zorder=6)
+    ax.text(0.988, 0.95, gsea_txt, transform=ax.transAxes, fontsize=8.6,
+            color=DARK, ha="right", va="top", zorder=7)
+    ax.set_xlim(0, 1)
+    ax.margins(y=0.18)
+    ax.set_ylabel("Running ES")
+    ax.tick_params(labelbottom=False)
+    ax.spines[["top", "right"]].set_visible(False)
+
+
+def draw_barcode(ax, ranked: pd.DataFrame, hit_col: str, label_x: bool):
+    """Set-membership barcode strip on the shared rank-fraction axis."""
+    mem = ranked[ranked["in_set"]]
+    hit = mem[mem[hit_col]]
+    oth = mem[~mem[hit_col]]
+    ax.vlines(oth["frac"], 0, 1, color=BLUE, lw=0.8)
+    ax.vlines(hit["frac"], 0, 1, color=RED, lw=1.4)
+    ax.set_ylim(0, 1)
+    ax.set_yticks([])
+    ax.set_xlim(0, 1)
+    ax.spines[:].set_visible(False)
+    if label_x:
+        ax.set_xticks([0, 0.25, 0.5, 0.75, 1.0])
+        ax.set_xlabel("Rank in ordered dataset (fraction of genes)")
+    else:
+        ax.tick_params(labelbottom=False)
+
+
+def verify_texts(fig, logger) -> None:
+    """Text-only bbox probe: no clipping, no overlaps (arrows excluded)."""
+    fig.canvas.draw()
+    rend = fig.canvas.get_renderer()
+    texts = []
+    for ax in fig.axes:
+        xlim, ylim = ax.get_xlim(), ax.get_ylim()
+        cands = list(ax.texts) + [ax.xaxis.label, ax.yaxis.label]
+        for t in ax.get_xticklabels():
+            if t.get_text() and xlim[0] <= t.get_position()[0] <= xlim[1]:
+                cands.append(t)
+        for t in ax.get_yticklabels():
+            if t.get_text() and ylim[0] <= t.get_position()[1] <= ylim[1]:
+                cands.append(t)
+        for t in cands:
+            if t.get_text() and t.get_visible():
+                texts.append((t.get_text(),
+                              mtext.Text.get_window_extent(t, rend)))
+    for lg in fig.legends:
+        for t in lg.get_texts():
+            texts.append((t.get_text(), t.get_window_extent(rend)))
+    fb = fig.bbox
+    outside = [s for s, bb in texts
+               if not (bb.x0 >= -1 and bb.x1 <= fb.x1 + 1
+                       and bb.y0 >= -1 and bb.y1 <= fb.y1 + 1)]
+    overlaps = [(s1, s2) for i, (s1, b1) in enumerate(texts)
+                for (s2, b2) in texts[i + 1:] if b1.overlaps(b2)]
+    logger.warning(f"[set_locus] texts={len(texts)} "
+                   f"outside={outside or 'none'} "
+                   f"overlaps={overlaps or 'none'}")
+    if outside:
+        raise RuntimeError(
+            f"set_locus text clipped at canvas edge: {outside}")
+
+
+def render_set_locus(panels, legend_prefix: str, out_base: str,
+                     formats: _t.List[str], dpi: int, logger) -> None:
+    """Compose N vertically stacked set-locus panel groups and save them.
+
+    Each panel dict: ranked, running, ora_txt, gsea_txt, tag, side_pos,
+    side_neg, hit_col, label_df (gutter-labelled genes, may be None).
+    """
+    n = len(panels)
+    plt.rcParams.update({"font.size": 9, "axes.labelsize": 9.5,
+                         "xtick.labelsize": 8, "ytick.labelsize": 8})
+    fig = plt.figure(figsize=(9.2, 1.2 + 4.55 * n))
+    handles = [
+        plt.Line2D([], [], marker="o", ls="", ms=6, color=RED,
+                   label=f"{legend_prefix} set genes: ORA hits"),
+        plt.Line2D([], [], marker="o", ls="", ms=5, color=BLUE,
+                   label=f"Other {legend_prefix} set genes"),
+        plt.Line2D([], [], marker="o", ls="", ms=4, color=GREY,
+                   label="Other genes"),
+    ]
+    lg = fig.legend(handles=handles, loc="upper center", ncol=3,
+                    frameon=False, fontsize=8.5,
+                    columnspacing=1.6, handlelength=1.2,
+                    bbox_to_anchor=(0.5, 1.0))
+    fig.canvas.draw()
+    top = lg.get_window_extent(fig.canvas.get_renderer()).y0 / fig.bbox.y1 - 0.012
+
+    outer = fig.add_gridspec(n, 1, height_ratios=[1] * n, hspace=0.26,
+                             left=0.135, right=0.975, top=top, bottom=0.085)
+    for i, panel in enumerate(panels):
+        gs = outer[i].subgridspec(3, 1, height_ratios=[3.1, 1.35, 0.45],
+                                  hspace=0.22)
+        ax_m = fig.add_subplot(gs[0])
+        ax_e = fig.add_subplot(gs[1])
+        ax_b = fig.add_subplot(gs[2])
+        draw_metric(fig, ax_m, panel["ranked"], panel["tag"],
+                    panel["side_pos"], panel["side_neg"],
+                    panel["ora_txt"], panel["hit_col"],
+                    panel.get("value_col", "log2FC"))
+        draw_es(fig, ax_e, panel["running"], panel["ranked"],
+                panel["gsea_txt"])
+        draw_barcode(ax_b, panel["ranked"], panel["hit_col"],
+                     label_x=(i == n - 1))
+        label_df = panel.get("label_df")
+        if label_df is not None and not label_df.empty:
+            hit = panel["ranked"][panel["ranked"]["in_set"]]
+            med = float(hit[hit[panel["hit_col"]]]["frac"].median()) \
+                if hit[panel["hit_col"]].shape[0] else 0.5
+            ladder_labels(fig, ax_m, label_df,
+                          0.60 if med < 0.5 else 0.46,
+                          panel.get("value_col", "log2FC"))
+    verify_texts(fig, logger)
+    for fmt in formats:
+        fig.savefig(f"{out_base}.{fmt}", dpi=dpi, format=fmt)
+    logger.info(f"saved figure: {out_base}.{formats[0]}"
+                + (f" (+{len(formats) - 1} more)" if len(formats) > 1 else ""))
+    plt.close(fig)
+
+
+def reversal_core(panels, max_labels: int):
+    """Genes significant in the first panel's ORA direction and significant
+    with the opposite sign in the last panel (endpoint reversal)."""
+    first, last = panels[0], panels[-1]
+    direction, _row = dominant_ora(first["ora"], first["set_name"])
+    first_col = "ora_hit" if direction == "up" else "down_sig"
+    first["hit_col"] = first_col
+    last["hit_col"] = "down_sig" if direction == "up" else "ora_hit"
+    for panel in panels[1:-1]:
+        d, _r = dominant_ora(panel["ora"], panel["set_name"])
+        panel["hit_col"] = "ora_hit" if d == "up" else "down_sig"
+    f_hit = set(first["ranked"][first["ranked"][first_col]]["gene"])
+    l_opp = set(last["ranked"][last["ranked"][last["hit_col"]]]["gene"])
+    core = f_hit & l_opp
+    for panel in panels:
+        mem = panel["ranked"][panel["ranked"]["in_set"]]
+        sub = mem[mem["gene"].isin(core)].copy()
+        if len(sub) > max_labels:
+            vc = panel.get("value_col", "log2FC")
+            sub = (sub.nlargest(max_labels, vc, keep="all")
+                   if direction == "up"
+                   else sub.nsmallest(max_labels, vc, keep="all"))
+        panel["label_df"] = sub
+    return core, direction
+
+
+def build_panel(ranked: pd.DataFrame, running: np.ndarray,
+                ora: pd.DataFrame, set_name: str, gsea_row, tag: str,
+                side_pos: str, side_neg: str, hit_col: str,
+                value_col: str = "log2FC") -> dict:
+    return dict(ranked=ranked, running=running, ora=ora, set_name=set_name,
+                gsea_row=gsea_row, tag=tag, side_pos=side_pos,
+                side_neg=side_neg, hit_col=hit_col, label_df=None,
+                value_col=value_col,
+                ora_txt=ora_stat_text(ora, set_name, len(ranked)),
+                gsea_txt=gsea_stat_text(gsea_row))
+
+
+def render_single(ranked: pd.DataFrame, running: np.ndarray,
+                  ora: pd.DataFrame, set_name: str, gsea_csv: str,
+                  legend_prefix: str, out_base: str, formats: _t.List[str],
+                  dpi: int, max_labels: int, logger,
+                  value_col: str = "log2FC") -> None:
+    """Single-contrast set-locus figure (rank_aligned replacement)."""
+    if "frac" not in ranked.columns or "down_sig" not in ranked.columns:
+        ranked = ranked.copy()
+        if "frac" not in ranked.columns:
+            ranked["frac"] = ranked["rank"] / len(ranked)
+        if "down_sig" not in ranked.columns:
+            ranked["down_sig"] = (ranked["in_set"]
+                                  & (ranked["log2FC"] <= -LFC_CUT)
+                                  & (ranked["pval_adj"] < PADJ_CUT))
+    table = load_gsea_table(gsea_csv)
+    row = gsea_row(table, set_name)
+    direction, _r = dominant_ora(ora, set_name)
+    hit_col = "ora_hit" if direction == "up" else "down_sig"
+    panel = build_panel(ranked, running, ora, set_name, row, "",
+                        "the up-regulated side", "the down-regulated side",
+                        hit_col)
+    mem = ranked[ranked["in_set"]]
+    sub = mem[mem[hit_col]].copy()
+    if len(sub) > max_labels:
+        sub = (sub.nlargest(max_labels, value_col, keep="all")
+               if direction == "up"
+               else sub.nsmallest(max_labels, value_col, keep="all"))
+    panel["label_df"] = sub
+    render_set_locus([panel], legend_prefix, out_base, formats, dpi,
+                     logger)
+
+
+def parse_args(argv: _t.List[str]) -> argparse.Namespace:
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--design", required=True,
+                        help="compare_design.json of the tissue/counter")
+    parser.add_argument("--tissue", required=True)
+    parser.add_argument("--comparison", required=True,
+                        help="design comparison name (contrast prefix)")
+    parser.add_argument("--set", required=True, dest="set_name")
+    parser.add_argument("--legend-prefix", default="Gene-set")
+    parser.add_argument("--members", nargs="+", required=True,
+                        help="data_ranked_set_members.tsv per contrast (chain order)")
+    parser.add_argument("--es-curves", nargs="+", required=True)
+    parser.add_argument("--ora-tables", nargs="+", required=True)
+    parser.add_argument("--gsea-tables", nargs="+", required=True)
+    parser.add_argument("--value-col", default="log2FC")
+    parser.add_argument("--max-labels", type=int, default=14)
+    parser.add_argument("-o", "--out", required=True)
+    parser.add_argument("-f", "--format", action="append", dest="formats")
+    parser.add_argument("--dpi", type=int, default=300)
+    parser.add_argument("-l", "--log", default="")
+    return parser.parse_args(argv)
+
+
+def main() -> None:
+    args = parse_args(sys.argv[1:])
+    if args.log:
+        os.makedirs(os.path.dirname(os.path.abspath(args.log)), exist_ok=True)
+    import logging
+    logger = logging.getLogger("set_locus_chain")
+    if not logger.handlers:
+        handler = logging.StreamHandler(sys.stdout)
+        handler.setFormatter(logging.Formatter("%(asctime)s | %(levelname)s "
+                                               "| %(name)s | %(message)s"))
+        logger.addHandler(handler)
+    logger.setLevel(logging.INFO)
+
+    with open(args.design) as fh:
+        design = json.load(fh)
+    chain = chain_from_design(design, args.tissue, args.comparison)
+    if not chain:
+        raise ValueError(
+            f"comparison {args.comparison!r} not found in {args.design} "
+            f"tissue {args.tissue!r}")
+    n = len(chain)
+    if not (len(args.members) == len(args.es_curves)
+            == len(args.ora_tables) == len(args.gsea_tables) == n):
+        raise ValueError(
+            f"chain has {n} contrasts but got {len(args.members)} members / "
+            f"{len(args.es_curves)} ES curves / {len(args.ora_tables)} ORA "
+            f"tables / {len(args.gsea_tables)} GSEA tables")
+    for item, members in zip(chain, args.members):
+        if not (item["unit_contrast"] in members
+                or item["contrast"] in members):
+            raise ValueError(
+                f"members file {members} does not belong to contrast "
+                f"{item['unit_contrast']!r}")
+
+    panels = []
+    for i, item in enumerate(chain):
+        ranked = load_ranked(args.members[i])
+        es = pd.read_csv(args.es_curves[i], sep="\t")
+        running = es["running_es"].values
+        if len(running) != len(ranked):
+            raise ValueError(
+                f"ES curve length {len(running)} != ranked list length "
+                f"{len(ranked)} for {item['contrast']}")
+        ora = pd.read_csv(args.ora_tables[i], sep="\t")
+        table = load_gsea_table(args.gsea_tables[i])
+        row = gsea_row(table, args.set_name)
+        letter = chr(ord("A") + i) if n > 1 else ""
+        tag = (f"{letter} \u00b7 {item['experimental']} vs "
+               f"{item['control']}") if letter else ""
+        side_pos = item["experimental"]
+        side_neg = item["experimental"]
+        panels.append(build_panel(ranked, running, ora, args.set_name, row,
+                                  tag, side_pos, side_neg, "ora_hit",
+                                  args.value_col))
+    if n == 1:
+        render_single(panels[0]["ranked"], panels[0]["running"],
+                      panels[0]["ora"], args.set_name, args.gsea_tables[0],
+                      args.legend_prefix, args.out,
+                      args.formats or ["png"], args.dpi, args.max_labels,
+                      logger)
+    else:
+        core, direction = reversal_core(panels, args.max_labels)
+        logger.info(f"comparison {args.comparison}: {n} panels "
+                    f"({[c['contrast'] for c in chain]}), first-dominant "
+                    f"direction {direction}, reversal core {len(core)} genes")
+        render_set_locus(panels, args.legend_prefix, args.out,
+                         args.formats or ["png"], args.dpi, logger)
+
+
+if __name__ == "__main__":
+    main()

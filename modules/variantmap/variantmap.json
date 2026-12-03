@@ -1,0 +1,21 @@
+{
+    "indir": "",
+    "outdir": "",
+    "logdir": "",
+    "ROOT_DIR": "",
+    "sample_vep_vcf_dict": {},
+    "sample_group_dict": {},
+    "te_bed": "",
+    "gmt": "",
+    "gene_sets": [],
+    "min_vaf": 0.05,
+    "contig_scope": "autosome",
+    "top_n": 10,
+    "plot": {
+        "formats": ["png"],
+        "dpi": 300
+    },
+    "Procedure": {
+        "python3": "python3"
+    }
+}

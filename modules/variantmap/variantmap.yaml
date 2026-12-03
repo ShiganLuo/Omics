@@ -1,0 +1,6 @@
+name: variantmap
+channels:
+  - conda-forge
+  - bioconda
+dependencies:
+  - matplotlib-base=3.10.1

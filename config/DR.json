@@ -76,6 +76,18 @@
         "minimum_length": 1
       }
     },
+    "variantmap": {
+      "te_bed": "/data/16T/Database/Reference/mouse/GENCODE/GRCm39/GRCm39_GENCODE_rmsk_TE.bed",
+      "gmt": "/data/16T/Database/Reference/geneset/GSI_mouse.gmt",
+      "gene_sets": [],
+      "min_vaf": 0.05,
+      "contig_scope": "autosome",
+      "top_n": 10,
+      "plot": {
+        "formats": ["png"],
+        "dpi": 300
+      }
+    },
     "DRclass": {
       "drclass_pileup": {
         "min_mq": 20,
@@ -540,6 +552,7 @@
     "msisensor-pro": "/data/16T/Database/env/msisensor-pro/msisensor-pro.sif",
     "msi": "/data/16T/Database/env/msi/msi.sif",
     "spectrum": "/data/16T/Database/env/spectrum/spectrum.sif",
+    "variantmap": "/data/16T/Database/env/spectrum/spectrum.sif",
     "qc_summary": "/data/16T/Database/env/report/report.sif",
     "DR_report": "/data/16T/Database/env/report/report.sif",
     "ReplicationStress": "/data/16T/Database/env/function/function.sif",

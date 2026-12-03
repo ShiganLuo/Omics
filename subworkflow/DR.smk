@@ -378,6 +378,33 @@ use rule somatic_signature_refit from somatic_spectrum as DR_DNA_somatic_signatu
 use rule somatic_signature_nmf from somatic_spectrum as DR_DNA_somatic_signature_nmf
 use rule spectrum_result from somatic_spectrum as DR_DNA_spectrum_result
 
+
+variantmap_config = {
+    "resources": config.get("resources", {}),
+    "ROOT_DIR": ROOT_DIR,
+    "OUTDIR_ROOT": outdir,
+    "env": config.get("env", {}),
+    "outdir": f"{outdir}/DNA/stability/variantmap",
+    "logdir": f"{logdir}/group",
+    "sample_vep_vcf_dict": config.get("Params", {}).get("variantmap", {}).get("sample_vep_vcf_dict", {}),
+    "sample_group_dict": config.get("Params", {}).get("variantmap", {}).get("sample_group_dict", {}),
+    "te_bed": config.get("Params", {}).get("variantmap", {}).get("te_bed"),
+    "gmt": config.get("Params", {}).get("variantmap", {}).get("gmt"),
+    "gene_sets": config.get("Params", {}).get("variantmap", {}).get("gene_sets", []),
+    "min_vaf": config.get("Params", {}).get("variantmap", {}).get("min_vaf", 0.05),
+    "contig_scope": config.get("Params", {}).get("variantmap", {}).get("contig_scope", "autosome"),
+    "top_n": config.get("Params", {}).get("variantmap", {}).get("top_n", 10),
+    "plot": config.get("Params", {}).get("variantmap", {}).get("plot", {}),
+    "Procedure": {
+        "python3": config.get("Procedure", {}).get("python3") or "python3",
+    },
+}
+module variantmap:
+    snakefile: "../modules/variantmap/variantmap.smk"
+    config: variantmap_config
+use rule * from variantmap as DR_variantmap_*
+logger.debug(f"variantmap parameters: {variantmap_config}")
+
 fragment_size_config = {
     "resources": config.get("resources", {}),
     "ROOT_DIR": ROOT_DIR,

@@ -3779,6 +3779,40 @@ def runDR(
     datajson["Params"].setdefault("somatic_spectrum", {})["sample_somatic_vcf_dict"] = sample_somatic_vcf_dict
     datajson["Params"]["somatic_spectrum"]["sample_group_dict"] = sample_group_dict
 
+    if _enabled(datajson, "variantmap"):
+        _variantmap_burden = datajson["Params"].setdefault("burden", {})
+        if _variantmap_burden.get("burden_snv_indel", {}).get("annotate", True):
+            variantmap_cfg = datajson["Params"].setdefault("variantmap", {})
+            if not variantmap_cfg.get("sample_vep_vcf_dict"):
+                variantmap_cfg["sample_vep_vcf_dict"] = {
+                    sample_id: f"{outdir}/DNA/stability/burden/{sample_id}/{sample_id}.vep.vcf"
+                    for sample_id in (_variantmap_burden.get("sample_snv_vcf_dict") or {})
+                }
+            if not variantmap_cfg.get("sample_group_dict"):
+                variantmap_cfg["sample_group_dict"] = sample_group_dict
+            _variantmap_fmts = (variantmap_cfg.get("plot", {}).get("formats")
+                                or ["png"])
+            if isinstance(_variantmap_fmts, str):
+                _variantmap_fmts = [_variantmap_fmts]
+            outfiles.append(f"{outdir}/DNA/stability/variantmap/variantmap_te_sample_stats.tsv")
+            outfiles.append(f"{outdir}/DNA/stability/variantmap/variantmap_te_family_counts.tsv")
+            outfiles.append(f"{outdir}/DNA/stability/variantmap/variantmap_te_distance_bins.tsv")
+            outfiles += _figs(f"{outdir}/DNA/stability/variantmap/variantmap_te_distance_hist",
+                              _variantmap_fmts)
+            outfiles += _figs(f"{outdir}/DNA/stability/variantmap/variantmap_te_family_heatmap",
+                              _variantmap_fmts)
+            outfiles += _figs(f"{outdir}/DNA/stability/variantmap/variantmap_te_family_bar",
+                              _variantmap_fmts)
+            outfiles.append(f"{outdir}/DNA/stability/variantmap/variantmap_program_variant.tsv")
+            outfiles.append(f"{outdir}/DNA/stability/variantmap/variantmap_program_summary.tsv")
+            outfiles += _figs(f"{outdir}/DNA/stability/variantmap/variantmap_program_type_heatmap",
+                              _variantmap_fmts)
+        else:
+            logger.warning(
+                "DR: variantmap skipped - burden VEP annotation is disabled "
+                "(Params.burden.burden_snv_indel.annotate=false), so the "
+                "<sample>.vep.vcf inputs do not exist")
+
     outfiles.append(f"{outdir}/DNA/QC/sexcheck/sexcheck.tsv")
 
     outfiles.append(f"{outdir}/DNA/QC/qc_summary/qc_summary.tsv")

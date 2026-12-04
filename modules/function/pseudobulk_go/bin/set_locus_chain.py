@@ -21,7 +21,9 @@ import sys
 import typing as _t
 
 import numpy as np
+from scipy.stats import gaussian_kde
 import pandas as pd
+import matplotlib
 import matplotlib.pyplot as plt
 import matplotlib.text as mtext
 from matplotlib.collections import LineCollection
@@ -84,8 +86,15 @@ def dominant_ora(ora: pd.DataFrame, set_name: str) -> _t.Tuple[str, _t.Any]:
     return ("up", up) if up["padj"] <= down["padj"] else ("down", down)
 
 
-def ora_stat_text(ora: pd.DataFrame, set_name: str, n_genes: int) -> str:
-    direction, row = dominant_ora(ora, set_name)
+def ora_stat_text(ora: pd.DataFrame, set_name: str, n_genes: int,
+                  direction: str = None) -> str:
+    if direction is None:
+        direction, row = dominant_ora(ora, set_name)
+    else:
+        rows = ora[(ora["set"] == set_name)
+                   & (ora["focus"].astype(str).str.lower() == "true")]
+        row = (rows[rows["direction"] == direction].iloc[0]
+               if not rows.empty else None)
     if row is None:
         return f"ORA: not tested | N = {n_genes:,} genes"
     return (f"ORA {direction}: {int(row['k'])}/{int(row['K'])}, "
@@ -292,6 +301,17 @@ def verify_texts(fig, logger) -> None:
             f"set_locus text clipped at canvas edge: {outside}")
 
 
+def shrink_legend(fig, lg) -> None:
+    """Step the legend font down until the row fits inside the canvas."""
+    for _ in range(6):
+        fig.canvas.draw()
+        bb = lg.get_window_extent(fig.canvas.get_renderer())
+        if bb.x0 >= -1 and bb.x1 <= fig.bbox.x1 + 1:
+            return
+        lg.set_fontsize(max(5.5, lg.get_fontsize() - 0.7))
+    raise RuntimeError(f"legend does not fit the canvas: {lg.get_texts()[0].get_text()}...")
+
+
 def render_set_locus(panels, legend_prefix: str, out_base: str,
                      formats: _t.List[str], dpi: int, logger) -> None:
     """Compose N vertically stacked set-locus panel groups and save them.
@@ -305,9 +325,9 @@ def render_set_locus(panels, legend_prefix: str, out_base: str,
     fig = plt.figure(figsize=(9.2, 1.2 + 4.55 * n))
     handles = [
         plt.Line2D([], [], marker="o", ls="", ms=6, color=RED,
-                   label=f"{legend_prefix} set genes: ORA hits"),
+                   label=f"{legend_prefix} genes: ORA hits"),
         plt.Line2D([], [], marker="o", ls="", ms=5, color=BLUE,
-                   label=f"Other {legend_prefix} set genes"),
+                   label="Other set genes"),
         plt.Line2D([], [], marker="o", ls="", ms=4, color=GREY,
                    label="Other genes"),
     ]
@@ -315,6 +335,7 @@ def render_set_locus(panels, legend_prefix: str, out_base: str,
                     frameon=False, fontsize=8.5,
                     columnspacing=1.6, handlelength=1.2,
                     bbox_to_anchor=(0.5, 1.0))
+    shrink_legend(fig, lg)
     fig.canvas.draw()
     top = lg.get_window_extent(fig.canvas.get_renderer()).y0 / fig.bbox.y1 - 0.012
 
@@ -350,19 +371,20 @@ def render_set_locus(panels, legend_prefix: str, out_base: str,
     plt.close(fig)
 
 
-def reversal_core(panels, max_labels: int):
+def reversal_core(panels, max_labels: int, direction: str = None):
     """Genes significant in the first panel's ORA direction and significant
-    with the opposite sign in the last panel (endpoint reversal)."""
+    with the opposite sign in the last panel (endpoint reversal); labelled.
+    Red marks = each panel's own dominant-direction ORA hits."""
     first, last = panels[0], panels[-1]
-    direction, _row = dominant_ora(first["ora"], first["set_name"])
+    if direction is None:
+        direction, _row = dominant_ora(first["ora"], first["set_name"])
     first_col = "ora_hit" if direction == "up" else "down_sig"
-    first["hit_col"] = first_col
-    last["hit_col"] = "down_sig" if direction == "up" else "ora_hit"
-    for panel in panels[1:-1]:
+    last_col = "down_sig" if direction == "up" else "ora_hit"
+    for panel in panels:
         d, _r = dominant_ora(panel["ora"], panel["set_name"])
         panel["hit_col"] = "ora_hit" if d == "up" else "down_sig"
     f_hit = set(first["ranked"][first["ranked"][first_col]]["gene"])
-    l_opp = set(last["ranked"][last["ranked"][last["hit_col"]]]["gene"])
+    l_opp = set(last["ranked"][last["ranked"][last_col]]["gene"])
     core = f_hit & l_opp
     for panel in panels:
         mem = panel["ranked"][panel["ranked"]["in_set"]]
@@ -379,13 +401,229 @@ def reversal_core(panels, max_labels: int):
 def build_panel(ranked: pd.DataFrame, running: np.ndarray,
                 ora: pd.DataFrame, set_name: str, gsea_row, tag: str,
                 side_pos: str, side_neg: str, hit_col: str,
-                value_col: str = "log2FC") -> dict:
+                value_col: str = "log2FC",
+                ora_direction: str = None) -> dict:
     return dict(ranked=ranked, running=running, ora=ora, set_name=set_name,
                 gsea_row=gsea_row, tag=tag, side_pos=side_pos,
                 side_neg=side_neg, hit_col=hit_col, label_df=None,
                 value_col=value_col,
-                ora_txt=ora_stat_text(ora, set_name, len(ranked)),
+                ora_txt=ora_stat_text(ora, set_name, len(ranked),
+                                      ora_direction),
                 gsea_txt=gsea_stat_text(gsea_row))
+
+
+def render_concordance(deg_paths, up_lists, down_lists, ora_tables,
+                       members_tables, chain, set_name: str,
+                       legend_prefix: str, out_base: str,
+                       formats: _t.List[str], dpi: int, max_labels: int,
+                       logger, value_col: str = "log2FC") -> None:
+    """Concordance chain figure for ORA-only pathways (single coordinate
+    system): x = log2FC of the first contrast, y = log2FC of the second;
+    rescue behaviour lands in the anti-diagonal quadrants. Marginal density
+    panels per axis; ORA (over-representation) statistics only — designed
+    for sets whose GSEA is not significant. Hit provenance is encoded by
+    marker shape (circle = first contrast, triangle = second, star = both).
+    """
+    frames = []
+    for path in deg_paths:
+        d = pd.read_csv(path)
+        frames.append(d.dropna(subset=[value_col, "pval_adj"]))
+    members = set()
+    for mt in members_tables:
+        tab = pd.read_csv(mt, sep="\t")
+        if "in_set" in tab.columns:
+            mask = tab["in_set"].astype(str).str.lower().eq("true")
+            tab = tab[mask]
+        members |= set(tab["gene"])
+    hit_sets = []
+    for up, down in zip(up_lists, down_lists):
+        hit_sets.append(members
+                        & (set(open(up).read().split())
+                           | set(open(down).read().split())))
+
+    a = frames[0][["gene", value_col, "pval_adj"]]
+    b = frames[1][["gene", value_col, "pval_adj"]]
+    m = a.merge(b, on="gene", suffixes=("_A", "_B"))
+    xcol, ycol = f"{value_col}_A", f"{value_col}_B"
+    m["mem"] = m["gene"].isin(members)
+    m["hitA"] = m["gene"].isin(hit_sets[0])
+    m["hitB"] = m["gene"].isin(hit_sets[1])
+    hit_m, mem_m = m["hitA"] | m["hitB"], m["mem"]
+    lo = min(m[xcol].min(), m[ycol].min())
+    hi = max(m[xcol].max(), m[ycol].max())
+    pad = 0.05 * (hi - lo)
+    lim = (lo - pad, hi + pad)
+    neg, pos = [], []
+    for item in chain:
+        neg.append(item["control"])
+        pos.append(item["experimental"])
+
+    fig = plt.figure(figsize=(8.8, 8.0))
+    handles = [
+        plt.Line2D([], [], marker="o", ls="", ms=6, color=RED,
+                   label=f"ORA hits in A only"),
+        plt.Line2D([], [], marker="^", ls="", ms=6, color=RED,
+                   label=f"ORA hits in B only"),
+        plt.Line2D([], [], marker="*", ls="", ms=8, color=RED,
+                   label="ORA hits in both"),
+        plt.Line2D([], [], marker="o", ls="", ms=5, color=BLUE,
+                   label=f"{legend_prefix} genes"),
+        plt.Line2D([], [], marker="o", ls="", ms=4, color=GREY,
+                   label="Other genes"),
+    ]
+    lg = fig.legend(handles=handles, loc="upper center", ncol=5,
+                    frameon=False, fontsize=7.5, columnspacing=1.1,
+                    handlelength=1.2, bbox_to_anchor=(0.5, 1.0))
+    shrink_legend(fig, lg)
+    fig.canvas.draw()
+    top = (lg.get_window_extent(fig.canvas.get_renderer()).y0
+           / fig.bbox.y1 - 0.012)
+    gs = fig.add_gridspec(2, 2, width_ratios=[6, 1.15],
+                          height_ratios=[1.15, 6], wspace=0.05, hspace=0.05,
+                          left=0.125, right=0.875, top=top, bottom=0.115)
+    ax_top = fig.add_subplot(gs[0, 0])
+    ax_r = fig.add_subplot(gs[1, 1])
+    ax_m = fig.add_subplot(gs[1, 0])
+    ax_s = fig.add_subplot(gs[0, 1])
+    ax_top.sharex(ax_m)
+    ax_r.sharey(ax_m)
+
+    xs = np.linspace(lim[0], lim[1], 300)
+    for arr, col, lw in ((m[xcol], GREY, 1.2),
+                         (m.loc[mem_m, xcol], BLUE, 1.4)):
+        if len(arr) > 1 and np.std(arr) > 0:
+            dens = gaussian_kde(arr)(xs)
+            ax_top.plot(xs, dens / dens.max(), color=col, lw=lw)
+    rng = ax_top.get_ylim()
+    ax_top.scatter(m.loc[hit_m, xcol], np.full(int(hit_m.sum()), rng[0]),
+                   marker="|", s=26, color=RED, lw=1.0, clip_on=False)
+    ax_top.scatter(m.loc[mem_m & ~hit_m, xcol],
+                   np.full(int((mem_m & ~hit_m).sum()), rng[0]),
+                   marker="|", s=18, color=BLUE, lw=0.9, clip_on=False)
+    ax_top.set_ylim(rng[0] * 1.25, rng[1] * 1.15)
+    ax_top.set_yticks([])
+    ax_top.tick_params(labelbottom=False)
+    ax_top.legend(handles=[plt.Line2D([], [], color=GREY, lw=1.2),
+                           plt.Line2D([], [], color=BLUE, lw=1.4)],
+                  labels=["All genes", "Set genes"], loc="upper left",
+                  frameon=False, fontsize=7.5, handlelength=1.4,
+                  borderaxespad=0.15)
+
+    for arr, col, lw in ((m[ycol], GREY, 1.2),
+                         (m.loc[mem_m, ycol], BLUE, 1.4)):
+        if len(arr) > 1 and np.std(arr) > 0:
+            dens = gaussian_kde(arr)(xs)
+            ax_r.plot(dens / dens.max(), xs, color=col, lw=lw)
+    rngx = ax_r.get_xlim()
+    ax_r.scatter(np.full(int(hit_m.sum()), rngx[0]), m.loc[hit_m, ycol],
+                 marker="_", s=26, color=RED, lw=1.0, clip_on=False)
+    ax_r.scatter(np.full(int((mem_m & ~hit_m).sum()), rngx[0]),
+                 m.loc[mem_m & ~hit_m, ycol],
+                 marker="_", s=18, color=BLUE, lw=0.9, clip_on=False)
+    ax_r.set_xlim(rngx[0] * 1.25, rngx[1] * 1.15)
+    ax_r.set_xticks([])
+    ax_r.tick_params(labelleft=False)
+
+    ax_m.scatter(m.loc[~mem_m, xcol], m.loc[~mem_m, ycol],
+                 s=4, color=GREY, alpha=0.55, linewidths=0)
+    ax_m.scatter(m.loc[mem_m & ~hit_m, xcol], m.loc[mem_m & ~hit_m, ycol],
+                 s=9, color=BLUE, alpha=0.8, linewidths=0)
+    both_m = m["hitA"] & m["hitB"]
+    for mask, mk, sz in ((m["hitA"] & ~m["hitB"], "o", 15),
+                         (m["hitB"] & ~m["hitA"], "^", 15),
+                         (both_m, "*", 22)):
+        ax_m.scatter(m.loc[mask, xcol], m.loc[mask, ycol],
+                     s=sz, color=RED, alpha=0.9, linewidths=0, marker=mk)
+    ax_m.axhline(0, color=DARK, ls="--", lw=0.7, alpha=0.6)
+    ax_m.axvline(0, color=DARK, ls="--", lw=0.7, alpha=0.6)
+    for v in (-1, 1):
+        ax_m.axhline(v, color=DARK, ls=":", lw=0.5, alpha=0.4)
+        ax_m.axvline(v, color=DARK, ls=":", lw=0.5, alpha=0.4)
+    ax_m.set_xlim(lim)
+    ax_m.set_ylim(lim)
+    ax_m.set_xlabel("A: log2 fold change")
+    ax_m.set_ylabel("B: log2 fold change")
+
+    lab = m[hit_m].reindex(
+        (m.loc[hit_m, xcol].abs() + m.loc[hit_m, ycol].abs())
+        .sort_values(ascending=False).index
+    ).head(max_labels)
+    half = (max_labels + 1) // 2
+    for side, grp in ((1, lab[lab[xcol] >= 0]), (-1, lab[lab[xcol] < 0])):
+        for k, (_, r) in enumerate(grp.head(half).iterrows()):
+            yk = 0.82 - 0.13 * k
+            ax_m.annotate(r["gene"], (r[xcol], r[ycol]),
+                          textcoords="axes fraction",
+                          xytext=(0.985 if side > 0 else 0.015, yk),
+                          fontsize=7, color=LABEL_RED,
+                          ha="right" if side > 0 else "left", va="center",
+                          arrowprops=dict(arrowstyle="-", lw=0.5,
+                                          color=LABEL_RED, alpha=0.55,
+                                          shrinkA=2, shrinkB=3))
+
+    stat_lines = []
+    for i, ora in enumerate(
+            (pd.read_csv(t, sep="\t") for t in ora_tables)):
+        direction, row = dominant_ora(ora, set_name)
+        stat_lines.append(
+            f"{'AB'[i]} over-representation (ORA) {direction}: "
+            f"{int(row['k'])}/{int(row['K'])}, padj = {row['padj']:.3g}")
+    stat_lines.append(f"N = {len(m):,} genes (both contrasts)")
+    quad = {"TR": (m[xcol] > 0) & (m[ycol] > 0),
+            "TL": (m[xcol] <= 0) & (m[ycol] > 0),
+            "BL": (m[xcol] <= 0) & (m[ycol] <= 0),
+            "BR": (m[xcol] > 0) & (m[ycol] <= 0)}
+    spot = {"TR": (0.98, 0.98, "right", "top"),
+            "TL": (0.02, 0.98, "left", "top"),
+            "BL": (0.02, 0.02, "left", "bottom"),
+            "BR": (0.98, 0.02, "right", "bottom"),
+            "TC": (0.5, 0.98, "center", "top"),
+            "BC": (0.5, 0.02, "center", "bottom")}
+    order = (sorted(quad, key=lambda q: int(quad[q].sum())) + ["TC", "BC"])
+    stats = ax_m.text(0, 0, "\n".join(stat_lines), transform=ax_m.transAxes,
+                      fontsize=8.0, color=DARK)
+    fig.canvas.draw()
+    renderer = fig.canvas.get_renderer()
+
+    def text_box(t):
+        if isinstance(t, matplotlib.text.Annotation):
+            return matplotlib.text.Text.get_window_extent(t, renderer)
+        return t.get_window_extent(renderer=renderer)
+
+    others = [text_box(t) for t in fig.findobj(matplotlib.text.Text)
+              if t is not stats and t.get_visible() and t.get_text().strip()]
+
+    def clashes(bb):
+        return any(min(bb.x1, b.x1) - max(bb.x0, b.x0) > 1
+                   and min(bb.y1, b.y1) - max(bb.y0, b.y0) > 1
+                   for b in others)
+
+    chosen = order[-1]
+    for q in order:
+        x, y, ha, va = spot[q]
+        stats.set_position((x, y))
+        stats.set_ha(ha)
+        stats.set_va(va)
+        fig.canvas.draw()
+        if not clashes(text_box(stats)):
+            chosen = q
+            break
+    logger.info(f"concordance ORA annotation placed at spot {chosen}")
+    ax_s.axis("off")
+
+    fig.text(0.5, 0.012,
+             f"A: positive = {pos[0]} \u00b7 negative = {neg[0]}",
+             color=DARK, fontsize=8.6, ha="center", va="bottom")
+    fig.text(0.012, 0.5,
+             f"B: positive = {pos[1]} \u00b7 negative = {neg[1]}",
+             color=DARK, fontsize=8.6, rotation=90, ha="left", va="center")
+
+    verify_texts(fig, logger)
+    for fmt in formats:
+        fig.savefig(f"{out_base}.{fmt}", dpi=dpi, format=fmt)
+    logger.info(f"saved concordance figure: {out_base}.{formats[0]}"
+                + (f" (+{len(formats) - 1} more)" if len(formats) > 1 else ""))
+    plt.close(fig)
 
 
 def render_single(ranked: pd.DataFrame, running: np.ndarray,
@@ -435,6 +673,23 @@ def parse_args(argv: _t.List[str]) -> argparse.Namespace:
     parser.add_argument("--ora-tables", nargs="+", required=True)
     parser.add_argument("--gsea-tables", nargs="+", required=True)
     parser.add_argument("--value-col", default="log2FC")
+    parser.add_argument("--pattern", default="auto",
+                        choices=["auto", "A_up_B_down", "A_down_B_up"],
+                        help="reversal direction; auto = first panel's "
+                             "dominant ORA side (override for bimodal sets)")
+    parser.add_argument("--figures", nargs="+", default=["set_locus"],
+                        choices=["set_locus", "concordance"],
+                        help="figure methods to render; concordance = "
+                             "single-coordinate-system A x B log2FC chain "
+                             "for ORA-only pathways")
+    parser.add_argument("--degs", nargs="+", default=None,
+                        help="DEG tables per contrast (concordance)")
+    parser.add_argument("--up-lists", nargs="+", default=None,
+                        help="up_genes.txt per contrast (concordance)")
+    parser.add_argument("--down-lists", nargs="+", default=None,
+                        help="down_genes.txt per contrast (concordance)")
+    parser.add_argument("--concordance-out", default="",
+                        help="output base for the concordance figure")
     parser.add_argument("--max-labels", type=int, default=14)
     parser.add_argument("-o", "--out", required=True)
     parser.add_argument("-f", "--format", action="append", dest="formats")
@@ -445,6 +700,8 @@ def parse_args(argv: _t.List[str]) -> argparse.Namespace:
 
 def main() -> None:
     args = parse_args(sys.argv[1:])
+    if args.legend_prefix == "Gene-set":
+        args.legend_prefix = args.set_name
     if args.log:
         os.makedirs(os.path.dirname(os.path.abspath(args.log)), exist_ok=True)
     import logging
@@ -490,26 +747,59 @@ def main() -> None:
         table = load_gsea_table(args.gsea_tables[i])
         row = gsea_row(table, args.set_name)
         letter = chr(ord("A") + i) if n > 1 else ""
-        tag = (f"{letter} \u00b7 {item['experimental']} vs "
-               f"{item['control']}") if letter else ""
+        tag = letter
         side_pos = item["experimental"]
         side_neg = item["experimental"]
         panels.append(build_panel(ranked, running, ora, args.set_name, row,
                                   tag, side_pos, side_neg, "ora_hit",
                                   args.value_col))
-    if n == 1:
+    if n == 1 and "set_locus" in args.figures:
         render_single(panels[0]["ranked"], panels[0]["running"],
                       panels[0]["ora"], args.set_name, args.gsea_tables[0],
                       args.legend_prefix, args.out,
                       args.formats or ["png"], args.dpi, args.max_labels,
                       logger)
-    else:
-        core, direction = reversal_core(panels, args.max_labels)
+    elif n > 1 and "set_locus" in args.figures:
+        if args.pattern == "auto":
+            pattern_dir = None
+        else:
+            pattern_dir = "up" if args.pattern == "A_up_B_down" else "down"
+            first_col = "ora_hit" if pattern_dir == "up" else "down_sig"
+            panels[0]["hit_col"] = first_col
+            panels[-1]["hit_col"] = ("down_sig" if pattern_dir == "up"
+                                     else "ora_hit")
+            panels[0]["ora_txt"] = ora_stat_text(
+                panels[0]["ora"], args.set_name, len(panels[0]["ranked"]),
+                pattern_dir)
+            last_dir = "down" if pattern_dir == "up" else "up"
+            panels[-1]["ora_txt"] = ora_stat_text(
+                panels[-1]["ora"], args.set_name, len(panels[-1]["ranked"]),
+                last_dir)
+        core, direction = reversal_core(panels, args.max_labels, pattern_dir)
         logger.info(f"comparison {args.comparison}: {n} panels "
                     f"({[c['contrast'] for c in chain]}), first-dominant "
                     f"direction {direction}, reversal core {len(core)} genes")
         render_set_locus(panels, args.legend_prefix, args.out,
                          args.formats or ["png"], args.dpi, logger)
+    if "concordance" in args.figures:
+        if not (args.degs and args.up_lists and args.down_lists
+                and args.concordance_out):
+            raise ValueError(
+                "concordance figure requires --degs, --up-lists, "
+                "--down-lists and --concordance-out")
+        if not (len(args.degs) == len(args.up_lists)
+                == len(args.down_lists) == n):
+            raise ValueError(
+                f"chain has {n} contrasts but got {len(args.degs)} DEG / "
+                f"{len(args.up_lists)} up lists / {len(args.down_lists)} "
+                f"down lists")
+        render_concordance(args.degs, args.up_lists, args.down_lists,
+                           args.ora_tables, args.members, chain,
+                           args.set_name, args.legend_prefix,
+                           args.concordance_out,
+                           args.formats or ["png"], args.dpi,
+                           args.max_labels, logger,
+                           value_col=args.value_col)
 
 
 if __name__ == "__main__":

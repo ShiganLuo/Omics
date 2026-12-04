@@ -301,6 +301,8 @@
             "rank_aligned"
           ],
           "legend": "Gene-set",
+          "chain": true,
+          "chain_max_labels": 14,
           "formats": [
             "png"
           ],
@@ -493,6 +495,26 @@
       "mem_mb": 64000
     },
     "sv_go_kegg": {
+      "threads": 1,
+      "mem_mb": 8000
+    },
+    "function_pseudobulk_gsea": {
+      "threads": 1,
+      "mem_mb": 8000
+    },
+    "function_pseudobulk_set_focus": {
+      "threads": 1,
+      "mem_mb": 8000
+    },
+    "function_pseudobulk_set_locus_chain_index": {
+      "threads": 1,
+      "mem_mb": 8000
+    },
+    "function_pseudobulk_set_locus_policy": {
+      "threads": 1,
+      "mem_mb": 8000
+    },
+    "function_pseudobulk_set_locus": {
       "threads": 1,
       "mem_mb": 8000
     }

@@ -51,14 +51,14 @@ SCRIPT_DIR=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
 #     --rerun-triggers mtime \
 #     --dry-run
 
-python ${SCRIPT_DIR}/run.py \
-    -m /data/16T/luosg/data/meta_DR_mESC.tsv \
-    -w DR \
-    -o /data/16T/luosg/results/22 \
-    --log /data/16T/luosg/log/DR_mESC.log \
-    --sdm \
-    --rerun-triggers mtime \
-    --dry-run
+# python ${SCRIPT_DIR}/run.py \
+#     -m /data/16T/luosg/data/meta_DR_mESC.tsv \
+#     -w DR \
+#     -o /data/16T/luosg/results/22 \
+#     --log /data/16T/luosg/log/DR_mESC.log \
+#     --sdm \
+#     --rerun-triggers mtime \
+#     --dry-run
 
 # python ${SCRIPT_DIR}/run.py \
 #     -m /data/pub/zhousha/20260207_Exome/data/tRNA/meta.tsv \
@@ -123,6 +123,18 @@ python ${SCRIPT_DIR}/run.py \
             #     scanpy_auto:tissue=Uterus,counter=scTE \
     #     scanpy_auto:tissue=Uterus,counter=cellranger
 
+python ${SCRIPT_DIR}/run.py \
+    -m /data/16T/luosg/data/meta_scRNAseq_mouse.tsv \
+    -w scRNAseq \
+    -o /data/16T/luosg/output/luancao_mouse \
+    -t 48 \
+    --log /data/16T/luosg/log/mouse_scRNAseq.log \
+    --sdm \
+    --counters scTE cellranger \
+    --aligner cellranger \
+    --rerun-triggers mtime \
+    --design /data/16T/luosg/data/scRNAseq/design_scRNAseq_mouse.json \
+    --forcerun scanpy_auto
 
 # python ${SCRIPT_DIR}/run.py \
 #   -m /data/16T/luosg/data/meta_Fiberseq_Totipotency.tsv \

@@ -41,10 +41,19 @@ validate_formats <- function(formats) {
   invisible(formats)
 }
 
+## Sanitize a gene-set name for use as a file name ("Interferon alpha/beta
+## signaling" must not split the output path).
+sanitize_filename <- function(x) gsub("[/\\\\:*?\"<>| ]", "_", x)
+
 ## Save one ggplot per requested format as "{out_base}.{fmt}".
+## The basename is sanitized: gene-set names may contain "/" (e.g. Reactome
+## "Interferon alpha/beta signaling"), which would split the output path.
 save_ggsave_formats <- function(plot, out_base, formats, width, height,
                                 dpi = 300, ...) {
   validate_formats(formats)
+  out_base <- file.path(
+    dirname(out_base),
+    gsub("[/\\\\:*?\"<>|]", "_", basename(out_base)))
   for (fmt in formats) {
     out <- sprintf("%s.%s", out_base, fmt)
     ggsave(out, plot = plot, width = width, height = height, dpi = dpi, ...)
@@ -456,7 +465,7 @@ waterfall_plot <- function(rnk,
 
     outp <- file.path(
       enrich_dir,
-      paste0(pw, "_enrichment")
+      paste0(sanitize_filename(pw), "_enrichment")
     )
 
     plot_enrichment_gseapy_style(
@@ -494,7 +503,7 @@ plot_enrichment <- function(geneset,
       )
     )
 
-  out_base <- file.path(outdir, pathway)
+  out_base <- file.path(outdir, sanitize_filename(pathway))
 
   save_ggsave_formats(p, out_base, formats, width = 8, height = 4,
                       dpi = dpi)

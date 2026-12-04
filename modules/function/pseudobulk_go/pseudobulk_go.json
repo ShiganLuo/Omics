@@ -11,13 +11,19 @@
     "function": {
       "pseudobulk_go": {
         "root": "",
-        "modes": ["all", "gene", "te"],
+        "modes": [
+          "all",
+          "gene",
+          "te"
+        ],
         "go_kegg": {
           "species": "macaque",
           "lfc_cut": 1,
           "p_cut": 0.05,
           "top": 10,
-          "formats": ["png"],
+          "formats": [
+            "png"
+          ],
           "dpi": 300
         },
         "gsea": {
@@ -25,7 +31,9 @@
           "value_col": "stat",
           "min_size": 15,
           "max_size": 500,
-          "formats": ["png"],
+          "formats": [
+            "png"
+          ],
           "dpi": 300
         },
         "set_focus": {
@@ -38,7 +46,9 @@
           "legend": "Gene-set",
           "chain": true,
           "chain_max_labels": 14,
-          "formats": ["png"],
+          "formats": [
+            "png"
+          ],
           "dpi": 300
         }
       }

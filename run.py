@@ -1258,8 +1258,26 @@ def execute_workflows(args: argparse.Namespace, root_dir: str, logger: logging.L
     logger.info(f"Run log file: {run_log_path}")
     design = None
     if args.design:
-        with open(args.design, "r", encoding="utf-8") as fh:
-            design = json.load(fh)
+        try:
+            with open(args.design, "r", encoding="utf-8") as fh:
+                design = json.load(fh)
+        except json.JSONDecodeError as e:
+            size = os.path.getsize(args.design) if os.path.isfile(args.design) else -1
+            if size == 0:
+                detail = "file is empty (0 bytes), content was probably never written"
+            else:
+                with open(args.design, "rb") as fh:
+                    head = fh.read(3)
+                detail = ("file starts with a UTF-8 BOM, re-save as UTF-8 without BOM"
+                          if head == b"\xef\xbb\xbf"
+                          else f"parse failed at line {e.lineno} column {e.colno}: {e.msg}")
+            logger.info(f"Error: --design JSON is invalid: {args.design} — {detail}")
+            logger.info("design file must be valid JSON (UTF-8 without BOM, "
+                        "no comments or trailing commas)")
+            exit(1)
+        except OSError as e:
+            logger.info(f"Error: --design file not readable: {args.design} — {e.strerror or e}")
+            exit(1)
         logger.info(f"design model loaded from {args.design} "
                     f"({sum(len((b or {}).get('comparisons') or {}) for b in (design or {}).values())} comparisons)")
     first_meta = _get_meta(workflow_names[0])

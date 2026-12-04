@@ -210,13 +210,9 @@ def draw_metric(fig, ax, ranked: pd.DataFrame, tag: str, side_pos: str,
     ax.set_ylabel(f"Rank metric ({value_col})")
     ax.tick_params(labelbottom=False)
     ax.spines[["top", "right"]].set_visible(False)
-    if tag:
-        ax.text(0.012, 0.985, f"{tag}\n{ora_txt}", transform=ax.transAxes,
-                fontsize=8.6, color=DARK, ha="left", va="top",
-                zorder=7, linespacing=1.4)
-    else:
-        ax.text(0.012, 0.985, ora_txt, transform=ax.transAxes,
-                fontsize=8.6, color=DARK, ha="left", va="top", zorder=7)
+    head = f"{tag}   {ora_txt}" if tag else ora_txt
+    ax.text(0.012, 0.985, head, transform=ax.transAxes,
+            fontsize=8.6, color=DARK, ha="left", va="top", zorder=7)
     pos_txt = wrap_side_text("positive", "higher", side_pos)
     neg_txt = wrap_side_text("negative", "lower", side_neg)
     ax.text(0.01, 0.06, pos_txt, transform=ax.transAxes,

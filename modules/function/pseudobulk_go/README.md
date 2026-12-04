@@ -257,7 +257,44 @@ python workflow/Omics/run_module.py \
 set_locus|concordance`),由同一规则 `function_pseudobulk_set_locus` 产出:输出文件名 {stem}
 (`set_locus_chain` / `set_locus_concordance`)即方法,chains.tsv `figure`
 列决定哪个 stem 被产出,引擎按 `--figures` 渲染;`function_pseudobulk_go_result`
-汇总输出。
+汇总输出。`function_pseudobulk_set_locus_overview` 按 (comparison x set)
+产模式总览(`nes_slope_matrix` 轨迹+矩阵 + `summary.tsv`),行集 = chains.tsv 中选型非 skip 的行;对比标签取
+compare_design.json 的 `control_group_name vs experimental_group_name`
+(对照组 vs 实验组,原名不改)。
+
+## 响应模式分类方法(两层)
+
+三个判定指标:ORA up/down padj(超几何,BH 校正;差异基因表两个尾部的成员
+过表征,分方向各检一次)、GSEA NES(fgsea 全排序;基因集沿表达排序的净
+位移)、GSEA padj(净位移的置信)。ORA 看尾部、GSEA 看净偏移:同向 = 协调
+变化,不一致 = 局部响应或内部再分配(不一致本身是信息)。
+
+第一层——单步(每个对比)的响应性质,六类:
+
+| 类型 | 判据 | 生物学意义 |
+|---|---|---|
+| 协同上移 coherent_up | GSEA 显著且 NES>0,ORA up 显著 | 基因集转录特征协调上移(mRNA 层面,不等同通路/蛋白激活) |
+| 协同下移 coherent_down | GSEA 显著且 NES<0,ORA down 显著 | 转录特征整体下移 |
+| 双向再分配 bidirectional | ORA up、down 双向显著且强度相当(\|-log10 padj 差\|<2);偏侧时记 mixed | 成员分上、下两群、净偏移≈0;内部异质性/重塑,不可按单向叙事 |
+| 局部响应 local_up/local_down | 仅一侧 ORA 显著,GSEA 不显著 | 少数成员过阈值进入尾部、整体特征未位移;只可表述为部分成员变化 |
+| 整体微位移 shifted_up/shifted_down | GSEA 显著,ORA 两侧皆 ns | 全集合沿排序轻微一致移动、无成员过阈值("特征基因集位移"正统读法) |
+| 无响应 none | 三者皆 ns | 无可检出变化 |
+
+第二层——两步轨迹(middle age → ovariectomy → ovarian transplantation)四型:
+
+| 型 | 判据 | 生物学意义 |
+|---|---|---|
+| 可逆 Reversible | 两步 NES 符号相反;up→down = 回补 rescue,down→up = 恢复 recovery | 特征随激素环境撤退出现、随移植重建复原,提示调控性、可挽救的响应 |
+| 持续下调 Sustained down-regulation | 两步 NES 均负("富集分数逐步下调":每个转变都是下调) | 移植后不回补,提示持久重塑/不可逆改变或移植未覆盖该程序 |
+| 持续上调 Sustained up-regulation | 两步 NES 均正 | 同上,方向相反 |
+| 双向紊乱 Bidirectional dysregulation | 任一对比 ORA 双向显著且强度相当(优先判定) | 轨迹不给方向;成员再分配,常与群落/亚群比例变化并行 |
+
+指标分工:NES 定轨迹方向;GSEA padj 定每步置信(实心/空心);ORA padj 定
+双向判定与每步支持面(矩阵格)。ORA 显著主导侧与 NES 符号相反的步骤记入
+summary.tsv 的 `conflict` 列(证据冲突,解读时降级)。
+
+口径边界:以上全部是基因集在 mRNA 层面的转录特征位移/再分配;不反映蛋白
+丰度、分泌水平或信号通路激活状态。
 set_focus 单图维持默认三种方法(`ora_vs_gsea`/`single_panel`/
 `rank_aligned`)全部输出。
 

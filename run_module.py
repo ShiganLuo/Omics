@@ -42,7 +42,10 @@ import argparse
 import logging
 import os
 import re
+import shutil
+import subprocess
 import sys
+import tempfile
 from typing import Any, Dict, List, Optional
 
 ROOT_DIR = os.path.dirname(os.path.abspath(__file__))
@@ -58,6 +61,7 @@ from run import (  # noqa: E402
     _detect_singularity,
     _detect_total_mem_mb,
     _merge_singularity_args,
+    _prefix_forcerun_targets,
     clean_run_temp,
 )
 from src.common.util.CmdUtil import _run_cmd  # noqa: E402
@@ -103,6 +107,16 @@ def parse_args(argv: List[str] | None = None) -> argparse.Namespace:
                              "upstream is built automatically)")
     parser.add_argument("--target", default=None,
                         help="build this output file/rule instead of `all`")
+    parser.add_argument("--forcerun", type=str, nargs="+", default=None,
+        help="force re-run specific rules or files; a bare RULE name runs ALL "
+             "jobs of that rule (wildcards filled automatically when no "
+             "--target is given), format: RULE, RULE:wildcard=value, or "
+             "/path/to/file, e.g. --forcerun function_pseudobulk_set_locus_overview")
+    parser.add_argument("--forcerun-downstream", type=str, nargs="+",
+        default=None,
+        help="force re-run these rules/files AND continue through their "
+             "downstream dependents (the whole module runs unless --target "
+             "scopes it; unlike --forcerun which stops at the named rules)")
     parser.add_argument("--samples", nargs="+", default=None,
                         help="sample_id wildcard values; expands the module's "
                              "per-sample rules into concrete targets so a "
@@ -573,9 +587,100 @@ def write_wrapper(snakefile: str, patterns: List[str], outdir: str) -> str:
     return wrapper
 
 
+def _enumerate_rule_instances(snakefile: str, config_path: str, rule: str,
+                              logger: logging.Logger) -> List[Dict[str, str]]:
+    """Enumerate every DAG job of a rule via a dry-run probe (mirrors run.py).
+
+    Runs ``snakemake --dry-run --until R --forcerun R`` against the wrapper
+    (its ``rule all`` is the probe's default target) and parses each job
+    block's ``wildcards:`` line. Forced jobs are listed even when up to date,
+    so all wildcard instances of the rule appear.
+    """
+    if shutil.which("snakemake") is None:
+        raise RuntimeError(
+            "snakemake not found on PATH (needed to expand rule targets)")
+    probe = [
+        "snakemake", "-s", snakefile, "--configfile", config_path,
+        "--cores", "1", "--rerun-triggers=mtime", "--dry-run",
+        "--until", rule, "--forcerun", rule,
+    ]
+    probe_cwd = tempfile.mkdtemp(prefix="run_module_probe_")
+    try:
+        result = subprocess.run(probe, capture_output=True, text=True,
+                                cwd=probe_cwd)
+    finally:
+        shutil.rmtree(probe_cwd, ignore_errors=True)
+    out = (result.stdout or "") + "\n" + (result.stderr or "")
+    if result.returncode != 0:
+        raise RuntimeError(
+            f"target expansion probe failed for rule '{rule}' "
+            f"(rc={result.returncode}):\n{out[-3000:]}")
+    instances: List[Dict[str, str]] = []
+    for block in re.findall(rf"(?ms)^rule {re.escape(rule)}:\n(.*?)(?=^\S|\Z)",
+                            out):
+        inst: Dict[str, str] = {}
+        m = re.search(r"(?m)^\s+wildcards: (.*)$", block)
+        if m and m.group(1).strip():
+            for pair in m.group(1).strip().split(", "):
+                key, sep, value = pair.partition("=")
+                if not sep or not re.fullmatch(r"\w+", key):
+                    raise RuntimeError(
+                        f"cannot parse probe wildcards for rule '{rule}': "
+                        f"{m.group(1)!r}")
+                inst[key] = value
+        instances.append(inst)
+    if not instances:
+        raise ValueError(
+            f"rule '{rule}' has no jobs in the current DAG — check the rule "
+            f"name (run_module --list-rules) and the module config")
+    return instances
+
+
+def _expand_wildcard_rule_targets(targets: List[str], wf_name: str,
+                                  wrapper: str, config_path: str,
+                                  logger: logging.Logger) -> List[str]:
+    """Expand bare rule names into rule:wildcard=value targets (mirrors run.py).
+
+    Snakemake rejects a wildcarded rule as a CLI target ("Target rules may
+    not contain wildcards"), so a bare wildcarded rule name is expanded into
+    concrete ``rule:wildcard=value`` specs (one per DAG job of the rule,
+    wildcards filled automatically) before it becomes a target. File paths,
+    explicit specs, ``all`` and rules without wildcards pass through
+    untouched. Order is preserved, duplicates removed.
+    """
+    if not targets:
+        return targets
+    expanded: List[str] = []
+    for t in targets:
+        if (":" in t or "=" in t or "/" in t or t == "all"
+                or os.path.exists(t)):
+            expanded.append(t)
+            continue
+        instances = _enumerate_rule_instances(wrapper, config_path, t, logger)
+        wildcarded = [inst for inst in instances if inst]
+        if not wildcarded:
+            expanded.append(t)
+            continue
+        for inst in wildcarded:
+            expanded.append(
+                t + ":" + ",".join(f"{k}={v}" for k, v in sorted(inst.items())))
+        logger.info(
+            "[%s] Expanded bare rule '%s' into %d wildcard targets: %s",
+            wf_name, t, len(wildcarded), expanded[-len(wildcarded):])
+    seen = set()
+    deduped = []
+    for t in expanded:
+        if t not in seen:
+            seen.add(t)
+            deduped.append(t)
+    return deduped
+
+
 def build_cmd(wrapper: str, config_path: str, args: argparse.Namespace,
               mem_mb: Optional[int],
-              cfg: Optional[Dict[str, Any]] = None) -> List[str]:
+              cfg: Optional[Dict[str, Any]] = None,
+              forcerun: Optional[List[str]] = None,
+              forcerun_downstream: Optional[List[str]] = None) -> List[str]:
     """Assemble the snakemake command (mirrors run.py::build_snakemake_cmd).
 
     *wrapper* is the generated Snakefile that includes the module and defines
@@ -617,6 +722,18 @@ def build_cmd(wrapper: str, config_path: str, args: argparse.Namespace,
         cmd += ["--until", args.until]
     if args.target:
         cmd.append(args.target)
+    if forcerun or forcerun_downstream:
+        forced = list(forcerun or []) + list(forcerun_downstream or [])
+        plain_targets = [t for t in forced if not (":" in t and "=" in t)]
+        wildcard_targets = [t for t in forced if ":" in t and "=" in t]
+        if forcerun_downstream and not args.target:
+            cmd.append("all")
+        elif plain_targets and not args.target:
+            cmd.extend(plain_targets)
+        if plain_targets:
+            cmd += ["--forcerun", *plain_targets]
+        if wildcard_targets:
+            cmd += ["--target-jobs", *wildcard_targets, "--force"]
     cmd += args.snakemake_args
     return cmd
 
@@ -877,8 +994,19 @@ def main(argv: List[str] | None = None) -> None:
         wrapper = write_wrapper(snakefile, patterns, cfg["outdir"])
         logger.info("wrapper: %s (patterns: %d)", wrapper, len(patterns))
 
+    forcerun_targets = None
+    if args.forcerun:
+        prefixed = _prefix_forcerun_targets(args.forcerun, module)
+        forcerun_targets = (
+            _expand_wildcard_rule_targets(prefixed, module, wrapper,
+                                          effective_config, logger)
+            if wrapper else prefixed)
+    forcerun_downstream_targets = (
+        _prefix_forcerun_targets(args.forcerun_downstream, module)
+        if args.forcerun_downstream else None)
     cmd = build_cmd(wrapper or snakefile, effective_config, args, mem_mb,
-                    cfg=cfg)
+                    cfg=cfg, forcerun=forcerun_targets,
+                    forcerun_downstream=forcerun_downstream_targets)
     logger.info("%s", cmd)
     try:
         if args.test is not None:

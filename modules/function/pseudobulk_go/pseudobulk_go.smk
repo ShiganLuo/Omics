@@ -595,6 +595,7 @@ checkpoint function_pseudobulk_set_locus_chain_index:
             current_time = time.strftime("%Y%m%d_%H%M%S", time.localtime())
             rule_logger.info(
                 f"Start set_locus chain discovery at {current_time}")
+
             out_chains = str(output.chains)
             os.makedirs(os.path.dirname(out_chains), exist_ok=True)
             cmd = [
@@ -847,6 +848,131 @@ rule function_pseudobulk_set_locus:
                 f"Error occurred during set_locus figure for {unit}: "
                 f"{e}, you can check the log file {log_path} for more details.")
 
+
+def set_locus_overview_inputs(wildcards):
+    """Selected chain rows' stats of one comparison x set (overview figures)."""
+    policy = checkpoints.function_pseudobulk_set_locus_policy.get(**wildcards)
+    chains_file = policy.output.chains
+    manifest = policy.output.stats
+    design = os.path.join(root, wildcards.tissue, wildcards.counter,
+                          "compare_design.json")
+    stat_oras, stat_gseas = [], []
+    seen = set()
+    with open(chains_file) as fh:
+        fh.readline()
+        for ln in fh:
+            if not ln.strip():
+                continue
+            row = ln.rstrip("\n").split("\t")
+            if (row[0] == wildcards.counter and row[1] == wildcards.mode
+                    and row[2] == wildcards.tissue
+                    and row[3] == wildcards.comparison
+                    and path_set(row[5]) == wildcards.set
+                    and row[7] in ("set_locus", "concordance")):
+                for contrast in row[6].split(","):
+                    key = (contrast, row[4])
+                    if key in seen:
+                        continue
+                    seen.add(key)
+                    unit_dir = (outdir + f"/function/go_kegg/{row[0]}"
+                                f"/{row[1]}/{row[2]}/{contrast}/{row[4]}")
+                    stat_oras.append(
+                        unit_dir + f"/set_focus/{path_set(row[5])}/ora.tsv")
+                    stat_gseas.append(unit_dir + "/GSEA/gsea.csv")
+    return {"chains": chains_file, "manifest": manifest, "design": design,
+            "stat_oras": stat_oras, "stat_gseas": stat_gseas}
+
+
+rule function_pseudobulk_set_locus_overview:
+    """Chain response-pattern overview of one gene set across cell types.
+
+    NES trajectory slope panel + ORA padj matrix (nes_slope_matrix) over
+    the discovery policy's selected rows, plus summary.tsv with the
+    plotted statistics. Legend entries render only categories present."""
+    input:
+        unpack(set_locus_overview_inputs)
+    output:
+        plots=[outdir + "/function/go_kegg/{counter}/{mode}/{tissue}/set_locus_chain/{comparison}/_overview/{set}/" + stem + "." + fmt
+               for stem in ("nes_slope_matrix",)
+               for fmt in focus_formats],
+        summary=outdir + "/function/go_kegg/{counter}/{mode}/{tissue}/set_locus_chain/{comparison}/_overview/{set}/summary.tsv",
+    log:
+        logdir + "/function/{counter}/{mode}/{tissue}/{comparison}/function_pseudobulk_set_locus_overview_{set}.log"
+    benchmark: logdir + "/function/{counter}/{mode}/{tissue}/{comparison}/function_pseudobulk_set_locus_overview_{set}.benchmark.tsv"
+    threads: rule_res("function_pseudobulk_set_locus_overview").get("threads", 1)
+    resources:
+        mem_mb=rule_res("function_pseudobulk_set_locus_overview").get("mem_mb", 8000),
+    conda:
+        "../function.yaml"
+    container:
+        sif("../function.yaml", "function_pseudobulk_set_locus_overview")
+    params:
+        python=config.get("Procedure", {}).get("python") or "python",
+        script=ROOT_DIR + "/modules/function/pseudobulk_go/bin/overview_patterns.py",
+        formats=",".join(focus_formats),
+        dpi=set_focus_params.get("dpi", 300),
+    run:
+        log_path = str(log)
+        open(log_path, "w").close()
+        rule_logger = setup_logger(
+            "function_pseudobulk_set_locus_overview", log_file=log_path)
+        unit = (f"{wildcards.counter}/{wildcards.mode}/{wildcards.tissue}"
+                f"/{wildcards.comparison}/{wildcards.set}")
+        try:
+            current_time = time.strftime("%Y%m%d_%H%M%S", time.localtime())
+            rule_logger.info(
+                f"Start set_locus pattern overview for {unit} "
+                f"at {current_time}")
+            out_dir = os.path.dirname(str(output.plots[0]))
+            os.makedirs(out_dir, exist_ok=True)
+            cmd = [
+                params.python, params.script,
+                "--set", SET_NAME_BY_PATH.get(wildcards.set, wildcards.set),
+                "--chains", str(input.chains),
+                "--stat-manifest", str(input.manifest),
+                "--design", str(input.design),
+                "--comparison", wildcards.comparison,
+                "--counter", wildcards.counter,
+                "--mode", wildcards.mode,
+                "--tissue", wildcards.tissue,
+                "--outdir", out_dir,
+                "--formats", str(params.formats),
+                "--dpi", str(params.dpi),
+            ]
+            script = receipt_script(
+                f"function_pseudobulk_set_locus_overview_"
+                f"{wildcards.counter}_{wildcards.mode}_{wildcards.tissue}_"
+                f"{wildcards.comparison}_{wildcards.set}_{current_time}.sh")
+            plain_script = os.path.join(
+                out_dir,
+                f"function_pseudobulk_set_locus_overview_"
+                f"{wildcards.counter}_{wildcards.mode}_{wildcards.tissue}_"
+                f"{wildcards.comparison}_{wildcards.set}.sh")
+            with open(script, "w") as f:
+                f.write("#!/bin/bash\nset -euo pipefail\n")
+                f.write(f"export OMP_NUM_THREADS={threads}\n")
+                f.write(f"export OPENBLAS_NUM_THREADS={threads}\n")
+                f.write(f"export MKL_NUM_THREADS={threads}\n")
+                f.write(f"export NUMBA_NUM_THREADS={threads}\n")
+                f.write(f"export VECLIB_MAXIMUM_THREADS={threads}\n")
+                f.write(" ".join(shlex.quote(str(item)) for item in cmd) + "\n")
+                f.write(f'echo "set_locus pattern overview for {unit} '
+                        f'was completed successfully"\n')
+            rule_logger.info("Executing: " + " ".join(cmd))
+            shutil.copyfile(script, plain_script)
+            if SCRIPT_ONLY:
+                script_only_touch(output)
+            else:
+                shell(f"bash {shlex.quote(plain_script)} >> {shlex.quote(log_path)} 2>&1")
+        except Exception as e:
+            rule_logger.error(
+                f"Error during set_locus pattern overview for {unit}: {e}")
+            raise RuntimeError(
+                f"Error during set_locus pattern overview for {unit}: "
+                f"{e}, you can check the log file {log_path} for more details.")
+
+
+
 def go_kegg_targets(wildcards):
     """go_up.csv of every discovered unit (resolved after the checkpoint)."""
     units_file = checkpoints.function_pseudobulk_go_index.get(**wildcards).output.units
@@ -895,13 +1021,35 @@ def set_locus_chain_targets(wildcards):
             for r in rows if r[7] in stem_by_figure]
 
 
+def set_locus_overview_targets(wildcards):
+    """Pattern-overview figures of every comparison x set with selected rows."""
+    if not (set_focus_sets and set_focus_chain):
+        return []
+    chains_file = (checkpoints.function_pseudobulk_set_locus_policy
+                   .get(**wildcards).output.chains)
+    seen = set()
+    with open(chains_file) as fh:
+        fh.readline()
+        for ln in fh:
+            if not ln.strip():
+                continue
+            row = ln.rstrip("\n").split("\t")
+            if row[7] in ("set_locus", "concordance"):
+                seen.add((row[0], row[1], row[2], row[3], path_set(row[5])))
+    return [outdir + f"/function/go_kegg/{c}/{m}/{t}/set_locus_chain/"
+            f"{comp}/_overview/{s}/{stem}.{focus_formats[0]}"
+            for (c, m, t, comp, s) in sorted(seen)
+            for stem in ("nes_slope_matrix",)]
+
+
 rule function_pseudobulk_go_done:
     """Write the sentinel node.py registers once every unit finished."""
     input:
         go_kegg_targets,
         gsea_targets,
         set_focus_targets,
-        set_locus_chain_targets
+        set_locus_chain_targets,
+        set_locus_overview_targets
     output:
         done = outdir + "/function/go_kegg/enrichment.done"
     log:
@@ -923,4 +1071,5 @@ rule function_pseudobulk_go_result:
         gsea=gsea_targets,
         focus=set_focus_targets,
         chains=set_locus_chain_targets,
+        overview=set_locus_overview_targets,
         done=outdir + "/function/go_kegg/enrichment.done"

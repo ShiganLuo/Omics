@@ -517,6 +517,10 @@
     "function_pseudobulk_set_locus": {
       "threads": 1,
       "mem_mb": 8000
+    },
+    "function_pseudobulk_set_locus_overview": {
+      "threads": 1,
+      "mem_mb": 8000
     }
   },
   "Procedure": {

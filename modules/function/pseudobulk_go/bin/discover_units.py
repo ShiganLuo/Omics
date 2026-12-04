@@ -3,7 +3,10 @@
 Scans ``<root>/<tissue>/<counter>/<mode_dir>/deg_<tissue>/<contrast>/<cell_type>/``
 for ``<contrast>_<cell_type>_DEG.csv`` tables and writes one
 ``counter/mode/tissue/contrast/cell_type`` unit line per table to the output
-file (empty file when nothing is found).
+file (empty file when nothing is found). Also writes the shared-anchor alias
+map: wire contrasts with identical content (one contrast registered under
+several comparison keys) map to the first key in wire order, so enrichment
+rules can reuse the canonical unit's outputs instead of recomputing them.
 """
 import argparse
 import glob
@@ -11,7 +14,7 @@ import json
 import logging
 import os
 import sys
-from typing import Dict, List
+from typing import Any, Dict, List, Tuple
 
 logger = logging.getLogger("discover_units")
 
@@ -27,6 +30,9 @@ def parse_args(argv: List[str]) -> argparse.Namespace:
                         help='JSON dict mode -> DEG dir name, e.g. {"gene":"deg_pseudobulk_gene"}')
     parser.add_argument("--out", required=True,
                         help="units.txt output path (one unit per line)")
+    parser.add_argument("--alias-out", default="",
+                        help="unit_alias.tsv output path "
+                             "(counter/tissue/alias/canonical per line)")
     return parser.parse_args(argv)
 
 
@@ -70,6 +76,56 @@ def write_units(units: List[str], out_path: str) -> None:
         fh.write("\n".join(units) + ("\n" if units else ""))
 
 
+def contrast_content_key(entry: Dict[str, Any]) -> Tuple[Any, ...]:
+    """Identity of one wire contrast entry (group labels + sample lists)."""
+    return (entry.get("control_group_name"), entry.get("experimental_group_name"),
+            tuple(entry.get("control_samples") or ()),
+            tuple(entry.get("experimental_samples") or ()))
+
+
+def scan_aliases(root: str, units: List[str]) -> List[Tuple[str, str, str, str]]:
+    """Shared-anchor alias rows (counter, tissue, alias, canonical) under root.
+
+    Wire contrasts with identical content (one contrast registered under
+    several comparison keys by design chains sharing an anchor pair) map to
+    the first key in wire order. Only contrasts that actually have DEG units
+    are considered; rows are sorted for deterministic output.
+    """
+    present: Dict[Tuple[str, str], set] = {}
+    for unit in units:
+        counter, _mode, tissue, contrast, _cell_type = unit.split("/")
+        present.setdefault((counter, tissue), set()).add(contrast)
+    rows: List[Tuple[str, str, str, str]] = []
+    for (counter, tissue), contrasts in sorted(present.items()):
+        path = os.path.join(root, tissue, counter, "compare_design.json")
+        if not os.path.isfile(path):
+            continue
+        with open(path) as fh:
+            design = json.load(fh)
+        by_content: Dict[Tuple[Any, ...], List[str]] = {}
+        for key in (design.get(tissue) or {}):
+            token = f"{tissue}_{key}"
+            if token not in contrasts:
+                continue
+            entry = design[tissue][key]
+            by_content.setdefault(contrast_content_key(entry), []).append(token)
+        for group in by_content.values():
+            for alias in group[1:]:
+                rows.append((counter, tissue, alias, group[0]))
+    return sorted(rows)
+
+
+def write_aliases(rows: List[Tuple[str, str, str, str]], out_path: str) -> None:
+    """Write the alias map TSV (header + one row per aliased contrast)."""
+    parent = os.path.dirname(out_path)
+    if parent:
+        os.makedirs(parent, exist_ok=True)
+    with open(out_path, "w") as fh:
+        fh.write("counter\ttissue\talias_contrast\tcanonical_contrast\n")
+        for row in rows:
+            fh.write("\t".join(row) + "\n")
+
+
 def setup_logging() -> None:
     """Configure logging to stderr with timestamped level format."""
     logging.basicConfig(
@@ -80,7 +136,7 @@ def setup_logging() -> None:
 
 
 def main() -> None:
-    """Parse arguments, scan units, write the units file, log the count."""
+    """Parse arguments, scan units, write the units + alias files, log counts."""
     setup_logging()
     args = parse_args(sys.argv[1:])
     modes = json.loads(args.modes)
@@ -88,6 +144,10 @@ def main() -> None:
     units = scan_units(args.root, modes, mode_dirs)
     write_units(units, args.out)
     logger.info(f"Discovered {len(units)} unit(s) under {args.root}")
+    if args.alias_out:
+        rows = scan_aliases(args.root, units)
+        write_aliases(rows, args.alias_out)
+        logger.info(f"Shared-anchor alias map: {len(rows)} row(s) -> {args.alias_out}")
 
 
 if __name__ == "__main__":

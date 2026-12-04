@@ -21,7 +21,11 @@ lfcSE, stat, pval, pval_adj, significant`；映射 `--gene-col gene --value-col
 log2FC --p-col pval_adj`。`<tissue>` 目录与 `deg_<tissue>` 目录必须一致；
 `all_pseudobulk_DEG.csv`（聚合表）不在扫描范围。单元发现由
 `bin/discover_units.py` 在 checkpoint 规则里完成，路径知识只写在该引擎与
-`.smk` 的 input 函数两处（同一契约）。
+`.smk` 的 input 函数两处（同一契约）。共享锚点对比（同一 contrast 注册在
+多个 comparison 键下）的别名映射一并写入
+`<outdir>/function/go_kegg/unit_alias.tsv`（`counter/tissue/alias/canonical`）：
+alias 单元的 GO/KEGG 直接复用 canonical 单元产物，GSEA 仅复制 canonical 的
+`gsea.csv` 后重绘图，均不重复计算。
 
 ### 1.2 输出
 
@@ -134,6 +138,22 @@ python modules/function/pseudobulk_go/bin/ora_vs_gsea.py \
 `-F/--figures` 选图型(多值或逗号拼接均可,如 `-F single_panel,rank_aligned`),
 默认三者全出;只要 `single_panel`/`rank_aligned` 时不读 `GSEA/gsea.csv`。
 
+### 1.4.1 基因级限制与流程配置
+
+`gsea` 与 `set_focus` 属基因集规则,**限基因级单元**(`mode` = `gene`/
+`all`):TE 级(`mode = te`)单元的标识符为 TE 名,与基因集零重叠,规则
+输入函数直接 ValueError 拒绝,targets 亦过滤 te 单元;链选型层同样跳过
+te 行(`reason` 注明)。GO/KEGG 不受此限制。
+
+pipeline 配置(`config/scRNAseq.json` 的
+`Params.function.pseudobulk_go`)已接线:`set_focus.chain`(true)与
+`set_focus.chain_max_labels`(14)控制链式图流程;`resources.` 下含
+`function_pseudobulk_gsea`/`function_pseudobulk_set_focus`/
+`function_pseudobulk_set_locus_chain_index`/
+`function_pseudobulk_set_locus_policy`/
+`function_pseudobulk_set_locus_chain`/
+`function_pseudobulk_set_locus_concordance` 的 threads/mem_mb 资源位。
+
 ### 1.5 规则与运行
 
 规则：`function_pseudobulk_go_index`（checkpoint，发现单元）→
@@ -207,6 +227,60 @@ python workflow/Omics/run_module.py \
 注意：`--config` 指向的路径会被 run_module 的模板物化覆盖——配置放独立文件，
 勿与模板同路径。
 
+### 1.6 链图方法选型与适用范围
+
+链规则只对 **ORA 显著**的通路输出:链条的每个对比中该集合的超几何
+`padj < 0.05`(up/down 两方向取最小;即链内 max(padj) < 0.05)。不满足
+的行保留在 `set_locus_chains.tsv`(`figure = skip`,附 `reason`),不产图。
+
+方法选型分两级 checkpoint:`function_pseudobulk_set_locus_chain_index`
+产出 `set_locus_chains_raw.tsv`(纯链发现,7 列);
+`function_pseudobulk_set_locus_policy` 只对链行涉及的基因级单元收集
+`ora.tsv`/`gsea.csv`(清单留档 `set_locus_stats_manifest.tsv`),由
+`discover_chains.py --policy-in` 按真实统计量注解,写
+`set_locus_chains.tsv` 的 `figure` 列。TE 级行(`mode = te`)直接跳过
+——基因集不适用于 TE 级 DEG 表(与人基因集零重叠),`reason` 注明。
+选型规则:
+
+- **`set_locus`**(`set_locus_chain.<fmt>`):链条含 **≥3 个对比**,或
+  链内**所有对比的 GSEA 均显著**(该集合 fgsea `padj < 0.05`)。适合
+  集合整体位移可由 GSEA 解释的链:图中展示成员在排序列表的位次、
+  running ES 走向与翻转核心基因。
+- **`concordance`**(`set_locus_concordance.<fmt>`):其余情况(2 对比
+  链且存在 GSEA 不显著的对比)。适合 **ORA 显著而 GSEA 不显著**的
+  通路:x/y 分别为两端 log2FC 的单坐标系散点,反对角象限 = 方向翻转
+  (回补);命中来源用形状区分(圆 = 仅 A 端、三角 = 仅 B 端、星 =
+  双端);顶部与右侧边际密度小图核对"集合整体不位移而个别成员显著"
+  这一 GSEA 不显著的成因;注释只写 over-representation (ORA)。
+
+两类方法共享同一引擎(`bin/set_locus_chain.py`, `--figures
+set_locus|concordance`),由同一规则 `function_pseudobulk_set_locus` 产出:输出文件名 {stem}
+(`set_locus_chain` / `set_locus_concordance`)即方法,chains.tsv `figure`
+列决定哪个 stem 被产出,引擎按 `--figures` 渲染;`function_pseudobulk_go_result`
+汇总输出。
+set_focus 单图维持默认三种方法(`ora_vs_gsea`/`single_panel`/
+`rank_aligned`)全部输出。
+
+发现阶段的统计量来源:`set_locus_stats_manifest.tsv`(checkpoint 附带
+输出,记录 unit x set -> `set_focus/<set>/ora.tsv` + `GSEA/gsea.csv`
+映射);`set_locus_chains.tsv` 另存 `ora_max_padj`/`gsea_min_padj`
+列备查。单对比(链不存在)只产出 set_focus 单图,与 GSEA/GO 同
+"有则做"策略。
+
+集合名按 gmt 条目原名匹配;**路径段消毒**:输出路径中的集合名空格
+换下划线(`path_set()`),官方名原样保留在 chains.tsv、图例、表格与
+一切按名查表处(路径里的 `Extracellular_matrix_organization` 与表里的
+`Extracellular matrix organization` 是同一集合);图例默认用官方集合名,第二/三项不重复
+全称,单行超宽时自动降字号(≤6 级),仍放不下则报错——文字出画布一律
+视为失败(`verify_texts`/`shrink_legend` 把关)。set_locus 链图红标 =
+各面板自身主导 ORA 方向的命中基因(与图例/面板注释一致);标签梯标注的
+是回补核心(首面板主导方向命中 ∩ 末端面板反方向命中)。面板标签只用字母
+A/B,不写"X vs Y"比较内容——方向语义由轴侧注释 `positive = … · negative
+= …` 承载(避免与"对照组 vs 实验组"的表述习惯冲突)。GSEA 查表不到对应行时,
+选型显式判为不可评估并 skip(不再默认当作 GSEA 不显著);concordance 图
+边际密度的两条曲线各自归一化到峰高(纵轴为相对密度,比较分布形状)。
+
+
 ## 2. 结果解读
 
 - **`{go,kegg}_{up,down}.csv`**：clusterProfiler 富集结果表，列 `ID`
@@ -262,12 +336,15 @@ python workflow/Omics/run_module.py \
    命中 `k` = 集合∩列表。上尾概率 `p = P(X >= k)`，`X ~ Hypergeom(N, K, n)`，
    即 `p = Σ_{i=k}^{min(n,K)} C(K,i)·C(N-K,n-i) / C(N,n)`（scipy
    `hypergeom.sf(k-1, N, K, n)`）。同一方向内对 GMT 全部条目做 BH 得 `padj`
-   ——焦点集的显著性是在整个基因集库语境下的，不是单条目的裸 p 值。
+   ——焦点集的显著性是在整个基因集库语境下的，不是单条目的裸 p 值；
+   检验域必须保持全库：仅对目标集合单独检验时 BH 校正退化为原始 p
+   （单条目 BH 恒等于 p 本身），`padj` 会系统性虚高。
 5. **GSEA 运行富集分数（加权 KS，三联图左）**：与 gsea.r/fgsea 同一约定：
    按 `gsea.value_col` 降序排序（同名基因取均值），命中步长
    `|v_i| / Σ_{hits}|v_j|`，未命中步长 `-1 / (N - n_hits)`，逐位累加得运行
    曲线；`ES = max|running|`（峰位即曲线转折）。图上标注的 `NES`/`padj`
-   来自该单元 `GSEA/gsea.csv`（fgsea 基因集置换零分布 + 全库 BH），作图
+   来自该单元 `GSEA/gsea.csv`（fgsea 基因集置换零分布 + 全库 BH，检验域
+   同样必须是全库——单独检验目标集合会使 `padj` 退化为原始 p），作图
    排序列必须与其 `gsea_value_col` 一致，否则曲线与统计量不同源；引擎对
    文字压曲线、标签碰撞、出界做程序化自检。
 6. **ORA 与 GSEA 分歧的机制（§2 焦点图）**：ORA 问"过阈值的差异基因里

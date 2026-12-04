@@ -173,7 +173,7 @@ meta 的 design 列保留为两两简写入口（配对语义不变，归一到 
   `coding` = `consecutive`（相邻两两，前者参照）/ `vs_ref` / `all_pairs` /
   `helmert`（第 k 组对此前各组均值，参照名 `prev_mean`）；
 - 组内样本同 data_type、条目内样本同组织；同一条对比引用的组之间样本互斥；
-  角色翻转用不同组名表达；派生对比名（`参照组名_vs_检验组名`）不可跨条目重复；
+  角色翻转用不同组名表达；派生对比名（`参照组名_vs_检验组名`）同名时解析内容（组名+样本列表）须相同（多条目共享同一对比时只派生一次），同名不同内容（组名跨 scope 复用）视为冲突；
 - 有 group 值的样本都会进组注册表（没有对比也注册，后续可随时补对比）；
 - 逐样本对（Mutation / DR 的 tumor-normal、PeakCalling/RIPseq/ncRNAseq 的
   ip-input）只从两两 entry 派生：实验样本 ↔ 该对比第一个对照样本。

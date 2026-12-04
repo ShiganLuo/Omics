@@ -385,7 +385,8 @@ class MetadataUtils:
         属性(缺省 UNKNOWN);组样本非空无重复、可解析(样本键或唯一样本
         名;跨 data_type 重名须写 <sample_id>|<data_type> 键)、组内同
         data_type;对比内组间样本互斥、ref ∈ groups、coding 合法;派生对
-        比名不冲突。
+        比名重名须解析内容相同(多条目共享同一对比,去重只派生一次),
+        同名不同内容 raise。
         """
         design = design or {}
         keys_by_name: Dict[str, List[str]] = defaultdict(list)
@@ -414,7 +415,8 @@ class MetadataUtils:
         sample_pairs: List[DesignPair] = []
         group_pairs: List[CompareGroupPair] = []
         seen_pairs: Set[Tuple[str, str]] = set()
-        derived_names: Dict[str, Tuple[str, str]] = {}
+        derived_names: Dict[str, Tuple[str, str, Tuple[str, ...],
+                                       Tuple[str, ...]]] = {}
 
         for scope, block in design.items():
             if str(scope).startswith("_"):
@@ -528,15 +530,22 @@ class MetadataUtils:
 
                 for ctrl, test, ctrl_names, test_names in pairs:
                     dname = f"{ctrl}_vs_{test}"
-                    if dname in derived_names and derived_names[dname] != (str(scope), cname):
-                        prev_scope, prev_cname = derived_names[dname]
-                        raise ValueError(
-                            f"{where}: derived contrast '{dname}' collides with "
-                            f"design.{prev_scope}.comparisons.{prev_cname} —— "
-                            "重名派生对比请改对比名或组名")
-                    derived_names[dname] = (str(scope), cname)
                     ctr_keys = _resolve(ctrl_names)
                     exp_keys = _resolve(test_names)
+                    prev = derived_names.get(dname)
+                    if prev is not None:
+                        prev_scope, prev_cname, prev_ctr, prev_exp = prev
+                        if (prev_ctr, prev_exp) != (tuple(ctr_keys),
+                                                    tuple(exp_keys)):
+                            raise ValueError(
+                                f"{where}: derived contrast '{dname}' collides "
+                                f"with design.{prev_scope}.comparisons."
+                                f"{prev_cname}: same name, different samples "
+                                "(group names reused across scopes?) — "
+                                "rename the group")
+                        continue
+                    derived_names[dname] = (str(scope), cname,
+                                            tuple(ctr_keys), tuple(exp_keys))
                     organism = self.samples_dict[exp_keys[0]].organism or "UNKNOWN"
                     group_pairs.append(CompareGroupPair(
                         organism=organism,

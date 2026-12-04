@@ -1,5 +1,5 @@
 {
-  "_说明": "design JSON 模板(run.py --design 装载,形状同 sample_params.design)。下划线开头的键为注释位,解析/校验均跳过。scope 键 = 样本 tissue 属性(无 tissue 列时全体归单一 scope,写 \"UNKNOWN\");组内样本同 data_type;同一条对比引用的组之间样本互斥;派生对比名(参照组名_vs_检验组名)不可跨条目重复。",
+  "_说明": "design JSON 模板(run.py --design 装载,形状同 sample_params.design)。下划线开头的键为注释位,解析/校验均跳过。scope 键 = 样本 tissue 属性(无 tissue 列时全体归单一 scope,写 \"UNKNOWN\");组内样本同 data_type;同一条对比引用的组之间样本互斥;派生对比名(参照组名_vs_检验组名)同名时解析内容(组名+样本)须相同(共享对比只派生一次),同名不同内容视为冲突。",
   "ovaries": {
     "groups": {
       "DMSO_P6": ["DMSO_P6_1", "DMSO_P6_2"],

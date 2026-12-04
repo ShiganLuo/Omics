@@ -1804,6 +1804,7 @@ def main():
                     counts_df = pd.read_csv(counts_file, index_col=0)
                     cell_type = counts_df["cell_type"].iloc[0] if "cell_type" in counts_df.columns else ct_safe
 
+                    deg_cache = {}
                     for comp in cfg["comparisons"]:
                         ref_id, treat_id = comp["ref"], comp["treat"]
                         key = comp["key"]
@@ -1815,12 +1816,25 @@ def main():
                         output_prefix = os.path.join(
                             ct_dir, f"{tissue}_{key}_{ct_safe}")
 
-                        try:
-                            deg_results = run_pydeseq2(counts_df, comp)
-                        except Exception as e:
-                            logger.error(f"PyDESeq2 failed for {ct_safe} "
-                                  f"{key}: {e}")
-                            continue
+                        cache_key = (comp["ref"], comp["treat"],
+                                     tuple(comp["ref_samples"]),
+                                     tuple(comp["treat_samples"]))
+                        cached = deg_cache.get(cache_key)
+                        if cached is not None:
+                            deg_results = cached.copy()
+                            if len(deg_results) > 0:
+                                deg_results["comparison"] = key
+                            logger.info(f"    {ct_safe}: {key} — reuse "
+                                  f"DEG of identical contrast "
+                                  f"{cache_key[0]} vs {cache_key[1]}")
+                        else:
+                            try:
+                                deg_results = run_pydeseq2(counts_df, comp)
+                            except Exception as e:
+                                logger.error(f"PyDESeq2 failed for {ct_safe} "
+                                      f"{key}: {e}")
+                                continue
+                            deg_cache[cache_key] = deg_results.copy()
                         if len(deg_results) == 0:
                             continue
 

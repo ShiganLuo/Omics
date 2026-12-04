@@ -105,6 +105,28 @@ def load_design(path):
     return design
 
 
+def drop_identical_contrasts(design):
+    """Keep one contrast per unique (group labels + sample lists) content.
+
+    Shared-anchor design chains register the same contrast under several
+    keys; keeping every key would draw identical duplicate columns/panels.
+    The first key in design order wins.
+    """
+    for tissue, contrasts in design.items():
+        seen = set()
+        for name in list(contrasts):
+            entry = contrasts[name]
+            content = (entry["control_group_name"],
+                       entry["experimental_group_name"],
+                       tuple(entry["control_samples"]),
+                       tuple(entry["experimental_samples"]))
+            if content in seen:
+                del contrasts[name]
+            else:
+                seen.add(content)
+    return design
+
+
 def group_fraction(frac, total, samples):
     """Group-level te_fraction: ratio of summed counts across samples."""
     missing = [s for s in samples if s not in frac.index]
@@ -229,7 +251,7 @@ def main():
         ap.error(f"unsupported image format(s): {', '.join(bad)}; "
                  f"valid formats: {', '.join(VALID_FORMATS)}")
 
-    design = load_design(args.design)
+    design = drop_identical_contrasts(load_design(args.design))
     tissues = list(design)
     fig, axes = plt.subplots(1, len(tissues), figsize=(6.6 * len(tissues), 5.2),
                              squeeze=False)

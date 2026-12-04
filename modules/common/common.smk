@@ -586,8 +586,8 @@ def comparison_design(design_source, tissue, view, tissue_samples=None):
     dict
         {contrast_key: entry}. In the pairwise view the key is
         ``"{contrast_name}.{derived_name}"`` (derived name =
-        ``"{ref}_vs_{test}"``; for helmert it is ``"{test}_vs_prev_mean"``,
-        whose ref-side group is ``prev_mean`` with samples = the merged
+        ``"{ref}_vs_{test}"`` in every coding; the helmert ref side is a
+        synthetic ``prev_mean`` group with samples = the merged
         samples of all preceding groups); in the native view the key is the
         contrast name. The key drives output naming (da_sccoda_{key}, DEG
         directories).
@@ -719,7 +719,7 @@ def comparison_design(design_source, tissue, view, tissue_samples=None):
         elif coding == "helmert":
             for k in range(1, len(names)):
                 prev = list(names[:k])
-                pairs.append((f"{names[k]}_vs_prev_mean",
+                pairs.append((f"prev_mean_vs_{names[k]}",
                               "prev_mean", names[k], prev, [names[k]]))
 
         for dname, ctrl, test, ctrl_names, test_names in pairs:
@@ -751,6 +751,26 @@ def write_compare_design(design_source, tissue, view, out_path,
     with open(out_path, "w") as f:
         json.dump({tissue: design}, f, indent=2, ensure_ascii=False)
     return out_path
+
+
+def parse_unit_alias(path):
+    """unit_alias.tsv -> {(counter, tissue, alias_contrast): canonical_contrast}.
+
+    The map lists shared-anchor contrasts (one contrast registered under
+    several comparison keys) so downstream rules reuse the canonical unit's
+    outputs instead of recomputing identical results. Missing file = empty
+    map (no aliasing).
+    """
+    out = {}
+    if not path or not os.path.isfile(path):
+        return out
+    with open(path) as fh:
+        for ln in fh:
+            if not ln.strip() or ln.startswith("counter"):
+                continue
+            counter, tissue, alias, canonical = ln.rstrip("\n").split("\t")
+            out[(counter, tissue, alias)] = canonical
+    return out
 
 
 def design_comparisons(design_source, organism_samples=None):

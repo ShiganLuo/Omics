@@ -77,6 +77,7 @@ def roster_sig_pairs(sig_file: str) -> dict:
                     (counter, mode, tissue, contrast, cell), []).append(token)
     return out
 set_focus_chain = config.get("Params", {}).get("function", {}).get("pseudobulk_go", {}).get("set_focus", {}).get("chain", True)
+include_subclusters = bool(config.get("Params", {}).get("function", {}).get("pseudobulk_go", {}).get("include_subclusters", False))
 set_focus_chain_max_labels = config.get("Params", {}).get("function", {}).get("pseudobulk_go", {}).get("set_focus", {}).get("chain_max_labels", 14)
 
 prerequisites = config.get("prerequisites") or []
@@ -274,6 +275,7 @@ checkpoint function_pseudobulk_go_index:
         root=root,
         modes=modes,
         mode_dirs=mode_dirs,
+        include_subclusters=include_subclusters,
     run:
         log_path = str(log)
         open(log_path, "w").close()
@@ -288,6 +290,10 @@ checkpoint function_pseudobulk_go_index:
                 "--root", str(params.root),
                 "--modes", json.dumps(params.modes),
                 "--mode-dirs", json.dumps(params.mode_dirs),
+            ]
+            if params.include_subclusters:
+                cmd.append("--include-subclusters")
+            cmd += [
                 "--out", out_units,
                 "--alias-out", str(output.alias),
             ]

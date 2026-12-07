@@ -1423,6 +1423,11 @@
           "type": "bool",
           "required": false
         },
+        "include_subclusters": {
+          "type": "bool",
+          "required": false,
+          "description": "keep subcluster cell types (_C[0-9]+(C[0-9]+)*$) in unit discovery; excluded by default"
+        },
         "modes": {
           "type": "enum",
           "values": [

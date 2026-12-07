@@ -268,6 +268,7 @@
     "function": {
       "pseudobulk_go": {
         "enabled": true,
+        "include_subclusters": false,
         "modes": [
           "all",
           "gene",

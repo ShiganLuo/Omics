@@ -13,6 +13,7 @@ import glob
 import json
 import logging
 import os
+import re
 import sys
 from typing import Any, Dict, List, Tuple
 
@@ -28,6 +29,9 @@ def parse_args(argv: List[str]) -> argparse.Namespace:
                         help='JSON list of modes to scan, e.g. ["gene","te"]')
     parser.add_argument("--mode-dirs", required=True,
                         help='JSON dict mode -> DEG dir name, e.g. {"gene":"deg_pseudobulk_gene"}')
+    parser.add_argument("--include-subclusters", action="store_true",
+                        help="keep subcluster cell types (names matching "
+                             "_C[0-9]+(C[0-9]+)*$); excluded by default")
     parser.add_argument("--out", required=True,
                         help="units.txt output path (one unit per line)")
     parser.add_argument("--alias-out", default="",
@@ -36,7 +40,11 @@ def parse_args(argv: List[str]) -> argparse.Namespace:
     return parser.parse_args(argv)
 
 
-def scan_units(root: str, modes: List[str], mode_dirs: Dict[str, str]) -> List[str]:
+SUBCLUSTER_RE = re.compile(r"_C[0-9]+(C[0-9]+)*$")
+
+
+def scan_units(root: str, modes: List[str], mode_dirs: Dict[str, str],
+               include_subclusters: bool = False) -> List[str]:
     """List 'counter/mode/tissue/contrast/cell_type' units under root.
 
     A unit is valid only when the DEG table lives at the exact pseudobulk
@@ -62,6 +70,8 @@ def scan_units(root: str, modes: List[str], mode_dirs: Dict[str, str]) -> List[s
             continue
         mode = mode_of.get(mode_dir)
         if mode is None or mode not in modes:
+            continue
+        if not include_subclusters and SUBCLUSTER_RE.search(cell_type):
             continue
         units.add(f"{counter}/{mode}/{tissue}/{contrast}/{cell_type}")
     return sorted(units)
@@ -141,7 +151,8 @@ def main() -> None:
     args = parse_args(sys.argv[1:])
     modes = json.loads(args.modes)
     mode_dirs = json.loads(args.mode_dirs)
-    units = scan_units(args.root, modes, mode_dirs)
+    units = scan_units(args.root, modes, mode_dirs,
+                       include_subclusters=args.include_subclusters)
     write_units(units, args.out)
     logger.info(f"Discovered {len(units)} unit(s) under {args.root}")
     if args.alias_out:

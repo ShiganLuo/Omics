@@ -1436,7 +1436,7 @@
             "te"
           ],
           "required": false,
-          "description": "pseudobulk feature modes to enrich (DEG table prefixes deg_pseudobulk{,_gene,_te})"
+          "description": "DEG modes to consume (deg_pseudobulk{,_gene,_te}); explicit list restricts, empty/absent = consume every mode scanpy produced"
         },
         "go_kegg": {
           "type": "dict",
@@ -1479,12 +1479,6 @@
         "gsea": {
           "type": "dict",
           "required": false,
-          "gmt": {
-            "type": "str",
-            "nullable": true,
-            "required": false,
-            "description": "GSEA 基因集 GMT 路径;设置后每单元运行 preranked GSEA(function_pseudobulk_gsea),留空跳过"
-          },
           "value_col": {
             "type": "enum",
             "values": [
@@ -1519,12 +1513,6 @@
         "set_focus": {
           "type": "dict",
           "required": false,
-          "sets": {
-            "type": "list",
-            "nullable": true,
-            "required": false,
-            "description": "ORA vs GSEA 焦点基因集名称列表(须为 GMT 内条目,字符限 [A-Za-z0-9._-]);非空且 gsea.gmt 已设时每单元每基因集产出 set_focus/<set>/,留空跳过"
-          },
           "figures": {
             "type": "enum",
             "values": [

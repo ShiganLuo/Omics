@@ -114,7 +114,7 @@ run_module.py --test shell -m decontamination --config <cfg>.json
 
 ### 2.2 图像结构与元件含义
 
-**fig1_contamination_rho**:每标签一个小提琴,按 ρ 中位数降序排;蓝灰色提琴内白点为中位数。
+**fig1_contamination_rho**:每标签一个小提琴,按 ρ 中位数降序排;蓝灰色提琴内白色短横线为中位数。
 y 轴为污染比例 ρ(0–1)。看图要点:预期"清白"群体的提琴应压在 0 附近;高提琴 = 该
 标签液滴携带大量外部转录本。
 

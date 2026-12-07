@@ -13,7 +13,6 @@
         "root": "",
         "modes": [],
         "include_subclusters": false,
-
         "go_kegg": {
           "species": "macaque",
           "lfc_cut": 1,

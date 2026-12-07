@@ -6,7 +6,8 @@ outdir = config.get("outdir") or "output"
 logdir = config.get("logdir") or "log"
 
 root = config.get("Params", {}).get("function", {}).get("pseudobulk_go", {}).get("root") or indir
-modes = config.get("Params", {}).get("function", {}).get("pseudobulk_go", {}).get("modes") or ["all", "gene", "te"]
+modes = config.get("Params", {}).get("function", {}).get("pseudobulk_go", {}).get("modes") or []
+# modes == [] means no restriction: consume every DEG mode scanpy produced
 
 go_formats = config.get("Params", {}).get("function", {}).get("pseudobulk_go", {}).get("go_kegg", {}).get("formats", ["png"])
 gsea_formats = config.get("Params", {}).get("function", {}).get("pseudobulk_go", {}).get("gsea", {}).get("formats", ["png"])
@@ -1556,7 +1557,7 @@ def gsea_targets(wildcards):
     with open(units_file) as fh:
         lines = [ln.strip() for ln in fh if ln.strip()]
     return [outdir + f"/function/go_kegg/{u}/{name}"
-            for u in lines if u.split("/")[1] in modes
+            for u in lines if not modes or u.split("/")[1] in modes
             for name in (["GSEA/gsea.csv"]
                          + [f"GSEA/gsea.{fmt}" for fmt in gsea_formats])]
 
@@ -1572,7 +1573,7 @@ def set_focus_targets(wildcards):
     with open(units_file) as fh:
         for ln in fh:
             unit = ln.strip()
-            if not unit or unit.split("/")[1] not in modes:
+            if not unit or (modes and unit.split("/")[1] not in modes):
                 continue
             for token in pairs.get(tuple(unit.split("/")), []):
                 targets += [outdir + f"/function/go_kegg/{unit}/set_focus/"

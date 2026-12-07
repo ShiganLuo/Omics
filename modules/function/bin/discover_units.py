@@ -25,8 +25,10 @@ def parse_args(argv: List[str]) -> argparse.Namespace:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--root", required=True,
                         help="pseudobulk output tree root")
-    parser.add_argument("--modes", required=True,
-                        help='JSON list of modes to scan, e.g. ["gene","te"]')
+    parser.add_argument("--modes", default="[]",
+                        help='JSON list of DEG modes to restrict to, e.g. '
+                             '["gene","te"]; empty list = consume every '
+                             'mode found on disk')
     parser.add_argument("--mode-dirs", required=True,
                         help='JSON dict mode -> DEG dir name, e.g. {"gene":"deg_pseudobulk_gene"}')
     parser.add_argument("--include-subclusters", action="store_true",
@@ -69,7 +71,12 @@ def scan_units(root: str, modes: List[str], mode_dirs: Dict[str, str],
         if fname != f"{contrast}_{cell_type}_DEG.csv":
             continue
         mode = mode_of.get(mode_dir)
-        if mode is None or mode not in modes:
+        if mode is None:
+            if mode_dir.startswith("deg_pseudobulk_"):
+                mode = mode_dir[len("deg_pseudobulk_"):]
+            else:
+                mode = mode_dir
+        if modes and mode not in modes:
             continue
         if not include_subclusters and SUBCLUSTER_RE.search(cell_type):
             continue

@@ -89,7 +89,7 @@
                     "top_cell_types": [],
                     "highlight_genes": [],
                     "deg_mode": [
-                        "all"
+                        "gene"
                     ],
                     "cluster_annotations": {},
                     "formats": [
@@ -174,7 +174,7 @@
                     "top_cell_types": [],
                     "highlight_genes": [],
                     "deg_mode": [
-                        "all"
+                        "gene"
                     ],
                     "cluster_annotations": {},
                     "formats": [

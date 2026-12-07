@@ -509,7 +509,7 @@ rule scanpy_pseudobulk:
         tissue_samples=lambda wildcards: config.get("tissue_samples", {}) or {},
         pb_top_cell_types=lambda wildcards: config.get("Params", {}).get("scanpy", {}).get(wildcards.counter, {}).get("scanpy_pseudobulk", {}).get("top_cell_types", []) or [],
         pb_highlight_genes=lambda wildcards: config.get("Params", {}).get("scanpy", {}).get(wildcards.counter, {}).get("scanpy_pseudobulk", {}).get("highlight_genes", []) or [],
-        pb_deg_mode=lambda wildcards: config.get("Params", {}).get("scanpy", {}).get(wildcards.counter, {}).get("scanpy_pseudobulk", {}).get("deg_mode", ["all"]),
+        pb_deg_mode=lambda wildcards: config.get("Params", {}).get("scanpy", {}).get(wildcards.counter, {}).get("scanpy_pseudobulk", {}).get("deg_mode", ["gene"]),
         formats=lambda wildcards: (lambda fmts: [fmts] if isinstance(fmts, str) else [str(f) for f in fmts])(
             config.get("Params", {}).get("scanpy", {}).get(wildcards.counter, {}).get("scanpy_pseudobulk", {}).get("formats") or ["png"]),
         dpi=lambda wildcards: config.get("Params", {}).get("scanpy", {}).get(wildcards.counter, {}).get("scanpy_pseudobulk", {}).get("dpi", 300),
@@ -546,7 +546,7 @@ rule scanpy_pseudobulk:
                 cmd += ["--top-cell-types", str(ct)]
             for g in (params.pb_highlight_genes or []):
                 cmd += ["--highlight-genes", str(g)]
-            cmd += ["--deg-mode"] + [str(m) for m in (params.pb_deg_mode or ["all"])]
+            cmd += ["--deg-mode"] + [str(m) for m in (params.pb_deg_mode or ["gene"])]
             for fmt in params.formats:
                 cmd += ["--format", str(fmt)]
             cmd += ["--dpi", str(params.dpi)]

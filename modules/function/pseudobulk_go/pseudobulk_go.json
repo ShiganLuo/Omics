@@ -12,11 +12,7 @@
       "pseudobulk_go": {
         "root": "",
         "include_subclusters": false,
-        "modes": [
-          "all",
-          "gene",
-          "te"
-        ],
+
         "go_kegg": {
           "species": "macaque",
           "lfc_cut": 1,

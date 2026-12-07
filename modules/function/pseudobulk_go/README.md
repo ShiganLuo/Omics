@@ -77,7 +77,7 @@ checkpoint 里产出。单对比 comparison 不产链图(rank_aligned 单图已�
 |---|---|---|
 | `enabled` | node.py 读取;true 才注册 `enrichment.done` 进 DAG | 必填 |
 | `root` | pseudobulk 根目录;空则用 `indir` | null |
-| `modes` | 参与富集的模式(all/gene/te) | `["all","gene","te"]` |
+| `modes` | 参与富集的 DEG 模式(all/gene/te);显式设置才限定,缺省(不设/`[]`)=照单全收 scanpy 全部产物 | `[]` |
 
 按规则分段(每段独立出图,各带 `formats`/`dpi`;参照 modules.md
 「嵌套参数段」与 decoil 的 structure/plot/compare):
@@ -129,7 +129,7 @@ Rscript modules/function/bin/go-kegg.r \
 
 ```bash
 python modules/function/bin/discover_units.py \
-  --root <pseudobulk_root> --modes '["all","gene","te"]' \
+  --root <pseudobulk_root> --modes '[]' \
   --mode-dirs '{"all":"deg_pseudobulk","gene":"deg_pseudobulk_gene","te":"deg_pseudobulk_te"}' \
   --out units.txt
 ```
@@ -226,8 +226,7 @@ python workflow/Omics/run_module.py \
   "Params": {
     "function": {
       "pseudobulk_go": {
-        "modes": ["all", "gene", "te"],
-        "go_kegg": {"species": "macaque"},
+              "go_kegg": {"species": "macaque"},
         "gsea": {"gmt": "/data/16T/Database/Reference/geneset/aging_human.gmt",
                  "value_col": "log2FC"},
         "set_focus": {"sets": ["KEGG_CELLULAR_SENESCENCE"],

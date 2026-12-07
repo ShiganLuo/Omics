@@ -29,11 +29,10 @@
           "type": "enum",
           "values": [
             "all",
-            "gene",
-            "te"
+            "gene"
           ],
           "required": false,
-          "description": "DEG modes to consume (deg_pseudobulk{,_gene,_te}); explicit list restricts, empty/absent = consume every mode scanpy produced"
+          "description": "DEG modes to consume (deg_pseudobulk{,_all,_gene}); legal values all/gene, te is rejected here (TE IDs cannot map to GO/KEGG); empty/absent = every legal mode scanpy produced"
         },
         "counters": {
           "type": "enum",

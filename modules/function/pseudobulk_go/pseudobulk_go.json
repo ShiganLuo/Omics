@@ -11,8 +11,8 @@
     "function": {
       "pseudobulk_go": {
         "root": "",
-        "modes": [],
-        "counters": [],
+        "modes": ["gene"],
+        "counters": ["scTE"],
         "include_subclusters": false,
         "go_kegg": {
           "species": "macaque",

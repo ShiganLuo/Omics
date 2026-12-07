@@ -77,7 +77,7 @@ checkpoint 里产出。单对比 comparison 不产链图(rank_aligned 单图已�
 |---|---|---|
 | `enabled` | node.py 读取;true 才注册 `enrichment.done` 进 DAG | 必填 |
 | `root` | pseudobulk 根目录;空则用 `indir` | null |
-| `modes` | 参与富集的 DEG 模式(all/gene/te);显式设置才限定,缺省(不设/`[]`)=照单全收 scanpy 全部产物 | `[]` |
+| `modes` | 参与富集的 DEG 模式;**合法值 all/gene**,te 为非法值由 schema enum 拒绝(TE 名无法映射 GO/KEGG,富集恒为空);缺省(不设/`[]`)=收 scanpy 产出的全部合法模式 | `[]` |
 | `counters` | 参与富集的计数器(cellranger/scTE);显式设置才限定,缺省(不设/`[]`)=照单全收 | `[]` |
 
 按规则分段(每段独立出图,各带 `formats`/`dpi`;参照 modules.md

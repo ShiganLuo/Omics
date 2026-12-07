@@ -6,9 +6,10 @@ outdir = config.get("outdir") or "output"
 logdir = config.get("logdir") or "log"
 
 root = config.get("Params", {}).get("function", {}).get("pseudobulk_go", {}).get("root") or indir
-modes = config.get("Params", {}).get("function", {}).get("pseudobulk_go", {}).get("modes") or []
+modes = config.get("Params", {}).get("function", {}).get("pseudobulk_go", {}).get("modes") or ["all", "gene"]
 counters = config.get("Params", {}).get("function", {}).get("pseudobulk_go", {}).get("counters") or []
-# modes/counters == [] mean no restriction: consume everything scanpy produced
+# modes defaults to the legal universe (te is rejected at the schema level);
+# counters == [] means no restriction: consume every counter scanpy produced
 
 go_formats = config.get("Params", {}).get("function", {}).get("pseudobulk_go", {}).get("go_kegg", {}).get("formats", ["png"])
 gsea_formats = config.get("Params", {}).get("function", {}).get("pseudobulk_go", {}).get("gsea", {}).get("formats", ["png"])

@@ -25,7 +25,6 @@
           "dpi": 300
         },
         "gsea": {
-          "gmt": "/path/to/geneset.gmt",
           "value_col": "stat",
           "min_size": 15,
           "max_size": 500,
@@ -35,7 +34,6 @@
           "dpi": 300
         },
         "set_focus": {
-          "sets": [],
           "figures": [
             "ora_vs_gsea",
             "single_panel",

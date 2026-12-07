@@ -94,11 +94,11 @@ checkpoint 里产出。单对比 comparison 不产链图(rank_aligned 单图已�
 
 `gsea`(function_pseudobulk_gsea,fgsea;基因集数据驱动=该单元
 `go_kegg_sets.gmt`(GO+KEGG 全库),ORA 显著性拼接自该单元四表;
-`set_focus` 复用本段 `gmt` 与 `value_col`,单一来源,禁止在 set_focus 段重复配置):
+`set_focus` 复用该单元 `go_kegg_sets.gmt` 与本段 `value_col`,单一事实源,
+配置层不再提供基因集路径):
 
 | 键 | 说明 | 默认 |
 |---|---|---|
-| `gmt` | 焦点集成员库(set_focus 超几何用);GSEA 不再读取(其基因集来自 go-kegg.r 的 `go_kegg_sets.gmt`) | null |
 | `value_col` | GSEA 排序列(`stat` = DESeq2 Wald 统计量,推荐;`log2FC` = 效应量) | `stat` |
 | `min_size` / `max_size` | fgsea 基因集与排序列表交集大小上下限 | 15 / 500 |
 | `formats` | 瀑布图格式(gsea.r,ggsave 设备集) | `["png"]` |
@@ -108,7 +108,7 @@ checkpoint 里产出。单对比 comparison 不产链图(rank_aligned 单图已�
 
 | 键 | 说明 | 默认 |
 |---|---|---|
-| `sets` | 焦点基因集名称列表(GMT 内条目,字符限 `[A-Za-z0-9._-]`);非空且 `gsea.gmt` 已设时每单元每基因集产出 `set_focus/<set>/`,留空跳过 | `[]` |
+| (无 `sets` 键) | 焦点集名单数据驱动:四表 ORA 显著集由 `sig_sets.tsv` checkpoint 派生,不接受外部传入 | — |
 | `figures` | 焦点图型列表,可多选:`ora_vs_gsea`(GSEA 三联 + 火山图)、`single_panel`(火山图 + 成员 barcode + log2FC 密度单面板)、`rank_aligned`(set-locus 单图:rank metric + running ES + barcode 三层,委托 `modules/function/bin/set_locus_chain.py`,标注 ORA 统计与 GSEA NES/padj);每图型产出 `<figure>.<fmt>` | 三者全出(空列表 `[]` = 仅出表:只产 `ora.tsv` 与数据表,不出任何焦点图) |
 | `legend` | 焦点图图例中基因集的称呼(如 `Senescence`) | `Gene-set` |
 | `chain` | 是否产出设计链合并图 set_locus_chain(同一 comparison >=2 个连续对比的面板竖直堆叠为一图;面板标签/正负侧注自动取 design 组名,翻转核心基因 = 首面板 ORA 方向显著且末面板反号显著,两面板同标);false 关闭 | true |
@@ -169,11 +169,11 @@ pipeline 配置(`config/scRNAseq.json` 的
 
 规则：`function_pseudobulk_go_index`（checkpoint，发现单元）→
 `function_pseudobulk_go`（每单元富集）→ `function_pseudobulk_gsea`
-（每单元 GSEA，仅 `gsea.gmt` 配置时调度）→ `function_pseudobulk_set_focus`
-（每单元每焦点基因集 ORA-vs-GSEA 图，仅 `set_focus.sets` 非空时调度）→
+（每单元 GSEA，恒定调度）→ `function_pseudobulk_set_focus`
+（每单元每显著集 ORA-vs-GSEA 表/图，名单由 `sig_sets.tsv` 数据驱动）→
 `function_pseudobulk_set_locus_chain_index`（checkpoint，发现设计链，读
 `compare_design.json`）→ `function_pseudobulk_set_locus_chain`（每链每细胞
-类型每集合的堆叠 set-locus 图，仅 `set_focus.sets` 非空且 `chain` 为 true 时
+类型每集合的堆叠 set-locus 图，仅 `chain` 为 true 时
 调度）→ `function_pseudobulk_go_done`（哨兵）→ `function_pseudobulk_go_result`
 （面板聚合点，仅 input）。跨细胞规则 `function_pseudobulk_cross_cell_index`
 （checkpoint，判定每组合 figure/skip）→ `function_pseudobulk_cross_cell`
@@ -226,11 +226,12 @@ python workflow/Omics/run_module.py \
   "Params": {
     "function": {
       "pseudobulk_go": {
-              "go_kegg": {"species": "macaque"},
-        "gsea": {"gmt": "/data/16T/Database/Reference/geneset/aging_human.gmt",
-                 "value_col": "log2FC"},
-        "set_focus": {"sets": ["KEGG_CELLULAR_SENESCENCE"],
-                      "legend": "Senescence"}
+        "modes": [],
+        "include_subclusters": false,
+        "go_kegg": {"species": "macaque"},
+        "gsea": {"value_col": "stat"},
+        "set_focus": {"legend": "Gene-set", "chain": true},
+        "cross_cell": {"row_gate": "ora_sig", "sig": 0.05}
       }
     }
   }

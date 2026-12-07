@@ -273,6 +273,33 @@ checkpoint 产物(`units.txt`、`unit_alias.tsv`、`sig_sets.tsv`、`set_locus_c
 (set_focus 表 100,971、图 6,743);上游按 gene 口径重建后 units.txt = 46 行、
 sig_sets.tsv = 4,585 行(全部 scTE/gene),该组合数即表/图作业的基数。
 
+#### 公式化表示
+
+记号:
+
+- U = |units.txt|:单元数(经 modes/counters/include_subclusters 过滤)
+- R:名册条目数(sig_sets.tsv 行;第 r 行 = (单元键×集合) 及其显著细胞集 C_r)
+- S = Σ_{r∈R} |C_r|:名册组合数(单元×集合)
+- L:链行数(set_locus_chains.tsv),f(ℓ) = 链行 ℓ 的行内对比数
+- P = |⋃_{ℓ∈L} {(ℓ 的 细胞×集合) × contrasts(ℓ)}|:链策略索要的 (单元×集合) 去重数
+- X:cross_cell_index.tsv 行数;F:焦点图型数;Z:输出格式数;T:链图 stem 数
+
+作业数:
+
+    N_go         = U
+    N_gsea       = U
+    N_focus_fig  = S
+    N_focus_table= |D ∪ P ∪ C_chain ∪ C_x|,D = S(图规则输入),C_chain ⊆ P,C_x ⊆ 跨细胞面板
+    N_chain      = T · Z · |{ℓ ∈ L : 链形合格}|
+    N_cross      = F · Z · X
+    N_total      = N_go + N_gsea + N_focus_table + N_focus_fig + N_chain + N_cross + 3
+
+数量级:S ≈ U · Ḡ(Ḡ = 每单元显著集合均数,由四表 ORA 显著性决定);
+P ≈ Σ_{ℓ∈L} f(ℓ)(去重前)。表作业的支配项是 P——链策略按设计索要链上
+每一对 (单元×集合) 的统计;图作业恒等于 S。因此控制数量级的杠杆
+依次为:上游显著性门槛(决定 Ḡ)→ 链口径(P)→ modes/counters(U、R
+的生成侧过滤)。
+
 ### 1.7 链图方法选型与适用范围
 
 链规则只对 **ORA 显著**的通路输出:链条的每个对比中该集合的超几何

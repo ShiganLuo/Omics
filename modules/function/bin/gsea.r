@@ -509,6 +509,81 @@ plot_enrichment <- function(geneset,
                       dpi = dpi)
 }
 
+## =========================
+## ORA annotation join
+## =========================
+## Join ORA statistics of the go-kegg.r tables onto the fgsea table by term
+## ID (GMT description column): gsea.csv then answers "is the ORA
+## significant term also GSEA significant" directly.  fgsea's padj spans the
+## whole GO+KEGG universe the GMT carries; ora_* columns are the
+## hypergeometric side (k / K / padj per direction).
+read_ora_side <- function(files, prefix) {
+  rows <- list()
+  for (f in files) {
+    if (!file.exists(f)) {
+      log_msg("WARN", "ORA table not found:", f)
+      next
+    }
+    d <- fread(f, data.table = FALSE)
+    need <- c("ID", "p.adjust", "Count", "BgRatio")
+    if (nrow(d) == 0 || !all(need %in% colnames(d))) next
+    one <- data.frame(
+      id = as.character(d$ID),
+      padj = as.numeric(d$p.adjust),
+      k = as.numeric(d$Count),
+      K = as.numeric(sub("/.*", "", as.character(d$BgRatio))),
+      stringsAsFactors = FALSE)
+    colnames(one)[-1] <- paste0(prefix, colnames(one)[-1])
+    rows[[length(rows) + 1]] <- one
+  }
+  if (length(rows) == 0) return(NULL)
+  out <- do.call(rbind, rows)
+  out[!duplicated(out$id), , drop = FALSE]
+}
+
+annotate_ora <- function(gsea_csv, gmt_file, up_tables, down_tables) {
+  if (!file.exists(gsea_csv)) return(invisible(NULL))
+
+  name2id <- character(0)
+  if (file.exists(gmt_file)) {
+    ln <- readLines(gmt_file, warn = FALSE)
+    ln <- ln[nzchar(ln)]
+    parts <- strsplit(ln, "\t", fixed = TRUE)
+    name2id <- setNames(
+      vapply(parts, function(p) if (length(p) >= 2) p[2] else p[1],
+             character(1)),
+      vapply(parts, function(p) p[1], character(1)))
+  }
+
+  res <- fread(gsea_csv, data.table = FALSE)
+  if (!"pathway" %in% colnames(res)) return(invisible(NULL))
+  drop_cols <- c("id", "ora_up_padj", "ora_up_k", "ora_up_K",
+                 "ora_down_padj", "ora_down_k", "ora_down_K")
+  res <- res[, setdiff(colnames(res), drop_cols), drop = FALSE]
+
+  id <- unname(name2id[as.character(res$pathway)])
+  up <- read_ora_side(up_tables, "ora_up_")
+  down <- read_ora_side(down_tables, "ora_down_")
+  spec <- list(
+    list(side = up, cols = c("ora_up_padj", "ora_up_k", "ora_up_K")),
+    list(side = down, cols = c("ora_down_padj", "ora_down_k", "ora_down_K")))
+  for (s in spec) {
+    for (col in s$cols) {
+      if (is.null(s$side)) {
+        res[[col]] <- rep(NA_real_, nrow(res))
+      } else {
+        res[[col]] <- s$side[[col]][match(id, s$side$id)]
+      }
+    }
+  }
+  res <- cbind(res[, "pathway", drop = FALSE],
+               data.frame(id = id, stringsAsFactors = FALSE),
+               res[, setdiff(colnames(res), "pathway"), drop = FALSE])
+  fwrite(res, gsea_csv)
+  log_msg("INFO", "ORA statistics annotated onto", gsea_csv)
+  invisible(res)
+}
+
 parser <- ArgumentParser(description = "GSEA analysis for TE and Gene")
 
 parser$add_argument("-m", "--mode",default = "Gene",choices = c("Gene", "TE"),type="character", help = "GSEA mode: Gene or TE")
@@ -534,6 +609,12 @@ parser$add_argument("--format", action = "append", dest = "formats", type = "cha
                     help = "Output image format (png/pdf/svg/ps/eps/tif/tiff/jpg/jpeg; repeatable). Default: jpeg")
 parser$add_argument("--dpi", type = "integer", default = 300,
                     help = "Output resolution for raster formats (default: 300)")
+parser$add_argument("--ora-up", action = "append", dest = "ora_up",
+                    type = "character", metavar = "TSV",
+                    help = "go-kegg.r up-side ORA table (go_up.csv / kegg_up.csv); repeatable. Annotates gsea.csv with ora_up_* columns")
+parser$add_argument("--ora-down", action = "append", dest = "ora_down",
+                    type = "character", metavar = "TSV",
+                    help = "go-kegg.r down-side ORA table (go_down.csv / kegg_down.csv); repeatable. Annotates gsea.csv with ora_down_* columns")
 args <- parser$parse_args()
 
 formats <- if (is.null(args$formats)) "jpeg" else unlist(args$formats)
@@ -613,6 +694,10 @@ if (args$mode == "Gene") {
     min_size = args$min_size,
     max_size = args$max_size
   )
+
+  annotate_ora(out_fgsea, args$gmt,
+               if (is.null(args$ora_up)) character(0) else unlist(args$ora_up),
+               if (is.null(args$ora_down)) character(0) else unlist(args$ora_down))
 
 } else {
   log_msg("ERROR",

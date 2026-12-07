@@ -80,6 +80,7 @@ class ScanpyPlotter:
 
         frameon=True keeps axis ticks/labels (UMAP1/UMAP2 coordinates) on
         every UMAP figure — required for cross-figure position comparison.
+        Coordinate axes on, grid lines off.
         """
         sc.pl.umap(
             adata, color=color, frameon=True, show=False, ax=ax,
@@ -90,6 +91,7 @@ class ScanpyPlotter:
         )
         ax.spines["top"].set_visible(False)
         ax.spines["right"].set_visible(False)
+        ax.grid(False)
         import matplotlib.ticker as _mt
         ax.xaxis.set_major_locator(_mt.MaxNLocator(6))
         ax.yaxis.set_major_locator(_mt.MaxNLocator(6))

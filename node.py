@@ -2546,6 +2546,16 @@ def runscRNAseq(
                 "Params.function.pseudobulk_go.go_kegg.species to be one of "
                 f"human/mouse/macaque (got: {pbgo_species!r}).")
         outfiles.append(f"{outdir}/function/go_kegg/enrichment.done")
+        # cross_cell panel: scheduled like every pseudobulk_go product once
+        # gsea.gmt + set_focus.sets are configured; gene mode only.
+        if ((pbgo_cfg.get("gsea") or {}).get("gmt")
+                and (pbgo_cfg.get("set_focus") or {}).get("sets")
+                and "gene" in (pbgo_cfg.get("modes") or ["all", "gene", "te"])):
+            outfiles.append(f"{outdir}/function/go_kegg/cross_cell_index.tsv")
+    ccc_cfg = datajson["Params"].get("cell_communication", {}) or {}
+    if ccc_cfg.get("enabled"):
+        outfiles.append(
+            f"{outdir}/function/cell_communication/cell_communication.done")
     tedom_cfg = datajson["Params"].get("tedominant", {}) or {}
     if tedom_cfg.get("enabled"):
         outfiles.append(f"{outdir}/diff/figures_te/te_dominant_clusters.csv")

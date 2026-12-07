@@ -20,7 +20,7 @@ org.Hs/Mm/Mmu.eg.db，human/mouse/macaque）。te 模式同样受理（TE 名称
 lfcSE, stat, pval, pval_adj, significant`；映射 `--gene-col gene --value-col
 log2FC --p-col pval_adj`。`<tissue>` 目录与 `deg_<tissue>` 目录必须一致；
 `all_pseudobulk_DEG.csv`（聚合表）不在扫描范围。单元发现由
-`bin/discover_units.py` 在 checkpoint 规则里完成，路径知识只写在该引擎与
+`modules/function/bin/discover_units.py` 在 checkpoint 规则里完成，路径知识只写在该引擎与
 `.smk` 的 input 函数两处（同一契约）。共享锚点对比（同一 contrast 注册在
 多个 comparison 键下）的别名映射一并写入
 `<outdir>/function/go_kegg/unit_alias.tsv`（`counter/tissue/alias/canonical`）：
@@ -30,17 +30,23 @@ alias 单元的 GO/KEGG 直接复用 canonical 单元产物，GSEA 仅复制 can
 ### 1.2 输出
 
 `<outdir>/function/go_kegg/{counter}/{mode}/{tissue}/{contrast}/{cell_type}/`，
-每单元 8 个文件（与 go-kegg.r 产物同构，零富集时也全部产出）：
+每单元 9 个文件（与 go-kegg.r 产物同构，零富集时也全部产出）：
 
 `go_up.csv` `go_down.csv` `kegg_up.csv` `kegg_down.csv`
 `go_back_to_back.<fmt>` `kegg_back_to_back.<fmt>` `up_genes.txt` `down_genes.txt`
+`go_kegg_sets.gmt`（四表 term 全体的全注释成员 GMT：集名=清洗后通路名、
+描述列=term ID；GSEA 的基因集与检验背景即此 GO+KEGG 全库）
 
-配置 `gsea.gmt` 时每单元另有 `GSEA/` 子目录(gsea.r 产物)：
-`gsea.rnk`（排序列表）、`gsea.csv`（fgsea 结果表）、`gsea.<fmt>`（瀑布图）、
-`enrichment_plots/`（top 基因集富集曲线图）。
+每单元另有 `GSEA/` 子目录(gsea.r 产物；基因集数据驱动=该单元
+`go_kegg_sets.gmt`，不需用户配置)：`gsea.rnk`（排序列表）、
+`gsea.csv`（fgsea 结果表 + ORA 拼接列：`pathway` 集名、`id` term ID、
+fgsea 标准列，以及 `ora_up_padj/ora_up_k/ora_up_K` 与
+`ora_down_padj/ora_down_k/ora_down_K`——ORA 显著项是否也 GSEA 显著
+可直接从行内读出；`padj` 为全库(term 并集)上的 BH 校正）、
+`gsea.<fmt>`（瀑布图）、`enrichment_plots/`（top 基因集富集曲线图）。
 
 配置 `set_focus.sets` 时每单元每焦点基因集另有 `set_focus/<set>/` 子目录
-（`bin/ora_vs_gsea.py` 产物）：`<figure>.<fmt>`（焦点图,按 `set_focus.figures`
+（`modules/function/bin/ora_vs_gsea.py` 产物）：`<figure>.<fmt>`（焦点图,按 `set_focus.figures`
 每选中一种图型一份,默认三份:`ora_vs_gsea.<fmt>` ORA-vs-GSEA 焦点图、
 `single_panel.<fmt>` 单面板融合图、`rank_aligned.<fmt>` set-locus 单图）、
 `ora.tsv`（自定义 GMT 全集的 up/down 超几何 ORA 表）、`data_es_curve.tsv`
@@ -48,16 +54,20 @@ alias 单元的 GO/KEGG 直接复用 canonical 单元产物，GSEA 仅复制 can
 
 配置 `set_focus.sets` 且 `set_focus.chain` 为 true 时,凡 design 中同一
 comparison 含 >= 2 个连续对比(experimental[i] == control[i+1])的链,每
-`(comparison, cell_type, set)` 另产一张链图（`bin/set_locus_chain.py` CLI,
+`(comparison, cell_type, set)` 另产一张链图（`modules/function/bin/set_locus_chain.py` CLI,
 消费 pseudobulk 步骤写出的 `compare_design.json` 与各对比的 set_focus 数据表）：
 `<outdir>/function/go_kegg/{counter}/{mode}/{tissue}/set_locus_chain/
 {comparison}/{cell_type}/{set}/set_locus_chain.<fmt>` + 同目录回执 `.sh`。
 链清单 `<outdir>/function/go_kegg/set_locus_chains.tsv` 由
-`bin/discover_chains.py` 在 `function_pseudobulk_set_locus_chain_index`
+`modules/function/bin/discover_chains.py` 在 `function_pseudobulk_set_locus_chain_index`
 checkpoint 里产出。单对比 comparison 不产链图(rank_aligned 单图已覆盖)。
+跨细胞 NES 总览图 `function_pseudobulk_cross_cell` 另产
+`<contrast>/cross_cell/<set>/cross_cell_NES_overview.{fmt}` + 同名 TSV;无可画
+组合不产任何文件（原因留档在索引），组合归属由索引 `cross_cell_index.tsv` 决定（见 §1.7）。
 
 图按 `formats` 每种格式一份（默认 png）。单元清单
-`<outdir>/function/go_kegg/units.txt` 与完成哨兵
+`<outdir>/function/go_kegg/units.txt`、跨细胞索引
+`<outdir>/function/go_kegg/cross_cell_index.tsv` 与完成哨兵
 `<outdir>/function/go_kegg/enrichment.done`（node.py 注册的面板产物）落在
 `go_kegg/` 根目录。
 
@@ -82,12 +92,13 @@ checkpoint 里产出。单对比 comparison 不产链图(rank_aligned 单图已�
 | `formats` | 双向条形图格式,多种同时输出(合法值 png pdf svg ps eps tif tiff jpg jpeg;go-kegg.r 为 R 脚本,ggsave 设备集,pgf/raw/rgba 传入即报错) | `["png"]` |
 | `dpi` | 位图 DPI | 300 |
 
-`gsea`(function_pseudobulk_gsea,fgsea;`set_focus` 复用其 `gmt` 与
-`value_col`,单一来源,禁止在 set_focus 段重复配置):
+`gsea`(function_pseudobulk_gsea,fgsea;基因集数据驱动=该单元
+`go_kegg_sets.gmt`(GO+KEGG 全库),ORA 显著性拼接自该单元四表;
+`set_focus` 复用本段 `gmt` 与 `value_col`,单一来源,禁止在 set_focus 段重复配置):
 
 | 键 | 说明 | 默认 |
 |---|---|---|
-| `gmt` | GSEA 基因集 GMT 路径;设置后每单元运行 preranked GSEA,留空跳过 GSEA 与 set_focus | null |
+| `gmt` | 焦点集成员库(set_focus 超几何用);GSEA 不再读取(其基因集来自 go-kegg.r 的 `go_kegg_sets.gmt`) | null |
 | `value_col` | GSEA 排序列(`stat` = DESeq2 Wald 统计量,推荐;`log2FC` = 效应量) | `stat` |
 | `min_size` / `max_size` | fgsea 基因集与排序列表交集大小上下限 | 15 / 500 |
 | `formats` | 瀑布图格式(gsea.r,ggsave 设备集) | `["png"]` |
@@ -98,7 +109,7 @@ checkpoint 里产出。单对比 comparison 不产链图(rank_aligned 单图已�
 | 键 | 说明 | 默认 |
 |---|---|---|
 | `sets` | 焦点基因集名称列表(GMT 内条目,字符限 `[A-Za-z0-9._-]`);非空且 `gsea.gmt` 已设时每单元每基因集产出 `set_focus/<set>/`,留空跳过 | `[]` |
-| `figures` | 焦点图型列表,可多选:`ora_vs_gsea`(GSEA 三联 + 火山图)、`single_panel`(火山图 + 成员 barcode + log2FC 密度单面板)、`rank_aligned`(set-locus 单图:rank metric + running ES + barcode 三层,委托 `bin/set_locus_chain.py`,标注 ORA 统计与 GSEA NES/padj);每图型产出 `<figure>.<fmt>` | 三者全出 |
+| `figures` | 焦点图型列表,可多选:`ora_vs_gsea`(GSEA 三联 + 火山图)、`single_panel`(火山图 + 成员 barcode + log2FC 密度单面板)、`rank_aligned`(set-locus 单图:rank metric + running ES + barcode 三层,委托 `modules/function/bin/set_locus_chain.py`,标注 ORA 统计与 GSEA NES/padj);每图型产出 `<figure>.<fmt>` | 三者全出(空列表 `[]` = 仅出表:只产 `ora.tsv` 与数据表,不出任何焦点图) |
 | `legend` | 焦点图图例中基因集的称呼(如 `Senescence`) | `Gene-set` |
 | `chain` | 是否产出设计链合并图 set_locus_chain(同一 comparison >=2 个连续对比的面板竖直堆叠为一图;面板标签/正负侧注自动取 design 组名,翻转核心基因 = 首面板 ORA 方向显著且末面板反号显著,两面板同标);false 关闭 | true |
 | `chain_max_labels` | 链图与 rank_aligned 单图中引线标签基因数上限(按首面板 \|秩次指标\| 取最大) | 14 |
@@ -117,7 +128,7 @@ Rscript modules/function/bin/go-kegg.r \
 单元发现引擎：
 
 ```bash
-python modules/function/pseudobulk_go/bin/discover_units.py \
+python modules/function/bin/discover_units.py \
   --root <pseudobulk_root> --modes '["all","gene","te"]' \
   --mode-dirs '{"all":"deg_pseudobulk","gene":"deg_pseudobulk_gene","te":"deg_pseudobulk_te"}' \
   --out units.txt
@@ -127,7 +138,7 @@ ORA-vs-GSEA 焦点图引擎(NES/padj 读自该单元 `GSEA/gsea.csv`,须先跑
 `function_pseudobulk_gsea`;`--value-col` 必须与其 `gsea.value_col` 一致):
 
 ```bash
-python modules/function/pseudobulk_go/bin/ora_vs_gsea.py \
+python modules/function/bin/ora_vs_gsea.py \
   -i <contrast>_<cell_type>_DEG.csv -u up_genes.txt -d down_genes.txt \
   -g geneset.gmt -s KEGG_CELLULAR_SENESCENCE --legend-prefix Senescence \
   -c GSEA/gsea.csv --value-col stat -o set_focus/KEGG_CELLULAR_SENESCENCE \
@@ -164,10 +175,13 @@ pipeline 配置(`config/scRNAseq.json` 的
 `compare_design.json`）→ `function_pseudobulk_set_locus_chain`（每链每细胞
 类型每集合的堆叠 set-locus 图，仅 `set_focus.sets` 非空且 `chain` 为 true 时
 调度）→ `function_pseudobulk_go_done`（哨兵）→ `function_pseudobulk_go_result`
-（面板聚合点，仅 input）。
+（面板聚合点，仅 input）。跨细胞规则 `function_pseudobulk_cross_cell_index`
+（checkpoint，判定每组合 figure/skip）→ `function_pseudobulk_cross_cell`
+（§1.7）同样聚合进哨兵与
+`function_pseudobulk_go_result`（`cross_cell_targets` 按索引分派，仅 gene 模式）。
 
 set-locus 图（rank_aligned 单图与 set_locus_chain 链图共用
-`bin/set_locus_chain.py` 一套渲染）风格约定：注释文字一律无底衬(透明)、
+`modules/function/bin/set_locus_chain.py` 一套渲染）风格约定：注释文字一律无底衬(透明)、
 positive/negative 侧注黑色且固定"左=正端(实验组高)、右=负端"、组名过长自动
 换行、图例单行三项、GSEA 统计只标 NES 与 padj、ES 面板不画基因 rug(位置由
 barcode 层承担)、不画 log2FC=0 竖线；`value_col` 目前仅支持 `log2FC` 排序
@@ -253,7 +267,7 @@ python workflow/Omics/run_module.py \
   双端);顶部与右侧边际密度小图核对"集合整体不位移而个别成员显著"
   这一 GSEA 不显著的成因;注释只写 over-representation (ORA)。
 
-两类方法共享同一引擎(`bin/set_locus_chain.py`, `--figures
+两类方法共享同一引擎(`modules/function/bin/set_locus_chain.py`, `--figures
 set_locus|concordance`),由同一规则 `function_pseudobulk_set_locus` 产出:输出文件名 {stem}
 (`set_locus_chain` / `set_locus_concordance`)即方法,chains.tsv `figure`
 列决定哪个 stem 被产出,引擎按 `--figures` 渲染;`function_pseudobulk_go_result`
@@ -317,6 +331,93 @@ A/B,不写"X vs Y"比较内容——方向语义由轴侧注释 `positive = … 
 选型显式判为不可评估并 skip(不再默认当作 GSEA 不显著);concordance 图
 边际密度的两条曲线各自归一化到峰高(纵轴为相对密度,比较分布形状)。
 
+
+### 1.7 跨细胞 NES 总览图（cross_cell）
+
+**输出**：`<outdir>/function/go_kegg/{counter}/{mode}/{tissue}/{contrast}/
+cross_cell/{set}/cross_cell_NES_overview.{fmt}` + 同目录 `cross_cell_NES_overview.tsv`；
+`fmt` 取 `cross_cell.formats`（默认 `["png"]`）。先写 TSV 再绑图，TSV 含该对比
+**全部发现单元**（含被行门控排除者），列 `cell_type, gsea_NES, gsea_pval,
+gsea_padj, gsea_size, direction, significant_padj05, ora_up_k, ora_up_K,
+ora_up_padj, ora_down_k, ora_down_K, ora_down_padj, drawn, note`；
+数值只读自各单元 `GSEA/gsea.csv`（`pathway == <set>` 行的 NES/padj）与
+`set_focus/<set>/ora.tsv`（up/down 两方向的 k、K、padj），**不重算富集**。
+缺 `GSEA/gsea.csv` 或缺 `set_focus/<set>/ora.tsv` 的单元不入图，日志打印并在
+TSV `note` 列记原因（`drawn=False`）。
+
+**图语义**（与工作目录 `cross_cell/cross_cell_NES_overview.png` 同口径）：
+
+- 顶部居中标题 = 基因集名（如 `KEGG_CELLULAR_SENESCENCE`）。
+- 左侧细胞名（y 轴），行序 = `gsea_NES` 降序。
+- 紧贴 y 轴两条热图条，列头 `ORA up padj` / `ORA down padj`：显著格
+  （`padj < sig`）方向实色块（上条 `#C44E52` / 下条 `#4C72B0`）内印白字
+  `padj = …`；不显著格纯灰块 `#D0D0D0` 内印灰字（`#5C5C5C`）
+  `padj = …` + `ns`。每格都印数值。
+- 右侧 NES 棒棒糖：零竖线，红 `#C44E52` = 正 / 蓝 `#4C72B0` = 负；
+  端点实心 = GSEA `padj < 0.05`、空心 = 不显著，端点不标数值；x 轴标签
+  `NES (positive = up in middle age)`（`fontweight="normal"`, `fontsize=9`）。
+- 底部共享图例 5 项：`ORA up padj < 0.05 (padj shown)`、`ORA down padj < 0.05
+  (padj shown)`、`ORA padj >= 0.05 (ns, padj shown)`、`GSEA padj < 0.05`、
+  `GSEA padj >= 0.05`；方块对热图格、圆点对棒棒糖，`frameon=False`。
+  图内无其它文字（无脚注、无门槛线、无面板字母、无白底框）。
+- 数值格式：padj `< 0.01` 两位有效数字科学记数（`7.5e-3`），否则三位小数
+  （`0.183`、`1.000`）；NES 两位小数。
+- 画布自适应：`figsize = (13, max(3.8, 2.9 + 0.5 * n))`，列宽按实测文字宽度算
+  （最长细胞名 + 热图条容得下 `padj = …` + 间隙），三列逐行对齐。
+- 每次渲染打印程序化自检：全部文字两两 bbox 重叠检测与出画布检测
+  （白名单空，目标 `overlaps=0 out_of_canvas=0`）、最小文字间隙、
+  NES 数据范围 vs 轴范围 `covered`、三列 `rows aligned`。
+
+**行门控**：`row_gate = ora_sig`（默认）只画 ORA up 或 ORA down 至少一侧
+`padj < sig` 的细胞；两侧全不显著的行不画但入 TSV（`drawn=False`）。
+`row_gate = all` 时全部单元都画。
+
+**索引**：每组合（contrast x set）的产物归属由 checkpoint
+`function_pseudobulk_cross_cell_index` 判定，索引
+`<outdir>/function/go_kegg/cross_cell_index.tsv`（列 `counter, mode, tissue,
+contrast, set, n_units, n_drawn, product, reason`）：该 set 在所有单元
+`gsea.csv` 均无行 → `product=skipped`（`reason=gsea_not_tested`）；`n_drawn==0`
+（含 0 个单元过行门控）→ `product=skipped`（`reason=no_significant_cell`）；否则产图。
+`product=skipped` 的组合不产出任何文件——原因与逐组合统计只留档在索引行。
+
+**参数（Params.function.pseudobulk_go.cross_cell）**：
+
+| 键 | 说明 | 默认 |
+|---|---|---|
+| `formats` | 图格式，多种同时输出（matplotlib savefig 全集） | `["png"]` |
+| `dpi` | 位图 DPI | 300 |
+| `row_gate` | 行门控：`ora_sig`（只画 ORA 任一侧显著）/ `all`（全画） | `ora_sig` |
+| `sig` | padj 显著性门槛（热图条实色/灰块、`ns` 标注、GSEA 实心/空心共用） | 0.05 |
+
+基因集清单**不在本段重复配置**：规则复用 `set_focus.sets`（与 `set_focus`
+复用 `gsea.gmt` 同一惯例）。
+
+**直调引擎**（§1.4 风格；单元清单由 `--gsea-tables`/`--ora-tables` 逐项
+声明，引擎不再扫 `--contrast-dir` 找文件；两清单单元数或单元集合不一致直接
+报错退出，`--contrast-dir` 只用于校验声明路径都在其下）：
+
+```bash
+python modules/function/bin/cross_cell_overview.py \
+  --contrast-dir <outdir>/function/go_kegg/<counter>/<mode>/<tissue>/<contrast> \
+  --gsea-tables <...>/<cell_type_1>/GSEA/gsea.csv <...>/<cell_type_2>/GSEA/gsea.csv \
+  --ora-tables <...>/<cell_type_1>/set_focus/<set>/ora.tsv <...>/<cell_type_2>/set_focus/<set>/ora.tsv \
+  --set KEGG_CELLULAR_SENESCENCE -o <out_dir> --dpi 300 -f png \
+  --sig 0.05 --row-gate ora_sig
+```
+
+单元名从路径结构解析（`…/<cell_type>/GSEA/gsea.csv` 与
+`…/<cell_type>/set_focus/<set>/ora.tsv`）；两清单按单元名排序后逐单元配对，
+日志照常打印被跳过的单元（如某单元缺 gsea 行 / 集合不在表中）。
+
+**gene 级限定**：跨细胞产物只在 `mode = gene` 注册（`cross_cell_targets`
+推导式过滤，`mode != gene` 的索引行永不注册；基因集与 TE 级 DEG 表零重叠，
+与 `gsea`/`set_focus` 同一限制）。
+
+**与 set_locus_chain 的分工**：链图（`set_locus_chain` / `set_locus_concordance`）
+管同一 comparison 内**连续对比**（`experimental[i] == control[i+1]`）的逐面板
+轨迹，消费 `compare_design.json`；本图管**非连续比对**——单个对比下跨细胞
+类型的单点对照（NES 棒棒糖 + 两条 ORA padj 热图条），不读 design，任一同时
+有 `gsea.csv` 与 `ora.tsv` 的单元即可入图。
 
 ## 2. 结果解读
 
@@ -398,7 +499,7 @@ A/B,不写"X vs Y"比较内容——方向语义由轴侧注释 `positive = … 
 - clusterProfiler / org.Hs.eg.db / org.Mm.eg.db / org.Mmu.eg.db:
   Bioconductor annotation packages (https://bioconductor.org/packages/clusterProfiler)
 - 本模块引擎：`modules/function/bin/go-kegg.r`（脚本头注明功能与依赖）
-- 本模块引擎：`modules/function/pseudobulk_go/bin/ora_vs_gsea.py`（焦点图 +
+- 本模块引擎：`modules/function/bin/ora_vs_gsea.py`（焦点图 +
   自定义 GMT ORA；图风格对齐 `modules/function/bin/gsea.r`
   `plot_enrichment_gseapy_style`）
 - Subramanian A, et al. Gene set enrichment analysis: a knowledge-based

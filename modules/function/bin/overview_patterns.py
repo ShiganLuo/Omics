@@ -281,12 +281,14 @@ def main():
     ap.add_argument("--mode", required=True)
     ap.add_argument("--tissue", required=True)
     ap.add_argument("--outdir", required=True)
-    ap.add_argument("--formats", default="png,pdf")
+    ap.add_argument("--format", action="append", default=None,
+                    metavar="FMT",
+                    help="figure format, repeatable (default: png pdf)")
     ap.add_argument("--dpi", type=int, default=300)
     args = ap.parse_args()
     global args_set_name
     args_set_name = args.set_name
-    fmts = [f.strip() for f in args.formats.split(",") if f.strip()]
+    fmts = args.format or ["png", "pdf"]
     os.makedirs(args.outdir, exist_ok=True)
     df, contrasts, labels = collect(args)
     df = df.sort_values(

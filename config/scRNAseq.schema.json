@@ -309,6 +309,104 @@
           }
         }
       }
+    },
+    "cell_communication_index": {
+      "type": "dict",
+      "required": false,
+      "properties": {
+        "threads": {
+          "type": "int",
+          "required": false
+        },
+        "mem_mb": {
+          "type": "int",
+          "required": false
+        }
+      }
+    },
+    "cell_communication_liana": {
+      "type": "dict",
+      "required": false,
+      "properties": {
+        "threads": {
+          "type": "int",
+          "required": false
+        },
+        "mem_mb": {
+          "type": "int",
+          "required": false
+        }
+      }
+    },
+    "cell_communication_diff": {
+      "type": "dict",
+      "required": false,
+      "properties": {
+        "threads": {
+          "type": "int",
+          "required": false
+        },
+        "mem_mb": {
+          "type": "int",
+          "required": false
+        }
+      }
+    },
+    "cell_communication_chain": {
+      "type": "dict",
+      "required": false,
+      "properties": {
+        "threads": {
+          "type": "int",
+          "required": false
+        },
+        "mem_mb": {
+          "type": "int",
+          "required": false
+        }
+      }
+    },
+    "cell_communication_judge": {
+      "type": "dict",
+      "required": false,
+      "properties": {
+        "threads": {
+          "type": "int",
+          "required": false
+        },
+        "mem_mb": {
+          "type": "int",
+          "required": false
+        }
+      }
+    },
+    "cell_communication_done": {
+      "type": "dict",
+      "required": false,
+      "properties": {
+        "threads": {
+          "type": "int",
+          "required": false
+        },
+        "mem_mb": {
+          "type": "int",
+          "required": false
+        }
+      }
+    },
+    "cell_communication_result": {
+      "type": "dict",
+      "required": false,
+      "properties": {
+        "threads": {
+          "type": "int",
+          "required": false
+        },
+        "mem_mb": {
+          "type": "int",
+          "required": false
+        }
+      }
     }
   },
   "genome": {
@@ -1424,9 +1522,17 @@
           },
           "figures": {
             "type": "enum",
-            "values": ["ora_vs_gsea", "single_panel", "rank_aligned"],
+            "values": [
+              "ora_vs_gsea",
+              "single_panel",
+              "rank_aligned"
+            ],
             "required": false,
-            "default": ["ora_vs_gsea", "single_panel", "rank_aligned"],
+            "default": [
+              "ora_vs_gsea",
+              "single_panel",
+              "rank_aligned"
+            ],
             "description": "焦点图型列表(可多选):ora_vs_gsea = GSEA 三联 + 火山图(含 NES/padj 标注);single_panel = 火山图 + 成员 barcode + log2FC 密度单面板;rank_aligned = rank 对齐 metric landscape + barcode;两型新图只标 ORA 统计,不画 GSEA 显著性。每图型产出 <figure>.<fmt>,默认三者全出"
           },
           "legend": {
@@ -1593,6 +1699,114 @@
           "default": false,
           "description": "启用脚本级缓存指纹(te_profile.stamp.json),命中且产物齐全即跳过重算;默认关闭,每次运行都重算"
         }
+      }
+    },
+    "cell_communication": {
+      "type": "dict",
+      "required": true,
+      "enabled": {
+        "type": "bool",
+        "required": false
+      },
+      "tissues": {
+        "type": "list",
+        "required": true
+      },
+      "counters": {
+        "type": "list",
+        "required": true
+      },
+      "comparisons": {
+        "type": "list",
+        "required": false
+      },
+      "design_root": {
+        "type": "str",
+        "required": true
+      },
+      "lr_resource": {
+        "type": "str",
+        "required": true
+      },
+      "h5ad_suffix": {
+        "type": "str",
+        "required": false
+      },
+      "cell_type_key": {
+        "type": "str",
+        "required": false
+      },
+      "sample_key": {
+        "type": "str",
+        "required": false
+      },
+      "resource_name": {
+        "type": "str",
+        "required": false
+      },
+      "resource_url": {
+        "type": "str",
+        "required": false
+      },
+      "expr_prop": {
+        "type": "float",
+        "required": false
+      },
+      "min_cells": {
+        "type": "int",
+        "required": false
+      },
+      "n_perms": {
+        "type": "int",
+        "required": false
+      },
+      "seed": {
+        "type": "int",
+        "required": false
+      },
+      "p_cut": {
+        "type": "float",
+        "required": false
+      },
+      "eps": {
+        "type": "float",
+        "required": false
+      },
+      "top_edges": {
+        "type": "int",
+        "required": false
+      },
+      "formats": {
+        "type": "list",
+        "required": false
+      },
+      "dpi": {
+        "type": "int",
+        "required": false
+      },
+      "judge": {
+        "type": "dict",
+        "required": false,
+        "enabled": {
+          "type": "bool",
+          "required": false
+        },
+        "summaries": {
+          "type": "dict",
+          "required": false
+        },
+        "top_leaders": {
+          "type": "int",
+          "required": false
+        },
+        "padj_cut": {
+          "type": "float",
+          "required": false
+        }
+      },
+      "focus_cell_types": {
+        "type": "list",
+        "required": false
       }
     }
   }

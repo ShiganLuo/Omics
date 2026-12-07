@@ -328,6 +328,36 @@
         "png"
       ],
       "use_cache": false
+    },
+    "cell_communication": {
+      "enabled": false,
+      "tissues": [],
+      "counters": [],
+      "comparisons": [],
+      "design_root": "",
+      "lr_resource": "/data/16T/Database/Reference/geneset/cell_communication/connectomedb2025_mmul_lr.tsv",
+      "h5ad_suffix": "auto",
+      "cell_type_key": "cell_type",
+      "sample_key": "sample_id",
+      "resource_name": "connectomeDB2025 (Macaca mulatta orthology)",
+      "resource_url": "https://github.com/bioinfo-YCU/ConnectomeDB",
+      "expr_prop": 0.1,
+      "min_cells": 10,
+      "n_perms": 500,
+      "seed": 1337,
+      "p_cut": 0.05,
+      "eps": 0.1,
+      "top_edges": 14,
+      "formats": [
+        "png"
+      ],
+      "dpi": 300,
+      "judge": {
+        "enabled": false,
+        "summaries": {},
+        "top_leaders": 2,
+        "padj_cut": 0.05
+      }
     }
   },
   "genome": {
@@ -377,7 +407,8 @@
     "scTE": "/data/16T/Database/env/scTE/scTE.sif",
     "cellranger": "/data/16T/Database/env/cellranger/cellranger.sif",
     "scanpy": "/data/16T/Database/env/scanpy/scanpy.sif",
-    "sccoda": "/data/16T/Database/env/sccoda/sccoda.sif"
+    "sccoda": "/data/16T/Database/env/sccoda/sccoda.sif",
+    "cell_communication": "/data/16T/Database/env/scanpy/scanpy.sif"
   },
   "resources": {
     "default": {
@@ -521,6 +552,31 @@
     "function_pseudobulk_set_locus_overview": {
       "threads": 1,
       "mem_mb": 8000
+    },
+    "cell_communication_index": {
+      "threads": 1
+    },
+    "cell_communication_liana": {
+      "threads": 4,
+      "mem_mb": 32000
+    },
+    "cell_communication_diff": {
+      "threads": 1,
+      "mem_mb": 8000
+    },
+    "cell_communication_chain": {
+      "threads": 1,
+      "mem_mb": 8000
+    },
+    "cell_communication_judge": {
+      "threads": 1,
+      "mem_mb": 8000
+    },
+    "cell_communication_done": {
+      "threads": 1
+    },
+    "cell_communication_result": {
+      "threads": 1
     }
   },
   "Procedure": {

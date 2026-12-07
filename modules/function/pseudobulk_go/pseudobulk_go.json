@@ -50,6 +50,14 @@
             "png"
           ],
           "dpi": 300
+        },
+        "cross_cell": {
+          "formats": [
+            "png"
+          ],
+          "dpi": 300,
+          "row_gate": "ora_sig",
+          "sig": 0.05
         }
       }
     }

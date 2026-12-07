@@ -803,7 +803,9 @@ def _expand_wildcard_rule_targets(
             continue
         for inst in wildcarded:
             expanded.append(
-                t + ":" + ",".join(f"{k}={v}" for k, v in sorted(inst.items())))
+                t + ":" + ",".join(
+                    f'{k}="{v}"' if "," in v else f"{k}={v}"
+                    for k, v in sorted(inst.items())))
         logger.info(
             "[%s] Expanded bare rule '%s' into %d wildcard targets: %s",
             wf_name, t, len(wildcarded), expanded[-len(wildcarded):],

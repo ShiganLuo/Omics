@@ -1,0 +1,43 @@
+{
+  "indir": "",
+  "outdir": "",
+  "logdir": "",
+  "ROOT_DIR": "",
+  "env": {
+    "env_dir": "/data/16T/Database/env",
+    "cell_communication": "/data/16T/Database/env/scanpy/scanpy.sif"
+  },
+  "Params": {
+    "cell_communication": {
+      "enabled": false,
+      "tissues": [],
+      "counters": [],
+      "comparisons": [],
+      "design_root": "path/to/diff/pseudobulk",
+      "lr_resource": "path/to/lr_resource.tsv",
+      "h5ad_suffix": "auto",
+      "cell_type_key": "cell_type",
+      "sample_key": "sample_id",
+      "resource_name": "connectomeDB2025 macaque",
+      "resource_url": "https://github.com/bioinfo-YCU/ConnectomeDB",
+      "expr_prop": 0.1,
+      "min_cells": 10,
+      "n_perms": 500,
+      "seed": 1337,
+      "p_cut": 0.05,
+      "eps": 0.1,
+      "top_edges": 14,
+      "formats": [
+        "png"
+      ],
+      "dpi": 300,
+      "judge": {
+        "enabled": false,
+        "summaries": {},
+        "top_leaders": 2,
+        "padj_cut": 0.05
+      },
+      "focus_cell_types": []
+    }
+  }
+}

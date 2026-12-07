@@ -1,0 +1,130 @@
+{
+  "indir": {
+    "type": "str",
+    "nullable": true,
+    "required": false
+  },
+  "outdir": {
+    "type": "str",
+    "required": true
+  },
+  "logdir": {
+    "type": "str",
+    "nullable": true,
+    "required": false
+  },
+  "ROOT_DIR": {
+    "type": "str",
+    "required": true
+  },
+  "Params": {
+    "cell_communication": {
+      "type": "dict",
+      "required": true,
+      "enabled": {
+        "type": "bool",
+        "required": false
+      },
+      "tissues": {
+        "type": "list",
+        "required": true
+      },
+      "counters": {
+        "type": "list",
+        "required": true
+      },
+      "comparisons": {
+        "type": "list",
+        "required": false
+      },
+      "design_root": {
+        "type": "str",
+        "required": true
+      },
+      "lr_resource": {
+        "type": "str",
+        "required": true
+      },
+      "h5ad_suffix": {
+        "type": "str",
+        "required": false
+      },
+      "cell_type_key": {
+        "type": "str",
+        "required": false
+      },
+      "sample_key": {
+        "type": "str",
+        "required": false
+      },
+      "resource_name": {
+        "type": "str",
+        "required": false
+      },
+      "resource_url": {
+        "type": "str",
+        "required": false
+      },
+      "expr_prop": {
+        "type": "float",
+        "required": false
+      },
+      "min_cells": {
+        "type": "int",
+        "required": false
+      },
+      "n_perms": {
+        "type": "int",
+        "required": false
+      },
+      "seed": {
+        "type": "int",
+        "required": false
+      },
+      "p_cut": {
+        "type": "float",
+        "required": false
+      },
+      "eps": {
+        "type": "float",
+        "required": false
+      },
+      "top_edges": {
+        "type": "int",
+        "required": false
+      },
+      "formats": {
+        "type": "list",
+        "required": false
+      },
+      "dpi": {
+        "type": "int",
+        "required": false
+      },
+      "judge": {
+        "type": "dict",
+        "required": false,
+        "enabled": {
+          "type": "bool",
+          "required": false
+        },
+        "summaries": {
+          "type": "dict",
+          "required": false
+        },
+        "top_leaders": {
+          "type": "int",
+          "required": false
+        },
+        "padj_cut": {
+          "type": "float",
+          "required": false
+        }
+      },
+      "focus_cell_types": {
+        "type": "list",
+        "required": false
+      }
+    }
+  }
+}

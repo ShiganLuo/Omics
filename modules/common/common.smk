@@ -13,6 +13,7 @@ Then you can use:
 """
 
 import sys
+import hashlib
 import os
 import time
 import shutil
@@ -28,6 +29,19 @@ RECEIPT_DIR = os.path.join(OUTDIR_ROOT, "log", "cmd")
 os.makedirs(RECEIPT_DIR, exist_ok=True)
 
 SCRIPT_ONLY = os.environ.get("OMICS_SCRIPT_ONLY", "") == "1"
+
+
+def receipt_basename(name: str) -> str:
+    """Cap a receipt file basename at 240 bytes: rule+counter+contrast+cell+set
+    tokens can exceed NAME_MAX (255) and fail with ENAMETOOLONG. Over-long
+    names keep a readable prefix and gain a sha1 tail hash of the full name,
+    which is deterministic and collision-safe."""
+    if len(name.encode()) <= 240:
+        return name
+    stem, ext = os.path.splitext(name)
+    digest = hashlib.sha1(name.encode()).hexdigest()[:10]
+    keep = 240 - len(ext) - len(digest) - 1
+    return f"{stem[:keep]}_{digest}{ext}"
 
 
 def receipt_script(name: str) -> str:
@@ -47,6 +61,7 @@ def receipt_script(name: str) -> str:
     eliminated. The collision suffix appears only on genuine collisions;
     normal runs keep the plain filename.
     """
+    name = receipt_basename(name)
     path = os.path.join(RECEIPT_DIR, name)
     os.makedirs(os.path.dirname(path), exist_ok=True)
     stem, ext = os.path.splitext(path)

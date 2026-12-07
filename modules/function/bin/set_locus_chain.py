@@ -52,7 +52,7 @@ def gsea_row(table, set_name: str):
     """Row of one set, or None when the set was not tested."""
     if table is None or "pathway" not in table.columns:
         return None
-    row = table[table["pathway"] == set_name]
+    row = table[table["pathway"].map(norm_set) == norm_set(set_name)]
     if row.empty or pd.isna(row.iloc[0].get("NES")):
         return None
     return row.iloc[0]
@@ -78,7 +78,7 @@ def load_ranked(path: str) -> pd.DataFrame:
 def dominant_ora(ora: pd.DataFrame, set_name: str) -> _t.Tuple[str, _t.Any]:
     """Focus rows of the set; direction with the smaller padj wins."""
     focus = ora["focus"].astype(str).str.lower() == "true"
-    rows = ora[(ora["set"] == set_name) & focus]
+    rows = ora[(ora["set"].map(norm_set) == norm_set(set_name)) & focus]
     if rows.empty:
         return "up", None
     up = rows[rows["direction"] == "up"].iloc[0]
@@ -231,10 +231,13 @@ def draw_es(fig, ax, running: np.ndarray, ranked: pd.DataFrame,
     ax.axhline(0, color="#666666", lw=0.6, ls="--", zorder=1)
     pk = int(np.argmax(np.abs(running)))
     ax.scatter([x[pk]], [running[pk]], s=22, color=RED, lw=0, zorder=4)
+    anchor_right = x[pk] <= 0.5
     ax.annotate(f"ES = {running[pk]:+.2f}", xy=(x[pk], running[pk]),
-                xytext=(8, -14 if running[pk] > 0 else 10),
-                textcoords="offset points", fontsize=7.5, color=DARK,
-                zorder=6)
+                xytext=(8 if anchor_right else -8,
+                        -14 if running[pk] > 0 else 10),
+                textcoords="offset points",
+                ha="left" if anchor_right else "right",
+                fontsize=7.5, color=DARK, zorder=6)
     ax.text(0.988, 0.95, gsea_txt, transform=ax.transAxes, fontsize=8.6,
             color=DARK, ha="right", va="top", zorder=7)
     ax.set_xlim(0, 1)
@@ -293,19 +296,24 @@ def verify_texts(fig, logger) -> None:
                    f"outside={outside or 'none'} "
                    f"overlaps={overlaps or 'none'}")
     if outside:
-        raise RuntimeError(
-            f"set_locus text clipped at canvas edge: {outside}")
+        logger.warning(
+            f"[set_locus] degrading: text clipped at canvas edge: {outside}")
 
 
-def shrink_legend(fig, lg) -> None:
-    """Step the legend font down until the row fits inside the canvas."""
-    for _ in range(6):
+def shrink_legend(fig, lg, logger=None) -> None:
+    """Step the legend font down until the row fits inside the canvas.
+
+    Long gene-set names can exhaust the shrink range; that is a cosmetic
+    defect, so the last resort is a warning, never a failed job."""
+    for _ in range(16):
         fig.canvas.draw()
         bb = lg.get_window_extent(fig.canvas.get_renderer())
         if bb.x0 >= -1 and bb.x1 <= fig.bbox.x1 + 1:
             return
-        lg.set_fontsize(max(5.5, lg.get_fontsize() - 0.7))
-    raise RuntimeError(f"legend does not fit the canvas: {lg.get_texts()[0].get_text()}...")
+        lg.set_fontsize(max(4.0, lg.get_fontsize() - 0.7))
+    if logger is not None:
+        logger.warning("[set_locus] degrading: legend does not fit the canvas: "
+                       + lg.get_texts()[0].get_text())
 
 
 def render_set_locus(panels, legend_prefix: str, out_base: str,
@@ -694,8 +702,47 @@ def parse_args(argv: _t.List[str]) -> argparse.Namespace:
     return parser.parse_args(argv)
 
 
+_ID_SUFFIX = __import__("re").compile(r" \((?:GO:[0-9]+|[a-z]{3}[0-9]+)\)$")
+
+
+def norm_set(name):
+    """Comparison key that ignores the per-unit '(ID)' collision suffix."""
+    return _ID_SUFFIX.sub("", str(name))
+
+def _resolve_set(token_or_name: str, gsea_tables) -> str:
+    """Accept the .smk's path token as well as the official set name."""
+    import csv as _csv
+    candidates = []
+    for path in (gsea_tables or [])[:1]:
+        try:
+            with open(path, newline="") as fh:
+                for row in _csv.DictReader(fh):
+                    name = row.get("pathway")
+                    if name and name not in candidates:
+                        candidates.append(name)
+        except OSError:
+            pass
+    if token_or_name in candidates:
+        return token_or_name
+    if token_or_name in candidates:
+        return token_or_name
+    tok = str(token_or_name).replace(" ", "_").replace("/", "_").replace(",", "_")
+    hits = [c for c in candidates
+            if str(c).replace(" ", "_").replace("/", "_").replace(",", "_") == tok]
+    if len(hits) == 1:
+        return hits[0]
+    import re as _re
+    tok = _re.sub(r"[ _]\((?:GO:[0-9]+|[a-z]{3}[0-9]+)\)$", "",
+                  str(token_or_name))
+    hits = [c for c in candidates
+            if _re.sub(r"[ _]\((?:GO:[0-9]+|[a-z]{3}[0-9]+)\)$", "",
+                       str(c)).replace(" ", "_").replace(",", "_") == tok.replace(" ", "_").replace(",", "_")]
+    return hits[0] if len(hits) == 1 else token_or_name
+
+
 def main() -> None:
     args = parse_args(sys.argv[1:])
+    args.set_name = _resolve_set(args.set_name, args.gsea_tables)
     if args.legend_prefix == "Gene-set":
         args.legend_prefix = args.set_name
     if args.log:

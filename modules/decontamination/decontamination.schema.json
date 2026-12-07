@@ -1,0 +1,51 @@
+{
+  "outdir": {"type": "str", "nullable": true, "required": true},
+  "logdir": {"type": "str", "nullable": true, "required": true},
+  "ROOT_DIR": {"type": "str", "nullable": true, "required": false},
+  "env": {
+    "type": "dict",
+    "nullable": true,
+    "required": false,
+    "properties": {}
+  },
+  "tissues": {"type": "list", "nullable": true, "required": false},
+  "h5ad": {
+    "type": "dict",
+    "nullable": true,
+    "required": false,
+    "properties": {}
+  },
+  "counts_h5ad": {
+    "type": "dict",
+    "nullable": true,
+    "required": false,
+    "properties": {}
+  },
+  "Params": {
+    "type": "dict",
+    "nullable": true,
+    "required": false,
+    "properties": {
+      "decontamination": {
+        "type": "dict",
+        "nullable": true,
+        "required": false,
+        "properties": {
+          "label_key": {"type": "str", "nullable": true, "required": false},
+          "sample_key": {"type": "str", "nullable": true, "required": false},
+          "est_gene_min_umis": {"type": "int", "nullable": true, "required": false},
+          "min_rho": {"type": "float", "nullable": true, "required": false},
+          "rounding": {"type": "str", "nullable": true, "required": false},
+          "panels": {"type": "dict", "nullable": true, "required": false},
+          "batch_key": {"type": "str", "nullable": true, "required": false},
+          "per_sample": {"type": "bool", "nullable": true, "required": false},
+          "min_source_cells": {"type": "int", "nullable": true, "required": false},
+          "refit_rounds": {"type": "int", "nullable": true, "required": false},
+          "formats": {"type": "list", "nullable": true, "required": false},
+          "dpi": {"type": "int", "nullable": true, "required": false},
+          "seed": {"type": "int", "nullable": true, "required": false}
+        }
+      }
+    }
+  }
+}

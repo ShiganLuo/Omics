@@ -9,6 +9,7 @@ workflow.log
 **/*.resolved
 **/module_test
 **/output
+function/pseudobulk_go_run
 **/out
 data
 **/.java

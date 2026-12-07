@@ -225,7 +225,8 @@ def discover_module_files(module: str,
                 return h
         return None
 
-    exact = [h for h in _all_smks() if os.path.basename(h) == f"{module}.smk"]
+    module_base = os.path.basename(module)
+    exact = [h for h in _all_smks() if os.path.basename(h) == f"{module_base}.smk"]
     chosen = _pick(exact)
     if chosen is None:
         # no exact-name smk resolves (e.g. fibertools: only polygenomes/fibertools.smk
@@ -234,7 +235,8 @@ def discover_module_files(module: str,
         def _same_module(basename: str) -> bool:
             stem = os.path.splitext(basename)[0]
             norm = lambda s: s.replace("-", "_")
-            return norm(stem).startswith(norm(module) + "_") or norm(stem) == norm(module)
+            return (norm(stem).startswith(norm(module_base) + "_")
+                    or norm(stem) == norm(module_base))
 
         others = [h for h in _all_smks() if _same_module(os.path.basename(h))]
         chosen = _pick(others)
@@ -362,7 +364,8 @@ def _module_source(snakefile: str, _seen: Optional[set] = None) -> str:
                 for base in (os.path.dirname(path), ROOT_DIR):
                     cand = os.path.normpath(os.path.join(base, inc.group(1)))
                     if os.path.isfile(cand):
-                        out_lines.append(_module_source(cand, seen))
+                        chunk = _module_source(cand, seen)
+                        out_lines.append(chunk if chunk.endswith("\n") else chunk + "\n")
                         break
                 continue
             if re.match(r"^(rule|checkpoint)\s+\w+\s*:", line):
@@ -663,7 +666,9 @@ def _expand_wildcard_rule_targets(targets: List[str], wf_name: str,
             continue
         for inst in wildcarded:
             expanded.append(
-                t + ":" + ",".join(f"{k}={v}" for k, v in sorted(inst.items())))
+                t + ":" + ",".join(
+                    f'{k}="{v}"' if "," in v else f"{k}={v}"
+                    for k, v in sorted(inst.items())))
         logger.info(
             "[%s] Expanded bare rule '%s' into %d wildcard targets: %s",
             wf_name, t, len(wildcarded), expanded[-len(wildcarded):])
@@ -971,6 +976,7 @@ def main(argv: List[str] | None = None) -> None:
 
     import json
     effective_config = os.path.join(outdir, f"{module}.config.json")
+    os.makedirs(os.path.dirname(effective_config), exist_ok=True)
     with open(effective_config, "w", encoding="utf-8") as f:
         json.dump(cfg, f, indent=2, ensure_ascii=False)
     logger.info("effective config: %s", effective_config)

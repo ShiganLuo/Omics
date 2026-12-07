@@ -162,7 +162,7 @@ clean_pathway_description <- function(description) {
   description <- as.character(description)
   description[is.na(description) | !nzchar(trimws(description))] <- "Unnamed pathway"
   sub(
-    " - (Mus musculus \\(house mouse\\)|Homo sapiens \\(human\\)|Macaca mulatta \\(Rhesus macaque\\))$",
+    " - (Mus musculus \\(house mouse\\)|Homo sapiens \\(human\\)|Macaca mulatta \\((Rhesus macaque|rhesus monkey)\\))$",
     "",
     trimws(description),
     perl = TRUE
@@ -262,6 +262,141 @@ plot_back_to_back <- function(
 }
 
 ## =========================
+## GO/KEGG set membership GMT
+## =========================
+## Full annotation membership of every term the four ORA tables tested
+## (the GO+KEGG background universe), as a GMT: set name = cleaned term
+## description, description column = term ID, members = annotated genes.
+## GSEA consumes this per unit so preranked enrichment tests the same terms
+## the ORA reports and fgsea's BH correction spans the whole universe.
+export_go_kegg_sets <- function(go_up, go_down, kegg_up, kegg_down,
+                               species = "human", outfile = "") {
+  if (species == "human") {
+    OrgDb <- org.Hs.eg.db
+    kegg_org <- "hsa"
+  } else if (species == "macaque") {
+    OrgDb <- org.Mmu.eg.db
+    kegg_org <- "mcc"
+  } else {
+    OrgDb <- org.Mm.eg.db
+    kegg_org <- "mmu"
+  }
+
+  tabs <- list(go_up, go_down, kegg_up, kegg_down)
+  tabs <- tabs[vapply(tabs, nrow, integer(1)) > 0]
+  if (length(tabs) == 0) {
+    writeLines(character(0), outfile)
+    log_msg("INFO", "No ORA terms; empty set GMT written to", outfile)
+    return(invisible(NULL))
+  }
+
+  ids <- unique(unlist(lapply(tabs, function(d) as.character(d$ID))))
+  desc_of <- character(0)
+  for (d in tabs) {
+    desc_of <- c(desc_of,
+                 setNames(as.character(d$Description), as.character(d$ID)))
+  }
+  desc_of <- desc_of[!duplicated(names(desc_of))]
+
+  go_ids <- grep("^GO:", ids, value = TRUE)
+  kegg_ids <- setdiff(ids, go_ids)
+
+  members <- list()
+
+  if (length(go_ids) > 0) {
+    # GOALL (propagated closure) matches clusterProfiler's ORA/GSEA
+    # semantics; plain "GO" keeps direct annotations only and truncates
+    # membership (e.g. GO:0098655: 2 direct vs 247 closed-over genes).
+    go_map <- tryCatch(
+      suppressMessages(AnnotationDbi::select(
+        OrgDb, keys = go_ids, keytype = "GOALL", columns = "SYMBOL")),
+      error = function(e) {
+        log_msg("WARN", "GO membership lookup failed: ", conditionMessage(e))
+        NULL
+      })
+    if (!is.null(go_map)) {
+      for (id in go_ids) {
+        members[[id]] <- unique(na.omit(go_map$SYMBOL[go_map$GOALL == id]))
+      }
+    }
+  }
+
+  if (length(kegg_ids) > 0 || TRUE) {
+    kegg_dl <- tryCatch(clusterProfiler::download_KEGG(kegg_org),
+                        error = function(e) {
+      log_msg("WARN", "KEGG membership download failed: ", conditionMessage(e))
+      NULL
+    })
+    if (!is.null(kegg_dl)) {
+      p2e <- kegg_dl$KEGGPATHID2EXTID
+      # clusterProfiler names these columns from/to; older versions use
+      # PathID/ExtID.  Path side carries the prefixed pathway id (mcc01200).
+      path_col <- if ("from" %in% colnames(p2e)) "from" else "PathID"
+      ext_col <- if ("to" %in% colnames(p2e)) "to" else "ExtID"
+      strip_prefix <- function(x) sub("^[a-z]{3}", "", as.character(x))
+      path_ids <- as.character(p2e[[path_col]])
+      ext_ids <- as.character(p2e[[ext_col]])
+      keep <- strip_prefix(path_ids) %in% strip_prefix(kegg_ids)
+      if (sum(keep) > 0) {
+        sym <- tryCatch(
+          suppressMessages(bitr(unique(ext_ids[keep]),
+                                fromType = "ENTREZID", toType = "SYMBOL",
+                                OrgDb = OrgDb, drop = TRUE)),
+          error = function(e) NULL)
+        if (!is.null(sym)) {
+          ext2sym <- setNames(as.character(sym$SYMBOL),
+                              as.character(sym$ENTREZID))
+          for (id in kegg_ids) {
+            ext <- ext_ids[keep][strip_prefix(path_ids[keep]) == strip_prefix(id)]
+            members[[id]] <- unique(na.omit(unname(ext2sym[ext])))
+          }
+        }
+      }
+    }
+  }
+
+  # Deterministic cross-unit naming: append " (ID)" exactly when the cleaned
+  # description is shared by more than one term ID in the full GO+KEGG
+  # annotation (not just this unit's tables), so every unit names a term the
+  # same way and set tokens are stable across the tree.
+  go_desc <- tryCatch({
+    suppressMessages({
+      goterms <- AnnotationDbi::Ontology(GO.db::GOTERM)
+      names_ <- vapply(GO.db::GOTERM, function(g) g@Term, character(1))
+    })
+    vapply(names_, clean_pathway_description, character(1), USE.NAMES = FALSE)
+  }, error = function(e) character(0))
+  kegg_desc <- character(0)
+  if (exists("kegg_dl") && !is.null(kegg_dl$KEGGPATHID2NAME)) {
+    kegg_desc <- vapply(as.character(kegg_dl$KEGGPATHID2NAME[, 2]),
+                        clean_pathway_description, character(1),
+                        USE.NAMES = FALSE)
+  }
+  census <- c(go_desc, kegg_desc)
+  dup_desc <- names(which(table(census) > 1))
+  set_names <- vapply(ids, function(id) {
+    nm <- clean_pathway_description(desc_of[[id]])
+    if (!nzchar(nm)) nm <- id
+    if (nm %in% dup_desc) paste0(nm, " (", id, ")") else nm
+  }, character(1), USE.NAMES = FALSE)
+
+  lines <- character(0)
+  for (i in seq_along(ids)) {
+    genes <- members[[ids[i]]]
+    if (is.null(genes) || length(genes) == 0) {
+      log_msg("WARN", "No membership mapped for term ", ids[i],
+              "; skipped in GMT")
+      next
+    }
+    lines <- c(lines, paste(c(set_names[i], ids[i], genes), collapse = "\t"))
+  }
+  writeLines(lines, outfile)
+  log_msg("INFO", "GO/KEGG set GMT with", length(lines),
+          "sets written to", outfile)
+  invisible(outfile)
+}
+
+## =========================
 ## Pipeline
 ## =========================
 run_pipeline <- function(
@@ -300,6 +435,7 @@ run_pipeline <- function(
   writeLines(genes$up, file.path(outdir, "up_genes.txt"))
   writeLines(genes$down, file.path(outdir, "down_genes.txt"))
 
+  ora_res <- list()
   for (type in c("go", "kegg")) {
     message("Running ", toupper(type), " enrichment ...")
 
@@ -318,7 +454,14 @@ run_pipeline <- function(
       formats = formats,
       dpi = dpi
     )
+    ora_res[[type]] <- list(up = up_res, down = down_res)
   }
+  export_go_kegg_sets(
+    ora_res[["go"]][["up"]], ora_res[["go"]][["down"]],
+    ora_res[["kegg"]][["up"]], ora_res[["kegg"]][["down"]],
+    species = species,
+    outfile = file.path(outdir, "go_kegg_sets.gmt")
+  )
 }
 
 parser <- ArgumentParser(description = "GO and KEGG enrichment analysis for DESeq2 results")

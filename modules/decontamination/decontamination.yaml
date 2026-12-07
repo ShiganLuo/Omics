@@ -1,0 +1,14 @@
+name: decontamination
+channels:
+  - conda-forge
+  - bioconda
+  - defaults
+dependencies:
+  - python>=3.11
+  - numpy
+  - pandas
+  - scipy
+  - anndata
+  - scanpy
+  - harmonypy
+  - matplotlib

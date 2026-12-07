@@ -130,7 +130,7 @@
               "single_panel",
               "rank_aligned"
             ],
-            "description": "焦点图型列表(可多选):ora_vs_gsea = GSEA 三联 + 火山图(含 NES/padj 标注);single_panel = 火山图 + 成员 barcode + log2FC 密度单面板;rank_aligned = rank 对齐 metric landscape + barcode;两型新图只标 ORA 统计,不画 GSEA 显著性。每图型产出 <figure>.<fmt>,默认三者全出"
+            "description": "焦点图型列表(可多选,空列表 = 仅出表不画焦点图):ora_vs_gsea = GSEA 三联 + 火山图(含 NES/padj 标注);single_panel = 火山图 + 成员 barcode + log2FC 密度单面板;rank_aligned = rank 对齐 metric landscape + barcode;两型新图只标 ORA 统计,不画 GSEA 显著性。每图型产出 <figure>.<fmt>,默认三者全出"
           },
           "legend": {
             "type": "str",
@@ -156,6 +156,36 @@
             "type": "int",
             "required": false,
             "description": "链图与 rank_aligned 单图中引线标签的基因数上限(按首面板 |秩次指标| 取最大的若干个),默认 14"
+          }
+        },
+        "cross_cell": {
+          "type": "dict",
+          "required": false,
+          "formats": {
+            "type": "list",
+            "nullable": true,
+            "required": false,
+            "description": "跨细胞 NES 总览图格式(matplotlib savefig 全集: png pdf svg ps eps tif tiff jpg jpeg pgf raw rgba)"
+          },
+          "dpi": {
+            "type": "int",
+            "required": false
+          },
+          "row_gate": {
+            "type": "enum",
+            "values": [
+              "ora_sig",
+              "all"
+            ],
+            "required": false,
+            "default": "ora_sig",
+            "description": "行门控:ora_sig = 只画 ORA up 或 ORA down 至少一侧 padj < sig 的细胞(全不显著的行不画但入 TSV);all = 全部单元都画"
+          },
+          "sig": {
+            "type": "float",
+            "required": false,
+            "default": 0.05,
+            "description": "padj 显著性门槛(热图条实色/灰块、ns 标注、GSEA 实心/空心共用)"
           }
         }
       }

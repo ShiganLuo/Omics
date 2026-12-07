@@ -266,9 +266,7 @@ pandas、json、gzip …）才在模块里 import。重复导入不报错、不�
     ```python
     # ① parse 期读入(output 指令无法调用函数,格式列表必须是模块级变量;
     #    str 收成单元素 list。格式合法性由 schema 声明,模块不再断言)
-    _formats = p.get("formats") or ["png", "svg"]
-    if isinstance(_formats, str):
-        _formats = [_formats]
+    _formats = p.get("formats", ["png", "svg"])
 
     rule regionplot:
         output:
@@ -506,7 +504,7 @@ rule <module>_result:
 | 位置 | 文件名 | 行为 |
 |---|---|---|
 | 输出目录（`sample_outdir`） | `<rule>_<sample>.sh`（**无时间戳**） | 每次运行覆盖，始终对应当前命令，与结果同在，可直接复制重跑 |
-| `<OUTDIR_ROOT>/log/cmd/`（**扁平，无子目录**） | `<rule>_<sample>_<时间戳>.sh` | 备份池：按运行累积，`receipt_script()` 原子占位保证唯一（撞名自动加 `_1` 后缀） |
+| `<OUTDIR_ROOT>/log/cmd/`(**扁平,无子目录**) | `<rule>_<sample>_<时间戳>.sh` | 备份池:按运行累积,`receipt_script()` 原子占位保证唯一(撞名自动加 `_1` 后缀);基名超 240 字节由 `receipt_basename()` 截断加 sha1 尾(NAME_MAX 防护),输出树内副本同名 |
 
 `OUTDIR_ROOT`（大写常量，common.smk 提供）= 流程总输出目录，由 subworkflow
 统一传入（`"OUTDIR_ROOT": outdir`），缺省回退 `ROOT_DIR`。配套常量
@@ -767,6 +765,11 @@ run 块只允许引用 `input / params / wildcards / output / log`;配置值经
    原名(禁止 `_axis` 式缩写别名——JSON 里叫什么,代码里就叫什么);
 3. **input 函数**:声明/串联输入文件(建图期存在性校验由此触发)。
 
+**input 串联 helper 的归属**:只被 input 函数调用的纯串联/派生函数(路径解析、
+别名映射、面板清单拼装等),能内联进 input 函数的优先内联;仅当被**多条规则的
+input 共用**时才允许定义为全局 helper。单一规则专用的 helper 必须写在该规则
+input 函数的正上方,不得集中堆放。
+
 **配置形状校验不属于模块**:配置正确性由 schema(run.py 加载期)与 node.py
 (生成方)保证,模块对配置只取值不审判;模块校验的对象只有**输入文件**
 (input 指令 + `_require`)。在模块里写配置形状断言是重复防御,删除。
@@ -807,7 +810,7 @@ rule fiberseq_mods_longtable:
         cmd += ["--group-samples", json.dumps(params.group_samples)]
 ```
 
-判断标准:全局区出现**函数**(input 函数除外)、**缩写别名**、**配置断言**、
+判断标准:全局区出现**函数**(input 函数与其共用串联 helper 除外)、**缩写别名**、**配置断言**、
 **被 run 块引用的配置全局**之一即违规。**配置读取表达式一律写完整嵌套路径**
 (`config.get("Params", {}).get("<mod>", {}).get("<key>", ...)` 从根写全),
 禁止先取子树存中间别名(`rs = config.get("Params", {}).get("rs", {})` 再

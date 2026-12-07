@@ -331,6 +331,37 @@ logger.debug(f"Using function/pseudobulk_go for pseudobulk GO/KEGG enrichment. c
 
 use rule * from pseudobulk_go as scRNAseq_*
 
+_cc_params = dict(config.get("Params", {}).get("cell_communication", {}) or {})
+if _cc_params.get("enabled"):
+    _cc_params["design_root"] = (
+        _cc_params.get("design_root") or f"{outdir}/diff/pseudobulk")
+    _cc_params["tissues"] = (_cc_params.get("tissues")
+        or list(config.get("sample_params", {}).get("tissue_samples", {}) or {}))
+    _cc_params["counters"] = _cc_params.get("counters") or list(counters)
+
+cell_communication_config = {
+    "ROOT_DIR": ROOT_DIR,
+    "OUTDIR_ROOT": outdir,
+    "env": config.get("env", {}),
+    "resources": config.get("resources", {}),
+    "indir": combine_dir,
+    "outdir": outdir,
+    "logdir": f"{logdir}/group",
+    "prerequisites": _pbgo_prerequisites(),
+    "Params": {
+        "cell_communication": _cc_params,
+    },
+    "Procedure": {
+        "python": config.get("Procedure", {}).get("python") or "python",
+    },
+}
+module cell_communication:
+    snakefile: "../modules/cell_communication/cell_communication.smk"
+    config: cell_communication_config
+logger.debug(f"Using cell_communication for ligand-receptor analysis. config: {cell_communication_config}")
+
+use rule * from cell_communication as scRNAseq_*
+
 def _tedom_tissues():
     ts = config.get("sample_params", {}).get("tissue_samples", {}) or {}
     return list(ts.keys()) if isinstance(ts, dict) else []

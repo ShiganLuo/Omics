@@ -1,0 +1,26 @@
+{
+  "outdir": "output/decontamination",
+  "logdir": "logs",
+  "ROOT_DIR": ".",
+  "env": {},
+  "tissues": [],
+  "h5ad": {},
+  "counts_h5ad": {},
+  "Params": {
+    "decontamination": {
+      "label_key": null,
+      "sample_key": null,
+      "est_gene_min_umis": null,
+      "min_rho": null,
+      "rounding": null,
+      "panels": null,
+      "batch_key": null,
+      "per_sample": null,
+      "min_source_cells": null,
+      "refit_rounds": null,
+      "formats": null,
+      "dpi": null,
+      "seed": null
+    }
+  }
+}

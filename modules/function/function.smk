@@ -10,14 +10,9 @@ comparisons = config.get("comparisons", {})
 paired_samples = config.get("paired_samples", [])
 single_samples = config.get("single_samples", [])
 _go_kegg_formats = config.get("Params", {}).get("function", {}).get("function_go_kegg", {}).get("formats") or ["png"]
-if isinstance(_go_kegg_formats, str):
-    _go_kegg_formats = [_go_kegg_formats]
 _gsea_formats = config.get("Params", {}).get("function", {}).get("function_gsea", {}).get("formats") or ["jpeg"]
-if isinstance(_gsea_formats, str):
-    _gsea_formats = [_gsea_formats]
 _gsva_formats = config.get("Params", {}).get("function", {}).get("function_gsva", {}).get("formats") or ["png"]
-if isinstance(_gsva_formats, str):
-    _gsva_formats = [_gsva_formats]
+
 
 rule function_go_kegg:
     input:

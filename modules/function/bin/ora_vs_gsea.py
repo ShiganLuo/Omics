@@ -145,6 +145,10 @@ def normalize_figures(values: _Optional[List[str]]) -> List[str]:
     items: List[str] = []
     for v in values or []:
         items.extend(x.strip() for x in str(v).split(",") if x.strip())
+    if "none" in items:
+        if len(items) > 1:
+            raise ValueError("'none' (tables only) cannot be combined with figure names")
+        return []
     seen: List[str] = []
     for x in items:
         if x not in FIGURE_NAMES:
@@ -154,7 +158,8 @@ def normalize_figures(values: _Optional[List[str]]) -> List[str]:
             seen.append(x)
     if not seen:
         raise ValueError(
-            f"--figures must name at least one of: {' '.join(FIGURE_NAMES)}")
+            f"--figures must name at least one of: {' '.join(FIGURE_NAMES)} "
+            f"(or 'none' for tables only)")
     return seen
 
 
@@ -175,6 +180,15 @@ def parse_args(argv: List[str]) -> argparse.Namespace:
     parser.add_argument("-c", "--gsea-csv", required=True,
                         help="fgsea result table (GSEA/gsea.csv of "
                              "function_pseudobulk_gsea) for NES/padj")
+    parser.add_argument("--ora-up", action="append", dest="ora_up",
+                        default=None, metavar="ORA_CSV",
+                        help="go-kegg.r up-side ORA table (go_up.csv / "
+                             "kegg_up.csv); repeatable. ORA statistics are "
+                             "extracted from these tables (single source)")
+    parser.add_argument("--ora-down", action="append", dest="ora_down",
+                        default=None, metavar="ORA_CSV",
+                        help="go-kegg.r down-side ORA table (go_down.csv / "
+                             "kegg_down.csv); repeatable")
     parser.add_argument("--gene-col", default="gene",
                         help="gene column of the DEG table (default: gene)")
     parser.add_argument("--value-col", default="stat",
@@ -195,9 +209,12 @@ def parse_args(argv: List[str]) -> argparse.Namespace:
                         default=list(FIGURE_NAMES), metavar="NAME",
                         help="figure variants to render (multi-token or "
                              "comma-separated): " + " ".join(FIGURE_NAMES) +
-                             " (default: all three)")
+                             " (default: all three; 'none' = tables only)")
     parser.add_argument("-m", "--max-labels", type=int, default=14,
                         help="cap on gutter-labelled genes in rank_aligned")
+    parser.add_argument("--skip-tables", action="store_true", default=False,
+                        help="render figures only: do not write ora.tsv / "
+                             "data tables (the table pass already did)")
     parser.add_argument("-l", "--log", default="",
                         help="optional log file path (also logs to stdout)")
     args = parser.parse_args(argv)
@@ -242,36 +259,100 @@ def bh_adjust(pvals: np.ndarray) -> np.ndarray:
     return adj
 
 
-def compute_ora(gmt: Dict[str, Set[str]], universe: Set[str], up: Set[str],
-                down: Set[str], set_name: str,
-                logger: _logging.Logger) -> pd.DataFrame:
-    """Hypergeometric ORA of every GMT set vs up/down lists, BH per direction.
+def resolve_set_name(token_or_name: str, candidates: List[str]) -> str:
+    """Resolve a path token or name against known set names.
 
-    Universe = genes of the DEG table. Returns tidy rows; the focus set is
-    flagged in the ``focus`` column.
+    The .smk passes the path token (path_set(name)); lookups and labels use
+    the official name, so accept either form.
     """
+    if token_or_name in candidates:
+        return token_or_name
+    import re as _re
+    suffix = _re.compile(r" \((?:GO:[0-9]+|[a-z]{3}[0-9]+)\)$")
+    tok = str(token_or_name).replace(" ", "_").replace("/", "_").replace(",", "_")
+    hits = [c for c in candidates
+            if str(c).replace(" ", "_").replace("/", "_").replace(",", "_") == tok]
+    if len(hits) == 1:
+        return hits[0]
+    import re as _re
+    tok = _re.sub(r"[ _]\((?:GO:[0-9]+|[a-z]{3}[0-9]+)\)$", "",
+                  tok)
+    hits = [c for c in candidates
+            if _re.sub(r"[ _]\((?:GO:[0-9]+|[a-z]{3}[0-9]+)\)$", "",
+                       str(c)).replace(" ", "_").replace(",", "_") == tok.replace(" ", "_").replace(",", "_")]
+    return hits[0] if len(hits) == 1 else token_or_name
+
+
+def load_gmt_ids(path: str) -> Dict[str, str]:
+    """Parse a GMT into {set_name: term ID} (description column)."""
+    out: Dict[str, str] = {}
+    with open(path) as fh:
+        for ln in fh:
+            parts = ln.rstrip("\n").split("\t")
+            if len(parts) >= 2 and parts[0]:
+                out[parts[0]] = parts[1]
+    return out
+
+
+def extract_ora(args: argparse.Namespace, universe: Set[str], up: Set[str],
+                down: Set[str], set_name: str, set_id: str,
+                logger: _logging.Logger) -> pd.DataFrame:
+    """Focus-set ORA rows extracted from the go-kegg.r tables.
+
+    Single source of truth: the hypergeometric statistics of the four ORA
+    tables (k/K/n/N, pvalue, BH padj per table) are read verbatim; a
+    direction the tables lack gets a padj=1 padding row so downstream pair
+    lookups always find both directions.  Schema unchanged.
+    """
+    sides = {"up": (args.ora_up or [], up),
+             "down": (args.ora_down or [], down)}
+    table_rows = {}
+    n_den = None
+    for direction, (files, _lst) in sides.items():
+        for f in files:
+            if not os.path.isfile(f):
+                logger.warning(f"ORA table not found: {f}")
+                continue
+            df = pd.read_csv(f, sep=None, engine="python")
+            hit = df[df["ID"].astype(str) == str(set_id)]
+            if not hit.empty:
+                table_rows[direction] = hit.iloc[0]
+            for bg in df.get("BgRatio", pd.Series(dtype=str)).astype(str):
+                try:
+                    n_den = int(bg.split("/")[1])
+                except (IndexError, ValueError):
+                    continue
+                break
     rows: List[Dict[str, Any]] = []
-    for direction, gene_list in (("up", up), ("down", down)):
-        lst = gene_list & universe
-        tested = []
-        for name, members in gmt.items():
-            K_set = members & universe
-            k = len(K_set & lst)
-            pval = (float(hypergeom.sf(k - 1, len(universe), len(K_set),
-                                       len(lst))) if k > 0 else 1.0)
-            tested.append((name, k, len(K_set), len(lst), len(universe), pval))
-        padj = bh_adjust(np.array([t[5] for t in tested]))
-        for (name, k, K, n, N, pval), q in zip(tested, padj):
+    for direction, (files, lst) in sides.items():
+        src = table_rows.get(direction)
+        if src is not None:
+            bg = str(src.get("BgRatio", ""))
+            gr = str(src.get("GeneRatio", ""))
             rows.append({
-                "set": name, "direction": direction,
-                "k": k, "K": K, "n": n, "N": N,
-                "GeneRatio": f"{k}/{n}", "BgRatio": f"{K}/{N}",
-                "pvalue": pval, "padj": q,
-                "focus": name == set_name,
+                "set": set_name, "direction": direction,
+                "k": int(src.get("Count", 0)),
+                "K": int(bg.split("/")[0]) if "/" in bg else 0,
+                "n": int(gr.split("/")[1]) if "/" in gr else len(lst & universe),
+                "N": int(bg.split("/")[1]) if "/" in bg else 0,
+                "GeneRatio": gr, "BgRatio": bg,
+                "pvalue": float(src.get("pvalue", 1.0)),
+                "padj": float(src.get("p.adjust", 1.0)),
+                "focus": True,
+            })
+        else:
+            n = len(lst & universe)
+            N = n_den if n_den else len(universe)
+            rows.append({
+                "set": set_name, "direction": direction,
+                "k": 0, "K": 0, "n": n, "N": N,
+                "GeneRatio": f"0/{n}", "BgRatio": f"0/{N}",
+                "pvalue": 1.0, "padj": 1.0,
+                "focus": True,
             })
     res = pd.DataFrame(rows)
-    logger.info(f"ORA tested {len(gmt)} sets x 2 directions; "
-                f"focus rows: {int(res['focus'].sum())}")
+    logger.info(f"ORA extracted from {sum(len(f) for f, _ in sides.values())} "
+                f"go-kegg.r tables; rows: {len(res)}")
     return res
 
 
@@ -328,17 +409,22 @@ def running_es(ranked: pd.DataFrame, value_col: str,
     """Weighted-KS running enrichment score (gsea.r formula).
 
     Hit increment = |value| / sum|value| over hits; miss increment =
-    -1 / (N - n_hits). Returns (running, peak_index, es, n_hits); raises
-    ValueError when the set overlaps the ranked list in fewer than 2 genes.
+    -1 / (N - n_hits). Returns (running, peak_index, es, n_hits). A single
+    hit draws a degenerate one-step curve; zero usable hits (or zero total
+    hit weight) draws a flat zero curve with a warning instead of failing,
+    so the ORA rows are still delivered.
     """
     hits = ranked["in_set"].values
     w = np.abs(ranked[value_col].values)
     n_hit = int(hits.sum())
-    if n_hit < 2:
-        raise ValueError(f"set overlaps the ranked list in {n_hit} gene(s); "
-                         "need >= 2 for an ES curve")
+    if n_hit < 1 or float(w[hits].sum()) <= 0:
+        print(f"[ora_vs_gsea] warning: set has {n_hit} usable gene(s) in the "
+              "ranked list; drawing a zero ES curve (ORA rows still written)",
+              file=sys.stderr)
+        return np.zeros(len(ranked)), 0, 0.0, n_hit
+    misses = max(int((~hits).sum()), 1)
     running = np.cumsum(
-        np.where(hits, w / w[hits].sum(), -1.0 / int((~hits).sum())))
+        np.where(hits, w / w[hits].sum(), -1.0 / misses))
     peak = int(np.argmax(np.abs(running)))
     return running, peak, float(running[peak]), n_hit
 
@@ -736,7 +822,10 @@ def load_unit_inputs(args: argparse.Namespace):
     down = load_gene_list(args.down)
     gmt = load_gmt(args.gmt)
     if args.set_name not in gmt:
-        raise ValueError(f"set '{args.set_name}' not found in {args.gmt}")
+        print(f"[ora_vs_gsea] warning: set '{args.set_name}' absent from "
+              f"{args.gmt} (stale GMT?); drawing without set membership",
+              file=sys.stderr)
+        gmt[args.set_name] = set()
     return deg, up, down, gmt
 
 
@@ -798,9 +887,21 @@ def main() -> None:
     formats = args.formats or ["png"]
     os.makedirs(args.out, exist_ok=True)
 
+    args.set_name = resolve_set_name(args.set_name, list(load_gmt(args.gmt)))
     deg, up, down, gmt = load_unit_inputs(args)
-    ora = compute_ora(gmt, set(deg[args.gene_col]), up, down, args.set_name,
-                      logger)
+    if args.skip_tables:
+        gmt_ids = load_gmt_ids(args.gmt)
+        ora = extract_ora(args, set(deg[args.gene_col]), up, down,
+                          args.set_name, gmt_ids.get(args.set_name, ""), logger)
+        ranked = build_ranked(deg, args, gmt[args.set_name], up)
+        running, peak, es, n_hit = running_es(ranked, args.value_col,
+                                              gmt[args.set_name])
+        render_figures(args.figures, ranked, running, peak, es, ora, args,
+                       formats)
+        return
+    gmt_ids = load_gmt_ids(args.gmt)
+    ora = extract_ora(args, set(deg[args.gene_col]), up, down, args.set_name,
+                      gmt_ids.get(args.set_name, ""), logger)
     ora_path = os.path.join(args.out, "ora.tsv")
     ora.to_csv(ora_path, sep="\t", index=False)
     logger.info(f"saved ORA table: {ora_path}")

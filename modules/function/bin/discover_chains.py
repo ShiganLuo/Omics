@@ -37,8 +37,10 @@ def parse_args(argv):
                              "(discovery mode)")
     parser.add_argument("--designs", nargs="*", default=[],
                         help="compare_design.json files (root/<tissue>/<counter>)")
-    parser.add_argument("--sets", nargs="*", default=[],
-                        help="configured set_focus gene sets (discovery mode)")
+    parser.add_argument("--sig-sets", default="",
+                        help="sig_sets.tsv roster of the significant "
+                             "GO/KEGG sets (discovery mode; data-driven, no "
+                             "configured set list)")
     parser.add_argument("--stat-manifest", default="",
                         help="TSV: unit<TAB>set<TAB>ora.tsv<TAB>gsea.csv")
     parser.add_argument("--policy-in", default="",
@@ -86,10 +88,21 @@ def read_rows(path):
     return []
 
 
+_ID_SUFFIX = __import__("re").compile(r" \((?:GO:[0-9]+|[a-z]{3}[0-9]+)\)$")
+
+
+def norm_set(name):
+    """Comparison key that ignores the per-unit '(ID)' collision suffix."""
+    return _ID_SUFFIX.sub("", str(name))
+
+def path_set(name):
+    return str(name).replace(" ", "_").replace("/", "_").replace(",", "_")
+
+
 def ora_min_padj(path, set_name):
     best = None
     for row in read_rows(path):
-        if row.get("set") == set_name:
+        if norm_set(row.get("set", "")) == norm_set(set_name):
             try:
                 val = float(row["padj"])
             except (KeyError, TypeError, ValueError):
@@ -100,7 +113,7 @@ def ora_min_padj(path, set_name):
 
 def gsea_padj(path, set_name):
     for row in read_rows(path):
-        if row.get("pathway") == set_name:
+        if norm_set(row.get("pathway", "")) == norm_set(set_name):
             try:
                 return float(row["padj"])
             except (KeyError, TypeError, ValueError):
@@ -121,7 +134,7 @@ def policy_columns(row, stats):
     ora_p, gsea_p = [], []
     for name in names:
         unit = f"{counter}/{mode}/{tissue}/{name}/{cell_type}"
-        entry = stats.get((unit, set_name))
+        entry = stats.get((unit, norm_set(set_name)))
         if not entry:
             return ["skip", "", "", "missing stats manifest entry"]
         o = ora_min_padj(entry[0], set_name)
@@ -155,7 +168,7 @@ def read_stats(path):
             if not ln.strip() or ln.startswith("unit\t"):
                 continue
             unit, set_name, ora, gsea = ln.rstrip("\n").split("\t")
-            stats[(unit, set_name)] = (ora, gsea)
+            stats[(unit, norm_set(set_name))] = (ora, gsea)
     return stats
 
 
@@ -186,8 +199,18 @@ def main():
               f"({n_skip} skipped by policy) -> {args.out}")
         return
 
-    if not (args.units and args.sets):
-        raise SystemExit("discovery mode requires --units and --sets")
+    if not (args.units and args.sig_sets):
+        raise SystemExit("discovery mode requires --units and --sig-sets")
+    roster = {}
+    with open(args.sig_sets) as fh:
+        fh.readline()
+        for ln in fh:
+            if not ln.strip():
+                continue
+            counter, mode, tissue, contrast, set_name = ln.rstrip("\n").split("\t")[:5]
+            key = contrast[len(tissue) + 1:] if contrast.startswith(tissue + "_") else contrast
+            comp = key.split(".", 1)[0]
+            roster.setdefault((counter, mode, tissue, comp), set()).add(set_name)
     with open(args.units) as fh:
         units = [ln.strip() for ln in fh if ln.strip()]
     tree = {}
@@ -235,14 +258,14 @@ def main():
                     f"missing contrasts in unit tree\n")
                 continue
             cell_types = set.intersection(*(contrasts_ct[n] for n in names))
+            comp_sets = roster.get((counter, mode, tissue, comp), set())
             for cell_type in sorted(cell_types):
-                for set_name in args.sets:
+                for set_name in sorted(comp_sets):
                     rows.append([counter, mode, tissue, comp, cell_type,
                                  set_name, ",".join(names)])
 
     write_rows(args.out, rows, HEADER)
-    print(f"discovered {len(rows)} set_locus chain units "
-          f"({len(args.sets)} sets) -> {args.out}")
+    print(f"discovered {len(rows)} set_locus chain units -> {args.out}")
 
 
 if __name__ == "__main__":

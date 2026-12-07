@@ -35,7 +35,7 @@ rule sv_go_kegg:
     container:
         sif("../function.yaml", "sv_go_kegg")
     params:
-        script=ROOT_DIR + "/modules/function/sv_go_kegg/bin/sv_go-kegg.r",
+        script=ROOT_DIR + "/modules/function/bin/sv_go-kegg.r",
         species=config.get("Params", {}).get("function", {}).get("sv_go_kegg", {}).get("species", "") or "",
         impact=config.get("Params", {}).get("function", {}).get("sv_go_kegg", {}).get("impact", "HIGH,MODERATE,LOW") or "HIGH,MODERATE,LOW",
         top=config.get("Params", {}).get("function", {}).get("sv_go_kegg", {}).get("top", 10),

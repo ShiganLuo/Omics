@@ -324,9 +324,11 @@ def estimate_mixture(y_all: np.ndarray, codes: np.ndarray,
     """
     n_cells, _ = y_all.shape
     n_src = sums_est.shape[0]
-    profiles = sums_est / np.maximum(totals_est[:, None], 1.0)
+    sums32 = sums_est.astype(np.float32)
+    totals32 = totals_est.astype(np.float32)
+    profiles = sums32 / np.maximum(totals32[:, None], 1.0)
     beta = np.full((n_cells, n_src), 1.0 / n_src, dtype=np.float64)
-    depth = y_all.sum(axis=1)
+    depth = y_all.sum(axis=1, dtype=np.float32)
     valid = depth > 0
     max_delta = np.inf
     iters = 0
@@ -337,13 +339,13 @@ def estimate_mixture(y_all: np.ndarray, codes: np.ndarray,
             y = y_all[start:stop]
             batch_depth = depth[start:stop]
             own_rows = codes[start:stop]
-            own_beta = beta[start:stop][np.arange(stop - start), own_rows]
-            p_loo = ((sums_est[own_rows] - y)
-                     / np.maximum(totals_est[own_rows][:, None] - batch_depth[:, None], 1.0))
+            own_beta = beta[start:stop][np.arange(stop - start), own_rows].astype(np.float32)
+            p_loo = ((sums32[own_rows] - y)
+                     / np.maximum(totals32[own_rows][:, None] - batch_depth[:, None], 1.0))
             np.clip(p_loo, 0.0, None, out=p_loo)
-            denom = beta[start:stop] @ profiles
+            denom = beta[start:stop].astype(np.float32) @ profiles
             denom += own_beta[:, None] * (p_loo - profiles[own_rows])
-            np.maximum(denom, 1e-300, out=denom)
+            np.maximum(denom, 1e-30, out=denom)
             weighted = y / denom
             t = weighted @ profiles.T
             t_own = np.einsum("ij,ij->i", weighted, p_loo)
@@ -382,13 +384,14 @@ def subtract_contamination(counts: sparse.csr_matrix, beta: np.ndarray,
     n_cells = counts.shape[0]
     same_label = source_label_codes[None, :] == label_codes[:, None]
     rho = 1.0 - (beta * same_label).sum(axis=1)
-    beta_ext = np.where(same_label, 0.0, beta)
-    depth = np.asarray(counts.sum(axis=1)).ravel()
+    beta_ext = np.where(same_label, 0.0, beta).astype(np.float32)
+    pf32 = profiles_full.astype(np.float32)
+    depth = np.asarray(counts.sum(axis=1)).ravel().astype(np.float32)
     blocks: List[sparse.csr_matrix] = []
     for start in range(0, n_cells, batch_size):
         stop = min(start + batch_size, n_cells)
-        y = np.asarray(counts[start:stop].todense(), dtype=np.float64)
-        expected = (beta_ext[start:stop] @ profiles_full) * depth[start:stop][:, None]
+        y = np.asarray(counts[start:stop].todense(), dtype=np.float32)
+        expected = (beta_ext[start:stop] @ pf32) * depth[start:stop][:, None]
         corrected = y - expected
         keep = rho[start:stop] < min_rho
         corrected[keep] = y[keep]
@@ -398,7 +401,7 @@ def subtract_contamination(counts: sparse.csr_matrix, beta: np.ndarray,
         elif rounding == "round":
             corrected = np.rint(corrected)
         blocks.append(sparse.csr_matrix(corrected))
-    return sparse.vstack(blocks, format="csr"), rho
+    return sparse.vstack(blocks, format="csr").astype(np.float64), rho
 
 
 def refine_contamination(counts: sparse.csr_matrix, est_idx: np.ndarray,
@@ -425,7 +428,7 @@ def refine_contamination(counts: sparse.csr_matrix, est_idx: np.ndarray,
         sums_full, totals_full = compute_source_sums(current, codes, n_src)
         sums_est = sums_full[:, est_idx]
         totals_est = sums_est.sum(axis=1)
-        y_all = np.asarray(current[:, est_idx].todense(), dtype=np.float64)
+        y_all = np.asarray(current[:, est_idx].todense(), dtype=np.float32)
         beta, info = estimate_mixture(y_all, codes, sums_est,
                                       totals_est, args.batch_size, args.max_iter,
                                       args.tol)
@@ -442,8 +445,38 @@ def refine_contamination(counts: sparse.csr_matrix, est_idx: np.ndarray,
             beta_first, rho_first = beta, rho
         rho_last = rho
         current = corrected
+        del y_all
     assert beta_first is not None and rho_first is not None and rho_last is not None
     return current, beta_first, rho_first, rho_last, info_list
+
+
+def assemble_corrected(counts: sparse.csr_matrix,
+                       corrected_fit: sparse.csr_matrix,
+                       cell_ok: np.ndarray) -> sparse.csr_matrix:
+    """Scatter corrected rows back to full row order without sparse setitem.
+
+    Boolean-row assignment on a matrix with more than 2**31 elements
+    overflows scipy's int32 offsets (ValueError: could not convert integer
+    scalar), so rows are assembled by segment-wise vstack instead. Row
+    order preserved: corrected_fit holds the corrected rows of
+    counts[cell_ok] in ascending original order.
+    """
+    if cell_ok.all():
+        return corrected_fit
+    blocks: List[sparse.csr_matrix] = []
+    idx_guard = np.flatnonzero(~cell_ok)
+    start = 0
+    fit_pos = 0
+    for g in idx_guard:
+        n = g - start
+        if n:
+            blocks.append(corrected_fit[fit_pos:fit_pos + n])
+            fit_pos += n
+        blocks.append(counts[g])
+        start = g + 1
+    if fit_pos < corrected_fit.shape[0]:
+        blocks.append(corrected_fit[fit_pos:])
+    return sparse.vstack(blocks, format="csr")
 
 
 def scatter_fit_results(beta_fit: np.ndarray, rho_first_fit: np.ndarray,
@@ -974,8 +1007,7 @@ def main() -> None:
     corrected_fit, beta_fit, rho_first_fit, rho_last_fit, info_list = refine_contamination(
         counts[cell_ok], est_idx, codes[cell_ok], source_label_codes, label_codes[cell_ok],
         len(source_names), args)
-    corrected = counts.copy()
-    corrected[cell_ok] = corrected_fit
+    corrected = assemble_corrected(counts, corrected_fit, cell_ok)
     beta, rho_first, rho_last = scatter_fit_results(beta_fit, rho_first_fit,
                                                     rho_last_fit, cell_ok,
                                                     len(source_names))

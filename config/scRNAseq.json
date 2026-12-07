@@ -134,8 +134,7 @@
           "highlight_genes": [],
           "deg_mode": [
             "gene",
-            "te",
-            "all"
+            "te"
           ],
           "cluster_annotations": null,
           "formats": [
@@ -225,7 +224,7 @@
           "top_cell_types": [],
           "highlight_genes": [],
           "deg_mode": [
-            "all"
+            "gene"
           ],
           "cluster_annotations": null,
           "formats": [

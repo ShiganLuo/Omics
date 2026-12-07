@@ -243,7 +243,37 @@ python workflow/Omics/run_module.py \
 注意：`--config` 指向的路径会被 run_module 的模板物化覆盖——配置放独立文件，
 勿与模板同路径。
 
-### 1.6 链图方法选型与适用范围
+### 1.6 任务数量机制(读 Job stats 用)
+
+每条规则的作业展开单位与目标数口径:
+
+| 规则 | 每作业单位 | 目标数 | 过滤生效层 |
+|---|---|---|---|
+| `function_pseudobulk_go` | 1 单元 | \|units.txt\| | 单元发现层(modes/counters/include_subclusters) |
+| `function_pseudobulk_gsea` | 1 单元 | \|units.txt\|(gsea_targets 再过滤一次) | 同上 |
+| `function_pseudobulk_set_focus`(表) | 1 (单元×集合),产 ora.tsv + 两张数据表 | 所有消费者索要的 (单元×集合) **并集**:图规则输入、`set_locus_policy_inputs`(链行×行内每对比)、链规则、cross_cell 输入 | 链策略输入只排除 te,不看 modes/counters,是表作业数量级的支配项 |
+| `function_pseudobulk_set_focus_fig` | 1 (单元×集合),一次产出 figures×formats 个文件 | 名册 sig_cells 组合数 | set_focus_targets:modes/counters + sig_cells 门控(不显著不出图) |
+| `function_pseudobulk_set_locus_chain` | 1 (对比×细胞×集合),堆叠链图 | set_locus_chains.tsv 行数×stem×格式 | 链形裁剪(set_locus_policy) |
+| `function_pseudobulk_cross_cell` | 1 (对比×集合×图型×格式) | cross_cell_index.tsv 行×图型×格式 | discover_cross_cell(连续对比经 --designs 排除) |
+| 收尾 | go_done / go_result / set_locus_policy | 各 1 | — |
+
+数量级的乘法链在上游:
+
+1. 四表 ORA 显著性(不显著不出)→ `sig_sets.tsv`(单元×集合×显著细胞)→ 组合数 = 表/图作业的基数;
+2. 设计链 `set_locus_chains.tsv`(对比链×细胞×集合×行内对比扇出)→ `set_locus_policy_inputs` 把链上每个 (单元×集合) 的 ora.tsv 全部索要为表作业;
+3. 共享锚 alias 单元各自额外计数。
+
+checkpoint 产物(`units.txt`、`unit_alias.tsv`、`sig_sets.tsv`、`set_locus_chains.tsv`、`cross_cell_index.tsv`)按
+`--rerun-triggers mtime` **不随代码改动重算**:改过发现/过滤逻辑后须删这些文件
+(或 `--forcerun scRNAseq_function_pseudobulk_go_index` 级联)才会按新代码重建。
+目标函数层的 modes/counters 过滤对图/链/cross_cell 目标即时生效;表目标口径由链索引
+支配,以重建后的索引为准。
+
+观测示例(2026-12-07,macaque):上游未重建时 Job stats ≈ 10.8 万
+(set_focus 表 100,971、图 6,743);上游按 gene 口径重建后 units.txt = 46 行、
+sig_sets.tsv = 4,585 行(全部 scTE/gene),该组合数即表/图作业的基数。
+
+### 1.7 链图方法选型与适用范围
 
 链规则只对 **ORA 显著**的通路输出:链条的每个对比中该集合的超几何
 `padj < 0.05`(up/down 两方向取最小;即链内 max(padj) < 0.05)。不满足

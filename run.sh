@@ -118,8 +118,7 @@ python ${SCRIPT_DIR}/run.py \
     --aligner cellranger \
     --rerun-triggers mtime \
     --design /data/16T/luosg/data/scRNAseq/design_scRNAseq_luancao.json \
-    --forcerun function_pseudobulk_go_result \
-    --dry-run
+    --forcerun function_pseudobulk_go_result
     # --dry-run
         #         scanpy_auto:tissue=Uterus,counter=scTE \
         # scanpy_auto:tissue=Uterus,counter=cellranger

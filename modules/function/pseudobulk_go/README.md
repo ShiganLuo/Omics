@@ -78,6 +78,7 @@ checkpoint 里产出。单对比 comparison 不产链图(rank_aligned 单图已�
 | `enabled` | node.py 读取;true 才注册 `enrichment.done` 进 DAG | 必填 |
 | `root` | pseudobulk 根目录;空则用 `indir` | null |
 | `modes` | 参与富集的 DEG 模式(all/gene/te);显式设置才限定,缺省(不设/`[]`)=照单全收 scanpy 全部产物 | `[]` |
+| `counters` | 参与富集的计数器(cellranger/scTE);显式设置才限定,缺省(不设/`[]`)=照单全收 | `[]` |
 
 按规则分段(每段独立出图,各带 `formats`/`dpi`;参照 modules.md
 「嵌套参数段」与 decoil 的 structure/plot/compare):
@@ -227,6 +228,7 @@ python workflow/Omics/run_module.py \
     "function": {
       "pseudobulk_go": {
         "modes": [],
+        "counters": [],
         "include_subclusters": false,
         "go_kegg": {"species": "macaque"},
         "gsea": {"value_col": "stat"},

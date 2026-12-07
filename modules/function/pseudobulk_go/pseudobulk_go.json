@@ -12,6 +12,7 @@
       "pseudobulk_go": {
         "root": "",
         "modes": [],
+        "counters": [],
         "include_subclusters": false,
         "go_kegg": {
           "species": "macaque",

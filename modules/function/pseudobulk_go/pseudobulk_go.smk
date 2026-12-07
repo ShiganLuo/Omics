@@ -7,7 +7,8 @@ logdir = config.get("logdir") or "log"
 
 root = config.get("Params", {}).get("function", {}).get("pseudobulk_go", {}).get("root") or indir
 modes = config.get("Params", {}).get("function", {}).get("pseudobulk_go", {}).get("modes") or []
-# modes == [] means no restriction: consume every DEG mode scanpy produced
+counters = config.get("Params", {}).get("function", {}).get("pseudobulk_go", {}).get("counters") or []
+# modes/counters == [] mean no restriction: consume everything scanpy produced
 
 go_formats = config.get("Params", {}).get("function", {}).get("pseudobulk_go", {}).get("go_kegg", {}).get("formats", ["png"])
 gsea_formats = config.get("Params", {}).get("function", {}).get("pseudobulk_go", {}).get("gsea", {}).get("formats", ["png"])
@@ -35,7 +36,7 @@ def path_set(name: str) -> str:
     Official set names stay verbatim in chains.tsv, tables, figure legends
     and all name-based lookups; only path segments are sanitized (spaces and
     path separators -> _)."""
-    return name.replace(" ", "_").replace("/", "_").replace(",", "_").replace(chr(39), "").replace(chr(34), "")
+    return name.replace(" ", "_").replace("/", "_").replace(",", "_")
 
 def roster_sets(sig_file: str) -> dict:
     """(counter, mode, tissue, contrast) -> roster set tokens (comparison
@@ -268,6 +269,7 @@ checkpoint function_pseudobulk_go_index:
         script=ROOT_DIR + "/modules/function/bin/discover_units.py",
         root=root,
         modes=modes,
+        counters=counters,
         mode_dirs=mode_dirs,
         include_subclusters=include_subclusters,
     run:
@@ -283,6 +285,7 @@ checkpoint function_pseudobulk_go_index:
                 params.python, params.script,
                 "--root", str(params.root),
                 "--modes", json.dumps(params.modes),
+                "--counters", json.dumps(params.counters),
                 "--mode-dirs", json.dumps(params.mode_dirs),
             ]
             if params.include_subclusters:
@@ -1557,7 +1560,7 @@ def gsea_targets(wildcards):
     with open(units_file) as fh:
         lines = [ln.strip() for ln in fh if ln.strip()]
     return [outdir + f"/function/go_kegg/{u}/{name}"
-            for u in lines if not modes or u.split("/")[1] in modes
+            for u in lines if (not modes or u.split("/")[1] in modes) and (not counters or u.split("/")[0] in counters)
             for name in (["GSEA/gsea.csv"]
                          + [f"GSEA/gsea.{fmt}" for fmt in gsea_formats])]
 
@@ -1573,7 +1576,8 @@ def set_focus_targets(wildcards):
     with open(units_file) as fh:
         for ln in fh:
             unit = ln.strip()
-            if not unit or (modes and unit.split("/")[1] not in modes):
+            if not unit or (modes and unit.split("/")[1] not in modes) \
+                    or (counters and unit.split("/")[0] not in counters):
                 continue
             for token in pairs.get(tuple(unit.split("/")), []):
                 targets += [outdir + f"/function/go_kegg/{unit}/set_focus/"

@@ -15,7 +15,7 @@ import logging
 import os
 import re
 import sys
-from typing import Any, Dict, List, Tuple
+from typing import Any, Dict, List, Optional, Tuple
 
 logger = logging.getLogger("discover_units")
 
@@ -25,6 +25,9 @@ def parse_args(argv: List[str]) -> argparse.Namespace:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--root", required=True,
                         help="pseudobulk output tree root")
+    parser.add_argument("--counters", default="[]",
+                        help='JSON list of counters to restrict to, e.g. '
+                             '["scTE"]; empty list = consume every counter')
     parser.add_argument("--modes", default="[]",
                         help='JSON list of DEG modes to restrict to, e.g. '
                              '["gene","te"]; empty list = consume every '
@@ -46,7 +49,8 @@ SUBCLUSTER_RE = re.compile(r"_C[0-9]+(C[0-9]+)*$")
 
 
 def scan_units(root: str, modes: List[str], mode_dirs: Dict[str, str],
-               include_subclusters: bool = False) -> List[str]:
+               include_subclusters: bool = False,
+               counters: Optional[List[str]] = None) -> List[str]:
     """List 'counter/mode/tissue/contrast/cell_type' units under root.
 
     A unit is valid only when the DEG table lives at the exact pseudobulk
@@ -77,6 +81,8 @@ def scan_units(root: str, modes: List[str], mode_dirs: Dict[str, str],
             else:
                 mode = mode_dir
         if modes and mode not in modes:
+            continue
+        if counters and counter not in counters:
             continue
         if not include_subclusters and SUBCLUSTER_RE.search(cell_type):
             continue
@@ -159,7 +165,8 @@ def main() -> None:
     modes = json.loads(args.modes)
     mode_dirs = json.loads(args.mode_dirs)
     units = scan_units(args.root, modes, mode_dirs,
-                       include_subclusters=args.include_subclusters)
+                       include_subclusters=args.include_subclusters,
+                       counters=json.loads(args.counters))
     write_units(units, args.out)
     logger.info(f"Discovered {len(units)} unit(s) under {args.root}")
     if args.alias_out:

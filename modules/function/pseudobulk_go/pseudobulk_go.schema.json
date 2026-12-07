@@ -35,6 +35,15 @@
           "required": false,
           "description": "DEG modes to consume (deg_pseudobulk{,_gene,_te}); explicit list restricts, empty/absent = consume every mode scanpy produced"
         },
+        "counters": {
+          "type": "enum",
+          "values": [
+            "cellranger",
+            "scTE"
+          ],
+          "required": false,
+          "description": "counters to consume; explicit list restricts, empty/absent = consume every counter scanpy produced"
+        },
         "include_subclusters": {
           "type": "bool",
           "required": false,

@@ -96,7 +96,7 @@ def norm_set(name):
     return _ID_SUFFIX.sub("", str(name))
 
 def path_set(name):
-    return str(name).replace(" ", "_").replace("/", "_").replace(",", "_")
+    return str(name).replace(" ", "_").replace("/", "_").replace(",", "_").replace(chr(39), "").replace(chr(34), "")
 
 
 def ora_min_padj(path, set_name):

@@ -554,9 +554,9 @@ def _resolve_set(token_or_name: str, gsea_tables) -> str:
         return token_or_name
     if token_or_name in candidates:
         return token_or_name
-    tok = str(token_or_name).replace(" ", "_").replace("/", "_").replace(",", "_")
+    tok = str(token_or_name).replace(" ", "_").replace("/", "_").replace(",", "_").replace(chr(39), "").replace(chr(34), "")
     hits = [c for c in candidates
-            if str(c).replace(" ", "_").replace("/", "_").replace(",", "_") == tok]
+            if str(c).replace(" ", "_").replace("/", "_").replace(",", "_").replace(chr(39), "").replace(chr(34), "") == tok]
     if len(hits) == 1:
         return hits[0]
     import re as _re
@@ -564,7 +564,7 @@ def _resolve_set(token_or_name: str, gsea_tables) -> str:
                   str(token_or_name))
     hits = [c for c in candidates
             if _re.sub(r"[ _]\((?:GO:[0-9]+|[a-z]{3}[0-9]+)\)$", "",
-                       str(c)).replace(" ", "_").replace(",", "_") == tok.replace(" ", "_").replace(",", "_")]
+                       str(c)).replace(" ", "_").replace(",", "_").replace(chr(39), "").replace(chr(34), "") == tok.replace(" ", "_").replace(",", "_").replace(chr(39), "").replace(chr(34), "")]
     return hits[0] if len(hits) == 1 else token_or_name
 
 

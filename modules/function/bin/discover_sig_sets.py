@@ -43,7 +43,7 @@ def norm_set(name):
 
 def path_set(name: str) -> str:
     """Filesystem token of a gene-set name (space -> _), same as the .smk."""
-    return str(name).replace(" ", "_").replace("/", "_").replace(",", "_")
+    return str(name).replace(" ", "_").replace("/", "_").replace(",", "_").replace(chr(39), "").replace(chr(34), "")
 
 
 def unit_of(path: str) -> _t.Tuple[str, str, str, str, str]:

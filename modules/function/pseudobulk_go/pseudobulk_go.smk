@@ -34,14 +34,7 @@ def path_set(name: str) -> str:
     Official set names stay verbatim in chains.tsv, tables, figure legends
     and all name-based lookups; only path segments are sanitized (spaces and
     path separators -> _)."""
-    return name.replace(" ", "_").replace("/", "_").replace(",", "_")
-
-
-# Gene sets are data-driven (GO/KEGG significant terms of the four
-# go-kegg.r tables, rostered by the function_pseudobulk_sig_sets
-# checkpoint); no configured set list exists.  Rules pass the path token
-# as the set name and each engine resolves it against its tables.
-
+    return name.replace(" ", "_").replace("/", "_").replace(",", "_").replace(chr(39), "").replace(chr(34), "")
 
 def roster_sets(sig_file: str) -> dict:
     """(counter, mode, tissue, contrast) -> roster set tokens (comparison

@@ -322,11 +322,17 @@ export_go_kegg_sets <- function(go_up, go_down, kegg_up, kegg_down,
   }
 
   if (length(kegg_ids) > 0 || TRUE) {
-    kegg_dl <- tryCatch(clusterProfiler::download_KEGG(kegg_org),
-                        error = function(e) {
-      log_msg("WARN", "KEGG membership download failed: ", conditionMessage(e))
-      NULL
-    })
+    kegg_dl <- NULL
+    for (attempt in 1:3) {
+      kegg_dl <- tryCatch(clusterProfiler::download_KEGG(kegg_org),
+                          error = function(e) {
+        log_msg("WARN", "KEGG membership download failed (attempt ",
+                attempt, "/3): ", conditionMessage(e))
+        NULL
+      })
+      if (!is.null(kegg_dl)) break
+      if (attempt < 3) Sys.sleep(10)
+    }
     if (!is.null(kegg_dl)) {
       p2e <- kegg_dl$KEGGPATHID2EXTID
       # clusterProfiler names these columns from/to; older versions use

@@ -267,6 +267,7 @@
     "function": {
       "pseudobulk_go": {
         "enabled": true,
+        "modes": [],
         "include_subclusters": false,
 
         "go_kegg": {

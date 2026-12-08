@@ -2,11 +2,11 @@
 """Cross-cell NES overview: one gene set across the cell types of a contrast.
 
 Read-only: NES / GSEA padj come from <unit>/GSEA/gsea.csv, ORA k/K/padj from
-the unit's four go-kegg.r tables (<unit>/go_up.csv, go_down.csv,
-kegg_up.csv, kegg_down.csv) via ora_source (verbatim, padj=1 padding);
-enrichment is never recomputed.  The data TSV is written first (every
-discovered unit, including rows the row gate keeps out of the figure), then
-the figure is rendered.
+the unit's six go-kegg.r tables (<unit>/go_up.csv, go_down.csv, kegg_up.csv,
+kegg_down.csv, gset_up.csv, gset_down.csv) via ora_source (verbatim, padj=1
+padding); enrichment is never recomputed.  The data TSV is written first
+(every discovered unit, including rows the row gate keeps out of the figure),
+then the figure is rendered.
 
 Figure: top title = gene set name; left cell names (y axis, row order =
 gsea_NES descending); two ORA padj heat strips hugging the y axis (each cell
@@ -115,9 +115,10 @@ def parse_args(argv: _t.List[str]) -> argparse.Namespace:
                              "<unit>/<cell_type>/GSEA/gsea.csv")
     parser.add_argument("--ora-tables", nargs="+", default=[],
                         metavar="ORA_TSV",
-                        help="declared ORA tables, four per unit: "
+                        help="declared ORA tables, six per unit: "
                              "<unit>/<cell_type>/go_up.csv, go_down.csv, "
-                             "kegg_up.csv, kegg_down.csv")
+                             "kegg_up.csv, kegg_down.csv, gset_up.csv, "
+                             "gset_down.csv")
     parser.add_argument("--set", required=True, dest="set_name")
     parser.add_argument("-o", "--out", required=True)
     parser.add_argument("-f", "--format", action="append", dest="formats")
@@ -145,8 +146,8 @@ def _logger(name: str, log_path: str) -> logging.Logger:
     return logger
 
 
-ORA_STEMS = {"go_up": "up", "kegg_up": "up",
-             "go_down": "down", "kegg_down": "down"}
+ORA_STEMS = {"go_up": "up", "kegg_up": "up", "gset_up": "up",
+             "go_down": "down", "kegg_down": "down", "gset_down": "down"}
 
 
 def _unit_cell(path: str, kind: str) -> str:
@@ -156,7 +157,7 @@ def _unit_cell(path: str, kind: str) -> str:
         if len(parts) < 3 or parts[-2] != "GSEA" or parts[-1] != "gsea.csv":
             raise ValueError(f"not a GSEA table path: {path}")
         return parts[-3]
-    # <cell_type>/go_up.csv ... kegg_down.csv (four tables per unit)
+    # <cell_type>/go_up.csv ... gset_down.csv (six tables per unit)
     stem = parts[-1].rsplit(".", 1)[0] if parts else ""
     if len(parts) < 2 or stem not in ORA_STEMS:
         raise ValueError(f"not an ORA table path: {path}")
@@ -226,14 +227,14 @@ def collect(gsea_tables: _t.List[str], ora_tables: _t.List[str],
         ora_files = ora_entry.get("up", []) + ora_entry.get("down", [])
         has_ora = any(os.path.isfile(p) for p in ora_files)
         if not (has_gsea or has_ora):
-            logger.warning(f"{name}: neither GSEA/gsea.csv nor the four ORA "
+            logger.warning(f"{name}: neither GSEA/gsea.csv nor the six ORA "
                            f"tables on disk, skipped")
             continue
         notes = []
         if not has_gsea:
             notes.append("missing GSEA/gsea.csv")
         if not has_ora:
-            notes.append("missing ORA tables (go_up/go_down/kegg_up/kegg_down)")
+            notes.append("missing ORA tables (go_up/go_down/kegg_up/kegg_down/gset_up/gset_down)")
         row = dict.fromkeys(TSV_COLUMNS)
         row["cell_type"] = name
         row["gsea_NES"] = row["gsea_pval"] = row["gsea_padj"] = np.nan

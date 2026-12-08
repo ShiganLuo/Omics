@@ -22,7 +22,8 @@
           "formats": [
             "png"
           ],
-          "dpi": 300
+          "dpi": 300,
+          "gsets": null
         },
         "gsea": {
           "value_col": "stat",

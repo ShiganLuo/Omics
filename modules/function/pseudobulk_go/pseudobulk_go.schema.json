@@ -80,6 +80,12 @@
           "dpi": {
             "type": "int",
             "required": false
+          },
+          "gsets": {
+            "type": "list",
+            "nullable": true,
+            "required": false,
+            "description": "自定义基因集 GMT 路径列表(可多个,叠加在 GO/KEGG 之上);每个 GMT 经 enricher() 对 up/down 基因各跑一次,产出 gset_up.csv/gset_down.csv(与 go/kegg 四表同 schema),自定义集全量并入 go_kegg_sets.gmt(成员=GMT 原成员,SYMBOL 硬匹配,不做物种映射);默认 null = 不启用,gset_* 为空表"
           }
         },
         "gsea": {

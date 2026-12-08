@@ -1,13 +1,13 @@
 #!/usr/bin/env python3
-"""ORA reader over the four go-kegg.r tables (single source of truth).
+"""ORA reader over the six go-kegg.r tables (single source of truth).
 
 Consumer-side twin of ``ora_vs_gsea.extract_ora``: statistics are read
-verbatim from the go_up/go_down/kegg_up/kegg_down tables (Count, BgRatio,
-pvalue, p.adjust) and never recomputed; a direction whose tables lack the
-set gets the same padj=1 padding row extract_ora writes into ora.tsv.
-Per-set ``set_focus/<set>/ora.tsv`` files are figure artifacts produced
-only for ORA-significant units (不显著不出表); every other consumer reads
-the statistics here instead.
+verbatim from the go_up/go_down/kegg_up/kegg_down/gset_up/gset_down tables
+(Count, BgRatio, pvalue, p.adjust) and never recomputed; a direction whose
+tables lack the set gets the same padj=1 padding row extract_ora writes into
+ora.tsv. Per-set ``set_focus/<set>/ora.tsv`` files are figure artifacts
+produced only for ORA-significant units (不显著不出表); every other consumer
+reads the statistics here instead.
 
 The set is matched by term ID (the tables' ``ID`` column).  The name -> ID
 mapping comes from the unit's go_kegg_sets.gmt (name -> description/ID
@@ -30,7 +30,7 @@ import pandas as pd
 _ID_SUFFIX = re.compile(r" \((?:GO:[0-9]+|[a-z]{3}[0-9]+)\)$")
 
 PADDED = (0, 0, 1.0, 1.0)          # k, K, pvalue, padj
-STEMS = ("go_up", "go_down", "kegg_up", "kegg_down")
+STEMS = ("go_up", "go_down", "kegg_up", "kegg_down", "gset_up", "gset_down")
 
 
 def norm_set(name):

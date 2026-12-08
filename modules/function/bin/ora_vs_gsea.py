@@ -183,12 +183,13 @@ def parse_args(argv: List[str]) -> argparse.Namespace:
     parser.add_argument("--ora-up", action="append", dest="ora_up",
                         default=None, metavar="ORA_CSV",
                         help="go-kegg.r up-side ORA table (go_up.csv / "
-                             "kegg_up.csv); repeatable. ORA statistics are "
-                             "extracted from these tables (single source)")
+                             "kegg_up.csv / gset_up.csv); repeatable. ORA "
+                             "statistics are extracted from these tables "
+                             "(single source)")
     parser.add_argument("--ora-down", action="append", dest="ora_down",
                         default=None, metavar="ORA_CSV",
                         help="go-kegg.r down-side ORA table (go_down.csv / "
-                             "kegg_down.csv); repeatable")
+                             "kegg_down.csv / gset_down.csv); repeatable")
     parser.add_argument("--gene-col", default="gene",
                         help="gene column of the DEG table (default: gene)")
     parser.add_argument("--value-col", default="stat",
@@ -299,7 +300,7 @@ def extract_ora(args: argparse.Namespace, universe: Set[str], up: Set[str],
                 logger: _logging.Logger) -> pd.DataFrame:
     """Focus-set ORA rows extracted from the go-kegg.r tables.
 
-    Single source of truth: the hypergeometric statistics of the four ORA
+    Single source of truth: the hypergeometric statistics of the six ORA
     tables (k/K/n/N, pvalue, BH padj per table) are read verbatim; a
     direction the tables lack gets a padj=1 padding row so downstream pair
     lookups always find both directions.  Schema unchanged.

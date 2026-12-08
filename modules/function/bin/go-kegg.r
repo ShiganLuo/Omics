@@ -262,14 +262,111 @@ plot_back_to_back <- function(
 }
 
 ## =========================
+## Custom gene-set ORA (user GMTs)
+## =========================
+## Parse --gsets GMT files into per-file set lists plus a global registry
+## keyed by term ID (GMT description column; the set name itself when that
+## column is empty).  Members are used verbatim (SYMBOL hard match, no
+## species mapping).  A duplicate term ID keeps its first definition.
+read_custom_gsets <- function(gmt_files) {
+  per_file <- list()
+  registry <- list()
+  for (f in gmt_files) {
+    if (!file.exists(f)) {
+      log_msg("ERROR", "Custom gene-set GMT not found: ", f, quit = TRUE)
+    }
+    lines <- readLines(f, warn = FALSE)
+    lines <- lines[nzchar(trimws(lines))]
+    sets <- list()
+    for (line in lines) {
+      parts <- strsplit(line, "\t", fixed = TRUE)[[1]]
+      if (length(parts) < 3 || !nzchar(parts[1])) {
+        log_msg("WARN", "Malformed GMT line skipped in ", f)
+        next
+      }
+      name <- parts[1]
+      id <- if (nzchar(trimws(parts[2]))) parts[2] else name
+      genes <- unique(parts[3:length(parts)][nzchar(parts[3:length(parts)])])
+      if (length(genes) == 0) {
+        log_msg("WARN", "No members for custom set ", name, " in ", f,
+                "; skipped")
+        next
+      }
+      if (!is.null(registry[[id]])) {
+        log_msg("WARN", "Duplicate custom set ID ", id, " in ", f,
+                "; first definition kept")
+        next
+      }
+      entry <- list(name = name, genes = genes)
+      registry[[id]] <- entry
+      sets[[id]] <- entry
+    }
+    per_file[[f]] <- sets
+  }
+  list(per_file = per_file, registry = registry)
+}
+
+empty_ora_table <- function() {
+  data.frame(
+    ID = character(), Description = character(),
+    GeneRatio = character(), BgRatio = character(),
+    pvalue = numeric(), p.adjust = numeric(), qvalue = numeric(),
+    geneID = character(), Count = integer(),
+    stringsAsFactors = FALSE)
+}
+
+## One enricher() run over one GMT's TERM2GENE/TERM2NAME; same result
+## schema and cutoffs as the GO/KEGG tables.
+run_custom_ora <- function(genes, t2g, t2name) {
+  if (length(genes) == 0 || nrow(t2g) == 0) return(empty_ora_table())
+  res <- tryCatch(
+    enricher(gene = unique(genes), TERM2GENE = t2g, TERM2NAME = t2name,
+             pvalueCutoff = 0.05, qvalueCutoff = 0.05),
+    error = function(e) {
+      log_msg("WARN", "Custom gene-set enrichment failed: ", conditionMessage(e))
+      NULL
+    })
+  if (is.null(res)) return(empty_ora_table())
+  as.data.frame(res@result)
+}
+
+## Per GMT x per direction enrichment of the up/down gene lists.
+run_custom_gsets <- function(up_genes, down_genes, per_file) {
+  bind_parts <- function(parts) {
+    parts <- parts[vapply(parts, nrow, integer(1)) > 0]
+    if (length(parts) == 0) return(empty_ora_table())
+    do.call(rbind, parts)
+  }
+  up_parts <- list()
+  down_parts <- list()
+  for (f in names(per_file)) {
+    sets <- per_file[[f]]
+    if (length(sets) == 0) next
+    ids <- names(sets)
+    t2g <- do.call(rbind, lapply(ids, function(id)
+      data.frame(term = id, gene = sets[[id]]$genes,
+                 stringsAsFactors = FALSE)))
+    t2name <- data.frame(term = ids,
+                         name = vapply(sets, function(s) s$name, character(1)),
+                         stringsAsFactors = FALSE)
+    up_parts[[f]] <- run_custom_ora(up_genes, t2g, t2name)
+    down_parts[[f]] <- run_custom_ora(down_genes, t2g, t2name)
+  }
+  list(up = bind_parts(up_parts), down = bind_parts(down_parts))
+}
+
+## =========================
 ## GO/KEGG set membership GMT
 ## =========================
-## Full annotation membership of every term the four ORA tables tested
-## (the GO+KEGG background universe), as a GMT: set name = cleaned term
-## description, description column = term ID, members = annotated genes.
-## GSEA consumes this per unit so preranked enrichment tests the same terms
-## the ORA reports and fgsea's BH correction spans the whole universe.
+## Full annotation membership of every term the six ORA tables tested
+## (the GO+KEGG background universe) plus every custom set the --gsets GMTs
+## define (members = the GMT's original members), as a GMT: set name =
+## cleaned term description, description column = term ID, members =
+## annotated genes.  GSEA consumes this per unit so preranked enrichment
+## tests the same terms the ORA reports and fgsea's BH correction spans the
+## whole universe.
 export_go_kegg_sets <- function(go_up, go_down, kegg_up, kegg_down,
+                               gset_up, gset_down, custom = list(),
                                species = "human", outfile = "") {
   if (species == "human") {
     OrgDb <- org.Hs.eg.db
@@ -282,26 +379,37 @@ export_go_kegg_sets <- function(go_up, go_down, kegg_up, kegg_down,
     kegg_org <- "mmu"
   }
 
-  tabs <- list(go_up, go_down, kegg_up, kegg_down)
+  tabs <- list(go_up, go_down, kegg_up, kegg_down, gset_up, gset_down)
   tabs <- tabs[vapply(tabs, nrow, integer(1)) > 0]
-  if (length(tabs) == 0) {
+  if (length(tabs) == 0 && length(custom) == 0) {
     writeLines(character(0), outfile)
     log_msg("INFO", "No ORA terms; empty set GMT written to", outfile)
     return(invisible(NULL))
   }
 
-  ids <- unique(unlist(lapply(tabs, function(d) as.character(d$ID))))
+  ids <- character(0)
+  if (length(tabs) > 0) {
+    ids <- unique(unlist(lapply(tabs, function(d) as.character(d$ID))))
+  }
   desc_of <- character(0)
   for (d in tabs) {
     desc_of <- c(desc_of,
                  setNames(as.character(d$Description), as.character(d$ID)))
   }
   desc_of <- desc_of[!duplicated(names(desc_of))]
-
-  go_ids <- grep("^GO:", ids, value = TRUE)
-  kegg_ids <- setdiff(ids, go_ids)
+  for (id in names(custom)) {
+    if (!(id %in% names(desc_of))) {
+      desc_of <- c(desc_of, setNames(custom[[id]]$name, id))
+    }
+  }
+  ids <- c(ids, setdiff(names(custom), ids))
 
   members <- list()
+  for (id in ids) {
+    if (!is.null(custom[[id]])) members[[id]] <- custom[[id]]$genes
+  }
+  go_ids <- grep("^GO:", setdiff(ids, names(members)), value = TRUE)
+  kegg_ids <- setdiff(ids, c(names(members), go_ids))
 
   if (length(go_ids) > 0) {
     # GOALL (propagated closure) matches clusterProfiler's ORA/GSEA
@@ -362,7 +470,7 @@ export_go_kegg_sets <- function(go_up, go_down, kegg_up, kegg_down,
   }
 
   # Deterministic cross-unit naming: append " (ID)" exactly when the cleaned
-  # description is shared by more than one term ID in the full GO+KEGG
+  # description is shared by more than one term ID in the full GO+KEGG+custom
   # annotation (not just this unit's tables), so every unit names a term the
   # same way and set tokens are stable across the tree.
   go_desc <- tryCatch({
@@ -378,7 +486,9 @@ export_go_kegg_sets <- function(go_up, go_down, kegg_up, kegg_down,
                         clean_pathway_description, character(1),
                         USE.NAMES = FALSE)
   }
-  census <- c(go_desc, kegg_desc)
+  custom_desc <- vapply(custom, function(s) clean_pathway_description(s$name),
+                        character(1), USE.NAMES = FALSE)
+  census <- c(go_desc, kegg_desc, custom_desc)
   dup_desc <- names(which(table(census) > 1))
   set_names <- vapply(ids, function(id) {
     nm <- clean_pathway_description(desc_of[[id]])
@@ -416,7 +526,8 @@ run_pipeline <- function(
   p_cut = 0.05,
   top = 10,
   formats = "png",
-  dpi = 300
+  dpi = 300,
+  gsets = character(0)
 ) {
   dir.create(outdir, recursive = TRUE, showWarnings = FALSE)
   validate_formats(formats)
@@ -462,9 +573,17 @@ run_pipeline <- function(
     )
     ora_res[[type]] <- list(up = up_res, down = down_res)
   }
+
+  custom <- read_custom_gsets(gsets)
+  gset_res <- run_custom_gsets(genes$up, genes$down, custom$per_file)
+  write.csv(gset_res$up, file.path(outdir, "gset_up.csv"), row.names = FALSE)
+  write.csv(gset_res$down, file.path(outdir, "gset_down.csv"),
+            row.names = FALSE)
+
   export_go_kegg_sets(
     ora_res[["go"]][["up"]], ora_res[["go"]][["down"]],
     ora_res[["kegg"]][["up"]], ora_res[["kegg"]][["down"]],
+    gset_res$up, gset_res$down, custom$registry,
     species = species,
     outfile = file.path(outdir, "go_kegg_sets.gmt")
   )
@@ -496,6 +615,9 @@ parser$add_argument("--format", action = "append", dest = "formats", type = "cha
                     help = "Output image format (png/pdf/svg/ps/eps/tif/tiff/jpg/jpeg; repeatable). Default: png")
 parser$add_argument("--dpi", type = "integer", default = 300,
                     help = "Output resolution for raster formats (default: 300)")
+parser$add_argument("--gsets", action = "append", type = "character",
+                    metavar = "GMT",
+                    help = "Custom gene-set GMT (set name, term ID or empty, member SYMBOLs); repeatable. Each GMT is ORA-tested against the up/down genes via enricher() and written to gset_up.csv/gset_down.csv; all custom sets merge into go_kegg_sets.gmt")
 args <- parser$parse_args()
 
 formats <- if (is.null(args$formats)) "png" else unlist(args$formats)
@@ -504,6 +626,8 @@ validate_formats(formats)
 log_msg("INFO", "Input:", args$input)
 log_msg("INFO", "Outdir:", args$outdir)
 log_msg("INFO", "Species:", args$species)
+log_msg("INFO", "Custom gene-set GMTs:",
+        if (is.null(args$gsets)) 0 else length(args$gsets))
 
 run_pipeline(
   infile = args$input,
@@ -516,7 +640,8 @@ run_pipeline(
   p_cut = args$p_cut,
   top = args$top,
   formats = formats,
-  dpi = args$dpi
+  dpi = args$dpi,
+  gsets = if (is.null(args$gsets)) character(0) else unlist(args$gsets)
 )
 
 log_msg("INFO", "GO/KEGG analysis completed.")

@@ -17,7 +17,7 @@ Output policy (user-selected method per row):
   significant (padj < 0.05) in EVERY contrast;
 - figure=concordance otherwise (ORA significant but GSEA not, chain of 2).
 
-The stats manifest (--stat-manifest) maps each unit to its four go-kegg.r
+The stats manifest (--stat-manifest) maps each unit to its six go-kegg.r
 ORA tables and GSEA gsea.csv so the policy is evaluated on real statistics
 (ora_source reads the tables verbatim, padj=1 padding).
 """
@@ -47,7 +47,7 @@ def parse_args(argv):
     parser.add_argument("--stat-manifest", default="",
                         help="TSV: unit<TAB>gsea.csv<TAB>go_kegg_sets.gmt"
                              "<TAB>go_up<TAB>go_down<TAB>kegg_up<TAB>kegg_down"
-                             " (per unit)")
+                             "<TAB>gset_up<TAB>gset_down (per unit)")
     parser.add_argument("--policy-in", default="",
                         help="raw chains TSV from the discovery stage: when "
                              "given, skip discovery and annotate these rows "
@@ -108,7 +108,7 @@ def ora_min_padj(entry, set_name):
     """min(up, down) ORA padj of one set in one unit (UnitOra, padded 1).
 
     Same rows extract_ora writes into the per-set ora.tsv (which exists
-    only for ORA-significant units); the policy reads the four tables for
+    only for ORA-significant units); the policy reads the six tables for
     every unit.
     """
     pair = entry.stats(set_name)
@@ -170,10 +170,11 @@ def read_stats(path):
         for ln in fh:
             if not ln.strip() or ln.startswith("unit\t"):
                 continue
-            unit, gsea, gmt, go_up, go_down, kegg_up, kegg_down = \
-                ln.rstrip("\n").split("\t")
+            (unit, gsea, gmt, go_up, go_down, kegg_up, kegg_down,
+             gset_up, gset_down) = ln.rstrip("\n").split("\t")
             stats[unit] = ora_source.UnitOra(
-                gmt, gsea, [go_up, kegg_up], [go_down, kegg_down])
+                gmt, gsea, [go_up, kegg_up, gset_up],
+                [go_down, kegg_down, gset_down])
     return stats
 
 

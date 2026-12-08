@@ -1,10 +1,10 @@
 #!/usr/bin/env python3
-"""Derive the significant GO/KEGG gene-set roster from the four ORA tables.
+"""Derive the significant GO/KEGG gene-set roster from the six ORA tables.
 
-Read-only.  For every unit (one go-kegg.r output directory) the four
-enrichment tables (go_up/go_down/kegg_up/kegg_down.csv) carry each term's
-hypergeometric padj; a term with padj < --sig in any table is ORA
-significant for that unit.  The roster is scoped per comparison (the
+Read-only.  For every unit (one go-kegg.r output directory) the six
+enrichment tables (go_up/go_down/kegg_up/kegg_down/gset_up/gset_down.csv)
+carry each term's hypergeometric padj; a term with padj < --sig in any
+table is ORA significant for that unit.  The roster is scoped per comparison (the
 contrast token minus its tissue prefix, truncated at the first dot): every
 contrast of a comparison carries the comparison's union of significant sets
 so set_focus data exist chain-wide, while n_sig_units records how many of
@@ -83,8 +83,8 @@ def read_gmt_names(path: str) -> _t.Dict[str, str]:
 def main(argv: _t.Optional[_t.List[str]] = None) -> int:
     ap = argparse.ArgumentParser(description=__doc__)
     ap.add_argument("--tables", nargs="+", required=True, metavar="ORA_CSV",
-                    help="go-kegg.r tables, four per unit "
-                         "(go_up/go_down/kegg_up/kegg_down.csv)")
+                    help="go-kegg.r tables, six per unit "
+                         "(go_up/go_down/kegg_up/kegg_down/gset_up/gset_down.csv)")
     ap.add_argument("--gmts", nargs="+", required=True, metavar="GMT",
                     help="go_kegg_sets.gmt, one per unit")
     ap.add_argument("--sig", type=float, default=0.05,

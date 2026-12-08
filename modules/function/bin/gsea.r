@@ -612,10 +612,10 @@ parser$add_argument("--dpi", type = "integer", default = 300,
                     help = "Output resolution for raster formats (default: 300)")
 parser$add_argument("--ora-up", action = "append", dest = "ora_up",
                     type = "character", metavar = "TSV",
-                    help = "go-kegg.r up-side ORA table (go_up.csv / kegg_up.csv); repeatable. Annotates gsea.csv with ora_up_* columns")
+                    help = "go-kegg.r up-side ORA table (go_up.csv / kegg_up.csv / gset_up.csv); repeatable. Annotates gsea.csv with ora_up_* columns")
 parser$add_argument("--ora-down", action = "append", dest = "ora_down",
                     type = "character", metavar = "TSV",
-                    help = "go-kegg.r down-side ORA table (go_down.csv / kegg_down.csv); repeatable. Annotates gsea.csv with ora_down_* columns")
+                    help = "go-kegg.r down-side ORA table (go_down.csv / kegg_down.csv / gset_down.csv); repeatable. Annotates gsea.csv with ora_down_* columns")
 args <- parser$parse_args()
 
 formats <- if (is.null(args$formats)) "jpeg" else unlist(args$formats)

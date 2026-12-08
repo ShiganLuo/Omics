@@ -68,14 +68,22 @@ def collect(args):
             and r[5] == args.set_name and r[7] in ("set_locus", "concordance")]
     if not rows:
         raise SystemExit(f"no selected chain rows for {args.comparison}/{args.set_name}")
+    cell_types = {r[4] for r in rows}
+    if len(cell_types) < 2:
+        raise SystemExit(
+            f"selected chain rows of {args.comparison}/{args.set_name} cover "
+            f"{len(cell_types)} cell type(s) ({', '.join(sorted(cell_types))}); "
+            "a chain response-pattern overview needs >= 2 cell types "
+            "(matches the cross_cell single_significant_cell skip)")
     stats = {}
     with open(args.stat_manifest) as fh:
         fh.readline()
         for ln in fh:
-            unit, gsea, gmt, go_up, go_down, kegg_up, kegg_down = \
-                ln.rstrip("\n").split("\t")
+            (unit, gsea, gmt, go_up, go_down, kegg_up, kegg_down,
+             gset_up, gset_down) = ln.rstrip("\n").split("\t")
             stats[unit] = ora_source.UnitOra(
-                gmt, gsea, [go_up, kegg_up], [go_down, kegg_down])
+                gmt, gsea, [go_up, kegg_up, gset_up],
+                [go_down, kegg_down, gset_down])
     contrasts = rows[0][6].split(",")
     with open(args.design) as fh:
         design = json.load(fh)[args.tissue]

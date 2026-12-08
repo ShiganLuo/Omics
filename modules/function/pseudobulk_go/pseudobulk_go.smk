@@ -80,13 +80,13 @@ def gsea_inputs(wildcards):
     """DEG table + the unit's GO/KEGG outputs (GSEA 输入契约).
 
     Gene sets are data-driven: go-kegg.r exports go_kegg_sets.gmt covering
-    every term its four ORA tables tested (the GO+KEGG background universe,
-    full annotation membership), and the four tables carry the ORA
-    statistics gsea.r annotates onto gsea.csv. Gene-set rules require
-    gene-level rows: TE-level units are excluded on the output side
-    (gsea_targets filters them). A shared-anchor alias unit additionally
-    takes the canonical unit's gsea.csv so fgsea runs once and only the
-    figures are regenerated under this unit's labels."""
+    every term its six ORA tables tested (the GO+KEGG background universe,
+    full annotation membership) plus the custom --gsets gene sets, and the
+    six tables carry the ORA statistics gsea.r annotates onto gsea.csv.
+    Gene-set rules require gene-level rows: TE-level units are excluded on
+    the output side (gsea_targets filters them). A shared-anchor alias unit
+    additionally takes the canonical unit's gsea.csv so fgsea runs once and
+    only the figures are regenerated under this unit's labels."""
     unit_dir = (outdir + f"/function/go_kegg/{wildcards.counter}"
                 f"/{wildcards.mode}/{wildcards.tissue}/{wildcards.contrast}"
                 f"/{wildcards.cell_type}")
@@ -97,6 +97,8 @@ def gsea_inputs(wildcards):
         "ora_go_down": unit_dir + "/go_down.csv",
         "ora_kegg_up": unit_dir + "/kegg_up.csv",
         "ora_kegg_down": unit_dir + "/kegg_down.csv",
+        "ora_gset_up": unit_dir + "/gset_up.csv",
+        "ora_gset_down": unit_dir + "/gset_down.csv",
     }
     canonical = unit_alias(wildcards)
     if canonical:
@@ -132,6 +134,7 @@ def go_inputs(wildcards):
                 f"/{wildcards.mode}/{wildcards.tissue}/{canonical}"
                 f"/{wildcards.cell_type}")
         names = (["go_up.csv", "go_down.csv", "kegg_up.csv", "kegg_down.csv",
+                  "gset_up.csv", "gset_down.csv",
                   "up_genes.txt", "down_genes.txt", "go_kegg_sets.gmt"]
                  + [f"go_back_to_back.{fmt}" for fmt in go_formats]
                  + [f"kegg_back_to_back.{fmt}" for fmt in go_formats])
@@ -144,7 +147,7 @@ def set_focus_inputs(wildcards):
 
     Data-driven gene sets: membership comes from the unit's
     go_kegg_sets.gmt and the ORA statistics are extracted from the unit's
-    four go-kegg.r tables (single source of truth). Gene-set rules require
+    six go-kegg.r tables (single source of truth). Gene-set rules require
     gene-level rows: TE-level units are excluded on the output side
     (set_focus_targets filters them)."""
     unit_dir = (outdir + f"/function/go_kegg/{wildcards.counter}"
@@ -160,6 +163,8 @@ def set_focus_inputs(wildcards):
         "ora_go_down": unit_dir + "/go_down.csv",
         "ora_kegg_up": unit_dir + "/kegg_up.csv",
         "ora_kegg_down": unit_dir + "/kegg_down.csv",
+        "ora_gset_up": unit_dir + "/gset_up.csv",
+        "ora_gset_down": unit_dir + "/gset_down.csv",
     }
 
 
@@ -320,6 +325,8 @@ rule function_pseudobulk_go:
         go_down=go_unit_dir + "/go_down.csv",
         kegg_up=go_unit_dir + "/kegg_up.csv",
         kegg_down=go_unit_dir + "/kegg_down.csv",
+        gset_up=go_unit_dir + "/gset_up.csv",
+        gset_down=go_unit_dir + "/gset_down.csv",
         go_plot=[go_unit_dir + "/go_back_to_back." + fmt for fmt in go_formats],
         kegg_plot=[go_unit_dir + "/kegg_back_to_back." + fmt for fmt in go_formats],
         up_genes=go_unit_dir + "/up_genes.txt",
@@ -346,6 +353,7 @@ rule function_pseudobulk_go:
         top=config.get("Params", {}).get("function", {}).get("pseudobulk_go", {}).get("go_kegg", {}).get("top", 10),
         formats=go_formats,
         dpi=config.get("Params", {}).get("function", {}).get("pseudobulk_go", {}).get("go_kegg", {}).get("dpi", 300),
+        gsets=config.get("Params", {}).get("function", {}).get("pseudobulk_go", {}).get("go_kegg", {}).get("gsets") or [],
     run:
         log_path = str(log)
         open(log_path, "w").close()
@@ -383,6 +391,8 @@ rule function_pseudobulk_go:
                 for fmt in params.formats:
                     cmd_groups[0] += ["--format", str(fmt)]
                 cmd_groups[0] += ["--dpi", str(params.dpi)]
+                for gset in params.gsets:
+                    cmd_groups[0] += ["--gsets", str(gset)]
                 done_msg = (f"GO/KEGG enrichment for {unit} "
                             f"was completed successfully")
             script = receipt_script(
@@ -478,8 +488,10 @@ rule function_pseudobulk_gsea:
                 "-t", unit,
                 "--ora-up", input.ora_go_up,
                 "--ora-up", input.ora_kegg_up,
+                "--ora-up", input.ora_gset_up,
                 "--ora-down", input.ora_go_down,
                 "--ora-down", input.ora_kegg_down,
+                "--ora-down", input.ora_gset_down,
             ]
             for fmt in params.formats:
                 gsea_cmd += ["--format", str(fmt)]
@@ -531,7 +543,7 @@ rule function_pseudobulk_gsea:
 
 
 def sig_sets_inputs(wildcards):
-    """Every unit's four GO/KEGG ORA tables plus its set GMT (roster source)."""
+    """Every unit's six GO/KEGG ORA tables plus its set GMT (roster source)."""
     units_file = (checkpoints.function_pseudobulk_go_index
                   .get(**wildcards).output.units)
     with open(units_file) as fh:
@@ -541,7 +553,7 @@ def sig_sets_inputs(wildcards):
         base = outdir + f"/function/go_kegg/{u}"
         tables += [f"{base}/{n}" for n in
                    ("go_up.csv", "go_down.csv", "kegg_up.csv",
-                    "kegg_down.csv")]
+                    "kegg_down.csv", "gset_up.csv", "gset_down.csv")]
         gmts.append(f"{base}/go_kegg_sets.gmt")
     return {"units": units_file, "tables": tables, "gmts": gmts}
 
@@ -666,8 +678,10 @@ rule function_pseudobulk_set_focus:
                 "-c", input.gsea,
                 "--ora-up", input.ora_go_up,
                 "--ora-up", input.ora_kegg_up,
+                "--ora-up", input.ora_gset_up,
                 "--ora-down", input.ora_go_down,
                 "--ora-down", input.ora_kegg_down,
+                "--ora-down", input.ora_gset_down,
                 "--gene-col", params.gene_col,
                 "--value-col", params.value_col,
                 "--legend-prefix", params.legend,
@@ -771,8 +785,10 @@ rule function_pseudobulk_set_focus_fig:
                 "-c", input.gsea,
                 "--ora-up", input.ora_go_up,
                 "--ora-up", input.ora_kegg_up,
+                "--ora-up", input.ora_gset_up,
                 "--ora-down", input.ora_go_down,
                 "--ora-down", input.ora_kegg_down,
+                "--ora-down", input.ora_gset_down,
                 "--gene-col", params.gene_col,
                 "--value-col", params.value_col,
                 "--legend-prefix", params.legend,
@@ -887,10 +903,10 @@ checkpoint function_pseudobulk_set_locus_chain_index:
 
 def set_locus_policy_inputs(wildcards):
     """Stats files of the raw chain rows' units (TE-level rows excluded:
-    gene sets do not apply to TE-level DEG tables).  Per unit: the four
+    gene sets do not apply to TE-level DEG tables).  Per unit: the six
     go-kegg.r ORA tables plus GSEA gsea.csv.  Per-set set_focus ora.tsv
     files exist only for ORA-significant units (不显著不出表) and are never
-    policy inputs -- ora_source reads the four tables for every unit."""
+    policy inputs -- ora_source reads the six tables for every unit."""
     rows_file = (checkpoints.function_pseudobulk_set_locus_chain_index
                  .get(**wildcards).output.chains)
     stat_oras, stat_gseas, stat_gmts = [], [], []
@@ -915,7 +931,8 @@ def set_locus_policy_inputs(wildcards):
                 stat_gseas.append(unit_dir + "/GSEA/gsea.csv")
                 stat_gmts.append(unit_dir + "/go_kegg_sets.gmt")
                 stat_oras += [unit_dir + f"/{stem}.csv" for stem in
-                              ("go_up", "go_down", "kegg_up", "kegg_down")]
+                              ("go_up", "go_down", "kegg_up", "kegg_down",
+                               "gset_up", "gset_down")]
     return {"rows": rows_file, "stat_oras": stat_oras,
             "stat_gseas": stat_gseas, "stat_gmts": stat_gmts}
 
@@ -956,7 +973,8 @@ checkpoint function_pseudobulk_set_locus_policy:
             os.makedirs(os.path.dirname(out_chains), exist_ok=True)
             out_stats = str(output.stats)
             with open(out_stats, "w") as fh:
-                fh.write("unit\tgsea\tgmt\tgo_up\tgo_down\tkegg_up\tkegg_down\n")
+                fh.write("unit\tgsea\tgmt\tgo_up\tgo_down\tkegg_up"
+                         "\tkegg_down\tgset_up\tgset_down\n")
                 for gsea_path in input.stat_gseas:
                     unit_dir = os.path.dirname(
                         os.path.dirname(str(gsea_path)))
@@ -967,7 +985,7 @@ checkpoint function_pseudobulk_set_locus_policy:
                            os.path.join(unit_dir, "go_kegg_sets.gmt")] + [
                         os.path.join(unit_dir, f"{stem}.csv")
                         for stem in ("go_up", "go_down", "kegg_up",
-                                     "kegg_down")]
+                                     "kegg_down", "gset_up", "gset_down")]
                     fh.write("\t".join(row) + "\n")
             cmd = [
                 params.python, params.script,
@@ -1145,7 +1163,7 @@ def set_locus_overview_inputs(wildcards):
                     stat_gmts.append(unit_dir + "/go_kegg_sets.gmt")
                     stat_oras += [unit_dir + f"/{stem}.csv" for stem in
                                   ("go_up", "go_down", "kegg_up",
-                                   "kegg_down")]
+                                   "kegg_down", "gset_up", "gset_down")]
     return {"chains": chains_file, "manifest": manifest, "design": design,
             "stat_oras": stat_oras, "stat_gseas": stat_gseas,
             "stat_gmts": stat_gmts}
@@ -1245,10 +1263,10 @@ rule function_pseudobulk_set_locus_overview:
 
 
 def cross_cell_inputs(wildcards):
-    """gsea.csv + the four go-kegg.r ORA tables of this contrast's units.
+    """gsea.csv + the six go-kegg.r ORA tables of this contrast's units.
 
     Units absent from units.txt are not collected.  Statistics are read
-    through ora_source from the four per-unit tables (they exist for every
+    through ora_source from the six per-unit tables (they exist for every
     unit); per-set set_focus ora.tsv files exist only for ORA-significant
     units (不显著不出表) and are never inputs here.
     """
@@ -1268,7 +1286,8 @@ def cross_cell_inputs(wildcards):
             gsea.append(unit_dir + f"/{cell_type}/GSEA/gsea.csv")
             gmts.append(unit_dir + f"/{cell_type}/go_kegg_sets.gmt")
             ora += [unit_dir + f"/{cell_type}/{stem}.csv" for stem in
-                    ("go_up", "go_down", "kegg_up", "kegg_down")]
+                    ("go_up", "go_down", "kegg_up", "kegg_down",
+                     "gset_up", "gset_down")]
     if not gsea:
         raise ValueError(f"no unit of {prefix.rstrip('/')} in {units_file}")
     return {"gsea": gsea, "ora": ora, "gmt": gmts}
@@ -1279,7 +1298,7 @@ rule function_pseudobulk_cross_cell:
 
     Cell types of one contrast x one set: ORA up/down padj heat strips plus
     an NES lollipop, row-gated by ORA significance. Statistics are read from
-    the units' GSEA/gsea.csv and the four go-kegg.r ORA tables (ora_source,
+    the units' GSEA/gsea.csv and the six go-kegg.r ORA tables (ora_source,
     never recomputed).
     Which combinations reach this rule is decided by the cross_cell index
     (product=figure) and aggregated in cross_cell_targets; the gene-mode gate
@@ -1373,10 +1392,10 @@ rule function_pseudobulk_cross_cell:
 
 
 def cross_cell_index_inputs(wildcards):
-    """Every unit's gsea.csv plus its four go-kegg.r ORA tables.
+    """Every unit's gsea.csv plus its six go-kegg.r ORA tables.
 
     The index is read-only over the statistics the tree carries.  The row
-    gate reads the four tables through ora_source for every rostered set;
+    gate reads the six tables through ora_source for every rostered set;
     per-set set_focus ora.tsv files exist only for ORA-significant units
     (不显著不出表) and are never inputs here, so no table job is pulled.
     A set with no membership in the unit is untestable there and comes back
@@ -1395,7 +1414,8 @@ def cross_cell_index_inputs(wildcards):
             gsea.append(unit_dir + "/GSEA/gsea.csv")
             gmts.append(unit_dir + "/go_kegg_sets.gmt")
             ora += [unit_dir + f"/{stem}.csv" for stem in
-                    ("go_up", "go_down", "kegg_up", "kegg_down")]
+                    ("go_up", "go_down", "kegg_up", "kegg_down",
+                     "gset_up", "gset_down")]
     tc_pairs = sorted({(ln.strip().split("/")[0], ln.strip().split("/")[2])
                        for ln in open(units_file) if ln.strip()})
     designs = [os.path.join(root, tissue, counter, "compare_design.json")
@@ -1593,12 +1613,19 @@ def set_locus_chain_targets(wildcards):
 
 
 def set_locus_overview_targets(wildcards):
-    """Pattern-overview figures of every comparison x set with selected rows."""
+    """Pattern-overview figures of every comparison x set with selected rows
+    covering >= 2 cell types.
+
+    A single significant cell type carries no cross-cell pattern story, so
+    (comparison x set) combos below two cell types get no target at all --
+    neither nes_slope_matrix nor summary.tsv (same skip semantics as the
+    cross_cell single_significant_cell rows; the chains.tsv rows keep the
+    record, no marker files)."""
     if not set_focus_chain:
         return []
     chains_file = (checkpoints.function_pseudobulk_set_locus_policy
                    .get(**wildcards).output.chains)
-    seen = set()
+    cells = {}
     with open(chains_file) as fh:
         fh.readline()
         for ln in fh:
@@ -1606,10 +1633,12 @@ def set_locus_overview_targets(wildcards):
                 continue
             row = ln.rstrip("\n").split("\t")
             if row[7] in ("set_locus", "concordance"):
-                seen.add((row[0], row[1], row[2], row[3], path_set(row[5])))
+                key = (row[0], row[1], row[2], row[3], path_set(row[5]))
+                cells.setdefault(key, set()).add(row[4])
     return [outdir + f"/function/go_kegg/{c}/{m}/{t}/set_locus_chain/"
             f"{comp}/_overview/{s}/{stem}.{fmt}"
-            for (c, m, t, comp, s) in sorted(seen)
+            for (c, m, t, comp, s) in sorted(k for k, cs in cells.items()
+                                             if len(cs) >= 2)
             for stem in ("nes_slope_matrix",)
             for fmt in focus_formats]
 

@@ -6,10 +6,10 @@ Read-only.  For one (contrast x set) combination the engine reads
   * each unit's ``<unit>/GSEA/gsea.csv`` -- the row whose ``pathway`` equals
     the set (NES / padj).  A set with no row in ANY unit of that contrast was
     never tested by GSEA there, and
-  * each unit's four go-kegg.r ORA tables (``<unit>/go_up.csv``,
-    ``go_down.csv``, ``kegg_up.csv``, ``kegg_down.csv``) -- verbatim k, K
-    and padj per direction (ora_source), padded padj=1 where the tables
-    lack the set, which feed the row gate.
+  * each unit's six go-kegg.r ORA tables (``<unit>/go_up.csv``,
+    ``go_down.csv``, ``kegg_up.csv``, ``kegg_down.csv``, ``gset_up.csv``,
+    ``gset_down.csv``) -- verbatim k, K and padj per direction (ora_source),
+    padded padj=1 where the tables lack the set, which feed the row gate.
 
 Per-set ``set_focus/<set>/ora.tsv`` files are figure artifacts of
 ORA-significant units only (不显著不出表) and are never read here.
@@ -65,9 +65,10 @@ def parse_args(argv: _t.List[str]) -> argparse.Namespace:
                         help="declared GSEA tables, one per unit: "
                              "<unit>/<cell_type>/GSEA/gsea.csv")
     parser.add_argument("--ora-tables", nargs="+", default=[], metavar="ORA_TSV",
-                        help="declared ORA tables, four per unit: "
+                        help="declared ORA tables, six per unit: "
                              "<unit>/<cell_type>/go_up.csv, go_down.csv, "
-                             "kegg_up.csv, kegg_down.csv")
+                             "kegg_up.csv, kegg_down.csv, gset_up.csv, "
+                             "gset_down.csv")
     parser.add_argument("--ora-tables-file", default="", metavar="ORA_LIST",
                         help="file with one ORA table path per line; merged "
                              "into --ora-tables (keeps huge rosters under "
@@ -122,14 +123,14 @@ def gsea_key(path: str) -> UnitKey:
     return tuple(parts[1:6])  # type: ignore[return-value]
 
 
-ORA_STEMS = {"go_up": "up", "kegg_up": "up",
-             "go_down": "down", "kegg_down": "down"}
+ORA_STEMS = {"go_up": "up", "kegg_up": "up", "gset_up": "up",
+             "go_down": "down", "kegg_down": "down", "gset_down": "down"}
 
 
 def ora_key(path: str) -> _t.Tuple[UnitKey, str]:
     """((counter, mode, tissue, contrast, cell_type), stem) of one ORA table.
 
-    ``<cell_type>/go_up.csv`` ... ``kegg_down.csv`` -- four tables per unit,
+    ``<cell_type>/go_up.csv`` ... ``gset_down.csv`` -- six tables per unit,
     the stem names the direction and namespace.
     """
     parts = _segments(path)
@@ -187,8 +188,9 @@ def unit_ora(ora_entry: _t.Optional[_t.Dict[str, str]],
     """
     if ora_entry is None:
         return None
-    up_files = [ora_entry[s] for s in ("go_up", "kegg_up") if s in ora_entry]
-    down_files = [ora_entry[s] for s in ("go_down", "kegg_down")
+    up_files = [ora_entry[s] for s in ("go_up", "kegg_up", "gset_up")
+                if s in ora_entry]
+    down_files = [ora_entry[s] for s in ("go_down", "kegg_down", "gset_down")
                   if s in ora_entry]
     unit_dir = os.path.dirname(next(iter(ora_entry.values())))
     return ora_source.UnitOra(unit_dir + "/go_kegg_sets.gmt", gsea_path,

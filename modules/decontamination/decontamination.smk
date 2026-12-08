@@ -13,13 +13,13 @@ def _decontamination_inputs(wildcards):
     """Resolve the per-tissue input files or fail naming the config key."""
     tissue = str(wildcards.tissue)
     files = {
-        "h5ad": _require(
-            (config.get("h5ad") or {}).get(tissue),
-            f"h5ad.{tissue}", tool="decontamination"),
         "counts_h5ad": _require(
             (config.get("counts_h5ad") or {}).get(tissue),
             f"counts_h5ad.{tissue}", tool="decontamination"),
     }
+    annotated = (config.get("h5ad") or {}).get(tissue)
+    if annotated:
+        files["h5ad"] = annotated
     panels = (config.get("Params", {}).get("decontamination", {}) or {}).get("panels")
     if isinstance(panels, str) and panels:
         files["panels"] = panels
@@ -62,6 +62,7 @@ rule decontamination_run:
         formats = decontamination_formats,
         dpi = config.get("Params", {}).get("decontamination", {}).get("dpi") or 300,
         seed = config.get("Params", {}).get("decontamination", {}).get("seed") or 0,
+        cluster_resolution = config.get("Params", {}).get("decontamination", {}).get("cluster_resolution") or 1.0,
     conda:
         "decontamination.yaml"
     container:
@@ -79,7 +80,6 @@ rule decontamination_run:
             plain_script = os.path.join(tissue_outdir, "decontamination_run.sh")
             cmd = [
                 "python", params.script,
-                "-a", str(input.h5ad),
                 "-c", str(input.counts_h5ad),
                 "-o", tissue_outdir,
                 "-k", str(params.label_key),
@@ -90,10 +90,13 @@ rule decontamination_run:
                 "-M", str(params.min_source_cells),
                 "-R", str(params.refit_rounds),
                 "-b", str(params.batch_key),
+                "-q", str(params.cluster_resolution),
                 "-D", str(params.dpi),
                 "-e", str(params.seed),
                 "-l", log_path,
             ]
+            if getattr(input, "h5ad", ""):
+                cmd += ["-a", str(input.h5ad)]
             if isinstance(params.panels, dict):
                 cmd += ["-p", json.dumps(params.panels)]
             else:

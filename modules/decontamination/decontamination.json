@@ -20,7 +20,8 @@
       "refit_rounds": null,
       "formats": null,
       "dpi": null,
-      "seed": null
+      "seed": null,
+      "cluster_resolution": null
     }
   }
 }

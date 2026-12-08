@@ -11,17 +11,20 @@
 | config 键 | 形态 | 说明 |
 |---|---|---|
 | `tissues` | list | 组织轴;每个 tissue 一个 `decontamination_run` 任务 |
-| `h5ad` | dict `{tissue: 路径}` | 标注 h5ad(如 scanpy auto h5ad),提供 obs 标签列 |
-| `counts_h5ad` | dict `{tissue: 路径}` | 全基因整数 counts h5ad(如 scanpy merged h5ad;`layers["counts"]` 优先于 X)。必须覆盖标注 h5ad 的全部细胞 |
+| `counts_h5ad` | dict `{tissue: 路径}` | **必需**:全基因整数 counts h5ad(scanpy merged h5ad;`layers["counts"]` 优先于 X)。既是计数底座也是输出结构模板 |
+| `h5ad` | dict `{tissue: 路径}` | **可选**:标注 h5ad(scanpy auto h5ad),提供 obs 标签列;省略则进入**无标注模式**(引擎内 Leiden 聚类作源类别) |
 | `Params.decontamination.panels` | dict `{panel: [基因]}` 或 JSON 文件路径 | 验证面板;dict 直传引擎,文件路径则声明为 DAG 输入 |
 | `env` | dict | 需含 `"decontamination": <SIF 路径>`(复用 scanpy.sif 时指向 `/data/16T/Database/env/scanpy/scanpy.sif`) |
+
+标注文件只需覆盖 counts 的全部细胞(标签按条码对齐到 counts 行序);样本列优先取
+counts 模板的 `sample_key` 列,缺失时回退到标注文件。
 
 ### 1.2 输出(`{outdir}/{tissue}/` 下)
 
 | 文件 | 内容 |
 |---|---|
-| `decontaminated.h5ad` | X = 校正计数;`layers["counts"]` = 校正整数,`layers["counts_uncorrected"]` = 输入计数;obs 来自标注 h5ad;`obsm["X_umap"]` = 校正后嵌入,`obsm["X_umap_uncorrected"]` = 校正前嵌入;`uns["decontamination"]` = 运行参数 |
-| `table/contamination_per_cell.tsv` | 逐细胞 ρ、同标签 β 和、最大跨标签源 |
+| `decontaminated.h5ad` | **与输入 merged h5ad 同构的校正版**(obs/var 原样复制,X = `layers["counts"]` = 校正计数,float32,无 obsm/uns/额外层),可直接顶替 merged 供 scanpy 消费 |
+| `table/contamination_per_cell.tsv` | 逐细胞 ρ、同标签 β 和、最大跨标签源(污染信息) |
 | `table/contamination_per_cluster.tsv` | 按标签聚合的 ρ 四分位数与主导外部源 |
 | `table/panel_stats.tsv` | 标签 × 面板 × 阶段(before/after)的检出率与面板 UMI 统计 |
 | `table/umap_coords.tsv` | 逐细胞校正前后 UMAP 坐标 |
@@ -35,8 +38,9 @@
 
 | config 键(`Params.decontamination.*`) | CLI | 默认值 | 说明 |
 |---|---|---|---|
-| `label_key` | `-k/--label-key` | `cell_type` | 定义标签与源类别的 obs 列 |
+| `label_key` | `-k/--label-key` | `cell_type` | 定义标签与源类别的 obs 列(无标注模式忽略,标签为 Leiden cluster) |
 | `sample_key` | `-s/--sample-key` | `sample_id` | 样本列(`--per-sample` 与 Harmony 需要) |
+| `cluster_resolution` | `-q/--cluster-resolution` | `1.0` | 无标注模式的 Leiden 分辨率 |
 | `est_gene_min_umis` | `-g/--est-gene-min-umis` | **必填,无默认** | 基因进入估计集的总 UMI 下限(分析口径值) |
 | `min_rho` | `-m/--min-rho` | **必填,无默认** | ρ 低于此值的细胞不校正(分析口径值) |
 | `rounding` | `-r/--rounding` | **必填,无默认** | 校正计数定稿方式:`floor`/`round`/`none`(分析口径值) |
@@ -69,6 +73,18 @@ apptainer exec --bind /data/16T /data/16T/Database/env/scanpy/scanpy.sif \
   -a <tissue>_scTE_auto.h5ad -c <tissue>_scTE_merged.h5ad \
   -o <outdir>/<tissue> -g 500 -m 0.05 -r floor \
   -p validation_panels.json --per-sample -b sample_id -M 20 \
+  -l <outdir>/<tissue>/decontamination.log
+```
+
+无标注模式(直接校正原始 merged h5ad):去掉 `-a` 即可,源类别来自引擎内 Leiden
+聚类(`-q` 控制分辨率),其余不变:
+
+```bash
+apptainer exec --bind /data/16T /data/16T/Database/env/scanpy/scanpy.sif \
+  python modules/decontamination/bin/decontamination.py \
+  -c <tissue>_scTE_merged.h5ad \
+  -o <outdir>/<tissue> -g 500 -m 0.05 -r floor \
+  -p validation_panels.json --per-sample -b sample_id -M 20 -q 1.0 \
   -l <outdir>/<tissue>/decontamination.log
 ```
 
@@ -137,16 +153,19 @@ tab20)、同一坐标配方与随机种子。点为细胞,颜色为标签;坐标
 
 ### 2.4 h5ad 读法
 
-下游按 merged 计数契约读:`X`/`layers["counts"]` 为校正整数计数,
-`layers["counts_uncorrected"]` 为原始计数;观测注释在 `obs`;嵌入在 `obsm`
-(after 为 `X_umap`)。`uns["decontamination"]` 记录本次全部参数。
+`decontaminated.h5ad` 与输入 merged h5ad 完全同构:`X` = `layers["counts"]` = 校正
+计数(float32),obs/var 原样复制,无 obsm/uns——可直接顶替 merged 供 scanpy
+(pseudobulk、auto 注释等 merged 计数契约的下游)消费。污染信息在 `table/` 各表;
+校正前/后嵌入坐标在 `table/umap_coords.tsv`。
 
 ## 3. 算法原理(怎么算)
 
 ### 3.1 源谱(source profile)
 
-源类别 = `label_key` 列(或 `--per-sample` 时的 `sample×label` 组合)。对源 c 的基因
-比例(多项分布 MLE):
+源类别 = `label_key` 列(或 `--per-sample` 时的 `sample×label` 组合)。**无标注模式**
+(省略 `-a`)下源类别为引擎内对计数矩阵的 Leiden 聚类(normalize → log1p → HVG →
+scale → PCA → Harmony → kNN → Leiden,DecontX 无标签时的同款回退),标签列名固定
+为 `cluster`。对源 c 的基因比例(多项分布 MLE):
 
     p_cg = S_cg / N_c,   S_cg = Σ_{i∈c} y_ig,   N_c = Σ_g S_cg
 

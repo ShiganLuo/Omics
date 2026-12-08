@@ -43,7 +43,8 @@
           "refit_rounds": {"type": "int", "nullable": true, "required": false},
           "formats": {"type": "list", "nullable": true, "required": false},
           "dpi": {"type": "int", "nullable": true, "required": false},
-          "seed": {"type": "int", "nullable": true, "required": false}
+          "seed": {"type": "int", "nullable": true, "required": false},
+          "cluster_resolution": {"type": "float", "nullable": true, "required": false}
         }
       }
     }

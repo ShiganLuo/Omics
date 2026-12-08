@@ -187,20 +187,23 @@ def load_annotations(path: str, label_key: str, sample_key: str) -> pd.DataFrame
     return obs
 
 
-def load_counts_matrix(path: str, barcodes: pd.Index) -> Tuple[sparse.csr_matrix, pd.Index]:
-    """Load full-gene integer counts and subset to the annotated barcodes.
+def load_counts_h5ad(path: str) -> Tuple[sparse.csr_matrix, pd.DataFrame, pd.DataFrame]:
+    """Load full-gene integer counts plus the obs/var template, in file order.
+
+    The corrected output mirrors this file's structure (merged count
+    contract), so rows and columns stay in file order; ``layers["counts"]``
+    wins over X.
 
     Parameters
     ----------
     path : str
-        Counts h5ad (e.g. scanpy merged h5ad). layers["counts"] wins over X.
-    barcodes : pd.Index
-        Barcodes to keep, in output order; every one must exist in the file.
+        Counts h5ad (e.g. scanpy merged h5ad).
 
     Returns
     -------
-    (sparse.csr_matrix, pd.Index)
-        Integer counts (cells x genes) and gene names.
+    (sparse.csr_matrix, pd.DataFrame, pd.DataFrame)
+        Integer counts (cells x genes) plus the obs and var frames to copy
+        into the output h5ad.
     """
     import anndata as ad
 
@@ -216,19 +219,99 @@ def load_counts_matrix(path: str, barcodes: pd.Index) -> Tuple[sparse.csr_matrix
             f"counts in {path} are not integers; this tool requires raw "
             "integer counts (contract: scanpy merged h5ad)"
         )
-    missing = barcodes.difference(adata.obs_names)
-    if len(missing) > 0:
-        raise ValueError(
-            f"{len(missing)} annotated cells are absent from {path} "
-            f"(e.g. {list(missing[:5])}); the counts object must cover every "
-            "annotated cell (auto only drops cells, never adds)"
-        )
-    positions = adata.obs_names.get_indexer(barcodes)
-    matrix = matrix[positions]
-    var_names = adata.var_names.copy()
+    obs = adata.obs.copy()
+    var = adata.var.copy()
     del adata
     logger.info("counts: %d cells x %d genes from %s", matrix.shape[0], matrix.shape[1], path)
-    return matrix, var_names
+    return matrix, obs, var
+
+
+def derive_cluster_labels(counts: sparse.csr_matrix, obs: pd.DataFrame,
+                          args: argparse.Namespace) -> np.ndarray:
+    """De-novo source labels by Leiden clustering (label-free mode).
+
+    Used when no annotated h5ad is given: source classes are derived from
+    the count matrix itself (normalize -> log1p -> HVG -> scale -> PCA ->
+    optional Harmony -> kNN -> Leiden), mirroring how DecontX falls back to
+    clustering when no cell labels exist.
+
+    Returns
+    -------
+    np.ndarray
+        Cluster label strings per cell (counts row order).
+    """
+    import anndata as ad
+    import scanpy as sc
+
+    adata = ad.AnnData(X=counts.astype(np.float32).copy(), obs=obs.copy())
+    sc.pp.normalize_total(adata, target_sum=1e4)
+    sc.pp.log1p(adata)
+    sc.pp.highly_variable_genes(adata, n_top_genes=args.n_top_genes)
+    adata = adata[:, adata.var["highly_variable"]].copy()
+    sc.pp.scale(adata, max_value=10)
+    sc.tl.pca(adata, n_comps=args.n_pcs)
+    rep = "X_pca"
+    if args.batch_key and args.batch_key in adata.obs.columns:
+        import harmonypy as hm
+
+        ho = hm.run_harmony(adata.obsm["X_pca"], adata.obs, args.batch_key)
+        z = np.asarray(ho.Z_corr)
+        if z.ndim == 1:
+            raise ValueError(f"harmonypy Z_corr is 1D shape={z.shape}, expected 2D")
+        if z.shape[0] != adata.n_obs:
+            z = z.T
+        adata.obsm["X_pca_harmony"] = z
+        rep = "X_pca_harmony"
+    sc.pp.neighbors(adata, n_neighbors=args.n_neighbors, use_rep=rep)
+    sc.tl.leiden(adata, resolution=args.cluster_resolution)
+    labels = adata.obs["leiden"].astype(str).to_numpy()
+    logger.info("label-free mode: %d Leiden clusters (resolution %.2f) as source labels",
+                len(np.unique(labels)), args.cluster_resolution)
+    return labels
+
+
+def resolve_labels(args: argparse.Namespace, counts: sparse.csr_matrix,
+                   template_obs: pd.DataFrame,
+                   barcodes: pd.Index) -> Tuple[pd.DataFrame, str]:
+    """Build the per-cell label/sample obs frame for the mixture model.
+
+    With --h5ad, labels come from its obs (every counts barcode must be
+    covered); without it, labels are de-novo Leiden clusters of the counts.
+    The sample column is taken from the counts template when present,
+    otherwise from the annotation file.
+
+    Returns
+    -------
+    (pd.DataFrame, str)
+        obs with the label column (plus sample column when available) and
+        the effective label column name.
+    """
+    sample_col = pd.Series("", index=barcodes, dtype=str)
+    if args.sample_key:
+        if args.sample_key in template_obs.columns:
+            sample_col = template_obs[args.sample_key].astype(str)
+        elif args.h5ad:
+            ann_all = load_annotations(args.h5ad, args.label_key, args.sample_key)
+            sample_col = ann_all[args.sample_key].reindex(barcodes).astype(str)
+    if args.h5ad:
+        ann = load_annotations(args.h5ad, args.label_key, args.sample_key)
+        missing = barcodes.difference(ann.index)
+        if len(missing) > 0:
+            raise ValueError(
+                f"{len(missing)} counts cells are absent from {args.h5ad} "
+                f"(e.g. {list(missing[:5])}); the annotation file must cover "
+                "every cell of the counts h5ad"
+            )
+        label_key_eff = args.label_key
+        labels = ann[label_key_eff].reindex(barcodes).astype(str).to_numpy()
+    else:
+        label_key_eff = "cluster"
+        labels = derive_cluster_labels(counts, template_obs, args)
+    obs = pd.DataFrame(index=barcodes)
+    obs[label_key_eff] = labels
+    if args.sample_key:
+        obs[args.sample_key] = sample_col.to_numpy()
+    return obs, label_key_eff
 
 
 # ---------------------------------------------------------------------------
@@ -801,37 +884,30 @@ def stage_figures(per_cell: pd.DataFrame, panel_stats: pd.DataFrame,
 # corrected h5ad and run summary
 # ---------------------------------------------------------------------------
 
-def write_corrected_h5ad(obs: pd.DataFrame, corrected: sparse.csr_matrix,
-                         counts: sparse.csr_matrix, var_names: pd.Index,
-                         umap_before: Optional[np.ndarray],
-                         umap_after: Optional[np.ndarray],
+def write_corrected_h5ad(template_obs: pd.DataFrame, template_var: pd.DataFrame,
+                         corrected: sparse.csr_matrix,
                          params: Dict[str, Any], path: str) -> None:
-    """Write the corrected h5ad (merged-file count contract: X = corrected)."""
+    """Write the corrected h5ad in the input merged file's structural contract.
+
+    X = layers['counts'] = corrected counts (float32), obs/var copied from
+    the counts template; no extra obsm/uns/layers, so the file is a drop-in
+    swap of the merged h5ad for downstream scanpy consumption.
+    """
     import anndata as ad
 
     ad.settings.allow_write_nullable_strings = True
 
-    if params.get("rounding") == "none":
-        x_out = corrected.tocsr()
-        counts_out = corrected.tocsr()
-    else:
-        x_out = corrected.tocsr().astype(np.int64)
-        counts_out = corrected.tocsr().astype(np.int64)
+    counts = corrected.tocsr().astype(np.float32)
     adata = ad.AnnData(
-        X=x_out,
-        obs=obs.copy(),
-        var=pd.DataFrame(index=var_names),
+        X=counts.copy(),
+        obs=template_obs.copy(),
+        var=template_var.copy(),
+        layers={"counts": counts},
     )
-    adata.layers["counts"] = counts_out
-    adata.layers["counts_uncorrected"] = counts.astype(np.int64)
-    if umap_before is not None and umap_after is not None:
-        adata.obsm["X_umap"] = umap_after
-        adata.obsm["X_umap_uncorrected"] = umap_before
-    adata.uns["decontamination"] = params
     tmp = path + ".tmp"
     adata.write_h5ad(tmp)
     os.replace(tmp, path)
-    logger.info("wrote %s", path)
+    logger.info("wrote %s (merged-contract corrected counts)", path)
 
 
 def build_run_summary(args: argparse.Namespace, source_names: np.ndarray,
@@ -840,8 +916,12 @@ def build_run_summary(args: argparse.Namespace, source_names: np.ndarray,
     """Assemble the run summary (parameters, inputs, convergence, key numbers)."""
     inputs = {}
     for key in ("h5ad", "counts_h5ad"):
-        st = os.stat(getattr(args, key))
-        inputs[key] = {"path": os.path.abspath(getattr(args, key)),
+        value = getattr(args, key)
+        if not value:
+            inputs[key] = None
+            continue
+        st = os.stat(value)
+        inputs[key] = {"path": os.path.abspath(value),
                        "size": st.st_size, "mtime": st.st_mtime}
     return {
         "parameters": {k: v for k, v in vars(args).items()
@@ -866,7 +946,10 @@ def build_run_summary(args: argparse.Namespace, source_names: np.ndarray,
 def run_fingerprint(args: argparse.Namespace) -> str:
     """Fingerprint of input files (path/size/mtime) plus every CLI parameter."""
     parts: List[str] = []
-    for path in (args.h5ad, args.counts_h5ad):
+    for name, path in (("h5ad", args.h5ad), ("counts_h5ad", args.counts_h5ad)):
+        if not path:
+            parts.append(f"{name}=absent")
+            continue
         st = os.stat(path)
         parts.append(f"{os.path.abspath(path)}|{st.st_size}|{st.st_mtime_ns}")
     for key, value in sorted(vars(args).items()):
@@ -913,8 +996,10 @@ def parse_args() -> argparse.Namespace:
     """Parse CLI arguments."""
     parser = argparse.ArgumentParser(
         description="Co-encapsulation / ambient RNA decontamination for scRNA-seq")
-    parser.add_argument("-a", "--h5ad", required=True,
-                        help="annotated h5ad with obs labels (scanpy auto h5ad)")
+    parser.add_argument("-a", "--h5ad", default="",
+                        help="annotated h5ad with obs labels (scanpy auto h5ad); "
+                             "omit for label-free mode (sources from Leiden "
+                             "clusters of the counts)")
     parser.add_argument("-c", "--counts-h5ad", required=True,
                         help="h5ad with full-gene integer counts (scanpy merged h5ad)")
     parser.add_argument("-o", "--outdir", required=True, help="output directory")
@@ -959,6 +1044,8 @@ def parse_args() -> argparse.Namespace:
                         help="UMAP min_dist (default: 0.1)")
     parser.add_argument("-S", "--spread", type=float, default=0.8,
                         help="UMAP spread (default: 0.8)")
+    parser.add_argument("-q", "--cluster-resolution", type=float, default=1.0,
+                        help="Leiden resolution for label-free mode (default: 1.0)")
     parser.add_argument("-e", "--seed", type=int, default=0,
                         help="random seed for the embedding pair (default: 0)")
     parser.add_argument("-f", "--format", action="append", dest="formats",
@@ -988,11 +1075,12 @@ def main() -> None:
                     fingerprint, args.outdir)
         return
     panels = parse_panels(args.panels)
-    obs = load_annotations(args.h5ad, args.label_key, args.sample_key)
-    counts, var_names = load_counts_matrix(args.counts_h5ad, obs.index)
-    labels = obs[args.label_key].to_numpy()
+    counts, template_obs, template_var = load_counts_h5ad(args.counts_h5ad)
+    obs, label_key_eff = resolve_labels(args, counts, template_obs, template_obs.index)
+    var_names = template_var.index
+    labels = obs[label_key_eff].to_numpy()
     source_ids, source_names, codes, source_label_codes, label_codes = build_source_ids(
-        obs, args.label_key, args.sample_key, args.per_sample)
+        obs, label_key_eff, args.sample_key, args.per_sample)
     source_sizes = np.bincount(codes, minlength=len(source_names))
     cell_ok = source_sizes[codes] >= args.min_source_cells
     if not cell_ok.any():
@@ -1017,7 +1105,7 @@ def main() -> None:
                                          var_names, labels, panels, corrected, args.outdir)
     umap_before, umap_after = stage_embedding(counts, corrected, obs, labels,
                                               args, args.outdir)
-    write_corrected_h5ad(obs, corrected, counts, var_names, umap_before, umap_after,
+    write_corrected_h5ad(template_obs, template_var, corrected,
                          vars(args), os.path.join(args.outdir, "decontaminated.h5ad"))
     stage_figures(per_cell, panel_stats, umap_before, umap_after, labels,
                   args, args.outdir)

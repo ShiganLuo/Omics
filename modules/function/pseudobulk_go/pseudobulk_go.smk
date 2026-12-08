@@ -36,8 +36,10 @@ def path_set(name: str) -> str:
 
     Official set names stay verbatim in chains.tsv, tables, figure legends
     and all name-based lookups; only path segments are sanitized (spaces and
-    path separators -> _)."""
-    return name.replace(" ", "_").replace("/", "_").replace(",", "_")
+    path separators -> _; quote characters dropped -- snakemake eats a
+    leading single quote in wildcard values and the declared vs written
+    paths diverge)."""
+    return name.replace(" ", "_").replace("/", "_").replace(",", "_").replace(chr(39), "").replace(chr(34), "")
 
 def roster_sets(sig_file: str) -> dict:
     """(counter, mode, tissue, contrast) -> roster set tokens (comparison

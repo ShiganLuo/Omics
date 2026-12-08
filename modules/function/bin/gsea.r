@@ -42,8 +42,9 @@ validate_formats <- function(formats) {
 }
 
 ## Sanitize a gene-set name for use as a file name ("Interferon alpha/beta
-## signaling" must not split the output path).
-sanitize_filename <- function(x) gsub("[/\\\\:*?\"<>| ]", "_", x)
+## signaling" must not split the output path). Quote characters are dropped
+## (same convention as the .smk path_set token generator).
+sanitize_filename <- function(x) gsub("[/\\\\:*?<>| ]", "_", gsub("['\"]", "", x))
 
 ## Save one ggplot per requested format as "{out_base}.{fmt}".
 ## The basename is sanitized: gene-set names may contain "/" (e.g. Reactome

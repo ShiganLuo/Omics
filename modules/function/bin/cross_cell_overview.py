@@ -354,9 +354,77 @@ def draw(df: pd.DataFrame, drawn: pd.Series, args: argparse.Namespace,
     n = len(sub)
     warns = []
     fig = plt.figure(figsize=(13, max(3.8, 2.9 + 0.5 * n)), dpi=args.dpi)
-    fig.text(0.5, 0.976, args.set_name, ha="center", va="center", fontsize=11)
+    rend = fig.canvas.get_renderer()
+    W, H = fig.bbox.width, fig.bbox.height
+
+    def text_px(s: str, fs: int = 8) -> float:
+        t = fig.text(0, 0, s, fontsize=fs)
+        w = t.get_window_extent(renderer=rend).width
+        t.remove()
+        return w
+
+    def text_box(s: str, fs: float, x: float, y: float, *,
+                 ha: str = "center", va: str = "center"):
+        t = fig.text(x, y, s, fontsize=fs, ha=ha, va=va)
+        b = t.get_window_extent(renderer=rend)
+        t.remove()
+        return b
+
+    def place_title(header_boxes, top_default: float) -> float:
+        """Official set name centered at the top, never truncated.
+
+        The legacy single-line spot (y=0.976) is kept whenever its ink
+        box clears the column headers and the canvas edges -- that keeps
+        every short-name figure pixel-identical to earlier deliveries.
+        Names too wide for it wrap to <= 2 lines below the canvas top and
+        the axes top follows the title down, so the title can never reach
+        the header row.
+        """
+        name = str(args.set_name)
+        probe = text_box(name, 11, 0.5, 0.976)
+
+        def collides(a, b) -> bool:
+            # same predicate as check_text_overlaps (0.5 px tolerance)
+            ox = min(a.x1, b.x1) - max(a.x0, b.x0)
+            oy = min(a.y1, b.y1) - max(a.y0, b.y0)
+            return ox > 0.5 and oy > 0.5
+
+        out = (probe.x0 < -0.5 or probe.y0 < -0.5
+               or probe.x1 > W + 0.5 or probe.y1 > H + 0.5)
+        fits = not out and not any(collides(probe, hb) for hb in header_boxes)
+        if fits:
+            fig.text(0.5, 0.976, name, ha="center", va="center", fontsize=11)
+            return top_default
+        max_w = 0.92 * W
+        for fs in (11, 10.5, 10, 9.5, 9, 8.5):
+            lines, cur = [], ""
+            for word in name.split(" "):
+                cand = word if not cur else f"{cur} {word}"
+                if text_box(cand, fs, 0, 0).width <= max_w:
+                    cur = cand
+                else:
+                    if cur:
+                        lines.append(cur)
+                    cur = word
+            if cur:
+                lines.append(cur)
+            if len(lines) <= 2:
+                break
+        else:
+            raise RuntimeError(f"set name does not fit two lines: {name}")
+        t = fig.text(0.5, (H - 12.0) / H, "\n".join(lines), ha="center",
+                     va="top", fontsize=fs, linespacing=1.2)
+        b = t.get_window_extent(renderer=rend)
+        hh = max((hb.height for hb in header_boxes), default=0.0)
+        new_top = (b.y0 - 11.0 - hh) / H
+        if new_top <= 0.55:
+            raise RuntimeError(f"title band leaves no row area: {name}")
+        print(f"[{FIG_STEM}] title wrapped to {len(lines)} lines (fs={fs}), "
+              f"axes top {top_default:.3f} -> {new_top:.3f}")
+        return new_top
 
     if n == 0:
+        place_title([], 0.930)
         logger.warning(
             f"row gate '{args.row_gate}' kept 0 of {len(df)} units: the "
             f"figure carries the title and the legend only (TSV still has "
@@ -370,17 +438,14 @@ def draw(df: pd.DataFrame, drawn: pd.Series, args: argparse.Namespace,
               f"rows aligned=True (empty row area)")
         return warns
 
-    rend = fig.canvas.get_renderer()
-    W, H = fig.bbox.width, fig.bbox.height
-
-    def text_px(s: str, fs: int = 8) -> float:
-        t = fig.text(0, 0, s, fontsize=fs)
-        w = t.get_window_extent(renderer=rend).width
-        t.remove()
-        return w
-
     cells = sub["cell_type"].tolist()
     nes = sub["gsea_NES"].to_numpy(float)
+    # NaN NES = the unit's gsea.csv never tested the set: the row keeps its
+    # ORA strips and simply carries no lollipop (missing values are never
+    # drawn), so axis range and the coverage check use finite values only.
+    finite = nes[np.isfinite(nes)]
+    dmin = float(finite.min()) if finite.size else float("nan")
+    dmax = float(finite.max()) if finite.size else float("nan")
     up_p = sub["ora_up_padj"].to_numpy(float)
     dn_p = sub["ora_down_padj"].to_numpy(float)
     gp = sub["gsea_padj"].to_numpy(float)
@@ -405,6 +470,16 @@ def draw(df: pd.DataFrame, drawn: pd.Series, args: argparse.Namespace,
           f"strip={strip_px:.0f}px gap={gap_px:.0f}px "
           f"columns: names<={left:.3f} up={x_up:.3f} down={x_dn:.3f} "
           f"NES={x_nes:.3f}..{right:.3f}")
+
+    # Column headers sit just above the strips (mirrors draw_strip's
+    # ax.text placement); the title must clear their ink boxes.
+    header_boxes = [
+        text_box("ORA up padj", 8, x_up + strip_w / 2.0,
+                 (top * H + 7.0) / H, va="bottom"),
+        text_box("ORA down padj", 8, x_dn + strip_w / 2.0,
+                 (top * H + 7.0) / H, va="bottom"),
+    ]
+    top = place_title(header_boxes, top)
 
     ax_up = fig.add_axes([x_up, bottom, strip_w, top - bottom])
     ax_dn = fig.add_axes([x_dn, bottom, strip_w, top - bottom])
@@ -460,10 +535,10 @@ def draw(df: pd.DataFrame, drawn: pd.Series, args: argparse.Namespace,
                     mfc=(col if gp[i] < args.sig else "white"), mec=col,
                     mew=1.2, zorder=3)
     xlim = [-1.15, 1.85]
-    if nes.min() < xlim[0]:
-        xlim[0] = float(np.floor(nes.min())) - 0.15
-    if nes.max() > xlim[1]:
-        xlim[1] = float(np.ceil(nes.max())) + 0.15
+    if finite.size and dmin < xlim[0]:
+        xlim[0] = float(np.floor(dmin)) - 0.15
+    if finite.size and dmax > xlim[1]:
+        xlim[1] = float(np.ceil(dmax)) + 0.15
     ax_nes.set_xlim(*xlim)
     ax_nes.set_xticks([t for t in range(int(np.floor(xlim[0])),
                                         int(np.ceil(xlim[1])) + 1)
@@ -476,9 +551,9 @@ def draw(df: pd.DataFrame, drawn: pd.Series, args: argparse.Namespace,
 
     fig.canvas.draw()
     lim = ax_nes.get_xlim()
-    ok = bool(nes.min() >= lim[0] and nes.max() <= lim[1])
-    print(f"[CHECK {FIG_STEM}] panel=NES data=({nes.min():.4f},"
-          f"{nes.max():.4f}) axis=({lim[0]:.4f},{lim[1]:.4f}) covered={ok}")
+    ok = bool(finite.size == 0 or (dmin >= lim[0] and dmax <= lim[1]))
+    print(f"[CHECK {FIG_STEM}] panel=NES data=({dmin:.4f},"
+          f"{dmax:.4f}) axis=({lim[0]:.4f},{lim[1]:.4f}) covered={ok}")
     if not ok:
         warns.append(f"{FIG_STEM} PANEL_RANGE NES data outside axis")
     boxes = [ax.get_window_extent(renderer=rend) for ax in panel_axes]

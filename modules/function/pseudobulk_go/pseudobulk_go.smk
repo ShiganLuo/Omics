@@ -1440,6 +1440,10 @@ checkpoint function_pseudobulk_cross_cell_index:
         unpack(cross_cell_index_inputs)
     output:
         index = outdir + "/function/go_kegg/cross_cell_index.tsv",
+        gsea_list = (outdir + "/function/go_kegg/"
+                     "cross_cell_index_gsea_tables.txt"),
+        ora_list = (outdir + "/function/go_kegg/"
+                    "cross_cell_index_ora_tables.txt"),
     log:
         logdir + "/function/function_pseudobulk_cross_cell_index.log"
     benchmark: logdir + "/function/function_pseudobulk_cross_cell_index.benchmark.tsv"
@@ -1469,6 +1473,15 @@ checkpoint function_pseudobulk_cross_cell_index:
             gsea_tables = list(getattr(input, "gsea", None) or [])
             ora_tables = list(getattr(input, "ora", None) or [])
             design_files = list(getattr(input, "designs", None) or [])
+            # Whole-tree rosters exceed the exec ARG_MAX (~2 MB) when splatted
+            # into argv; hand the engine the lists as files instead.
+            gsea_list_file = str(output.gsea_list)
+            ora_list_file = str(output.ora_list)
+            for list_file, paths in ((gsea_list_file, gsea_tables),
+                                     (ora_list_file, ora_tables)):
+                with open(list_file, "w") as fh:
+                    for table_path in paths:
+                        fh.write(f"{table_path}\n")
             cmd = [
                 params.python, params.script,
                 "--sig", str(params.sig),
@@ -1477,11 +1490,11 @@ checkpoint function_pseudobulk_cross_cell_index:
             ]
             if design_files:
                 cmd += ["--designs", *[str(x) for x in design_files]]
-            if gsea_tables:
-                cmd += ["--gsea-tables", *[str(x) for x in gsea_tables]]
-            if ora_tables:
-                cmd += ["--ora-tables", *[str(x) for x in ora_tables]]
-            cmd += ["--sig-sets", str(input.sig_sets)]
+            cmd += [
+                "--gsea-tables-file", gsea_list_file,
+                "--ora-tables-file", ora_list_file,
+                "--sig-sets", str(input.sig_sets),
+            ]
             script = receipt_script(
                 f"function_pseudobulk_cross_cell_index_{current_time}.sh")
             plain_script = os.path.join(

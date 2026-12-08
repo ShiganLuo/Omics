@@ -22,8 +22,12 @@ Usage:
     python discover_cross_cell.py \\
         --gsea-tables <...>/GSEA/gsea.csv [...] \\
         --ora-tables <...>/set_focus/<set>/ora.tsv [...] \\
-        --sets KEGG_CELLULAR_SENESCENCE [...] \\
+        --sig-sets sig_sets.tsv \\
         --sig 0.05 --row-gate ora_sig --out cross_cell_index.tsv
+
+Whole-tree rosters are large (every unit x testable set); pass them one
+per line via --gsea-tables-file / --ora-tables-file to stay under the
+exec ARG_MAX limit. Both forms are merged.
 """
 import argparse
 import csv
@@ -51,6 +55,13 @@ def parse_args(argv: _t.List[str]) -> argparse.Namespace:
     parser.add_argument("--ora-tables", nargs="+", default=[], metavar="ORA_TSV",
                         help="declared ORA tables, one per unit x set: "
                              "<unit>/<cell_type>/set_focus/<set>/ora.tsv")
+    parser.add_argument("--ora-tables-file", default="", metavar="ORA_LIST",
+                        help="file with one ORA table path per line; merged "
+                             "into --ora-tables (keeps huge rosters under "
+                             "the exec ARG_MAX limit)")
+    parser.add_argument("--gsea-tables-file", default="", metavar="GSEA_LIST",
+                        help="file with one GSEA table path per line; merged "
+                             "into --gsea-tables")
     parser.add_argument("--sig-sets", default="", metavar="SIG_TSV",
                         help="sig_sets.tsv roster of the significant "
                              "GO/KEGG sets (data-driven universe: one index "
@@ -246,8 +257,20 @@ def chain_contrast_tokens(designs: _t.List[str]) -> _t.Set[str]:
     return excluded
 
 
+def _read_list_file(path: str) -> _t.List[str]:
+    """One path per line from a --*-tables-file argument ('' -> empty)."""
+    if not path:
+        return []
+    with open(path) as fh:
+        return [ln.strip() for ln in fh if ln.strip()]
+
+
 def main(argv: _t.Optional[_t.List[str]] = None) -> int:
     args = parse_args(sys.argv[1:] if argv is None else argv)
+    args.gsea_tables = list(args.gsea_tables) + _read_list_file(
+        args.gsea_tables_file)
+    args.ora_tables = list(args.ora_tables) + _read_list_file(
+        args.ora_tables_file)
 
     if not args.gsea_tables and not args.ora_tables:
         # Nothing declared (unconfigured module): header-only index.

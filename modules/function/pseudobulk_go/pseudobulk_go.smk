@@ -41,21 +41,6 @@ def path_set(name: str) -> str:
     paths diverge)."""
     return name.replace(" ", "_").replace("/", "_").replace(",", "_").replace(chr(39), "").replace(chr(34), "")
 
-def roster_sets(sig_file: str) -> dict:
-    """(counter, mode, tissue, contrast) -> roster set tokens (comparison
-    union: every contrast of a comparison carries the full union)."""
-    out = {}
-    with open(sig_file) as fh:
-        fh.readline()
-        for ln in fh:
-            if not ln.strip():
-                continue
-            counter, mode, tissue, contrast, _name, token = (
-                ln.rstrip("\n").split("\t")[:6])
-            out.setdefault((counter, mode, tissue, contrast), []).append(token)
-    return out
-
-
 def roster_sig_pairs(sig_file: str) -> dict:
     """(counter, mode, tissue, contrast, cell) -> tokens significant there.
 
@@ -902,10 +887,13 @@ checkpoint function_pseudobulk_set_locus_chain_index:
 
 def set_locus_policy_inputs(wildcards):
     """Stats files of the raw chain rows' units (TE-level rows excluded:
-    gene sets do not apply to TE-level DEG tables)."""
+    gene sets do not apply to TE-level DEG tables).  Per unit: the four
+    go-kegg.r ORA tables plus GSEA gsea.csv.  Per-set set_focus ora.tsv
+    files exist only for ORA-significant units (不显著不出表) and are never
+    policy inputs -- ora_source reads the four tables for every unit."""
     rows_file = (checkpoints.function_pseudobulk_set_locus_chain_index
                  .get(**wildcards).output.chains)
-    stat_oras, stat_gseas = [], []
+    stat_oras, stat_gseas, stat_gmts = [], [], []
     seen = set()
     with open(rows_file) as fh:
         fh.readline()
@@ -913,22 +901,23 @@ def set_locus_policy_inputs(wildcards):
             if not ln.strip():
                 continue
             row = ln.rstrip("\n").split("\t")
-            counter, mode, tissue, _comp, cell_type, set_name, contrasts = \
+            counter, mode, tissue, _comp, cell_type, _set_name, contrasts = \
                 row[:7]
             if mode == "te":
                 continue
             for contrast in contrasts.split(","):
-                key = (counter, mode, tissue, contrast, cell_type, set_name)
+                key = (counter, mode, tissue, contrast, cell_type)
                 if key in seen:
                     continue
                 seen.add(key)
                 unit_dir = (outdir + f"/function/go_kegg/{counter}/{mode}"
                             f"/{tissue}/{contrast}/{cell_type}")
-                stat_oras.append(
-                    unit_dir + f"/set_focus/{path_set(set_name)}/ora.tsv")
                 stat_gseas.append(unit_dir + "/GSEA/gsea.csv")
+                stat_gmts.append(unit_dir + "/go_kegg_sets.gmt")
+                stat_oras += [unit_dir + f"/{stem}.csv" for stem in
+                              ("go_up", "go_down", "kegg_up", "kegg_down")]
     return {"rows": rows_file, "stat_oras": stat_oras,
-            "stat_gseas": stat_gseas}
+            "stat_gseas": stat_gseas, "stat_gmts": stat_gmts}
 
 
 checkpoint function_pseudobulk_set_locus_policy:
@@ -967,15 +956,19 @@ checkpoint function_pseudobulk_set_locus_policy:
             os.makedirs(os.path.dirname(out_chains), exist_ok=True)
             out_stats = str(output.stats)
             with open(out_stats, "w") as fh:
-                fh.write("unit\tset\tora\tgsea\n")
-                for ora_path, gsea_path in zip(input.stat_oras,
-                                               input.stat_gseas):
-                    rel = os.path.relpath(ora_path,
-                                           os.path.dirname(out_chains))
-                    unit = rel.split("/set_focus/")[0]
-                    seg = rel.split("/set_focus/")[1].split("/")[0]
-                    set_name = seg
-                    fh.write(f"{unit}\t{set_name}\t{ora_path}\t{gsea_path}\n")
+                fh.write("unit\tgsea\tgmt\tgo_up\tgo_down\tkegg_up\tkegg_down\n")
+                for gsea_path in input.stat_gseas:
+                    unit_dir = os.path.dirname(
+                        os.path.dirname(str(gsea_path)))
+                    rel = os.path.relpath(gsea_path,
+                                          os.path.dirname(out_chains))
+                    unit = rel.split("/GSEA/")[0]
+                    row = [unit, str(gsea_path),
+                           os.path.join(unit_dir, "go_kegg_sets.gmt")] + [
+                        os.path.join(unit_dir, f"{stem}.csv")
+                        for stem in ("go_up", "go_down", "kegg_up",
+                                     "kegg_down")]
+                    fh.write("\t".join(row) + "\n")
             cmd = [
                 params.python, params.script,
                 "--policy-in", str(input.rows),
@@ -1128,7 +1121,7 @@ def set_locus_overview_inputs(wildcards):
     manifest = policy.output.stats
     design = os.path.join(root, wildcards.tissue, wildcards.counter,
                           "compare_design.json")
-    stat_oras, stat_gseas = [], []
+    stat_oras, stat_gseas, stat_gmts = [], [], []
     seen = set()
     with open(chains_file) as fh:
         fh.readline()
@@ -1148,11 +1141,14 @@ def set_locus_overview_inputs(wildcards):
                     seen.add(key)
                     unit_dir = (outdir + f"/function/go_kegg/{row[0]}"
                                 f"/{row[1]}/{row[2]}/{contrast}/{row[4]}")
-                    stat_oras.append(
-                        unit_dir + f"/set_focus/{path_set(row[5])}/ora.tsv")
                     stat_gseas.append(unit_dir + "/GSEA/gsea.csv")
+                    stat_gmts.append(unit_dir + "/go_kegg_sets.gmt")
+                    stat_oras += [unit_dir + f"/{stem}.csv" for stem in
+                                  ("go_up", "go_down", "kegg_up",
+                                   "kegg_down")]
     return {"chains": chains_file, "manifest": manifest, "design": design,
-            "stat_oras": stat_oras, "stat_gseas": stat_gseas}
+            "stat_oras": stat_oras, "stat_gseas": stat_gseas,
+            "stat_gmts": stat_gmts}
 
 
 rule function_pseudobulk_set_locus_overview:
@@ -1249,14 +1245,12 @@ rule function_pseudobulk_set_locus_overview:
 
 
 def cross_cell_inputs(wildcards):
-    """gsea.csv + the on-disk set_focus/<set>/ora.tsv of this contrast's units.
+    """gsea.csv + the four go-kegg.r ORA tables of this contrast's units.
 
-    Units absent from units.txt are not collected.  gsea.csv of every unit is
-    always declared (the DAG builds a missing one); ora.tsv is declared only
-    when the tree already carries it for this set -- the cross-cell panel and
-    the .skipped marker only read statistics that exist, and declaring an
-    absent table would drag set_focus jobs into a read-only rule.  A unit
-    whose ora.tsv is missing simply enters the table with the "missing" note.
+    Units absent from units.txt are not collected.  Statistics are read
+    through ora_source from the four per-unit tables (they exist for every
+    unit); per-set set_focus ora.tsv files exist only for ORA-significant
+    units (不显著不出表) and are never inputs here.
     """
     units_file = (checkpoints.function_pseudobulk_go_index
                   .get(**wildcards).output.units)
@@ -1264,7 +1258,7 @@ def cross_cell_inputs(wildcards):
               f"/{wildcards.contrast}/")
     unit_dir = (outdir + f"/function/go_kegg/{wildcards.counter}"
                 f"/{wildcards.mode}/{wildcards.tissue}/{wildcards.contrast}")
-    gsea, ora = [], []
+    gsea, ora, gmts = [], [], []
     with open(units_file) as fh:
         for ln in fh:
             line = ln.strip()
@@ -1272,13 +1266,12 @@ def cross_cell_inputs(wildcards):
                 continue
             cell_type = line.split("/")[4]
             gsea.append(unit_dir + f"/{cell_type}/GSEA/gsea.csv")
-            ora_path = (unit_dir + f"/{cell_type}/set_focus/"
-                        f"{wildcards.set}/ora.tsv")
-            if os.path.isfile(ora_path):
-                ora.append(ora_path)
+            gmts.append(unit_dir + f"/{cell_type}/go_kegg_sets.gmt")
+            ora += [unit_dir + f"/{cell_type}/{stem}.csv" for stem in
+                    ("go_up", "go_down", "kegg_up", "kegg_down")]
     if not gsea:
         raise ValueError(f"no unit of {prefix.rstrip('/')} in {units_file}")
-    return {"gsea": gsea, "ora": ora}
+    return {"gsea": gsea, "ora": ora, "gmt": gmts}
 
 
 rule function_pseudobulk_cross_cell:
@@ -1286,7 +1279,8 @@ rule function_pseudobulk_cross_cell:
 
     Cell types of one contrast x one set: ORA up/down padj heat strips plus
     an NES lollipop, row-gated by ORA significance. Statistics are read from
-    the units' GSEA/gsea.csv and set_focus/<set>/ora.tsv (never recomputed).
+    the units' GSEA/gsea.csv and the four go-kegg.r ORA tables (ora_source,
+    never recomputed).
     Which combinations reach this rule is decided by the cross_cell index
     (product=figure) and aggregated in cross_cell_targets; the gene-mode gate
     lives there too, not in the input function. Combinations with nothing to
@@ -1378,64 +1372,41 @@ rule function_pseudobulk_cross_cell:
                 f"{log_path} for more details.")
 
 
-def _testable_tokens(unit_dir):
-    """Path tokens this unit's go_kegg_sets.gmt can resolve (unique under
-    path_set, collision-suffix-stripped form allowed). Tokens without
-    membership here cannot be drawn or tested in this unit; their statistics
-    stay 'missing' in the cross-cell table."""
-    import re as _re
-    suffix = _re.compile(r"[ _]\((?:GO:[0-9]+|[a-z]{3}[0-9]+)\)$")
-    hits = {}
-    gmt = unit_dir + "/go_kegg_sets.gmt"
-    if not os.path.isfile(gmt):
-        return set()
-    with open(gmt) as fh:
-        for ln in fh:
-            parts = ln.rstrip("\n").split("\t")
-            if len(parts) >= 3 and parts[0]:
-                name = parts[0]
-                hits.setdefault(path_set(name), set()).add(name)
-                hits.setdefault(path_set(suffix.sub("", name)), set()).add(name)
-    return {tok for tok, names in hits.items() if len(names) == 1}
-
-
 def cross_cell_index_inputs(wildcards):
-    """Every unit's gsea.csv plus its testable rostered set_focus ora tables.
+    """Every unit's gsea.csv plus its four go-kegg.r ORA tables.
 
-    The index is read-only over the statistics the tree carries; the ora
-    tables are declared for every rostered set the unit's go_kegg_sets.gmt
-    can resolve (evaluation runs after the go-kegg/sig_sets checkpoints, so
-    the gmt is on disk). Sets with no membership in the unit are untestable
-    there and enter the cross-cell table with the 'missing' note instead."""
+    The index is read-only over the statistics the tree carries.  The row
+    gate reads the four tables through ora_source for every rostered set;
+    per-set set_focus ora.tsv files exist only for ORA-significant units
+    (不显著不出表) and are never inputs here, so no table job is pulled.
+    A set with no membership in the unit is untestable there and comes back
+    padded (padj=1), failing the row gate like any ns set."""
     units_file = (checkpoints.function_pseudobulk_go_index
                   .get(**wildcards).output.units)
     sig_file = (checkpoints.function_pseudobulk_sig_sets
                 .get(**wildcards).output.sig_sets)
-    sets_by_ct = roster_sets(sig_file)
-    gsea, ora = [], []
+    gsea, ora, gmts = [], [], []
     with open(units_file) as fh:
         for ln in fh:
             unit = ln.strip()
             if not unit:
                 continue
-            counter, mode, tissue, contrast, _cell = unit.split("/")
             unit_dir = outdir + "/function/go_kegg/" + unit
             gsea.append(unit_dir + "/GSEA/gsea.csv")
-            testable = _testable_tokens(unit_dir)
-            for token in sets_by_ct.get((counter, mode, tissue, contrast), []):
-                if token in testable:
-                    ora.append(unit_dir + "/set_focus/" + token + "/ora.tsv")
+            gmts.append(unit_dir + "/go_kegg_sets.gmt")
+            ora += [unit_dir + f"/{stem}.csv" for stem in
+                    ("go_up", "go_down", "kegg_up", "kegg_down")]
     tc_pairs = sorted({(ln.strip().split("/")[0], ln.strip().split("/")[2])
                        for ln in open(units_file) if ln.strip()})
     designs = [os.path.join(root, tissue, counter, "compare_design.json")
                for counter, tissue in tc_pairs]
     designs = [p for p in designs if os.path.isfile(p)]
-    return {"gsea": gsea, "ora": ora, "designs": designs,
+    return {"gsea": gsea, "ora": ora, "gmt": gmts, "designs": designs,
             "sig_sets": sig_file}
 
 
 checkpoint function_pseudobulk_cross_cell_index:
-    """Decide figure vs .skipped marker for every contrast x gene set."""
+    """Decide figure vs skipped for every contrast x gene set."""
     input:
         unpack(cross_cell_index_inputs)
     output:

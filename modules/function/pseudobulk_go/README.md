@@ -251,7 +251,7 @@ python workflow/Omics/run_module.py \
 |---|---|---|---|
 | `function_pseudobulk_go` | 1 单元 | \|units.txt\| | 单元发现层(modes/counters/include_subclusters) |
 | `function_pseudobulk_gsea` | 1 单元 | \|units.txt\|(gsea_targets 再过滤一次) | 同上 |
-| `function_pseudobulk_set_focus`(表) | 1 (单元×集合),产 ora.tsv + 两张数据表 | 所有消费者索要的 (单元×集合) **并集**:图规则输入、`set_locus_policy_inputs`(链行×行内每对比)、链规则、cross_cell 输入 | 链策略输入只排除 te,不看 modes/counters,是表作业数量级的支配项 |
+| `function_pseudobulk_set_focus`(表) | 1 (单元×集合),产 ora.tsv + 两张数据表 | 名册 sig_cells 组合数 $S$(不显著不出表,2026-12-08 起) | set_focus_targets 的 sig_cells 门控;链策略/cross_cell 输入改读每单元四表(`ora_source`),不再拉起表作业 |
 | `function_pseudobulk_set_focus_fig` | 1 (单元×集合),一次产出 figures×formats 个文件 | 名册 sig_cells 组合数 | set_focus_targets:modes/counters + sig_cells 门控(不显著不出图) |
 | `function_pseudobulk_set_locus_chain` | 1 (对比×细胞×集合),堆叠链图 | set_locus_chains.tsv 行数×stem×格式 | 链形裁剪(set_locus_policy) |
 | `function_pseudobulk_cross_cell` | 1 (对比×集合×图型×格式) | cross_cell_index.tsv 行×图型×格式 | discover_cross_cell(连续对比经 --designs 排除) |
@@ -260,7 +260,7 @@ python workflow/Omics/run_module.py \
 数量级的乘法链在上游:
 
 1. 四表 ORA 显著性(不显著不出)→ `sig_sets.tsv`(单元×集合×显著细胞)→ 组合数 = 表/图作业的基数;
-2. 设计链 `set_locus_chains.tsv`(对比链×细胞×集合×行内对比扇出)→ `set_locus_policy_inputs` 把链上每个 (单元×集合) 的 ora.tsv 全部索要为表作业;
+2. 设计链 `set_locus_chains.tsv`(对比链×细胞×集合×行内对比扇出)→ `set_locus_policy_inputs` 按单元索要四表 + `go_kegg_sets.gmt` + `gsea.csv`(2026-12-08 起不再索要 per-set `ora.tsv`,链读数走 `ora_source`);
 3. 共享锚 alias 单元各自额外计数。
 
 checkpoint 产物(`units.txt`、`unit_alias.tsv`、`sig_sets.tsv`、`set_locus_chains.tsv`、`cross_cell_index.tsv`)按
@@ -298,9 +298,9 @@ $$
 N_{\mathrm{go}} &= U \\
 N_{\mathrm{gsea}} &= U \\
 N_{\mathrm{focus,fig}} &= S \\
-N_{\mathrm{focus,table}} &= \left| D \cup P \cup C_{\mathrm{chain}} \cup C_{x} \right|,
-  \quad D = S,\ C_{\mathrm{chain}} \subseteq P \\
-N_{\mathrm{chain}} &= T \cdot Z \cdot \left| \{\, \ell \in L : \text{链形合格} \,\} \right| \\
+N_{\mathrm{focus,table}} &= S
+  \qquad \text{(只给显著单元×集合产表;消费端读四表,} P \text{不再拉表作业)} \\
+N_{\mathrm{chain}} &= T \cdot Z \cdot \left| \{ \, \ell \in L : \text{链形合格} \, \} \right| \\
 N_{\mathrm{cross}} &= F \cdot Z \cdot X \\
 N_{\mathrm{total}} &= N_{\mathrm{go}} + N_{\mathrm{gsea}} + N_{\mathrm{focus,table}}
   + N_{\mathrm{focus,fig}} + N_{\mathrm{chain}} + N_{\mathrm{cross}} + 3
@@ -313,9 +313,9 @@ $$
 S \approx U \cdot \bar{G}, \qquad P \approx \sum_{\ell \in L} f(\ell)
 $$
 
-表作业的支配项是 $P$——链策略按设计索要链上每一对(单元×集合)的统计;
-图作业恒等于 $S$。因此控制数量级的杠杆依次为:上游显著性门槛(决定
-$\bar{G}$)→ 链口径($P$)→ modes/counters($U$、$R$ 的生成侧过滤)。
+表/图作业恒等于 $S$(不显著不出表);$P$ 只决定链策略的读数规模
+(按单元读四表,量级 $U$)。因此控制数量级的杠杆依次为:上游显著性
+门槛(决定 $\bar{G}$)→ modes/counters($U$、$R$ 的生成侧过滤)。
 
 ### 1.7 链图方法选型与适用范围
 
@@ -326,8 +326,10 @@ $\bar{G}$)→ 链口径($P$)→ modes/counters($U$、$R$ 的生成侧过滤)。
 方法选型分两级 checkpoint:`function_pseudobulk_set_locus_chain_index`
 产出 `set_locus_chains_raw.tsv`(纯链发现,7 列);
 `function_pseudobulk_set_locus_policy` 只对链行涉及的基因级单元收集
-`ora.tsv`/`gsea.csv`(清单留档 `set_locus_stats_manifest.tsv`),由
-`discover_chains.py --policy-in` 按真实统计量注解,写
+每单元四张 go-kegg.r ORA 表(`go_up/go_down/kegg_up/kegg_down`)、
+`go_kegg_sets.gmt` 与 `GSEA/gsea.csv`(清单留档
+`set_locus_stats_manifest.tsv`,按单元一行),由
+`discover_chains.py --policy-in` 经 `ora_source` 按真实统计量注解,写
 `set_locus_chains.tsv` 的 `figure` 列。TE 级行(`mode = te`)直接跳过
 ——基因集不适用于 TE 级 DEG 表(与人基因集零重叠),`reason` 注明。
 选型规则:
@@ -389,10 +391,12 @@ set_focus 单图维持默认三种方法(`ora_vs_gsea`/`single_panel`/
 `rank_aligned`)全部输出。
 
 发现阶段的统计量来源:`set_locus_stats_manifest.tsv`(checkpoint 附带
-输出,记录 unit x set -> `set_focus/<set>/ora.tsv` + `GSEA/gsea.csv`
-映射);`set_locus_chains.tsv` 另存 `ora_max_padj`/`gsea_min_padj`
-列备查。单对比(链不存在)只产出 set_focus 单图,与 GSEA/GO 同
-"有则做"策略。
+输出,按单元一行,记录 unit -> `GSEA/gsea.csv` + `go_kegg_sets.gmt` +
+四张 ORA 表(`go_up/go_down/kegg_up/kegg_down`)映射;`ora_source` 从
+四表 verbatim 读 padj,名称→term ID 走 gmt,表缺方向按 extract_ora 同
+口径 padj=1 补齐);`set_locus_chains.tsv` 另存
+`ora_max_padj`/`gsea_min_padj`列备查。单对比(链不存在)只产出
+set_focus 单图,与 GSEA/GO 同"有则做"策略。
 
 集合名按 gmt 条目原名匹配;**路径段消毒**:输出路径中的集合名空格
 换下划线(`path_set()`),官方名原样保留在 chains.tsv、图例、表格与
@@ -417,9 +421,13 @@ cross_cell/{set}/cross_cell_NES_overview.{fmt}` + 同目录 `cross_cell_NES_over
 gsea_padj, gsea_size, direction, significant_padj05, ora_up_k, ora_up_K,
 ora_up_padj, ora_down_k, ora_down_K, ora_down_padj, drawn, note`；
 数值只读自各单元 `GSEA/gsea.csv`（`pathway == <set>` 行的 NES/padj）与
-`set_focus/<set>/ora.tsv`（up/down 两方向的 k、K、padj），**不重算富集**。
-缺 `GSEA/gsea.csv` 或缺 `set_focus/<set>/ora.tsv` 的单元不入图，日志打印并在
-TSV `note` 列记原因（`drawn=False`）。
+该单元四张 go-kegg.r 表（`go_up/go_down/kegg_up/kegg_down`，经
+`ora_source` verbatim 取 k、K、padj，名称→term ID 走
+`go_kegg_sets.gmt`，表缺方向按 extract_ora 同口径 padj=1 补齐），
+**不重算富集**。缺 `GSEA/gsea.csv` 的单元不入图，日志打印并在
+TSV `note` 列记原因（`drawn=False`）；ORA 列恒有值——不可测集合
+（gmt 无此集）呈补齐值 `padj=1.000`、`k=K=0`，可测性由
+`set absent from gsea.csv` 注记承载。
 
 **图语义**（与工作目录 `cross_cell/cross_cell_NES_overview.png` 同口径）：
 
@@ -453,8 +461,12 @@ TSV `note` 列记原因（`drawn=False`）。
 `<outdir>/function/go_kegg/cross_cell_index.tsv`（列 `counter, mode, tissue,
 contrast, set, n_units, n_drawn, product, reason`）：该 set 在所有单元
 `gsea.csv` 均无行 → `product=skipped`（`reason=gsea_not_tested`）；`n_drawn==0`
-（含 0 个单元过行门控）→ `product=skipped`（`reason=no_significant_cell`）；否则产图。
-`product=skipped` 的组合不产出任何文件——原因与逐组合统计只留档在索引行。
+（含 0 个单元过行门控）→ `product=skipped`（`reason=no_significant_cell`）；
+`n_drawn==1` → `product=skipped`（`reason=single_significant_cell`）——跨细胞
+总览起码要有 2 个细胞在该通路上 ORA 显著才展示，单细胞没有跨细胞展示必要；
+否则（`n_drawn >= 2`）产图。`product=skipped` 的组合不产出任何文件——原因与
+逐组合统计只留档在索引行。引擎侧同用 `decide_product` 自检：实际过门控细胞数
+不足 2 直接报错拒图（索引与引擎不一致时先重建 `cross_cell_index.tsv`）。
 
 **参数（Params.function.pseudobulk_go.cross_cell）**：
 
@@ -469,21 +481,26 @@ contrast, set, n_units, n_drawn, product, reason`）：该 set 在所有单元
 复用 `gsea.gmt` 同一惯例）。
 
 **直调引擎**（§1.4 风格；单元清单由 `--gsea-tables`/`--ora-tables` 逐项
-声明，引擎不再扫 `--contrast-dir` 找文件；两清单单元数或单元集合不一致直接
-报错退出，`--contrast-dir` 只用于校验声明路径都在其下）：
+声明，引擎不再扫 `--contrast-dir` 找文件；`--ora-tables` 是每单元四张
+go-kegg.r 表（`go_up.csv`/`go_down.csv`/`kegg_up.csv`/`kegg_down.csv`）；
+两清单单元数或单元集合不一致直接报错退出，`--contrast-dir` 只用于校验
+声明路径都在其下）：
 
 ```bash
 python modules/function/bin/cross_cell_overview.py \
   --contrast-dir <outdir>/function/go_kegg/<counter>/<mode>/<tissue>/<contrast> \
   --gsea-tables <...>/<cell_type_1>/GSEA/gsea.csv <...>/<cell_type_2>/GSEA/gsea.csv \
-  --ora-tables <...>/<cell_type_1>/set_focus/<set>/ora.tsv <...>/<cell_type_2>/set_focus/<set>/ora.tsv \
+  --ora-tables <...>/<cell_type_1>/go_up.csv <...>/<cell_type_1>/go_down.csv \
+    <...>/<cell_type_1>/kegg_up.csv <...>/<cell_type_1>/kegg_down.csv \
+    <...>/<cell_type_2>/go_up.csv <...>/<cell_type_2>/go_down.csv \
+    <...>/<cell_type_2>/kegg_up.csv <...>/<cell_type_2>/kegg_down.csv \
   --set KEGG_CELLULAR_SENESCENCE -o <out_dir> --dpi 300 -f png \
   --sig 0.05 --row-gate ora_sig
 ```
 
 单元名从路径结构解析（`…/<cell_type>/GSEA/gsea.csv` 与
-`…/<cell_type>/set_focus/<set>/ora.tsv`）；两清单按单元名排序后逐单元配对，
-日志照常打印被跳过的单元（如某单元缺 gsea 行 / 集合不在表中）。
+`…/<cell_type>/<go|kegg>_<up|down>.csv`）；两清单按单元名排序后逐单元配对，
+日志照常打印被跳过的单元（如某单元缺 gsea 行）。
 
 **gene 级限定**：跨细胞产物只在 `mode = gene` 注册（`cross_cell_targets`
 推导式过滤，`mode != gene` 的索引行永不注册；基因集与 TE 级 DEG 表零重叠，
@@ -492,8 +509,8 @@ python modules/function/bin/cross_cell_overview.py \
 **与 set_locus_chain 的分工**：链图（`set_locus_chain` / `set_locus_concordance`）
 管同一 comparison 内**连续对比**（`experimental[i] == control[i+1]`）的逐面板
 轨迹，消费 `compare_design.json`；本图管**非连续比对**——单个对比下跨细胞
-类型的单点对照（NES 棒棒糖 + 两条 ORA padj 热图条），不读 design，任一同时
-有 `gsea.csv` 与 `ora.tsv` 的单元即可入图。
+类型的单点对照（NES 棒棒糖 + 两条 ORA padj 热图条），不读 design，有
+`gsea.csv` 的单元即可入图（ORA 统计恒可从四表读出或补齐）。
 
 ## 2. 结果解读
 

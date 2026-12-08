@@ -13,12 +13,16 @@ import argparse
 import json
 import os
 
+import ora_source
 import numpy as np
 import pandas as pd
 import matplotlib
+
 matplotlib.use("Agg")
 import matplotlib.pyplot as plt
 from matplotlib.patches import Rectangle
+
+from discover_chains import path_set  # noqa: E402
 
 RED, BLUE, GREY = "#D73027", "#4575B4", "#EBEBEB"
 SIG = 0.05
@@ -68,8 +72,10 @@ def collect(args):
     with open(args.stat_manifest) as fh:
         fh.readline()
         for ln in fh:
-            unit, set_name, ora, gsea = ln.rstrip("\n").split("\t")
-            stats[(unit, set_name)] = (ora, gsea)
+            unit, gsea, gmt, go_up, go_down, kegg_up, kegg_down = \
+                ln.rstrip("\n").split("\t")
+            stats[unit] = ora_source.UnitOra(
+                gmt, gsea, [go_up, kegg_up], [go_down, kegg_down])
     contrasts = rows[0][6].split(",")
     with open(args.design) as fh:
         design = json.load(fh)[args.tissue]
@@ -83,18 +89,16 @@ def collect(args):
         cell_type = r[4]
         for contrast in contrasts:
             unit = f"{args.counter}/{args.mode}/{args.tissue}/{contrast}/{cell_type}"
-            ora_path, gsea_path = stats[(unit, args.set_name)]
-            ora = pd.read_csv(ora_path, sep="\t")
-            ora = ora[ora["set"] == args.set_name]
-            g = pd.read_csv(gsea_path)
+            entry = stats[unit]
+            pair = entry.stats(args.set_name)
+            g = pd.read_csv(entry.gsea_csv)
             g = g[g["pathway"] == args.set_name].iloc[0]
             rec = {"cell_type": cell_type, "contrast": contrast,
                    "contrast_label": labels[contrast]}
             for d in ("up", "down"):
-                rr = ora[ora["direction"] == d].iloc[0]
-                rec[f"ora_{d}_k"] = int(rr["k"])
-                rec[f"ora_{d}_K"] = int(rr["K"])
-                rec[f"ora_{d}_padj"] = float(rr["padj"])
+                rec[f"ora_{d}_k"] = pair[d]["k"]
+                rec[f"ora_{d}_K"] = pair[d]["K"]
+                rec[f"ora_{d}_padj"] = pair[d]["padj"]
             rec["nes"] = float(g["NES"])
             rec["gsea_padj"] = float(g["padj"])
             out.append(rec)
@@ -286,6 +290,23 @@ def main():
                     help="figure format, repeatable (default: png pdf)")
     ap.add_argument("--dpi", type=int, default=300)
     args = ap.parse_args()
+    with open(args.chains) as fh:
+        fh.readline()
+        names = []
+        for ln in fh:
+            if not ln.strip():
+                continue
+            r = ln.rstrip("\n").split("\t")
+            if (r[0] == args.counter and r[1] == args.mode
+                    and r[2] == args.tissue and r[3] == args.comparison
+                    and (r[5] == args.set_name
+                         or path_set(r[5]) == args.set_name)
+                    and r[5] not in names):
+                names.append(r[5])
+    if names:
+        # .smk passes the path token as --set; chains.tsv keeps the official
+        # name verbatim, and every lookup below keys on that name.
+        args.set_name = names[0]
     global args_set_name
     args_set_name = args.set_name
     fmts = args.format or ["png", "pdf"]

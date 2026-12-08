@@ -17,14 +17,17 @@ Output policy (user-selected method per row):
   significant (padj < 0.05) in EVERY contrast;
 - figure=concordance otherwise (ORA significant but GSEA not, chain of 2).
 
-The stats manifest (--stat-manifest) maps unit x set to its set_focus
-ora.tsv and GSEA gsea.csv so the policy is evaluated on real statistics.
+The stats manifest (--stat-manifest) maps each unit to its four go-kegg.r
+ORA tables and GSEA gsea.csv so the policy is evaluated on real statistics
+(ora_source reads the tables verbatim, padj=1 padding).
 """
 import argparse
 import csv
 import json
 import os
 import sys
+
+import ora_source
 
 ORA_CUT = 0.05
 GSEA_CUT = 0.05
@@ -42,7 +45,9 @@ def parse_args(argv):
                              "GO/KEGG sets (discovery mode; data-driven, no "
                              "configured set list)")
     parser.add_argument("--stat-manifest", default="",
-                        help="TSV: unit<TAB>set<TAB>ora.tsv<TAB>gsea.csv")
+                        help="TSV: unit<TAB>gsea.csv<TAB>go_kegg_sets.gmt"
+                             "<TAB>go_up<TAB>go_down<TAB>kegg_up<TAB>kegg_down"
+                             " (per unit)")
     parser.add_argument("--policy-in", default="",
                         help="raw chains TSV from the discovery stage: when "
                              "given, skip discovery and annotate these rows "
@@ -99,16 +104,15 @@ def path_set(name):
     return str(name).replace(" ", "_").replace("/", "_").replace(",", "_").replace(chr(39), "").replace(chr(34), "")
 
 
-def ora_min_padj(path, set_name):
-    best = None
-    for row in read_rows(path):
-        if norm_set(row.get("set", "")) == norm_set(set_name):
-            try:
-                val = float(row["padj"])
-            except (KeyError, TypeError, ValueError):
-                continue
-            best = val if best is None else min(best, val)
-    return best
+def ora_min_padj(entry, set_name):
+    """min(up, down) ORA padj of one set in one unit (UnitOra, padded 1).
+
+    Same rows extract_ora writes into the per-set ora.tsv (which exists
+    only for ORA-significant units); the policy reads the four tables for
+    every unit.
+    """
+    pair = entry.stats(set_name)
+    return min(pair["up"]["padj"], pair["down"]["padj"])
 
 
 def gsea_padj(path, set_name):
@@ -134,14 +138,12 @@ def policy_columns(row, stats):
     ora_p, gsea_p = [], []
     for name in names:
         unit = f"{counter}/{mode}/{tissue}/{name}/{cell_type}"
-        entry = stats.get((unit, norm_set(set_name)))
+        entry = stats.get(unit)
         if not entry:
             return ["skip", "", "", "missing stats manifest entry"]
-        o = ora_min_padj(entry[0], set_name)
-        if o is None:
-            return ["skip", "", "", "set absent from ora.tsv"]
+        o = ora_min_padj(entry, set_name)
         ora_p.append(o)
-        gsea_p.append(gsea_padj(entry[1], set_name))
+        gsea_p.append(entry.gsea_padj(set_name))
     ora_max = max(ora_p)
     gsea_vals = [g for g in gsea_p if g is not None]
     gsea_min = min(gsea_vals) if gsea_vals else ""
@@ -162,13 +164,16 @@ def policy_columns(row, stats):
 
 
 def read_stats(path):
+    """unit -> UnitOra from the per-unit stats manifest (tables parsed once)."""
     stats = {}
     with open(path) as fh:
         for ln in fh:
             if not ln.strip() or ln.startswith("unit\t"):
                 continue
-            unit, set_name, ora, gsea = ln.rstrip("\n").split("\t")
-            stats[(unit, norm_set(set_name))] = (ora, gsea)
+            unit, gsea, gmt, go_up, go_down, kegg_up, kegg_down = \
+                ln.rstrip("\n").split("\t")
+            stats[unit] = ora_source.UnitOra(
+                gmt, gsea, [go_up, kegg_up], [go_down, kegg_down])
     return stats
 
 

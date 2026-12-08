@@ -2,9 +2,11 @@
 """Cross-cell NES overview: one gene set across the cell types of a contrast.
 
 Read-only: NES / GSEA padj come from <unit>/GSEA/gsea.csv, ORA k/K/padj from
-<unit>/set_focus/<set>/ora.tsv; enrichment is never recomputed.  The data TSV
-is written first (every discovered unit, including rows the row gate keeps
-out of the figure), then the figure is rendered.
+the unit's four go-kegg.r tables (<unit>/go_up.csv, go_down.csv,
+kegg_up.csv, kegg_down.csv) via ora_source (verbatim, padj=1 padding);
+enrichment is never recomputed.  The data TSV is written first (every
+discovered unit, including rows the row gate keeps out of the figure), then
+the figure is rendered.
 
 Figure: top title = gene set name; left cell names (y axis, row order =
 gsea_NES descending); two ORA padj heat strips hugging the y axis (each cell
@@ -15,7 +17,7 @@ Usage:
     python cross_cell_overview.py \
         --contrast-dir <.../gene/<tissue>/<contrast>> \
         --gsea-tables <...>/<cell>/GSEA/gsea.csv [...] \
-        --ora-tables <...>/<cell>/set_focus/<set>/ora.tsv [...] \
+        --ora-tables <...>/<cell>/go_up.csv <...>/<cell>/go_down.csv [...] \
         --set KEGG_CELLULAR_SENESCENCE -o <outdir> --dpi 300 -f png
 
 The unit list is the two declared file lists (no directory scan); the unit
@@ -39,6 +41,7 @@ from matplotlib.lines import Line2D  # noqa: E402
 from matplotlib.patches import Rectangle  # noqa: E402
 
 from discover_cross_cell import decide_product, read_gsea_sets  # noqa: E402
+import ora_source  # noqa: E402
 
 RED = "#C44E52"       # positive NES / ORA up significant
 BLUE = "#4C72B0"      # negative NES / ORA down significant
@@ -112,8 +115,9 @@ def parse_args(argv: _t.List[str]) -> argparse.Namespace:
                              "<unit>/<cell_type>/GSEA/gsea.csv")
     parser.add_argument("--ora-tables", nargs="+", default=[],
                         metavar="ORA_TSV",
-                        help="declared ORA tables, one per unit: "
-                             "<unit>/<cell_type>/set_focus/<set>/ora.tsv")
+                        help="declared ORA tables, four per unit: "
+                             "<unit>/<cell_type>/go_up.csv, go_down.csv, "
+                             "kegg_up.csv, kegg_down.csv")
     parser.add_argument("--set", required=True, dest="set_name")
     parser.add_argument("-o", "--out", required=True)
     parser.add_argument("-f", "--format", action="append", dest="formats")
@@ -141,6 +145,10 @@ def _logger(name: str, log_path: str) -> logging.Logger:
     return logger
 
 
+ORA_STEMS = {"go_up": "up", "kegg_up": "up",
+             "go_down": "down", "kegg_down": "down"}
+
+
 def _unit_cell(path: str, kind: str) -> str:
     """Cell-type token of a declared table path (parsed, never scanned)."""
     parts = os.path.normpath(path).split(os.sep)
@@ -148,21 +156,32 @@ def _unit_cell(path: str, kind: str) -> str:
         if len(parts) < 3 or parts[-2] != "GSEA" or parts[-1] != "gsea.csv":
             raise ValueError(f"not a GSEA table path: {path}")
         return parts[-3]
-    # <cell_type>/set_focus/<set>/ora.tsv
-    if len(parts) < 4 or parts[-3] != "set_focus" or parts[-1] != "ora.tsv":
+    # <cell_type>/go_up.csv ... kegg_down.csv (four tables per unit)
+    stem = parts[-1].rsplit(".", 1)[0] if parts else ""
+    if len(parts) < 2 or stem not in ORA_STEMS:
         raise ValueError(f"not an ORA table path: {path}")
-    return parts[-4]
+    return parts[-2]
 
 
-def _index_tables(paths: _t.List[str], kind: str) -> _t.Dict[str, str]:
-    """unit name -> abspath; a duplicated unit means the lists disagree."""
-    table = {}
+def _index_tables(paths: _t.List[str], kind: str) -> _t.Dict[str, _t.Any]:
+    """unit name -> abspath (gsea) or {direction: [abspath]} (ora)."""
+    table: _t.Dict[str, _t.Any] = {}
     for path in paths:
         cell = _unit_cell(path, kind)
-        if cell in table:
-            raise ValueError(f"duplicate {kind} table for unit {cell}: "
-                             f"{path} (already {table[cell]})")
-        table[cell] = os.path.abspath(path)
+        if kind == "gsea":
+            if cell in table:
+                raise ValueError(f"duplicate gsea table for unit {cell}: "
+                                 f"{path} (already {table[cell]})")
+            table[cell] = os.path.abspath(path)
+            continue
+        stem = os.path.basename(path).rsplit(".", 1)[0]
+        slots = table.setdefault(cell, {"up": [], "down": []})
+        direction = ORA_STEMS[stem]
+        abspath = os.path.abspath(path)
+        if abspath in slots[direction]:
+            raise ValueError(f"duplicate ORA table {stem} for unit {cell}: "
+                             f"{path}")
+        slots[direction].append(abspath)
     return table
 
 
@@ -180,9 +199,9 @@ def collect(gsea_tables: _t.List[str], ora_tables: _t.List[str],
     ora_map = _index_tables(ora_tables, "ora")
     if not gsea_map and not ora_map:
         raise ValueError("no declared GSEA/ORA table")
-    # ora is allowed to cover fewer units than gsea (a unit whose
-    # set_focus/<set>/ora.tsv was never produced simply carries the
-    # "missing" note); the reverse would read an undeclared GSEA unit.
+    # ora is allowed to cover fewer units than gsea (a unit with no declared
+    # ORA tables carries the "missing ORA tables" note); the reverse would
+    # read an undeclared GSEA unit.
     only_ora = sorted(set(ora_map) - set(gsea_map))
     if only_ora:
         raise ValueError(
@@ -192,25 +211,29 @@ def collect(gsea_tables: _t.List[str], ora_tables: _t.List[str],
         base = os.path.abspath(contrast_dir)
         if not os.path.isdir(base):
             raise FileNotFoundError(f"--contrast-dir not found: {contrast_dir}")
-        for path in list(gsea_map.values()) + list(ora_map.values()):
+        ora_paths = [p for slots in ora_map.values()
+                     for paths in slots.values() for p in paths]
+        for path in list(gsea_map.values()) + ora_paths:
             if os.path.commonpath([base, path]) != base:
                 raise ValueError(
                     f"declared table outside --contrast-dir "
                     f"{contrast_dir}: {path}")
     rows = []
     for name in sorted(set(gsea_map) | set(ora_map)):
-        gsea_path, ora_path = gsea_map.get(name), ora_map.get(name)
+        gsea_path = gsea_map.get(name)
+        ora_entry = ora_map.get(name) or {}
         has_gsea = bool(gsea_path) and os.path.isfile(gsea_path)
-        has_ora = bool(ora_path) and os.path.isfile(ora_path)
+        ora_files = ora_entry.get("up", []) + ora_entry.get("down", [])
+        has_ora = any(os.path.isfile(p) for p in ora_files)
         if not (has_gsea or has_ora):
-            logger.warning(f"{name}: neither GSEA/gsea.csv nor "
-                           f"set_focus/{set_name}/ora.tsv on disk, skipped")
+            logger.warning(f"{name}: neither GSEA/gsea.csv nor the four ORA "
+                           f"tables on disk, skipped")
             continue
         notes = []
         if not has_gsea:
             notes.append("missing GSEA/gsea.csv")
         if not has_ora:
-            notes.append(f"missing set_focus/{set_name}/ora.tsv")
+            notes.append("missing ORA tables (go_up/go_down/kegg_up/kegg_down)")
         row = dict.fromkeys(TSV_COLUMNS)
         row["cell_type"] = name
         row["gsea_NES"] = row["gsea_pval"] = row["gsea_padj"] = np.nan
@@ -232,27 +255,22 @@ def collect(gsea_tables: _t.List[str], ora_tables: _t.List[str],
                 row["gsea_padj"] = float(r["padj"])
                 row["gsea_size"] = int(r["size"])
         if has_ora:
-            ora = pd.read_csv(ora_path, sep="\t")
+            unit_dir = os.path.dirname(ora_files[0])
+            pair = ora_source.ora_stats(
+                unit_dir + "/go_kegg_sets.gmt",
+                gsea_path if has_gsea else "", ora_entry.get("up", []),
+                ora_entry.get("down", []), set_name)
             for side in ("up", "down"):
-                sel = ora[(ora["set"].map(norm_set) == norm_set(set_name))
-                          & (ora["direction"] == side)]
-                if sel.empty:
-                    notes.append(f"set absent from ora.tsv ({side})")
-                    logger.warning(
-                        f"{name}: set {set_name} ({side}) not in {ora_path}")
-                    continue
-                r = sel.iloc[0]
-                row[f"ora_{side}_k"] = int(r["k"])
-                row[f"ora_{side}_K"] = int(r["K"])
-                row[f"ora_{side}_padj"] = float(r["padj"])
+                row[f"ora_{side}_k"] = float(pair[side]["k"])
+                row[f"ora_{side}_K"] = float(pair[side]["K"])
+                row[f"ora_{side}_padj"] = float(pair[side]["padj"])
         row["note"] = "; ".join(notes)
         if notes:
             logger.warning(f"{name}: skipped fields -> {row['note']}")
         rows.append(row)
     if not rows:
         where = f"under {contrast_dir}" if contrast_dir else "in the declared tables"
-        raise ValueError(f"no unit with GSEA/gsea.csv or "
-                         f"set_focus/{set_name}/ora.tsv {where}")
+        raise ValueError(f"no unit with GSEA/gsea.csv or ORA tables {where}")
     df = pd.DataFrame(rows, columns=TSV_COLUMNS)
     nes = df["gsea_NES"].astype(float)
     df["direction"] = np.where(nes.isna(), "",
@@ -613,10 +631,19 @@ def norm_set(name):
     return _ID_SUFFIX.sub("", str(name))
 
 def _resolve_set(token_or_name: str, gsea_tables) -> str:
-    """Accept the .smk's path token as well as the official set name."""
+    """Accept the .smk's path token as well as the official set name.
+
+    Candidates come from EVERY unit's gsea.csv (pathway column), not just
+    the first unit: the first unit's gsea.csv may simply not test this set
+    (absent from its GMT), and a first-table-only scan then resolves
+    nothing, ``collect`` matches no row, and the panel comes out empty
+    while the run still exits 0.  The ORA tables' Description column is a
+    different naming space (raw annotation names) and must not join the
+    candidate pool.
+    """
     import csv as _csv
     candidates = []
-    for path in (gsea_tables or [])[:1]:
+    for path in (gsea_tables or []):
         try:
             with open(path, newline="") as fh:
                 for row in _csv.DictReader(fh):
@@ -625,8 +652,6 @@ def _resolve_set(token_or_name: str, gsea_tables) -> str:
                         candidates.append(name)
         except OSError:
             pass
-    if token_or_name in candidates:
-        return token_or_name
     if token_or_name in candidates:
         return token_or_name
     tok = str(token_or_name).replace(" ", "_").replace("/", "_").replace(",", "_").replace(chr(39), "").replace(chr(34), "")
@@ -653,6 +678,15 @@ def main(argv: _t.Optional[_t.List[str]] = None) -> int:
     df = collect(args.gsea_tables, args.ora_tables, args.set_name,
                  args.contrast_dir, logger)
     drawn = gate(df, args.row_gate, args.sig)
+    n_tested = int(df["gsea_NES"].astype(float).notna().sum())
+    product, reason = decide_product(n_tested, int(drawn.sum()))
+    if product != "figure":
+        raise ValueError(
+            f"cross-cell panel refused: {reason} "
+            f"(n_tested={n_tested}, n_drawn={int(drawn.sum())}, "
+            f"row_gate={args.row_gate}, sig={args.sig}); the index decides "
+            f"product ownership -- rebuild cross_cell_index.tsv so this "
+            f"combination is skipped instead of scheduled")
     df["drawn"] = drawn.to_numpy(bool)
     df = df[TSV_COLUMNS]
     tsv_path = os.path.join(args.out, TSV_NAME)

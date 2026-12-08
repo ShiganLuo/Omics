@@ -6,17 +6,26 @@ Read-only.  For one (contrast x set) combination the engine reads
   * each unit's ``<unit>/GSEA/gsea.csv`` -- the row whose ``pathway`` equals
     the set (NES / padj).  A set with no row in ANY unit of that contrast was
     never tested by GSEA there, and
-  * each unit's ``<unit>/set_focus/<set>/ora.tsv`` -- the ``up`` / ``down``
-    rows' k, K and padj, which feed the row gate.
+  * each unit's four go-kegg.r ORA tables (``<unit>/go_up.csv``,
+    ``go_down.csv``, ``kegg_up.csv``, ``kegg_down.csv``) -- verbatim k, K
+    and padj per direction (ora_source), padded padj=1 where the tables
+    lack the set, which feed the row gate.
+
+Per-set ``set_focus/<set>/ora.tsv`` files are figure artifacts of
+ORA-significant units only (不显著不出表) and are never read here.
 
 Product decision (first match wins):
 
   set absent from every unit's gsea.csv -> skipped, reason=gsea_not_tested
   no unit passes the row gate           -> skipped, reason=no_significant_cell
-  otherwise                             -> figure
+  exactly one unit passes the row gate  -> skipped, reason=single_significant_cell
+  otherwise (>= 2 drawn units)          -> figure
 
-The index never recomputes enrichment; it only decides which of the two
-existing rules (figure / .skipped marker) owns the combination.
+A cross-cell panel needs >= 2 cells with a significant ORA side: one
+significant cell carries no cross-cell story (user rule 2026-12-08).
+
+The index never recomputes enrichment; it only decides which product the
+combination gets (figure / no output at all).
 
 Usage:
     python discover_cross_cell.py \\
@@ -36,6 +45,8 @@ import os
 import sys
 import typing as _t
 
+import ora_source
+
 INDEX_COLUMNS = [
     "counter", "mode", "tissue", "contrast", "set",
     "n_units", "n_drawn", "product", "reason",
@@ -43,6 +54,7 @@ INDEX_COLUMNS = [
 
 REASON_NOT_TESTED = "gsea_not_tested"
 REASON_NO_SIGNAL = "no_significant_cell"
+REASON_SINGLE = "single_significant_cell"
 
 UnitKey = _t.Tuple[str, str, str, str, str]          # counter mode tissue contrast cell
 
@@ -53,8 +65,9 @@ def parse_args(argv: _t.List[str]) -> argparse.Namespace:
                         help="declared GSEA tables, one per unit: "
                              "<unit>/<cell_type>/GSEA/gsea.csv")
     parser.add_argument("--ora-tables", nargs="+", default=[], metavar="ORA_TSV",
-                        help="declared ORA tables, one per unit x set: "
-                             "<unit>/<cell_type>/set_focus/<set>/ora.tsv")
+                        help="declared ORA tables, four per unit: "
+                             "<unit>/<cell_type>/go_up.csv, go_down.csv, "
+                             "kegg_up.csv, kegg_down.csv")
     parser.add_argument("--ora-tables-file", default="", metavar="ORA_LIST",
                         help="file with one ORA table path per line; merged "
                              "into --ora-tables (keeps huge rosters under "
@@ -109,12 +122,33 @@ def gsea_key(path: str) -> UnitKey:
     return tuple(parts[1:6])  # type: ignore[return-value]
 
 
+ORA_STEMS = {"go_up": "up", "kegg_up": "up",
+             "go_down": "down", "kegg_down": "down"}
+
+
 def ora_key(path: str) -> _t.Tuple[UnitKey, str]:
-    """((counter, mode, tissue, contrast, cell_type), set token) of one ORA table."""
+    """((counter, mode, tissue, contrast, cell_type), stem) of one ORA table.
+
+    ``<cell_type>/go_up.csv`` ... ``kegg_down.csv`` -- four tables per unit,
+    the stem names the direction and namespace.
+    """
     parts = _segments(path)
-    if len(parts) < 9 or parts[6] != "set_focus" or parts[-1] != "ora.tsv":
+    stem = parts[-1].rsplit(".", 1)[0] if parts else ""
+    if len(parts) < 7 or stem not in ORA_STEMS:
         raise ValueError(f"not an ORA table path: {path}")
-    return tuple(parts[1:6]), parts[7]  # type: ignore[return-value]
+    return tuple(parts[1:6]), stem  # type: ignore[return-value]
+
+
+def _index_ora(paths: _t.List[str]) -> _t.Dict[UnitKey, _t.Dict[str, str]]:
+    table: _t.Dict[UnitKey, _t.Dict[str, str]] = {}
+    for path in paths:
+        key, stem = ora_key(path)
+        slots = table.setdefault(key, {})
+        if stem in slots:
+            raise ValueError(f"duplicate ORA table {stem} for unit {key}: "
+                             f"{path} (already {slots[stem]})")
+        slots[stem] = os.path.abspath(path)
+    return table
 
 
 def _index_gsea(paths: _t.List[str]) -> _t.Dict[UnitKey, str]:
@@ -123,17 +157,6 @@ def _index_gsea(paths: _t.List[str]) -> _t.Dict[UnitKey, str]:
         key = gsea_key(path)
         if key in table:
             raise ValueError(f"duplicate gsea table for unit {key}: {path} "
-                             f"(already {table[key]})")
-        table[key] = os.path.abspath(path)
-    return table
-
-
-def _index_ora(paths: _t.List[str]) -> _t.Dict[_t.Tuple[UnitKey, str], str]:
-    table: _t.Dict[_t.Tuple[UnitKey, str], str] = {}
-    for path in paths:
-        key = ora_key(path)
-        if key in table:
-            raise ValueError(f"duplicate ora table for unit/set {key}: {path} "
                              f"(already {table[key]})")
         table[key] = os.path.abspath(path)
     return table
@@ -154,30 +177,22 @@ def read_gsea_sets(path: str) -> _t.Dict[str, _t.Tuple[float, float]]:
     return rows
 
 
-def read_ora_padj(path: str, set_name: str) -> _t.Optional[_t.Tuple[float, float]]:
-    """(up padj, down padj) of one set in one unit's ora.tsv.
+def unit_ora(ora_entry: _t.Optional[_t.Dict[str, str]],
+             gsea_path: str) -> _t.Optional[ora_source.UnitOra]:
+    """Cached per-unit ORA reader; None when no ORA table is declared.
 
-    None when the table has no complete pair for the set, which the row gate
-    treats as not significant.
+    Directions the tables lack come back padded padj=1 (ora_source,
+    extract_ora convention), so a testable-but-ns or untestable set simply
+    fails the row gate.
     """
-    up: _t.Optional[float] = None
-    down: _t.Optional[float] = None
-    with open(path, newline="") as fh:
-        for row in csv.DictReader(fh, delimiter="\t"):
-            if norm_set(row.get("set", "")) != norm_set(set_name):
-                continue
-            try:
-                padj = float(row["padj"])
-            except (KeyError, TypeError, ValueError):
-                continue
-            direction = row.get("direction")
-            if direction == "up":
-                up = padj
-            elif direction == "down":
-                down = padj
-    if up is None or down is None:
+    if ora_entry is None:
         return None
-    return up, down
+    up_files = [ora_entry[s] for s in ("go_up", "kegg_up") if s in ora_entry]
+    down_files = [ora_entry[s] for s in ("go_down", "kegg_down")
+                  if s in ora_entry]
+    unit_dir = os.path.dirname(next(iter(ora_entry.values())))
+    return ora_source.UnitOra(unit_dir + "/go_kegg_sets.gmt", gsea_path,
+                              up_files, down_files)
 
 
 def unit_passes_gate(ora_padj: _t.Optional[_t.Tuple[float, float]],
@@ -191,11 +206,17 @@ def unit_passes_gate(ora_padj: _t.Optional[_t.Tuple[float, float]],
 
 
 def decide_product(n_tested: int, n_drawn: int) -> _t.Tuple[str, str]:
-    """(product, reason) shared with cross_cell_overview's .skipped marker."""
+    """(product, reason) shared with cross_cell_overview's refusal guard.
+
+    >= 2 drawn units are required: a panel showing one significant cell has
+    no cross-cell story to tell (user rule 2026-12-08).
+    """
     if n_tested <= 0:
         return "skipped", REASON_NOT_TESTED
     if n_drawn <= 0:
         return "skipped", REASON_NO_SIGNAL
+    if n_drawn < 2:
+        return "skipped", REASON_SINGLE
     return "figure", ""
 
 
@@ -299,24 +320,27 @@ def main(argv: _t.Optional[_t.List[str]] = None) -> int:
     gsea_map = {k: v for k, v in _index_gsea(args.gsea_tables).items()
                 if k[3] not in excluded}
     ora_map = {k: v for k, v in _index_ora(args.ora_tables).items()
-               if k[0][3] not in excluded}
+               if k[3] not in excluded}
     gsea_units = set(gsea_map)
-    only_ora = sorted({k for k, _ in ora_map} - gsea_units)
+    only_ora = sorted(set(ora_map) - gsea_units)
     if only_ora:
         raise ValueError(
             "--ora-tables declare units with no --gsea-tables entry: "
             + ", ".join("/".join(k) for k in only_ora))
 
     contrasts: _t.Dict[_t.Tuple[str, str, str, str], _t.List[UnitKey]] = {}
-    for key in sorted(gsea_units | {k for k, _ in ora_map}):
+    for key in sorted(gsea_units | set(ora_map)):
         contrasts.setdefault(key[:4], []).append(key)
 
     rows: _t.List[_t.List[_t.Any]] = []
-    counts = {"figure": 0, REASON_NOT_TESTED: 0, REASON_NO_SIGNAL: 0}
+    counts = {"figure": 0, REASON_NOT_TESTED: 0, REASON_NO_SIGNAL: 0,
+              REASON_SINGLE: 0}
     for (counter, mode, tissue, contrast) in sorted(contrasts):
         units = sorted(set(contrasts[(counter, mode, tissue, contrast)]))
         gsea_cache = {
             u: read_gsea_sets(gsea_map[u]) for u in units if u in gsea_map}
+        ora_cache = {
+            u: unit_ora(ora_map.get(u), gsea_map.get(u, "")) for u in units}
         for set_name in sets_by_ct.get((counter, mode, tissue, contrast), []):
             n_units = len(units)
             n_tested = sum(1 for u in units
@@ -326,11 +350,13 @@ def main(argv: _t.Optional[_t.List[str]] = None) -> int:
             else:
                 n_drawn = 0
                 for u in units:
-                    path = ora_map.get((u, path_set(set_name)))
-                    if path is None:
+                    ou = ora_cache.get(u)
+                    if ou is None:
                         continue
-                    if unit_passes_gate(read_ora_padj(path, set_name),
-                                        args.row_gate, args.sig):
+                    pair = ou.stats(set_name)
+                    if unit_passes_gate(
+                            (pair["up"]["padj"], pair["down"]["padj"]),
+                            args.row_gate, args.sig):
                         n_drawn += 1
             product, reason = decide_product(n_tested, n_drawn)
             rows.append([counter, mode, tissue, contrast, set_name,
@@ -342,7 +368,8 @@ def main(argv: _t.Optional[_t.List[str]] = None) -> int:
           f"gate={args.row_gate} sig={args.sig}")
     print(f"[index] figure={counts['figure']} "
           f"skipped({REASON_NOT_TESTED})={counts[REASON_NOT_TESTED]} "
-          f"skipped({REASON_NO_SIGNAL})={counts[REASON_NO_SIGNAL]}")
+          f"skipped({REASON_NO_SIGNAL})={counts[REASON_NO_SIGNAL]} "
+          f"skipped({REASON_SINGLE})={counts[REASON_SINGLE]}")
     print(f"[index] wrote {args.out}")
     return 0
 

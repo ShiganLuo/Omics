@@ -1106,8 +1106,6 @@ def _apply_cluster_overrides(
     )
 
 
-
-
 def _call_openai(
     prompt: str,
     llm_model: str,
@@ -2861,8 +2859,6 @@ def _write_references_report(
     df = pd.DataFrame(rows)
     df.to_csv(output_path, sep="\t", index=False)
     logger.info("References report: %s (%d entries)", output_path, len(rows))
-
-
 
 
 def _load_misannotated_flags(reports_dir: str) -> Dict[str, str]:

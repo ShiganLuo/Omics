@@ -63,6 +63,7 @@ rule peak_te_overlap:
         log_path = str(log)
         open(log_path, "a").close()
         rule_logger = setup_logger("peak_te_overlap", log_file=log_path)
+        start_ts = time.time()
         try:
             current_time = time.strftime("%Y%m%d_%H%M%S", time.localtime())
             rule_logger.info(f"Start peak-TE overlap for sample {wildcards.sample_id} at {current_time}")
@@ -89,7 +90,6 @@ rule peak_te_overlap:
             with open(script, "w") as f:
                 f.write("#!/usr/bin/env bash\nset -euo pipefail\n")
                 f.write(" ".join(shlex.quote(str(c)) for c in cmd) + "\n")
-                f.write(f'echo "peak-TE overlap for {wildcards.sample_id} at {current_time} completed successfully"\n')
             shutil.copyfile(script, plain_script)
             if SCRIPT_ONLY:
                 script_only_touch(output)
@@ -99,6 +99,11 @@ rule peak_te_overlap:
             rule_logger.error(f"Error during peak-TE overlap for {wildcards.sample_id}: {e}")
             raise RuntimeError(f"Error occurred: 2, you can check the log file for more details.")
 
+        finally:
+            elapsed = time.time() - start_ts
+            rule_logger.info(f"peak-TE overlap for sample {wildcards.sample_id} finished at "
+                             f"{time.strftime('%Y%m%d_%H%M%S', time.localtime())} "
+                             f"(elapsed {elapsed:.1f}s)")
 rule peak_centric_overlap:
     """
     Peak-centric TE overlap analysis.
@@ -129,6 +134,7 @@ rule peak_centric_overlap:
         log_path = str(log)
         open(log_path, "a").close()
         rule_logger = setup_logger("peak_centric_overlap", log_file=log_path)
+        start_ts = time.time()
         try:
             current_time = time.strftime("%Y%m%d_%H%M%S", time.localtime())
             rule_logger.info(f"Start peak-centric TE overlap for sample {wildcards.sample_id} at {current_time}")
@@ -150,7 +156,6 @@ rule peak_centric_overlap:
             with open(script, "w") as f:
                 f.write("#!/usr/bin/env bash\nset -euo pipefail\n")
                 f.write(" ".join(shlex.quote(str(c)) for c in cmd) + "\n")
-                f.write(f'echo "peak-centric TE overlap for {wildcards.sample_id} at {current_time} completed successfully"\n')
             shutil.copyfile(script, plain_script)
             if SCRIPT_ONLY:
                 script_only_touch(output)
@@ -160,6 +165,11 @@ rule peak_centric_overlap:
             rule_logger.error(f"Error during peak-centric TE overlap for {wildcards.sample_id}: {e}")
             raise RuntimeError(f"Error occurred: 2, you can check the log file for more details.")
 
+        finally:
+            elapsed = time.time() - start_ts
+            rule_logger.info(f"peak-centric TE overlap for sample {wildcards.sample_id} finished at "
+                             f"{time.strftime('%Y%m%d_%H%M%S', time.localtime())} "
+                             f"(elapsed {elapsed:.1f}s)")
 rule peak_te_overlap_fig:
     """
     Aggregate per-sample TE subfamily overlap data and generate enrichment plots.
@@ -202,6 +212,7 @@ rule peak_te_overlap_fig:
         log_path = str(log)
         open(log_path, "a").close()
         rule_logger = setup_logger("peak_te_overlap_chart", log_file=log_path)
+        start_ts = time.time()
         try:
             current_time = time.strftime("%Y%m%d_%H%M%S", time.localtime())
             rule_logger.info(f"Start peak-TE overlap chart generation at {current_time}")
@@ -237,7 +248,6 @@ rule peak_te_overlap_fig:
             with open(script_path, "w") as f:
                 f.write("#!/usr/bin/env bash\nset -euo pipefail\n")
                 f.write(" ".join(shlex.quote(str(c)) for c in cmd) + "\n")
-                f.write(f'echo "script completed successfully"\n')
             shutil.copyfile(script_path, plain_script)
             if SCRIPT_ONLY:
                 script_only_touch(output)
@@ -254,6 +264,11 @@ rule peak_te_overlap_fig:
             rule_logger.error(f"Error during peak-TE overlap chart: {e}")
             raise RuntimeError(f"Error occurred: 2, you can check the log file for more details.")
 
+        finally:
+            elapsed = time.time() - start_ts
+            rule_logger.info(f"peak-TE overlap chart generation finished at "
+                             f"{time.strftime('%Y%m%d_%H%M%S', time.localtime())} "
+                             f"(elapsed {elapsed:.1f}s)")
 rule peak_te_overlap_result:
     """
     Result aggregation rule for subworkflow use rule import.

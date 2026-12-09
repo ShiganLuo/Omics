@@ -2,6 +2,7 @@
   "indir": "input",
   "outdir": "output",
   "logdir": "logs",
+  "logdir_combine": "log/combine",
   "genome_paired_samples": {
     "GRCm39": [],
     "GRCh38": []

@@ -177,8 +177,9 @@ rule telogator2_run:
             attempt=attempt).get("mem_mb", 16000),
     run:
         log_path = str(log)
-        open(log_path, "w").close()
+        open(log_path, "a").close()
         rule_logger = setup_logger("telogator2_run", log_file=log_path)
+        start_ts = time.time()
         try:
             current_time = time.strftime("%Y%m%d_%H%M%S", time.localtime())
             rule_logger.info(f"Start telogator2 run for sample {wildcards.sample_id} at {current_time}")
@@ -203,7 +204,6 @@ rule telogator2_run:
                 f.write(f"export NUMBA_NUM_THREADS={threads}\n")
                 f.write(f"export VECLIB_MAXIMUM_THREADS={threads}\n")
                 f.write(" ".join(shlex.quote(str(x)) for x in cmd) + "\n")
-                f.write(f'echo "telogator2_run for {wildcards.sample_id} was completed successfully"\n')
             rule_logger.info("Executing: " + " ".join(shlex.quote(str(x)) for x in cmd))
             shutil.copyfile(script, plain_script)
             if SCRIPT_ONLY:
@@ -215,6 +215,11 @@ rule telogator2_run:
             raise RuntimeError(f"Error occurred during telogator2_run for sample {wildcards.sample_id}: {e}, you can check the log file {log_path} for more details.\n")
 
 
+        finally:
+            elapsed = time.time() - start_ts
+            rule_logger.info(f"telogator2 run for sample {wildcards.sample_id} finished at "
+                             f"{time.strftime('%Y%m%d_%H%M%S', time.localtime())} "
+                             f"(elapsed {elapsed:.1f}s)")
 rule telomere_ref_annot:
     """One-time reference telomere annotation: terminal tracts per arm,
     ITS blacklist and genome size (shared by assembly_scan / read_density)."""
@@ -236,14 +241,15 @@ rule telomere_ref_annot:
         output_dir = ref_annot_dir,
         formats = formats,
         dpi = dpi,
-    threads: 1
+    threads: rule_res("telomere_ref_annot").get("threads", 1)
     conda: "../telomere.yaml"
     container:
         sif("../telomere.yaml", "telomere_ref_annot")
     run:
         log_path = str(log)
-        open(log_path, "w").close()
+        open(log_path, "a").close()
         rule_logger = setup_logger("telomere_ref_annot", log_file=log_path)
+        start_ts = time.time()
         try:
             current_time = time.strftime("%Y%m%d_%H%M%S", time.localtime())
             rule_logger.info(f"Start telomere_ref_annot at {current_time}")
@@ -266,7 +272,6 @@ rule telomere_ref_annot:
                 f.write(f"export NUMBA_NUM_THREADS={threads}\n")
                 f.write(f"export VECLIB_MAXIMUM_THREADS={threads}\n")
                 f.write(" ".join(shlex.quote(str(x)) for x in cmd) + "\n")
-                f.write(f'echo "telomere_ref_annot was completed successfully"\n')
             rule_logger.info("Executing: " + " ".join(shlex.quote(str(x)) for x in cmd))
             shutil.copyfile(script, plain_script)
             if SCRIPT_ONLY:
@@ -278,6 +283,11 @@ rule telomere_ref_annot:
             raise RuntimeError(f"Error occurred during telomere_ref_annot: {e}, you can check the log file {log_path} for more details.\n")
 
 
+        finally:
+            elapsed = time.time() - start_ts
+            rule_logger.info(f"telomere_ref_annot finished at "
+                             f"{time.strftime('%Y%m%d_%H%M%S', time.localtime())} "
+                             f"(elapsed {elapsed:.1f}s)")
 rule assembly_telomere_scan:
     """Scan hifiasm assembly contig ends for telomeric repeats.
 
@@ -313,8 +323,9 @@ rule assembly_telomere_scan:
             attempt=attempt).get("mem_mb", 8000),
     run:
         log_path = str(log)
-        open(log_path, "w").close()
+        open(log_path, "a").close()
         rule_logger = setup_logger("assembly_telomere_scan", log_file=log_path)
+        start_ts = time.time()
         try:
             current_time = time.strftime("%Y%m%d_%H%M%S", time.localtime())
             rule_logger.info(f"Start assembly_telomere_scan for sample {wildcards.sample_id} at {current_time}")
@@ -345,7 +356,6 @@ rule assembly_telomere_scan:
                 f.write(f"export NUMBA_NUM_THREADS={threads}\n")
                 f.write(f"export VECLIB_MAXIMUM_THREADS={threads}\n")
                 f.write(" ".join(shlex.quote(str(x)) for x in cmd) + "\n")
-                f.write(f'echo "assembly_telomere_scan for {wildcards.sample_id} was completed successfully"\n')
             rule_logger.info("Executing: " + " ".join(shlex.quote(str(x)) for x in cmd))
             shutil.copyfile(script, plain_script)
             if SCRIPT_ONLY:
@@ -357,6 +367,11 @@ rule assembly_telomere_scan:
             raise RuntimeError(f"Error occurred during assembly_telomere_scan for sample {wildcards.sample_id}: {e}, you can check the log file {log_path} for more details.\n")
 
 
+        finally:
+            elapsed = time.time() - start_ts
+            rule_logger.info(f"assembly_telomere_scan for sample {wildcards.sample_id} finished at "
+                             f"{time.strftime('%Y%m%d_%H%M%S', time.localtime())} "
+                             f"(elapsed {elapsed:.1f}s)")
 rule read_density_telomere:
     """Estimate genome-wide average telomere length from read-level k-mer density.
 
@@ -391,8 +406,9 @@ rule read_density_telomere:
         sif("../telomere.yaml", "read_density_telomere")
     run:
         log_path = str(log)
-        open(log_path, "w").close()
+        open(log_path, "a").close()
         rule_logger = setup_logger("read_density_telomere", log_file=log_path)
+        start_ts = time.time()
         try:
             current_time = time.strftime("%Y%m%d_%H%M%S", time.localtime())
             rule_logger.info(f"Start read_density_telomere for sample {wildcards.sample_id} at {current_time}")
@@ -421,7 +437,6 @@ rule read_density_telomere:
                 f.write(f"export NUMBA_NUM_THREADS={threads}\n")
                 f.write(f"export VECLIB_MAXIMUM_THREADS={threads}\n")
                 f.write(" ".join(shlex.quote(str(x)) for x in cmd) + "\n")
-                f.write(f'echo "read_density_telomere for {wildcards.sample_id} was completed successfully"\n')
             rule_logger.info("Executing: " + " ".join(shlex.quote(str(x)) for x in cmd))
             shutil.copyfile(script, plain_script)
             if SCRIPT_ONLY:
@@ -433,6 +448,11 @@ rule read_density_telomere:
             raise RuntimeError(f"Error occurred during read_density_telomere for sample {wildcards.sample_id}: {e}, you can check the log file {log_path} for more details.\n")
 
 
+        finally:
+            elapsed = time.time() - start_ts
+            rule_logger.info(f"read_density_telomere for sample {wildcards.sample_id} finished at "
+                             f"{time.strftime('%Y%m%d_%H%M%S', time.localtime())} "
+                             f"(elapsed {elapsed:.1f}s)")
 rule tidk_init:
     """Build tidk reference database (one-time init)."""
     output:
@@ -452,8 +472,9 @@ rule tidk_init:
         sif("../telomere.yaml", "tidk_init")
     run:
         log_path = str(log)
-        open(log_path, "w").close()
+        open(log_path, "a").close()
         rule_logger = setup_logger("tidk_init", log_file=log_path)
+        start_ts = time.time()
         try:
             current_time = time.strftime("%Y%m%d_%H%M%S", time.localtime())
             rule_logger.info(f"Start tidk_init at {current_time}")
@@ -473,7 +494,6 @@ rule tidk_init:
                 f.write(f"export VECLIB_MAXIMUM_THREADS={threads}\n")
                 f.write(" ".join(shlex.quote(str(x)) for x in cmd) + "\n")
                 f.write(" ".join(shlex.quote(str(x)) for x in cmd_touch) + "\n")
-                f.write(f'echo "tidk_init was completed successfully"\n')
             rule_logger.info("Executing: " + " ".join(shlex.quote(str(x)) for x in cmd + cmd_touch))
             shutil.copyfile(script, plain_script)
             if SCRIPT_ONLY:
@@ -485,6 +505,11 @@ rule tidk_init:
             raise RuntimeError(f"Error occurred during tidk_init: {e}, you can check the log file {log_path} for more details.\n")
 
 
+        finally:
+            elapsed = time.time() - start_ts
+            rule_logger.info(f"tidk_init finished at "
+                             f"{time.strftime('%Y%m%d_%H%M%S', time.localtime())} "
+                             f"(elapsed {elapsed:.1f}s)")
 rule tidk_scan:
     """Scan assembly for telomeric repeats using tidk community tool.
 
@@ -518,8 +543,9 @@ rule tidk_scan:
         sif("../telomere.yaml", "tidk_scan")
     run:
         log_path = str(log)
-        open(log_path, "w").close()
+        open(log_path, "a").close()
         rule_logger = setup_logger("tidk_scan", log_file=log_path)
+        start_ts = time.time()
         try:
             current_time = time.strftime("%Y%m%d_%H%M%S", time.localtime())
             rule_logger.info(f"Start tidk_scan for sample {wildcards.sample_id} at {current_time}")
@@ -548,7 +574,6 @@ rule tidk_scan:
                 f.write(f"export NUMBA_NUM_THREADS={threads}\n")
                 f.write(f"export VECLIB_MAXIMUM_THREADS={threads}\n")
                 f.write(" ".join(shlex.quote(str(x)) for x in cmd) + "\n")
-                f.write(f'echo "tidk_scan for {wildcards.sample_id} was completed successfully"\n')
             rule_logger.info("Executing: " + " ".join(shlex.quote(str(x)) for x in cmd))
             shutil.copyfile(script, plain_script)
             if SCRIPT_ONLY:
@@ -560,6 +585,11 @@ rule tidk_scan:
             raise RuntimeError(f"Error occurred during tidk_scan for sample {wildcards.sample_id}: {e}, you can check the log file {log_path} for more details.\n")
 
 
+        finally:
+            elapsed = time.time() - start_ts
+            rule_logger.info(f"tidk_scan for sample {wildcards.sample_id} finished at "
+                             f"{time.strftime('%Y%m%d_%H%M%S', time.localtime())} "
+                             f"(elapsed {elapsed:.1f}s)")
 rule telogator2_result:
     """Result aggregation for telogator2."""
     input:
@@ -593,14 +623,15 @@ rule read_density_combined:
         output_dir = os.path.join(outdir, "read_density"),
         formats = formats,
         dpi = dpi,
-    threads: 1
+    threads: rule_res("read_density_combined").get("threads", 1)
     conda: "../telomere.yaml"
     container:
         sif("../telomere.yaml", "read_density_combined")
     run:
         log_path = str(log)
-        open(log_path, "w").close()
+        open(log_path, "a").close()
         rule_logger = setup_logger("read_density_combined", log_file=log_path)
+        start_ts = time.time()
         try:
             current_time = time.strftime("%Y%m%d_%H%M%S", time.localtime())
             rule_logger.info(f"Start read_density_combined at {current_time}")
@@ -628,7 +659,6 @@ rule read_density_combined:
                 f.write(f"export NUMBA_NUM_THREADS={threads}\n")
                 f.write(f"export VECLIB_MAXIMUM_THREADS={threads}\n")
                 f.write(" ".join(shlex.quote(str(x)) for x in cmd) + "\n")
-                f.write(f'echo "read_density_combined was completed successfully"\n')
             rule_logger.info("Executing: " + " ".join(shlex.quote(str(x)) for x in cmd))
             shutil.copyfile(script, plain_script)
             if SCRIPT_ONLY:
@@ -640,6 +670,11 @@ rule read_density_combined:
             raise RuntimeError(f"Error occurred during read_density_combined: {e}, you can check the log file {log_path} for more details.\n")
 
 
+        finally:
+            elapsed = time.time() - start_ts
+            rule_logger.info(f"read_density_combined finished at "
+                             f"{time.strftime('%Y%m%d_%H%M%S', time.localtime())} "
+                             f"(elapsed {elapsed:.1f}s)")
 rule telomere_depth_qc:
     """Count sequencing depth over telomere regions as QC for aligned-BAM methods."""
     input:
@@ -657,14 +692,15 @@ rule telomere_depth_qc:
         control = (config.get("Params", {}).get("telomere", {})
                    .get("depth_qc", {}).get("control", "")),
         dpi = dpi,
-    threads: 1
+    threads: rule_res("telomere_depth_qc").get("threads", 1)
     conda: "../telomere.yaml"
     container:
         sif("../telomere.yaml", "telomere_depth_qc")
     run:
         log_path = str(log)
-        open(log_path, "w").close()
+        open(log_path, "a").close()
         rule_logger = setup_logger("telomere_depth_qc", log_file=log_path)
+        start_ts = time.time()
         try:
             current_time = time.strftime("%Y%m%d_%H%M%S", time.localtime())
             rule_logger.info(f"Start telomere_depth_qc for sample {wildcards.sample_id} at {current_time}")
@@ -686,7 +722,6 @@ rule telomere_depth_qc:
                 f.write(f"export NUMBA_NUM_THREADS={threads}\n")
                 f.write(f"export VECLIB_MAXIMUM_THREADS={threads}\n")
                 f.write(" ".join(shlex.quote(str(x)) for x in cmd) + "\n")
-                f.write(f'echo "telomere_depth_qc for {wildcards.sample_id} was completed successfully"\n')
             rule_logger.info("Executing: " + " ".join(shlex.quote(str(x)) for x in cmd))
             shutil.copyfile(script, plain_script)
             if SCRIPT_ONLY:
@@ -696,3 +731,8 @@ rule telomere_depth_qc:
         except Exception as e:
             rule_logger.error(f"Error occurred during telomere_depth_qc for sample {wildcards.sample_id}: {e}\n")
             raise RuntimeError(f"Error occurred during telomere_depth_qc for sample {wildcards.sample_id}: {e}, you can check the log file {log_path} for more details.\n")
+        finally:
+            elapsed = time.time() - start_ts
+            rule_logger.info(f"telomere_depth_qc for sample {wildcards.sample_id} finished at "
+                             f"{time.strftime('%Y%m%d_%H%M%S', time.localtime())} "
+                             f"(elapsed {elapsed:.1f}s)")

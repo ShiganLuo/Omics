@@ -135,6 +135,7 @@ rule search_engine_comet:
         log_path = str(log)
         open(log_path, 'a').close()
         rule_logger = setup_logger("search_engine_comet",log_file=log_path)
+        start_ts = time.time()
         try:
             current_time = time.strftime("%Y%m%d_%H%M%S", time.localtime())
             rule_logger.info(f"Start Comet search (engine={params.engine}) for sample {wildcards.sample_id} at {current_time}")
@@ -161,7 +162,6 @@ rule search_engine_comet:
             with open(script, "w") as f:
                 f.write("#!/bin/bash\nset -euo pipefail\n")
                 f.write(" ".join(shlex.quote(str(x)) for x in cmd) + "\n")
-                f.write(f'echo "rule search_engine_comet called for {wildcards.sample_id} was successfully completed"\n')
             shutil.copyfile(script, plain_script)
             if SCRIPT_ONLY:
                 script_only_touch(output)
@@ -172,6 +172,11 @@ rule search_engine_comet:
             raise RuntimeError(f"rule search_engine_comet was call failed,error: {e}")
         
 
+        finally:
+            elapsed = time.time() - start_ts
+            rule_logger.info(f"Comet search (engine={params.engine}) for sample {wildcards.sample_id} finished at "
+                             f"{time.strftime('%Y%m%d_%H%M%S', time.localtime())} "
+                             f"(elapsed {elapsed:.1f}s)")
 rule search_engine_msgf:
     input:
         unpack(get_input_for_search_engine)
@@ -199,6 +204,7 @@ rule search_engine_msgf:
         log_path = str(log)
         open(log_path, 'a').close()
         rule_logger = setup_logger("search_engine_msgf",log_file = log_path)
+        start_ts = time.time()
         try:
             current_time = time.strftime("%Y%m%d_%H%M%S", time.localtime())
             rule_logger.info(f"Start MSGF+ search (engine={params.engine}) for sample {wildcards.sample_id} at {current_time}")
@@ -219,7 +225,6 @@ rule search_engine_msgf:
             with open(script, "w") as f:
                 f.write("#!/bin/bash\nset -euo pipefail\n")
                 f.write(" ".join(shlex.quote(str(x)) for x in cmd) + "\n")
-                f.write(f'echo "rule search_engine_msgf called for {wildcards.sample_id} was successfully completed"\n')
             shutil.copyfile(script, plain_script)
             if SCRIPT_ONLY:
                 script_only_touch(output)
@@ -229,6 +234,11 @@ rule search_engine_msgf:
             rule_logger.error(f"rule search_engine_msgf was call failed,error: {e}")
             raise RuntimeError(f"rule search_engine_msgf was call failed,error: {e}")
 
+        finally:
+            elapsed = time.time() - start_ts
+            rule_logger.info(f"MSGF+ search (engine={params.engine}) for sample {wildcards.sample_id} finished at "
+                             f"{time.strftime('%Y%m%d_%H%M%S', time.localtime())} "
+                             f"(elapsed {elapsed:.1f}s)")
 rule search_engine_sage:
     input:
         unpack(get_input_for_search_engine)
@@ -255,6 +265,7 @@ rule search_engine_sage:
         log_path = str(log)
         open(log_path, 'a').close()
         rule_logger = setup_logger("search_engine_sage",log_file=log_path)
+        start_ts = time.time()
         try:
             current_time = time.strftime("%Y%m%d_%H%M%S", time.localtime())
             rule_logger.info(f"Start Sage search (engine={params.engine}) for sample {wildcards.sample_id} at {current_time}")
@@ -274,7 +285,6 @@ rule search_engine_sage:
             with open(script, "w") as f:
                 f.write("#!/bin/bash\nset -euo pipefail\n")
                 f.write(" ".join(shlex.quote(str(x)) for x in cmd) + "\n")
-                f.write(f'echo "rule search_engine_sage called for {wildcards.sample_id} was successfully completed"\n')
             shutil.copyfile(script, plain_script)
             if SCRIPT_ONLY:
                 script_only_touch(output)
@@ -283,3 +293,8 @@ rule search_engine_sage:
         except Exception as e:
             rule_logger.error(f"rule search_engine_sage was call failed,error: {e}")
             raise RuntimeError(f"rule search_engine_sage was call failed,error: {e}")
+        finally:
+            elapsed = time.time() - start_ts
+            rule_logger.info(f"Sage search (engine={params.engine}) for sample {wildcards.sample_id} finished at "
+                             f"{time.strftime('%Y%m%d_%H%M%S', time.localtime())} "
+                             f"(elapsed {elapsed:.1f}s)")

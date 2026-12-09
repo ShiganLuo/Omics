@@ -77,6 +77,7 @@ rule ft_predict_m6a:
         log_path = str(log)
         open(log_path, 'a').close()
         rule_logger = setup_logger("ft_predict_m6a", log_file=log_path)
+        start_ts = time.time()
         try:
             sample_outdir = os.path.join(outdir, wildcards.sample_id)
             os.makedirs(sample_outdir, exist_ok=True)
@@ -89,7 +90,6 @@ rule ft_predict_m6a:
 
             with open(command_script, "w") as f:
                 f.write("#!/usr/bin/env bash\nset -euo pipefail\n")
-                f.write(f'echo "Detecting m6A in {wildcards.sample_id}..."\n')
                 f.write(detect_sh)
                 f.write('if [ "$HAS_M6A" -eq 1 ]; then\n')
                 f.write(f'    echo "BAM already has m6A calls (SPRQ?), skipping predict-m6a"\n')
@@ -109,6 +109,11 @@ rule ft_predict_m6a:
             rule_logger.error(f"ft_predict_m6a failed: {e}")
             raise RuntimeError(f"ft_predict_m6a failed: {e}\n")
 
+        finally:
+            elapsed = time.time() - start_ts
+            rule_logger.info(f"ft_predict_m6a finished at "
+                             f"{time.strftime('%Y%m%d_%H%M%S', time.localtime())} "
+                             f"(elapsed {elapsed:.1f}s)")
 def get_input_for_ft_fire(wildcards):
     """Determine fire input based on m6A detection and manual config.
 
@@ -151,6 +156,7 @@ rule ft_add_nucleosomes:
         log_path = str(log)
         open(log_path, 'a').close()
         rule_logger = setup_logger("ft_add_nucleosomes", log_file=log_path)
+        start_ts = time.time()
         try:
             rule_logger.info(f"Adding nucleosomes for sample {wildcards.sample_id}")
             current_time = time.strftime("%Y%m%d_%H%M%S", time.localtime())
@@ -167,7 +173,6 @@ rule ft_add_nucleosomes:
             with open(command_script, "w") as f:
                 f.write("#!/usr/bin/env bash\nset -euo pipefail\n")
                 f.write(" ".join(cmd) + "\n")
-                f.write(f'echo "Nucleosome calling completed for sample {wildcards.sample_id}"\n')
             shutil.copyfile(command_script, plain_script)
             if SCRIPT_ONLY:
                 script_only_touch(output)
@@ -177,6 +182,11 @@ rule ft_add_nucleosomes:
             rule_logger.error(f"ft_add_nucleosomes failed: {e}")
             raise RuntimeError(f"ft_add_nucleosomes failed: {e}\n")
 
+        finally:
+            elapsed = time.time() - start_ts
+            rule_logger.info(f"ft_add_nucleosomes finished at "
+                             f"{time.strftime('%Y%m%d_%H%M%S', time.localtime())} "
+                             f"(elapsed {elapsed:.1f}s)")
 rule ft_fire:
     """Call Fiber-seq Inferred Regulatory Elements (FIREs).
 
@@ -206,6 +216,7 @@ rule ft_fire:
         log_path = str(log)
         open(log_path, 'a').close()
         rule_logger = setup_logger("ft_fire", log_file=log_path)
+        start_ts = time.time()
         try:
             rule_logger.info(f"Calling FIREs for sample {wildcards.sample_id}")
             current_time = time.strftime("%Y%m%d_%H%M%S", time.localtime())
@@ -224,7 +235,6 @@ rule ft_fire:
             with open(command_script, "w") as f:
                 f.write("#!/usr/bin/env bash\nset -euo pipefail\n")
                 f.write(" ".join(cmd) + "\n")
-                f.write(f'echo "FIRE calling completed for sample {wildcards.sample_id}"\n')
             shutil.copyfile(command_script, plain_script)
             if SCRIPT_ONLY:
                 script_only_touch(output)
@@ -233,3 +243,8 @@ rule ft_fire:
         except Exception as e:
             rule_logger.error(f"ft_fire failed: {e}")
             raise RuntimeError(f"ft_fire failed: {e}\n")
+        finally:
+            elapsed = time.time() - start_ts
+            rule_logger.info(f"ft_fire finished at "
+                             f"{time.strftime('%Y%m%d_%H%M%S', time.localtime())} "
+                             f"(elapsed {elapsed:.1f}s)")

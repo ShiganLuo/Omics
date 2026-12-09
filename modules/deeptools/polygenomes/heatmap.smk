@@ -81,6 +81,7 @@ rule bigwig_ratio:
         log_path = str(log)
         open(log_path, "a").close()
         rule_logger = setup_logger("bigwig_ratio", log_file=log_path)
+        start_ts = time.time()
         try:
             current_time = time.strftime("%Y%m%d_%H%M%S", time.localtime())
             rule_logger.info(f"Start bigwig_ratio for sample {wildcards.sample_id} at {current_time}")
@@ -101,7 +102,6 @@ rule bigwig_ratio:
             with open(script, "w") as f:
                 f.write("#!/bin/bash\nset -euo pipefail\n")
                 f.write(" ".join(shlex.quote(str(c)) for c in cmd) + "\n")
-                f.write(f'echo "bigwig_ratio for {wildcards.sample_id} at {current_time} completed successfully"\n')
             shutil.copyfile(script, plain_script)
             if SCRIPT_ONLY:
                 script_only_touch(output)
@@ -111,6 +111,11 @@ rule bigwig_ratio:
             rule_logger.error(f"Error occurred during bigwig_ratio for sample {wildcards.sample_id}: {e}")
             raise RuntimeError(f"Error occurred: 2, you can check the log file for more details.")
 
+        finally:
+            elapsed = time.time() - start_ts
+            rule_logger.info(f"bigwig_ratio for sample {wildcards.sample_id} finished at "
+                             f"{time.strftime('%Y%m%d_%H%M%S', time.localtime())} "
+                             f"(elapsed {elapsed:.1f}s)")
 rule bigwig_ratio_result:
     """Aggregation rule for bigwig_ratio."""
     input:
@@ -217,6 +222,7 @@ rule heatmap:
         log_path = str(log)
         open(log_path, "a").close()
         rule_logger = setup_logger("heatmap", log_file=log_path)
+        start_ts = time.time()
         try:
             current_time = time.strftime("%Y%m%d_%H%M%S", time.localtime())
             rule_logger.info(f"Start heatmap for sample {wildcards.sample_id} at {current_time}")
@@ -234,7 +240,6 @@ rule heatmap:
             with open(script, "w") as f:
                 f.write("#!/bin/bash\nset -euo pipefail\n")
                 f.write(" ".join(shlex.quote(str(c)) for c in cmd) + "\n")
-                f.write(f'echo "heatmap for {wildcards.sample_id} at {current_time} completed successfully"\n')
             shutil.copyfile(script, plain_script)
             if SCRIPT_ONLY:
                 script_only_touch(output)
@@ -244,6 +249,11 @@ rule heatmap:
             rule_logger.error(f"Error occurred during heatmap for sample {wildcards.sample_id}: {e}")
             raise RuntimeError(f"Error occurred: 2, you can check the log file for more details.")
 
+        finally:
+            elapsed = time.time() - start_ts
+            rule_logger.info(f"heatmap for sample {wildcards.sample_id} finished at "
+                             f"{time.strftime('%Y%m%d_%H%M%S', time.localtime())} "
+                             f"(elapsed {elapsed:.1f}s)")
 rule heatmap_gene:
     """Per gene/TE name — computeMatrix + plotHeatmap in one step."""
     input:
@@ -268,6 +278,7 @@ rule heatmap_gene:
         log_path = str(log)
         open(log_path, "a").close()
         rule_logger = setup_logger("heatmap_gene", log_file=log_path)
+        start_ts = time.time()
         try:
             current_time = time.strftime("%Y%m%d_%H%M%S", time.localtime())
             rule_logger.info(f"Start heatmap_gene for sample {wildcards.sample_id} {wildcards.gene_name} at {current_time}")
@@ -287,7 +298,6 @@ rule heatmap_gene:
             with open(script, "w") as f:
                 f.write("#!/bin/bash\nset -euo pipefail\n")
                 f.write(" ".join(shlex.quote(str(c)) for c in cmd) + "\n")
-                f.write(f'echo "heatmap_gene for {wildcards.sample_id} {wildcards.gene_name} at {current_time} completed successfully"\n')
             shutil.copyfile(script, plain_script)
             if SCRIPT_ONLY:
                 script_only_touch(output)
@@ -298,6 +308,11 @@ rule heatmap_gene:
             raise RuntimeError(f"Error occurred: 2, you can check the log file for more details.")
 
 
+        finally:
+            elapsed = time.time() - start_ts
+            rule_logger.info(f"heatmap_gene for sample {wildcards.sample_id} {wildcards.gene_name} finished at "
+                             f"{time.strftime('%Y%m%d_%H%M%S', time.localtime())} "
+                             f"(elapsed {elapsed:.1f}s)")
 rule deeptools_heatmap_result:
     input:
         plots = [outdir + "/{genome}/{sample_id}/{sample_id}_" + HEATMAP_SUFFIX + "_heatmap." + fmt for fmt in _formats_deeptools_heatmap_result],

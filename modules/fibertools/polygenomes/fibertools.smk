@@ -45,6 +45,7 @@ rule ft_predict_m6a:
         log_path = str(log)
         open(log_path, 'a').close()
         rule_logger = setup_logger("ft_predict_m6a", log_file=log_path)
+        start_ts = time.time()
         try:
             rule_logger.info(f"Predicting m6A for sample {wildcards.sample_id}")
             current_time = time.strftime("%Y%m%d_%H%M%S", time.localtime())
@@ -61,7 +62,6 @@ rule ft_predict_m6a:
             with open(command_script, "w") as f:
                 f.write("#!/usr/bin/env bash\nset -euo pipefail\n")
                 f.write(" ".join(cmd) + "\n")
-                f.write(f'echo "m6A prediction completed for sample {wildcards.sample_id}"\n')
             shutil.copyfile(command_script, plain_script)
             if SCRIPT_ONLY:
                 script_only_touch(output)
@@ -71,6 +71,11 @@ rule ft_predict_m6a:
             rule_logger.error(f"Error occurred: {e}")
             raise RuntimeError(f"Error occurred: {e}, you can check the log file {log_path} for more details.")
 
+        finally:
+            elapsed = time.time() - start_ts
+            rule_logger.info(f"ft_predict_m6a finished at "
+                             f"{time.strftime('%Y%m%d_%H%M%S', time.localtime())} "
+                             f"(elapsed {elapsed:.1f}s)")
 rule ft_add_nucleosomes:
     """Add nucleosome calls to Fiber-seq BAM with m6A predictions.
 
@@ -99,6 +104,7 @@ rule ft_add_nucleosomes:
         log_path = str(log)
         open(log_path, 'a').close()
         rule_logger = setup_logger("ft_add_nucleosomes", log_file=log_path)
+        start_ts = time.time()
         try:
             rule_logger.info(f"Adding nucleosomes for sample {wildcards.sample_id}")
             current_time = time.strftime("%Y%m%d_%H%M%S", time.localtime())
@@ -115,7 +121,6 @@ rule ft_add_nucleosomes:
             with open(command_script, "w") as f:
                 f.write("#!/usr/bin/env bash\nset -euo pipefail\n")
                 f.write(" ".join(cmd) + "\n")
-                f.write(f'echo "Nucleosome calling completed for sample {wildcards.sample_id}"\n')
             shutil.copyfile(command_script, plain_script)
             if SCRIPT_ONLY:
                 script_only_touch(output)
@@ -125,6 +130,11 @@ rule ft_add_nucleosomes:
             rule_logger.error(f"Error occurred: {e}")
             raise RuntimeError(f"Error occurred: {e}, you can check the log file {log_path} for more details.")
 
+        finally:
+            elapsed = time.time() - start_ts
+            rule_logger.info(f"ft_add_nucleosomes finished at "
+                             f"{time.strftime('%Y%m%d_%H%M%S', time.localtime())} "
+                             f"(elapsed {elapsed:.1f}s)")
 rule ft_fire:
     """Call Fiber-seq Inferred Regulatory Elements (FIREs).
 
@@ -154,6 +164,7 @@ rule ft_fire:
         log_path = str(log)
         open(log_path, 'a').close()
         rule_logger = setup_logger("ft_fire", log_file=log_path)
+        start_ts = time.time()
         try:
             rule_logger.info(f"Calling FIREs for sample {wildcards.sample_id}")
             current_time = time.strftime("%Y%m%d_%H%M%S", time.localtime())
@@ -171,7 +182,6 @@ rule ft_fire:
             with open(command_script, "w") as f:
                 f.write("#!/usr/bin/env bash\nset -euo pipefail\n")
                 f.write(" ".join(cmd) + "\n")
-                f.write(f'echo "FIRE calling completed for sample {wildcards.sample_id}"\n')
             shutil.copyfile(command_script, plain_script)
             if SCRIPT_ONLY:
                 script_only_touch(output)
@@ -181,6 +191,11 @@ rule ft_fire:
             rule_logger.error(f"Error occurred: {e}")
             raise RuntimeError(f"Error occurred: {e}, you can check the log file {log_path} for more details.")
 
+        finally:
+            elapsed = time.time() - start_ts
+            rule_logger.info(f"ft_fire finished at "
+                             f"{time.strftime('%Y%m%d_%H%M%S', time.localtime())} "
+                             f"(elapsed {elapsed:.1f}s)")
 rule ft_extract:
     """Extract Fiber-seq data to BED format.
 
@@ -212,6 +227,7 @@ rule ft_extract:
         log_path = str(log)
         open(log_path, 'a').close()
         rule_logger = setup_logger("ft_extract", log_file=log_path)
+        start_ts = time.time()
         try:
             rule_logger.info(f"Extracting Fiber-seq data for sample {wildcards.sample_id}")
             current_time = time.strftime("%Y%m%d_%H%M%S", time.localtime())
@@ -231,7 +247,6 @@ rule ft_extract:
             with open(command_script, "w") as f:
                 f.write("#!/usr/bin/env bash\nset -euo pipefail\n")
                 f.write(" ".join(cmd) + "\n")
-                f.write(f'echo "Fiber-seq extraction completed for sample {wildcards.sample_id}"\n')
             shutil.copyfile(command_script, plain_script)
             if SCRIPT_ONLY:
                 script_only_touch(output)
@@ -240,3 +255,8 @@ rule ft_extract:
         except Exception as e:
             rule_logger.error(f"Error occurred: {e}")
             raise RuntimeError(f"Error occurred: {e}, you can check the log file {log_path} for more details.")
+        finally:
+            elapsed = time.time() - start_ts
+            rule_logger.info(f"ft_extract finished at "
+                             f"{time.strftime('%Y%m%d_%H%M%S', time.localtime())} "
+                             f"(elapsed {elapsed:.1f}s)")

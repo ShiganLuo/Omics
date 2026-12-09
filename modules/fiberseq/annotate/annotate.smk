@@ -51,6 +51,7 @@ rule fiberseq_annotate_run:
         log_path = str(log)
         open(log_path, "a").close()
         rule_logger = setup_logger("fiberseq_annotate_run", log_file=log_path)
+        start_ts = time.time()
         try:
             current_time = time.strftime("%Y%m%d_%H%M%S", time.localtime())
             rule_logger.info(f"Start annotate for sample {wildcards.sample_id} at {current_time}")
@@ -75,7 +76,6 @@ rule fiberseq_annotate_run:
                 f.write("#!/bin/bash\n")
                 f.write("set -euo pipefail\n")
                 f.write(" ".join(cmd) + "\n")
-                f.write(f'echo "fiberseq_annotate_run for {wildcards.sample_id} at {current_time} completed successfully"\n')
             shutil.copyfile(script, plain_script)
             if SCRIPT_ONLY:
                 script_only_touch(output)
@@ -85,6 +85,11 @@ rule fiberseq_annotate_run:
             rule_logger.error(f"Error occurred during fiberseq_annotate_run for {wildcards.sample_id}: {e}\n")
             raise RuntimeError(f"Error occurred during fiberseq_annotate_run for {wildcards.sample_id}: {e}\n")
 
+        finally:
+            elapsed = time.time() - start_ts
+            rule_logger.info(f"annotate for sample {wildcards.sample_id} finished at "
+                             f"{time.strftime('%Y%m%d_%H%M%S', time.localtime())} "
+                             f"(elapsed {elapsed:.1f}s)")
 rule fiberseq_annotate_result:
     input:
         annotated = expand(outdir + "/{sample_id}/{sample_id}.peaks_annotated.tsv",

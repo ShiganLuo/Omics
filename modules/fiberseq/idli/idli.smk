@@ -56,8 +56,9 @@ rule fiberseq_idli_run:
             "fiberseq_idli_run", {}),
     run:
         log_path = str(log)
-        open(log_path, "w").close()
+        open(log_path, "a").close()
         rule_logger = setup_logger("fiberseq_idli_run", log_file=log_path)
+        start_ts = time.time()
         try:
             current_time = time.strftime("%Y%m%d_%H%M%S", time.localtime())
             rule_logger.info(f"Start IDLI for sample {wildcards.sample_id} at {current_time}")
@@ -97,7 +98,6 @@ rule fiberseq_idli_run:
                 f.write(f"export NUMBA_NUM_THREADS={threads}\n")
                 f.write(f"export VECLIB_MAXIMUM_THREADS={threads}\n")
                 f.write(" ".join(cmd) + "\n")
-                f.write(f'echo "fiberseq_idli_run for {wildcards.sample_id} was completed successfully"\n')
             rule_logger.info("Executing: " + " ".join(cmd))
             shutil.copyfile(script, plain_script)
             if SCRIPT_ONLY:
@@ -109,6 +109,11 @@ rule fiberseq_idli_run:
             raise RuntimeError(f"Error occurred during fiberseq_idli_run for {wildcards.sample_id}: {e}, you can check the log file {log_path} for more details.\n")
 
 
+        finally:
+            elapsed = time.time() - start_ts
+            rule_logger.info(f"IDLI for sample {wildcards.sample_id} finished at "
+                             f"{time.strftime('%Y%m%d_%H%M%S', time.localtime())} "
+                             f"(elapsed {elapsed:.1f}s)")
 rule fiberseq_idli_fig:
     """Horizon / UMAP / enrichment figures from the IDLI tables."""
     input:
@@ -138,8 +143,9 @@ rule fiberseq_idli_fig:
             "fiberseq_idli_fig", {}),
     run:
         log_path = str(log)
-        open(log_path, "w").close()
+        open(log_path, "a").close()
         rule_logger = setup_logger("fiberseq_idli_fig", log_file=log_path)
+        start_ts = time.time()
         try:
             current_time = time.strftime("%Y%m%d_%H%M%S", time.localtime())
             rule_logger.info(f"Start IDLI fig for sample {wildcards.sample_id} at {current_time}")
@@ -160,7 +166,6 @@ rule fiberseq_idli_fig:
             with open(script, "w") as f:
                 f.write("#!/bin/bash\nset -euo pipefail\n")
                 f.write(" ".join(cmd) + "\n")
-                f.write(f'echo "fiberseq_idli_fig for {wildcards.sample_id} was completed successfully"\n')
             rule_logger.info("Executing: " + " ".join(cmd))
             shutil.copyfile(script, plain_script)
             if SCRIPT_ONLY:
@@ -172,6 +177,11 @@ rule fiberseq_idli_fig:
             raise RuntimeError(f"Error occurred during fiberseq_idli_fig for {wildcards.sample_id}: {e}, you can check the log file {log_path} for more details.\n")
 
 
+        finally:
+            elapsed = time.time() - start_ts
+            rule_logger.info(f"IDLI fig for sample {wildcards.sample_id} finished at "
+                             f"{time.strftime('%Y%m%d_%H%M%S', time.localtime())} "
+                             f"(elapsed {elapsed:.1f}s)")
 rule fiberseq_idli_result:
     input:
         footprints = expand(outdir + "/{sample_id}/{sample_id}.idli_footprints.tsv",

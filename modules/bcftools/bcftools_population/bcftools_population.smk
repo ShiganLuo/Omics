@@ -36,6 +36,9 @@ rule bcftools_population_filter:
         max_dp=filters.get("max_dp", 200)
     run:
         log_path = str(log)
+        open(log_path, "a").close()
+        rule_logger = setup_logger("bcftools_population_filter", log_file=log_path)
+        start_ts = time.time()
         try:
             os.makedirs(os.path.dirname(log_path), exist_ok=True)
             os.makedirs(os.path.dirname(output.vcf), exist_ok=True)
@@ -58,3 +61,8 @@ rule bcftools_population_filter:
                 shell(f"bash {plain_script} >> {log_path} 2>&1")
         except Exception as exc:
             raise
+        finally:
+            elapsed = time.time() - start_ts
+            rule_logger.info(f"bcftools_population_filter finished at "
+                             f"{time.strftime('%Y%m%d_%H%M%S', time.localtime())} "
+                             f"(elapsed {elapsed:.1f}s)")

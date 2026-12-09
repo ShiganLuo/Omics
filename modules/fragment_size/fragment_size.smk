@@ -38,6 +38,7 @@ rule samtools_stats:
         log_path = str(log)
         open(log_path, 'a').close()
         rule_logger = setup_logger("samtools_stats", log_file=log_path)
+        start_ts = time.time()
         try:
             current_time = time.strftime("%Y%m%d_%H%M%S", time.localtime())
             rule_logger.info(f"Start samtools_stats for sample {wildcards.sample_id} at {current_time}")
@@ -49,7 +50,6 @@ rule samtools_stats:
             with open(script, "w") as f:
                 f.write("#!/usr/bin/env bash\nset -euo pipefail\n")
                 f.write(f"{params.samtools} stats {input.bam} > {output.stats}\n")
-                f.write(f'echo "script completed successfully"\n')
             shutil.copyfile(script, plain_script)
             if SCRIPT_ONLY:
                 script_only_touch(output)
@@ -59,6 +59,11 @@ rule samtools_stats:
             rule_logger.error(f"Error occurred during samtools_stats for sample {wildcards.sample_id}: {e}")
             raise RuntimeError(f"Error occurred: 2, you can check the log file for more details.")
 
+        finally:
+            elapsed = time.time() - start_ts
+            rule_logger.info(f"samtools_stats for sample {wildcards.sample_id} finished at "
+                             f"{time.strftime('%Y%m%d_%H%M%S', time.localtime())} "
+                             f"(elapsed {elapsed:.1f}s)")
 rule getFragmentSize:
     """Extract and summarize fragment size distribution from all samples."""
     input:
@@ -82,6 +87,7 @@ rule getFragmentSize:
         log_path = str(log)
         open(log_path, 'a').close()
         rule_logger = setup_logger("getFragmentSize", log_file=log_path)
+        start_ts = time.time()
         try:
             current_time = time.strftime("%Y%m%d_%H%M%S", time.localtime())
             rule_logger.info(f"Start getFragmentSize at {current_time}")
@@ -94,7 +100,6 @@ rule getFragmentSize:
             with open(script, "w") as f:
                 f.write("#!/usr/bin/env bash\nset -euo pipefail\n")
                 f.write(f"python {params.script} --input {stats_str} --out {output.hist}\n")
-                f.write(f'echo "script completed successfully"\n')
             shutil.copyfile(script, plain_script)
             if SCRIPT_ONLY:
                 script_only_touch(output)
@@ -104,6 +109,11 @@ rule getFragmentSize:
             rule_logger.error(f"Error occurred during getFragmentSize: {e}")
             raise RuntimeError(f"Error occurred: 2, you can check the log file for more details.")
 
+        finally:
+            elapsed = time.time() - start_ts
+            rule_logger.info(f"getFragmentSize finished at "
+                             f"{time.strftime('%Y%m%d_%H%M%S', time.localtime())} "
+                             f"(elapsed {elapsed:.1f}s)")
 rule plotFragmentSize:
     """Plot fragment size distribution."""
     input:
@@ -131,6 +141,7 @@ rule plotFragmentSize:
         log_path = str(log)
         open(log_path, 'a').close()
         rule_logger = setup_logger("plotFragmentSize", log_file=log_path)
+        start_ts = time.time()
         try:
             current_time = time.strftime("%Y%m%d_%H%M%S", time.localtime())
             rule_logger.info(f"Start plotFragmentSize at {current_time}")
@@ -142,7 +153,6 @@ rule plotFragmentSize:
             with open(script, "w") as f:
                 f.write("#!/usr/bin/env bash\nset -euo pipefail\n")
                 f.write(f"python {params.script} --input {input.hist} --output {params.out_base} --dpi {params.dpi} {fmt_args}\n")
-                f.write(f'echo "script completed successfully"\n')
             shutil.copyfile(script, plain_script)
             if SCRIPT_ONLY:
                 script_only_touch(output)
@@ -152,6 +162,11 @@ rule plotFragmentSize:
             rule_logger.error(f"Error during plotFragmentSize: {e}")
             raise RuntimeError(f"Error occurred during plotFragmentSize: {e}, you can check the log file {log_path} for more details.")
 
+        finally:
+            elapsed = time.time() - start_ts
+            rule_logger.info(f"plotFragmentSize finished at "
+                             f"{time.strftime('%Y%m%d_%H%M%S', time.localtime())} "
+                             f"(elapsed {elapsed:.1f}s)")
 rule fragment_size_result:
     """Result aggregation rule for subworkflow use rule import."""
     input:

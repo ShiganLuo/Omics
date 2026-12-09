@@ -60,6 +60,7 @@ rule burden_snv_indel:
         log_path = str(log)
         open(log_path, "a").close()
         rule_logger = setup_logger("burden_snv_indel", log_file=log_path)
+        start_ts = time.time()
         try:
             current_time = time.strftime("%Y%m%d_%H%M%S", time.localtime())
             rule_logger.info(f"Start burden snv-indel for sample {wildcards.sample_id} at {current_time}")
@@ -97,7 +98,6 @@ rule burden_snv_indel:
                 f.write(f"export NUMBA_NUM_THREADS={threads}\n")
                 f.write(f"export VECLIB_MAXIMUM_THREADS={threads}\n")
                 f.write(" ".join(cmd) + "\n")
-                f.write(f'echo "burden snv-indel for {wildcards.sample_id} completed successfully"\n')
             rule_logger.info("Executing: " + " ".join(cmd))
             shutil.copyfile(script, plain_script)
             if SCRIPT_ONLY:
@@ -109,6 +109,11 @@ rule burden_snv_indel:
             raise RuntimeError(f"Error occurred during burden snv-indel for sample {wildcards.sample_id}: {e}, you can check the log file {log_path} for more details.\n")
 
 
+        finally:
+            elapsed = time.time() - start_ts
+            rule_logger.info(f"burden snv-indel for sample {wildcards.sample_id} finished at "
+                             f"{time.strftime('%Y%m%d_%H%M%S', time.localtime())} "
+                             f"(elapsed {elapsed:.1f}s)")
 rule burden_sv:
     """Per-sample structural-variant burden from a somatic SV VCF."""
     input:
@@ -135,6 +140,7 @@ rule burden_sv:
         log_path = str(log)
         open(log_path, "a").close()
         rule_logger = setup_logger("burden_sv", log_file=log_path)
+        start_ts = time.time()
         try:
             current_time = time.strftime("%Y%m%d_%H%M%S", time.localtime())
             rule_logger.info(f"Start burden sv for sample {wildcards.sample_id} at {current_time}")
@@ -158,7 +164,6 @@ rule burden_sv:
                 f.write(f"export NUMBA_NUM_THREADS={threads}\n")
                 f.write(f"export VECLIB_MAXIMUM_THREADS={threads}\n")
                 f.write(" ".join(cmd) + "\n")
-                f.write(f'echo "burden sv for {wildcards.sample_id} completed successfully"\n')
             rule_logger.info("Executing: " + " ".join(cmd))
             shutil.copyfile(script, plain_script)
             if SCRIPT_ONLY:
@@ -170,6 +175,11 @@ rule burden_sv:
             raise RuntimeError(f"Error occurred during burden sv for sample {wildcards.sample_id}: {e}, you can check the log file {log_path} for more details.\n")
 
 
+        finally:
+            elapsed = time.time() - start_ts
+            rule_logger.info(f"burden sv for sample {wildcards.sample_id} finished at "
+                             f"{time.strftime('%Y%m%d_%H%M%S', time.localtime())} "
+                             f"(elapsed {elapsed:.1f}s)")
 rule burden_cnv:
     """Per-sample copy-number burden from a CNVkit .cns segment table."""
     input:
@@ -197,6 +207,7 @@ rule burden_cnv:
         log_path = str(log)
         open(log_path, "a").close()
         rule_logger = setup_logger("burden_cnv", log_file=log_path)
+        start_ts = time.time()
         try:
             current_time = time.strftime("%Y%m%d_%H%M%S", time.localtime())
             rule_logger.info(f"Start burden cnv for sample {wildcards.sample_id} at {current_time}")
@@ -221,7 +232,6 @@ rule burden_cnv:
                 f.write(f"export NUMBA_NUM_THREADS={threads}\n")
                 f.write(f"export VECLIB_MAXIMUM_THREADS={threads}\n")
                 f.write(" ".join(cmd) + "\n")
-                f.write(f'echo "burden cnv for {wildcards.sample_id} completed successfully"\n')
             rule_logger.info("Executing: " + " ".join(cmd))
             shutil.copyfile(script, plain_script)
             if SCRIPT_ONLY:
@@ -233,6 +243,11 @@ rule burden_cnv:
             raise RuntimeError(f"Error occurred during burden cnv for sample {wildcards.sample_id}: {e}, you can check the log file {log_path} for more details.\n")
 
 
+        finally:
+            elapsed = time.time() - start_ts
+            rule_logger.info(f"burden cnv for sample {wildcards.sample_id} finished at "
+                             f"{time.strftime('%Y%m%d_%H%M%S', time.localtime())} "
+                             f"(elapsed {elapsed:.1f}s)")
 rule burden_aggregate:
     """Merge the per-sample burden tables into one cross-sample summary TSV."""
     input:
@@ -259,6 +274,7 @@ rule burden_aggregate:
         log_path = str(log)
         open(log_path, "a").close()
         rule_logger = setup_logger("burden_aggregate", log_file=log_path)
+        start_ts = time.time()
         try:
             current_time = time.strftime("%Y%m%d_%H%M%S", time.localtime())
             rule_logger.info(f"Start burden aggregate at {current_time}")
@@ -281,7 +297,6 @@ rule burden_aggregate:
                 f.write(f"export NUMBA_NUM_THREADS={threads}\n")
                 f.write(f"export VECLIB_MAXIMUM_THREADS={threads}\n")
                 f.write(" ".join(cmd) + "\n")
-                f.write('echo "burden aggregate completed successfully"\n')
             rule_logger.info("Executing: " + " ".join(cmd))
             shutil.copyfile(script, plain_script)
             if SCRIPT_ONLY:
@@ -293,6 +308,11 @@ rule burden_aggregate:
             raise RuntimeError(f"Error occurred during burden aggregate: {e}, you can check the log file {log_path} for more details.\n")
 
 
+        finally:
+            elapsed = time.time() - start_ts
+            rule_logger.info(f"burden aggregate finished at "
+                             f"{time.strftime('%Y%m%d_%H%M%S', time.localtime())} "
+                             f"(elapsed {elapsed:.1f}s)")
 rule burden_result:
     """Result aggregation rule for subworkflow use rule import."""
     input:

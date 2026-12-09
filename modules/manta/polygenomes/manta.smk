@@ -30,10 +30,11 @@ rule manta_config:
     run:
         log_path = str(log)
         open(log_path, 'a').close()
-        logger = setup_logger(logger_name="manta_config", log_file=log_path)
+        rule_logger = setup_logger(logger_name="manta_config", log_file=log_path)
+        start_ts = time.time()
         try:
             current_time = time.strftime("%Y%m%d_%H%M%S", time.localtime())
-            logger.info(f"Start manta config for sample {wildcards.sample_id} genome {wildcards.genome} at {current_time}")
+            rule_logger.info(f"Start manta config for sample {wildcards.sample_id} genome {wildcards.genome} at {current_time}")
             script = receipt_script(f"manta_config_{wildcards.genome}_{current_time}.sh")
             os.makedirs(os.path.dirname(script), exist_ok=True)
             plain_script = os.path.join(outdir, f"{wildcards.genome}/{wildcards.sample_id}/manta_config.sh")
@@ -46,7 +47,6 @@ rule manta_config:
             with open(script, 'w') as f:
                 f.write("#!/usr/bin/env bash\nset -euo pipefail\n")
                 f.write(' '.join(cmd) + '\n')
-                f.write(f'echo "script completed successfully"\n')
             shutil.copyfile(script, plain_script)
             if SCRIPT_ONLY:
                 script_only_touch(output)
@@ -57,9 +57,10 @@ rule manta_config:
                 f.write(f"Error: {e}\n")
             raise RuntimeError(f"Error: {e}")
         finally:
-            current_time = time.strftime("%Y%m%d_%H%M%S", time.localtime())
-            logger.info(f"Completed at {current_time}")
-
+            elapsed = time.time() - start_ts
+            rule_logger.info(f"manta_config finished at "
+                             f"{time.strftime('%Y%m%d_%H%M%S', time.localtime())} "
+                             f"(elapsed {elapsed:.1f}s)")
 rule manta_run:
     """Run Manta SV calling."""
     input:
@@ -84,10 +85,11 @@ rule manta_run:
     run:
         log_path = str(log)
         open(log_path, 'a').close()
-        logger = setup_logger(logger_name="manta_run", log_file=log_path)
+        rule_logger = setup_logger(logger_name="manta_run", log_file=log_path)
+        start_ts = time.time()
         try:
             current_time = time.strftime("%Y%m%d_%H%M%S", time.localtime())
-            logger.info(f"Start manta run for sample {wildcards.sample_id} genome {wildcards.genome} at {current_time}")
+            rule_logger.info(f"Start manta run for sample {wildcards.sample_id} genome {wildcards.genome} at {current_time}")
             script = receipt_script(f"manta_run_{wildcards.sample_id}_{current_time}.sh")
             os.makedirs(os.path.dirname(script), exist_ok=True)
             plain_script = os.path.join(outdir, f"{wildcards.genome}/{wildcards.sample_id}/manta_run.sh")
@@ -98,7 +100,6 @@ rule manta_run:
             with open(script, 'w') as f:
                 f.write("#!/usr/bin/env bash\nset -euo pipefail\n")
                 f.write(' '.join(cmd) + '\n')
-                f.write(f'echo "script completed successfully"\n')
             shutil.copyfile(script, plain_script)
             if SCRIPT_ONLY:
                 script_only_touch(output)
@@ -109,9 +110,10 @@ rule manta_run:
                 f.write(f"Error: {e}\n")
             raise RuntimeError(f"Error: {e}")
         finally:
-            current_time = time.strftime("%Y%m%d_%H%M%S", time.localtime())
-            logger.info(f"Completed at {current_time}")
-
+            elapsed = time.time() - start_ts
+            rule_logger.info(f"manta_run finished at "
+                             f"{time.strftime('%Y%m%d_%H%M%S', time.localtime())} "
+                             f"(elapsed {elapsed:.1f}s)")
 rule manta_result:
     """Result aggregation rule for subworkflow use rule import."""
     input:

@@ -3,7 +3,9 @@
   "outdir": "output",
   "logdir": "logs",
   "ROOT_DIR": ".",
-  "tissues": [],
+  "tissues": [
+    "UNKNOWN"
+  ],
   "Params": {
     "teprofile": {
       "fe_cut": 1.5,
@@ -19,5 +21,32 @@
       "use_cache": false
     }
   },
-  "env": {}
+  "env": {},
+  "design": {
+    "UNKNOWN": {
+      "groups": {
+        "ctrl": [
+          "TestSample1"
+        ],
+        "exp": [
+          "TestSample2"
+        ]
+      },
+      "comparisons": {
+        "ctrl_vs_exp": {
+          "groups": [
+            "ctrl",
+            "exp"
+          ],
+          "ref": "ctrl"
+        }
+      }
+    }
+  },
+  "tissue_samples": {
+    "UNKNOWN": [
+      "TestSample1",
+      "TestSample2"
+    ]
+  }
 }

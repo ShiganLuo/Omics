@@ -59,6 +59,7 @@ rule gtfbuild_liftoff:
         log_path = str(log)
         open(log_path, "a").close()
         rule_logger = setup_logger("gtfbuild_liftoff", log_file=log_path)
+        start_ts = time.time()
         try:
             current_time = time.strftime("%Y%m%d_%H%M%S", time.localtime())
             rule_logger.info(f"Start LiftOff projection for {genome_name} at {current_time}")
@@ -89,7 +90,6 @@ rule gtfbuild_liftoff:
                 f.write(f'python {params.add_genes} --gtf {output.gtf} --out {output.gtf}.tmp '
                         f'--genome {genome_name} --source-gtf {input.source_gtf}\n')
                 f.write(f"mv {output.gtf}.tmp {output.gtf}\n")
-                f.write(f'echo "gtfbuild_liftoff for {genome_name} at {current_time} completed successfully"\n')
             shutil.copyfile(script, plain_script)
             if SCRIPT_ONLY:
                 script_only_touch(output)
@@ -99,6 +99,11 @@ rule gtfbuild_liftoff:
             rule_logger.error(f"Error occurred during gtfbuild_liftoff for {genome_name}: {e}\n")
             raise RuntimeError(f"Error occurred during gtfbuild_liftoff for {genome_name}: {e}\n")
 
+        finally:
+            elapsed = time.time() - start_ts
+            rule_logger.info(f"LiftOff projection for {genome_name} finished at "
+                             f"{time.strftime('%Y%m%d_%H%M%S', time.localtime())} "
+                             f"(elapsed {elapsed:.1f}s)")
 rule gtfbuild_qc:
     """Projection QC: mapping rate / complete models / extra copies."""
     input:
@@ -126,6 +131,7 @@ rule gtfbuild_qc:
         log_path = str(log)
         open(log_path, "a").close()
         rule_logger = setup_logger("gtfbuild_qc", log_file=log_path)
+        start_ts = time.time()
         try:
             current_time = time.strftime("%Y%m%d_%H%M%S", time.localtime())
             rule_logger.info(f"Start gtfbuild QC for {genome_name} at {current_time}")
@@ -147,7 +153,6 @@ rule gtfbuild_qc:
                 f.write("#!/bin/bash\n")
                 f.write("set -euo pipefail\n")
                 f.write(" ".join(cmd) + "\n")
-                f.write(f'echo "gtfbuild_qc for {genome_name} at {current_time} completed successfully"\n')
             shutil.copyfile(script, plain_script)
             if SCRIPT_ONLY:
                 script_only_touch(output)
@@ -158,6 +163,11 @@ rule gtfbuild_qc:
             raise RuntimeError(f"Error occurred during gtfbuild_qc for {genome_name}: {e}\n")
 
 
+        finally:
+            elapsed = time.time() - start_ts
+            rule_logger.info(f"gtfbuild QC for {genome_name} finished at "
+                             f"{time.strftime('%Y%m%d_%H%M%S', time.localtime())} "
+                             f"(elapsed {elapsed:.1f}s)")
 BED_SRC = genome_cfg.get("source_bed") or ""
 BED_STEM = os.path.splitext(os.path.basename(BED_SRC))[0] if BED_SRC else "bed"
 PAF_OUT = outdir + f"/{genome_name}.wga.paf"
@@ -198,6 +208,7 @@ rule gtfbuild_wga:
         log_path = str(log)
         open(log_path, "a").close()
         rule_logger = setup_logger("gtfbuild_wga", log_file=log_path)
+        start_ts = time.time()
         try:
             current_time = time.strftime("%Y%m%d_%H%M%S", time.localtime())
             rule_logger.info(f"Start whole-genome alignment for {genome_name} at {current_time}")
@@ -218,7 +229,6 @@ rule gtfbuild_wga:
                 f.write("#!/bin/bash\n")
                 f.write("set -euo pipefail\n")
                 f.write(" ".join(cmd) + "\n")
-                f.write(f'echo "gtfbuild_wga for {genome_name} at {current_time} completed successfully"\n')
             shutil.copyfile(script, plain_script)
             if SCRIPT_ONLY:
                 script_only_touch(output)
@@ -228,6 +238,11 @@ rule gtfbuild_wga:
             rule_logger.error(f"Error occurred during gtfbuild_wga for {genome_name}: {e}\n")
             raise RuntimeError(f"Error occurred during gtfbuild_wga for {genome_name}: {e}\n")
 
+        finally:
+            elapsed = time.time() - start_ts
+            rule_logger.info(f"whole-genome alignment for {genome_name} finished at "
+                             f"{time.strftime('%Y%m%d_%H%M%S', time.localtime())} "
+                             f"(elapsed {elapsed:.1f}s)")
 rule gtfbuild_liftover_bed:
     """Project a BED (e.g. RepeatMasker TEs) to the target assembly via WGA."""
     input:
@@ -257,6 +272,7 @@ rule gtfbuild_liftover_bed:
         log_path = str(log)
         open(log_path, "a").close()
         rule_logger = setup_logger("gtfbuild_liftover_bed", log_file=log_path)
+        start_ts = time.time()
         try:
             current_time = time.strftime("%Y%m%d_%H%M%S", time.localtime())
             rule_logger.info(f"Start BED liftover for {genome_name} at {current_time}")
@@ -287,7 +303,6 @@ rule gtfbuild_liftover_bed:
                     f'out_intervals\\t%s\\nlift_rate\\t%.4f\\n", s, i, o, (i>0? o/i : 0)}}\' '
                     f'> {output.stats}\n'
                 )
-                f.write(f'echo "gtfbuild_liftover_bed for {BED_STEM} at {current_time} completed successfully"\n')
             shutil.copyfile(script, plain_script)
             if SCRIPT_ONLY:
                 script_only_touch(output)
@@ -296,3 +311,8 @@ rule gtfbuild_liftover_bed:
         except Exception as e:
             rule_logger.error(f"Error occurred during gtfbuild_liftover_bed for {BED_STEM}: {e}\n")
             raise RuntimeError(f"Error occurred during gtfbuild_liftover_bed for {BED_STEM}: {e}\n")
+        finally:
+            elapsed = time.time() - start_ts
+            rule_logger.info(f"BED liftover for {genome_name} finished at "
+                             f"{time.strftime('%Y%m%d_%H%M%S', time.localtime())} "
+                             f"(elapsed {elapsed:.1f}s)")

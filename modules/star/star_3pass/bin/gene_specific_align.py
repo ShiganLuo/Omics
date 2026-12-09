@@ -23,6 +23,24 @@ from __future__ import annotations
 import argparse
 import os
 import shlex
+
+
+def join_cmd(args):
+    """Shell-safe single-line join of a command list.
+
+    Python 3.3+ equivalent of shlex.join (3.8+).
+
+    Parameters
+    ----------
+    args : iterable
+        Command arguments (coerced to str).
+
+    Returns
+    -------
+    str
+        Space-joined command line with each argument shell-quoted.
+    """
+    return " ".join(shlex.quote(str(a)) for a in args)
 import shutil
 import subprocess
 import time
@@ -83,9 +101,9 @@ class Step:
 
 def _run_step(step: Step, log_handle) -> None:
     """Execute one Step, logging the command and output."""
-    cmd_str = shlex.join(step.cmd)
+    cmd_str = join_cmd(step.cmd)
     if step.pipe_to:
-        cmd_str += " | " + shlex.join(step.pipe_to)
+        cmd_str += " | " + join_cmd(step.pipe_to)
     log_handle.write(f"\n{'=' * 60}\n{step.desc}\n$ {cmd_str}\n")
     log_handle.flush()
 
@@ -225,7 +243,7 @@ def main() -> None:
                 "--ambiguous", args.ambiguous,
                 "--flank", str(args.flank),
             ]
-            all_cmds.append(shlex.join(prep_cmd))
+            all_cmds.append(join_cmd(prep_cmd))
             _run_step(Step(cmd=prep_cmd, desc="prepare per-gene inputs"), log_handle)
 
             manifest_path = os.path.join(args.input_dir, "genes.tsv")
@@ -258,14 +276,14 @@ def main() -> None:
                     "--genomeSAindexNbases", str(args.index_genome_sa_index_nbases),
                     "--outFileNamePrefix", gen_prefix,
                 ]
-                all_cmds.append(shlex.join(gen_cmd))
+                all_cmds.append(join_cmd(gen_cmd))
                 _run_step(Step(cmd=gen_cmd, desc=f"[{gene_id}] genomeGenerate"), log_handle)
 
                 pass1_prefix = os.path.join(gene_dir, "pass1.")
                 pass1_cmd = _build_align_cmd(
                     args, "pass1", index_dir, initial_reads, pass1_prefix
                 )
-                all_cmds.append(shlex.join(pass1_cmd))
+                all_cmds.append(join_cmd(pass1_cmd))
                 _run_step(Step(cmd=pass1_cmd, desc=f"[{gene_id}] pass1 E2E alignment"), log_handle)
 
                 pass1_bam = pass1_prefix + "Aligned.sortedByCoord.out.bam"
@@ -279,7 +297,7 @@ def main() -> None:
                 pass2_cmd = _build_align_cmd(
                     args, "pass2", index_dir, initial_reads, pass2_prefix
                 )
-                all_cmds.append(shlex.join(pass2_cmd))
+                all_cmds.append(join_cmd(pass2_cmd))
                 _run_step(Step(cmd=pass2_cmd, desc=f"[{gene_id}] pass2 E2E+clip alignment"), log_handle)
 
                 pass2_bam = pass2_prefix + "Aligned.sortedByCoord.out.bam"
@@ -292,7 +310,7 @@ def main() -> None:
                     args.samtools, args.threads, pass2_bam,
                     pass2_mapped_fq1, pass2_mapped_fq2, paired
                 ):
-                    all_cmds.append(shlex.join(fq_cmd))
+                    all_cmds.append(join_cmd(fq_cmd))
                     _run_step(Step(cmd=fq_cmd, desc=f"[{gene_id}] pass2 extract mapped FASTQ"), log_handle)
 
                 pass2_unmapped_gz1 = pass2_unmapped1
@@ -300,12 +318,12 @@ def main() -> None:
                 if os.path.exists(pass2_unmapped1) and os.path.getsize(pass2_unmapped1) > 0:
                     pass2_unmapped_gz1 = pass2_unmapped1 + ".gz"
                     gzip_cmd = ["gzip", "-f", pass2_unmapped1]
-                    all_cmds.append(shlex.join(gzip_cmd))
+                    all_cmds.append(join_cmd(gzip_cmd))
                     _run_step(Step(cmd=gzip_cmd, desc=f"[{gene_id}] pass2 gzip unmapped mate1"), log_handle)
                 if paired and os.path.exists(pass2_unmapped2) and os.path.getsize(pass2_unmapped2) > 0:
                     pass2_unmapped_gz2 = pass2_unmapped2 + ".gz"
                     gzip_cmd = ["gzip", "-f", pass2_unmapped2]
-                    all_cmds.append(shlex.join(gzip_cmd))
+                    all_cmds.append(join_cmd(gzip_cmd))
                     _run_step(Step(cmd=gzip_cmd, desc=f"[{gene_id}] pass2 gzip unmapped mate2"), log_handle)
 
                 pass3a_prefix = os.path.join(gene_dir, "pass3a.")
@@ -315,7 +333,7 @@ def main() -> None:
                 pass3a_cmd = _build_align_cmd(
                     args, "pass3", index_dir, pass3a_reads, pass3a_prefix
                 )
-                all_cmds.append(shlex.join(pass3a_cmd))
+                all_cmds.append(join_cmd(pass3a_cmd))
                 _run_step(Step(cmd=pass3a_cmd, desc=f"[{gene_id}] pass3a Local alignment (mapped)"), log_handle)
 
                 pass3a_bam = pass3a_prefix + "Aligned.sortedByCoord.out.bam"
@@ -327,7 +345,7 @@ def main() -> None:
                 pass3b_cmd = _build_align_cmd(
                     args, "pass3", index_dir, pass3b_reads, pass3b_prefix
                 )
-                all_cmds.append(shlex.join(pass3b_cmd))
+                all_cmds.append(join_cmd(pass3b_cmd))
                 _run_step(Step(cmd=pass3b_cmd, desc=f"[{gene_id}] pass3b Local alignment (unmapped)"), log_handle)
 
                 pass3b_bam = pass3b_prefix + "Aligned.sortedByCoord.out.bam"
@@ -345,7 +363,7 @@ def main() -> None:
                     args.samtools, "merge", "-f", "-@", str(args.threads),
                     gene_merged_bam, *merge_inputs,
                 ]
-                all_cmds.append(shlex.join(merge_cmd))
+                all_cmds.append(join_cmd(merge_cmd))
                 _run_step(Step(cmd=merge_cmd, desc=f"[{gene_id}] merge pass3a+3b"), log_handle)
 
                 has_reads, n_reads = _bam_has_reads(args.samtools, gene_merged_bam)
@@ -355,7 +373,7 @@ def main() -> None:
                 log_handle.write(f"[{gene_id}] merged BAM: {n_reads} reads\n")
 
                 idx_cmd = [args.samtools, "index", gene_merged_bam]
-                all_cmds.append(shlex.join(idx_cmd))
+                all_cmds.append(join_cmd(idx_cmd))
                 _run_step(Step(cmd=idx_cmd, desc=f"[{gene_id}] index BAM for Tailer"), log_handle)
 
                 tail_cmd = [
@@ -365,7 +383,7 @@ def main() -> None:
                 if args.tailer_rev_comp:
                     tail_cmd.append("--rev_comp")
                 tail_cmd.append(gene_merged_bam)
-                all_cmds.append(shlex.join(tail_cmd))
+                all_cmds.append(join_cmd(tail_cmd))
                 _run_step(Step(cmd=tail_cmd, desc=f"[{gene_id}] Tailer"), log_handle)
 
                 gene_tail = gene_merged_bam.rsplit(".bam", 1)[0] + "_tail.csv"
@@ -381,13 +399,13 @@ def main() -> None:
                 args.samtools, "merge", "-f", "-@", str(args.threads),
                 args.output_bam, *gene_bams,
             ]
-            all_cmds.append(shlex.join(merge_cmd))
+            all_cmds.append(join_cmd(merge_cmd))
             _run_step(Step(cmd=merge_cmd, desc="merge all gene BAMs"), log_handle)
 
             index_cmd = [
                 args.samtools, "index", "-@", str(args.threads), args.output_bam,
             ]
-            all_cmds.append(shlex.join(index_cmd))
+            all_cmds.append(join_cmd(index_cmd))
             _run_step(Step(cmd=index_cmd, desc="index merged BAM"), log_handle)
 
             with open(args.output_tail, "w", encoding="utf-8") as out:

@@ -55,8 +55,9 @@ rule composition_run:
         sif("../telomere.yaml", "composition_run")
     run:
         log_path = str(log)
-        open(log_path, "w").close()
+        open(log_path, "a").close()
         rule_logger = setup_logger("composition_run", log_file=log_path)
+        start_ts = time.time()
         try:
             current_time = time.strftime("%Y%m%d_%H%M%S", time.localtime())
             rule_logger.info(f"Start telomere composition at {current_time}")
@@ -81,7 +82,6 @@ rule composition_run:
                 f.write(f"export NUMBA_NUM_THREADS={threads}\n")
                 f.write(f"export VECLIB_MAXIMUM_THREADS={threads}\n")
                 f.write(" ".join(cmd) + "\n")
-                f.write(f'echo "composition_run completed successfully"\n')
             shutil.copyfile(script, plain_script)
             if SCRIPT_ONLY:
                 script_only_touch(output)
@@ -92,6 +92,11 @@ rule composition_run:
             raise RuntimeError(f"Error occurred during composition_run: {e}, check {log_path}\n")
 
 
+        finally:
+            elapsed = time.time() - start_ts
+            rule_logger.info(f"telomere composition finished at "
+                             f"{time.strftime('%Y%m%d_%H%M%S', time.localtime())} "
+                             f"(elapsed {elapsed:.1f}s)")
 rule composition_result:
     input:
         per_read = os.path.join(outdir, "telomere_per_read.tsv"),

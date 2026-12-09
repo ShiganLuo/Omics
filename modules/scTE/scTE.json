@@ -2,6 +2,7 @@
     "indir": "data/fastq",
     "outdir": "results/scTE",
     "logdir": "results/scTE/logs",
+    "logdir_index": "logs/index",
     "samples": [],
     "Procedure": {
         "scTE": null

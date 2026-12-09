@@ -38,18 +38,19 @@ rule fumitools_copy_umi_paired:
     run:
         log_path = str(log)
         open(log_path, "a").close()
+        start_ts = time.time()
         try:
             current_time = time.strftime("%Y%m%d_%H%M%S", time.localtime())
-            logger = setup_logger(logger_name="fumitools_copy_umi_paired", log_file=log_path)
+            rule_logger = setup_logger(logger_name="fumitools_copy_umi_paired", log_file=log_path)
             if has_umi_in_header(input.r1):
-                logger.info(f"UMI already detected in header for {wildcards.sample_id}, symlinking inputs to outputs.")
+                rule_logger.info(f"UMI already detected in header for {wildcards.sample_id}, symlinking inputs to outputs.")
                 os.makedirs(os.path.dirname(output.r1), exist_ok=True)
                 for src, dst in [(input.r1, output.r1), (input.r2, output.r2)]:
                     if os.path.exists(dst) or os.path.islink(dst):
                         os.remove(dst)
                     os.symlink(os.path.abspath(src), dst)
-                logger.info(f"Symlinked {input.r1} -> {output.r1}")
-                logger.info(f"Symlinked {input.r2} -> {output.r2}")
+                rule_logger.info(f"Symlinked {input.r1} -> {output.r1}")
+                rule_logger.info(f"Symlinked {input.r2} -> {output.r2}")
             else:
                 script_path = receipt_script(f"fumitools_copy_umi_{wildcards.sample_id}_{current_time}.sh")
                 plain_script = os.path.join(outdir, f"{wildcards.sample_id}/fumitools_copy_umi.sh")
@@ -64,7 +65,7 @@ rule fumitools_copy_umi_paired:
                 if params.umi_length:
                     cmd += ["--umi-length", str(params.umi_length)]
                 else:
-                    logger.error(f"UMI length must be specified for fumitools_copy_umi_paired for sample {wildcards.sample_id}.")
+                    rule_logger.error(f"UMI length must be specified for fumitools_copy_umi_paired for sample {wildcards.sample_id}.")
                     raise ValueError(f"UMI length must be specified for fumitools_copy_umi_paired for sample {wildcards.sample_id}.")
                 if params.tag_umi:
                     cmd += ["--tag-umi"]
@@ -72,7 +73,6 @@ rule fumitools_copy_umi_paired:
                 with open(script_path, "w") as f:
                     f.write("#!/usr/bin/env bash\nset -euo pipefail\n")
                     f.write(" ".join(cmd) + "\n")
-                    f.write(f'echo "script completed successfully"\n')
                 shutil.copyfile(script_path, plain_script)
                 if SCRIPT_ONLY:
                     script_only_touch(output)
@@ -81,6 +81,11 @@ rule fumitools_copy_umi_paired:
         except Exception as e:
             raise
 
+        finally:
+            elapsed = time.time() - start_ts
+            rule_logger.info(f"fumitools_copy_umi_paired finished at "
+                             f"{time.strftime('%Y%m%d_%H%M%S', time.localtime())} "
+                             f"(elapsed {elapsed:.1f}s)")
 rule fumitools_copy_umi_single:
     input:
         r1 = indir + "/{sample_id}.single.fq.gz",
@@ -105,16 +110,17 @@ rule fumitools_copy_umi_single:
     run:
         log_path = str(log)
         open(log_path, "a").close()
+        start_ts = time.time()
         try:
             current_time = time.strftime("%Y%m%d_%H%M%S", time.localtime())
-            logger = setup_logger(logger_name="fumitools_copy_umi_single", log_file=log_path)
+            rule_logger = setup_logger(logger_name="fumitools_copy_umi_single", log_file=log_path)
             if has_umi_in_header(input.r1):
-                logger.info(f"UMI already detected in header for {wildcards.sample_id}, symlinking input to output.")
+                rule_logger.info(f"UMI already detected in header for {wildcards.sample_id}, symlinking input to output.")
                 os.makedirs(os.path.dirname(output.r1), exist_ok=True)
                 if os.path.exists(output.r1) or os.path.islink(output.r1):
                     os.remove(output.r1)
                 os.symlink(os.path.abspath(input.r1), output.r1)
-                logger.info(f"Symlinked {input.r1} -> {output.r1}")
+                rule_logger.info(f"Symlinked {input.r1} -> {output.r1}")
             else:
                 script_path = receipt_script(f"fumitools_copy_umi_{wildcards.sample_id}_{current_time}.sh")
                 plain_script = os.path.join(outdir, f"{wildcards.sample_id}/fumitools_copy_umi.sh")
@@ -127,14 +133,13 @@ rule fumitools_copy_umi_single:
                 if params.umi_length:
                     cmd += ["--umi-length", str(params.umi_length)]
                 else:
-                    logger.error(f"UMI length must be specified for fumitools_copy_umi_single for sample {wildcards.sample_id}.")
+                    rule_logger.error(f"UMI length must be specified for fumitools_copy_umi_single for sample {wildcards.sample_id}.")
                     raise ValueError(f"UMI length must be specified for fumitools_copy_umi_single for sample {wildcards.sample_id}.")
                 if params.tag_umi:
                     cmd += ["--tag-umi"]
                 with open(script_path, "w") as f:
                     f.write("#!/usr/bin/env bash\nset -euo pipefail\n")
                     f.write(" ".join(cmd) + "\n")
-                    f.write(f'echo "script completed successfully"\n')
                 shutil.copyfile(script_path, plain_script)
                 if SCRIPT_ONLY:
                     script_only_touch(output)
@@ -143,6 +148,11 @@ rule fumitools_copy_umi_single:
         except Exception as e:
             raise
 
+        finally:
+            elapsed = time.time() - start_ts
+            rule_logger.info(f"fumitools_copy_umi_single finished at "
+                             f"{time.strftime('%Y%m%d_%H%M%S', time.localtime())} "
+                             f"(elapsed {elapsed:.1f}s)")
 rule fumitools_dedup:
     """Deduplicate BAM reads based on UMI and mapping position."""
     input:
@@ -167,7 +177,9 @@ rule fumitools_dedup:
         sif("fumitools.yaml", "fumitools_dedup")
     run:
         log_path = str(log)
+        rule_logger = setup_logger("fumitools_dedup", log_file=log_path)
         open(log_path, "a").close()
+        start_ts = time.time()
         try:
             current_time = time.strftime("%Y%m%d_%H%M%S", time.localtime())
             script_path = receipt_script(f"fumitools_dedup_{wildcards.sample_id}_{current_time}.sh")
@@ -188,7 +200,6 @@ rule fumitools_dedup:
             with open(script_path, "w") as f:
                 f.write("#!/usr/bin/env bash\nset -euo pipefail\n")
                 f.write(" ".join(cmd) + "\n")
-                f.write(f'echo "script completed successfully"\n')
             shutil.copyfile(script_path, plain_script)
             if SCRIPT_ONLY:
                 script_only_touch(output)
@@ -198,6 +209,11 @@ rule fumitools_dedup:
             raise
 
 
+        finally:
+            elapsed = time.time() - start_ts
+            rule_logger.info(f"fumitools_dedup finished at "
+                             f"{time.strftime('%Y%m%d_%H%M%S', time.localtime())} "
+                             f"(elapsed {elapsed:.1f}s)")
 rule fumitools_copy_umi_result:
     input:
         r1 = outdir + "/{sample_id}/{sample_id}_1.umi.fq.gz",

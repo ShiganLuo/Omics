@@ -40,8 +40,9 @@ rule regions_telomere:
         sif("../telomere.yaml", "regions_telomere")
     run:
         log_path = str(log)
-        open(log_path, "w").close()
+        open(log_path, "a").close()
         rule_logger = setup_logger("regions_telomere", log_file=log_path)
+        start_ts = time.time()
         try:
             current_time = time.strftime("%Y%m%d_%H%M%S", time.localtime())
             rule_logger.info(f"Build telomere regions for {wildcards.sample_id} at {current_time}")
@@ -61,7 +62,6 @@ rule regions_telomere:
                 f.write(f"export NUMBA_NUM_THREADS={threads}\n")
                 f.write(f"export VECLIB_MAXIMUM_THREADS={threads}\n")
                 f.write(" ".join(cmd) + "\n")
-                f.write(f'echo "regions_telomere completed successfully"\n')
             shutil.copyfile(script, plain_script)
             if SCRIPT_ONLY:
                 script_only_touch(output)
@@ -72,6 +72,11 @@ rule regions_telomere:
             raise RuntimeError(f"Error occurred during regions_telomere: {e}, check {log_path}\n")
 
 
+        finally:
+            elapsed = time.time() - start_ts
+            rule_logger.info(f"regions_telomere finished at "
+                             f"{time.strftime('%Y%m%d_%H%M%S', time.localtime())} "
+                             f"(elapsed {elapsed:.1f}s)")
 rule regions_result:
     input:
         bed = expand(os.path.join(outdir, "{sample_id}", "{sample_id}.telomere.bed"),

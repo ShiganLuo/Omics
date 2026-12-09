@@ -47,6 +47,7 @@ rule trimming_Paired:
         log_path = str(log)
         open(log_path, "a").close()
         rule_logger = setup_logger("trimming_Paired", log_file=log_path)
+        start_ts = time.time()
         try:
             current_time = time.strftime("%Y%m%d_%H%M%S", time.localtime())
             rule_logger.info(f"Start trimming_Paired for sample {wildcards.sample_id} at {current_time}")
@@ -84,7 +85,6 @@ rule trimming_Paired:
                 f.write(" ".join(cmd3) + "\n")
                 f.write(" ".join(cmd4) + "\n")
                 f.write(" ".join(cmd5) + "\n")
-                f.write(f'echo "trimming_Paired for sample {wildcards.sample_id} successfully completed !"\n')
             shutil.copyfile(script_path, plain_script)
             if SCRIPT_ONLY:
                 script_only_touch(output)
@@ -94,6 +94,11 @@ rule trimming_Paired:
             rule_logger.error(f"trimming_Paired failed for {wildcards.sample_id}: {e}")
             raise RuntimeError(f"trimming_Paired failed for {wildcards.sample_id}: {e}\n")
 
+        finally:
+            elapsed = time.time() - start_ts
+            rule_logger.info(f"trimming_Paired for sample {wildcards.sample_id} finished at "
+                             f"{time.strftime('%Y%m%d_%H%M%S', time.localtime())} "
+                             f"(elapsed {elapsed:.1f}s)")
 def get_input_for_trimming_Single(wildcards):
     logger.debug(f"Getting input for trimming_Single with mode: {mode}")
     if mode == "UMI":
@@ -126,6 +131,7 @@ rule trimming_Single:
         log_path = str(log)
         open(log_path, "a").close()
         rule_logger = setup_logger("trimming_Single", log_file=log_path)
+        start_ts = time.time()
         try:
             current_time = time.strftime("%Y%m%d_%H%M%S", time.localtime())
             script_path = receipt_script(f"trimming_Single_{wildcards.sample_id}_{current_time}.sh")
@@ -152,7 +158,6 @@ rule trimming_Single:
                 f.write(" ".join(cmd1) + "\n")
                 f.write(" ".join(cmd2) + "\n")
                 f.write(" ".join(cmd3) + "\n")
-                f.write(f'echo "trimming_Single for sample {wildcards.sample_id} successfully completed !"\n')
             shutil.copyfile(script_path, plain_script)
             if SCRIPT_ONLY:
                 script_only_touch(output)
@@ -162,3 +167,8 @@ rule trimming_Single:
             rule_logger.error(f"trimming_Single failed for {wildcards.sample_id}: {e}")
             raise RuntimeError(f"trimming_Single failed for {wildcards.sample_id}: {e}\n")
 
+        finally:
+            elapsed = time.time() - start_ts
+            rule_logger.info(f"trimming_Single finished at "
+                             f"{time.strftime('%Y%m%d_%H%M%S', time.localtime())} "
+                             f"(elapsed {elapsed:.1f}s)")

@@ -2,7 +2,10 @@
   "indir": "input",
   "outdir": "output",
   "logdir": "logs",
-  "samples": [],
+  "samples": [
+    "TestSample1",
+    "TestSample2"
+  ],
   "Procedure": {
     "trgt": null
   },
@@ -18,10 +21,10 @@
     }
   },
   "reference": {
-    "repeat_bed": null
+    "repeat_bed": "path/to/repeat.bed"
   },
   "genome": {
-    "fasta": null,
-    "fai": null
+    "fasta": "path/to/genome.fa",
+    "fai": "path/to/genome.fa.fai"
   }
 }

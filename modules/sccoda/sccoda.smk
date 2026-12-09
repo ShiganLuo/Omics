@@ -71,6 +71,7 @@ rule sccoda_run:
         log_path = str(log)
         open(log_path, "a").close()
         rule_logger = setup_logger("sccoda_run", log_file=log_path)
+        start_ts = time.time()
         try:
             current_time = time.strftime("%Y%m%d_%H%M%S", time.localtime())
             rule_logger.info(f"Start scCODA differential abundance for tissue {wildcards.tissue} at {current_time}")
@@ -103,7 +104,6 @@ rule sccoda_run:
                 f.write(f"export NUMBA_NUM_THREADS={threads}\n")
                 f.write(f"export VECLIB_MAXIMUM_THREADS={threads}\n")
                 f.write(" ".join(shlex.quote(str(item)) for item in cmd) + "\n")
-                f.write(f'echo "scCODA differential abundance for {wildcards.tissue} at {current_time} completed successfully"\n')
             shutil.copyfile(script, plain_script)
             if SCRIPT_ONLY:
                 script_only_touch(output)
@@ -113,6 +113,11 @@ rule sccoda_run:
             rule_logger.error(f"Error occurred during scCODA differential abundance for tissue {wildcards.tissue}: {e}")
             raise RuntimeError(f"Error occurred during scCODA differential abundance for tissue {wildcards.tissue}: {e}")
 
+        finally:
+            elapsed = time.time() - start_ts
+            rule_logger.info(f"scCODA differential abundance for tissue {wildcards.tissue} finished at "
+                             f"{time.strftime('%Y%m%d_%H%M%S', time.localtime())} "
+                             f"(elapsed {elapsed:.1f}s)")
 rule sccoda_result:
     """Panel rule aggregating the module's main outputs."""
 

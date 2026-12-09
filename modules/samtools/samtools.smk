@@ -27,6 +27,7 @@ rule bam_flagstat:
         log_path = str(log)
         open(log_path, 'a').close()
         rule_logger = setup_logger("bam_flagstat", log_file=log_path)
+        start_ts = time.time()
         try:
             current_time = time.strftime("%Y%m%d_%H%M%S", time.localtime())
             rule_logger.info(f"Start samtools flagstat for sample {wildcards.sample_id} at {current_time}")
@@ -38,7 +39,6 @@ rule bam_flagstat:
             with open(script, "w") as f:
                 f.write("#!/usr/bin/env bash\nset -euo pipefail\n")
                 f.write(f"{params.samtools} flagstat {input.bam} > {output.flagstat}\n")
-                f.write(f'echo "script completed successfully"\n')
             shutil.copyfile(script, plain_script)
             if SCRIPT_ONLY:
                 script_only_touch(output)
@@ -48,6 +48,11 @@ rule bam_flagstat:
             rule_logger.error(f"Error occurred during samtools flagstat for sample {wildcards.sample_id}: {e}")
             raise RuntimeError(f"Error occurred: 2, you can check the log file for more details.")
 
+        finally:
+            elapsed = time.time() - start_ts
+            rule_logger.info(f"samtools flagstat for sample {wildcards.sample_id} finished at "
+                             f"{time.strftime('%Y%m%d_%H%M%S', time.localtime())} "
+                             f"(elapsed {elapsed:.1f}s)")
 rule samtools_result:
     input:
         flagstat = outdir + "/{sample_id}/{sample_id}_flagstat.txt"

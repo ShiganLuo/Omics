@@ -54,6 +54,7 @@ rule cellranger_ref:
         log_path = str(log)
         open(log_path, 'a').close()
         rule_logger = setup_logger(logger_name="cellranger_ref", log_file=log_path)
+        start_ts = time.time()
         try:
             current_time = time.strftime("%Y%m%d_%H%M%S", time.localtime())
             rule_logger.info(f"Start cellranger_ref at {current_time}")
@@ -72,8 +73,6 @@ rule cellranger_ref:
             with open(command_script, "w") as f:
                 f.write("#!/usr/bin/env bash\nset -euo pipefail\n")
                 f.write(" ".join(str(item) for item in cmd) + "\n")
-                f.write(f'echo "Cell Ranger reference built at {str(output.ref_dir)} successfully"\n')
-                f.write(f'echo "script completed successfully"\n')
             shutil.copyfile(command_script, plain_script)
             if SCRIPT_ONLY:
                 script_only_touch(output)
@@ -83,6 +82,11 @@ rule cellranger_ref:
             rule_logger.error(f"cellranger_ref failed: {e}\n")
             raise RuntimeError(f"cellranger_ref failed: {e}\n")
 
+        finally:
+            elapsed = time.time() - start_ts
+            rule_logger.info(f"cellranger_ref finished at "
+                             f"{time.strftime('%Y%m%d_%H%M%S', time.localtime())} "
+                             f"(elapsed {elapsed:.1f}s)")
 def get_input_for_cellranger_count(wildcards):
     """Get input files for cellranger_count rule."""
     in_dict = {}
@@ -127,6 +131,7 @@ rule cellranger_count:
         log_path = str(log)
         open(log_path, 'a').close()
         rule_logger = setup_logger(logger_name="cellranger_count", log_file=log_path)
+        start_ts = time.time()
         try:
             current_time = time.strftime("%Y%m%d_%H%M%S", time.localtime())
             rule_logger.info(f"Start cellranger_count for sample {wildcards.sample_id} at {current_time}")
@@ -157,7 +162,6 @@ rule cellranger_count:
                 f.write(f"mv \"$outs/raw_feature_bc_matrix\" \"{sample_outdir}/raw_feature_bc_matrix\"\n")
                 f.write(f"mv \"$outs/filtered_feature_bc_matrix\" \"{sample_outdir}/filtered_feature_bc_matrix\"\n")
                 f.write(f"mv \"$outs/filtered_feature_bc_matrix.h5\" \"{output.h5}\"\n")
-                f.write(f'echo "Cell Ranger count completed for sample {sample_id}"\n')
             shutil.copyfile(command_script, plain_script)
             if SCRIPT_ONLY:
                 script_only_touch(output)
@@ -167,6 +171,11 @@ rule cellranger_count:
             rule_logger.error(f"cellranger_count failed: {e}\n")
             raise RuntimeError(f"cellranger_count failed: {e}\n")
 
+        finally:
+            elapsed = time.time() - start_ts
+            rule_logger.info(f"cellranger_count for sample {wildcards.sample_id} finished at "
+                             f"{time.strftime('%Y%m%d_%H%M%S', time.localtime())} "
+                             f"(elapsed {elapsed:.1f}s)")
 def get_input_for_cellranger_to_h5ad(wildcards):
     """Get input files for cellranger_to_h5ad rule."""
     in_dict = {}
@@ -201,6 +210,7 @@ rule cellranger_to_h5ad:
         log_path = str(log)
         open(log_path, 'a').close()
         rule_logger = setup_logger("cellranger_to_h5ad", log_file = log_path)
+        start_ts = time.time()
         try:
             os.makedirs(os.path.dirname(output.h5ad), exist_ok=True)
             current_time = time.strftime("%Y%m%d_%H%M%S", time.localtime())
@@ -217,7 +227,6 @@ rule cellranger_to_h5ad:
             with open(command_script, "w") as f:
                 f.write("#!/usr/bin/env bash\nset -euo pipefail\n")
                 f.write(" ".join(str(item) for item in cmd) + "\n")
-                f.write(f'echo "cellranger_to_h5ad completed for sample {wildcards.sample_id}"\n')
             shutil.copyfile(command_script, plain_script)
             if SCRIPT_ONLY:
                 script_only_touch(output)
@@ -226,3 +235,8 @@ rule cellranger_to_h5ad:
         except Exception as e:
             rule_logger.error(f"cellranger_to_h5ad failed: {e}\n")
             raise RuntimeError(f"cellranger_to_h5ad failed: {e}\n")
+        finally:
+            elapsed = time.time() - start_ts
+            rule_logger.info(f"cellranger_to_h5ad finished at "
+                             f"{time.strftime('%Y%m%d_%H%M%S', time.localtime())} "
+                             f"(elapsed {elapsed:.1f}s)")

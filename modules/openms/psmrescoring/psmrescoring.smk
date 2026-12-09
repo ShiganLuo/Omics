@@ -50,6 +50,7 @@ rule psm_rescoring:
         log_path = str(log)
         open(log_path, 'a').close()
         rule_logger = setup_logger("psm_rescoring", log_file=log_path)
+        start_ts = time.time()
         try:
             current_time = time.strftime("%Y%m%d_%H%M%S", time.localtime())
             rule_logger.info(f"Start PSM rescoring for sample {wildcards.sample_id} at {current_time}")
@@ -75,7 +76,6 @@ rule psm_rescoring:
                 f.write("#!/bin/bash\nset -euo pipefail\n")
                 f.write(" ".join(feat_cmd) + "\n")
                 f.write(" ".join(perc_cmd) + "\n")
-                f.write(f"echo 'PSM rescoring for {wildcards.sample_id} was completed successfully'\n")
             shutil.copyfile(script, plain_script)
             if SCRIPT_ONLY:
                 script_only_touch(output)
@@ -85,6 +85,11 @@ rule psm_rescoring:
             rule_logger.error(f"rule psm_rescoring was call failed,error: {e}")
             raise RuntimeError(f"rule psm_rescoring was call failed,error: {e}")
 
+        finally:
+            elapsed = time.time() - start_ts
+            rule_logger.info(f"PSM rescoring for sample {wildcards.sample_id} finished at "
+                             f"{time.strftime('%Y%m%d_%H%M%S', time.localtime())} "
+                             f"(elapsed {elapsed:.1f}s)")
 rule psm_rescoring_result:
     input:
         expand(outdir + "/{sid}/{sid}_scored.idXML", sid=samples)

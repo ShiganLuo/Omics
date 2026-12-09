@@ -2,6 +2,7 @@
     "indir": "input",
     "outdir": "output",
     "logdir": "log",
+    "logdir_combine": "log/group",
     "Procedure": {
         "bowtie2": "bowtie2",
         "bowtie2-build": "bowtie2-build"

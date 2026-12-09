@@ -45,6 +45,7 @@ rule sv_go_kegg:
         log_path = str(log)
         open(log_path, "a").close()
         rule_logger = setup_logger("sv_go_kegg", log_file=log_path)
+        start_ts = time.time()
         try:
             current_time = time.strftime("%Y%m%d_%H%M%S", time.localtime())
             rule_logger.info(
@@ -79,8 +80,6 @@ rule sv_go_kegg:
                 f.write("#!/bin/bash\nset -euo pipefail\n")
                 f.write(f"export OMP_NUM_THREADS={threads}\n")
                 f.write(" ".join(shlex.quote(str(item)) for item in cmd) + "\n")
-                f.write(f'echo "SV GO/KEGG for {wildcards.comparison} '
-                        f'at {current_time} completed successfully"\n')
             shutil.copyfile(script, plain_script)
             if SCRIPT_ONLY:
                 script_only_touch(output)
@@ -94,3 +93,8 @@ rule sv_go_kegg:
                 f"Error during SV GO/KEGG enrichment for "
                 f"{wildcards.comparison}: {e}, you can check the log file "
                 f"{log_path} for more details.")
+        finally:
+            elapsed = time.time() - start_ts
+            rule_logger.info(f"sv_go_kegg finished at "
+                             f"{time.strftime('%Y%m%d_%H%M%S', time.localtime())} "
+                             f"(elapsed {elapsed:.1f}s)")

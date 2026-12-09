@@ -2,6 +2,7 @@
   "indir": "input",
   "outdir": "output",
   "logdir": "log",
+  "logdir_combine": "log/combine",
   "genome": {
     "index_prefix": "/path/to/bowtie2_index/genome",
     "fasta": "/path/to/genome.fa"

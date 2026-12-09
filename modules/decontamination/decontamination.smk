@@ -63,8 +63,9 @@ rule decontamination_run:
         sif("decontamination.yaml", "decontamination_run")
     run:
         log_path = str(log)
-        open(log_path, "w").close()
+        open(log_path, "a").close()
         rule_logger = setup_logger("decontamination_run", log_file=log_path)
+        start_ts = time.time()
         try:
             current_time = time.strftime("%Y%m%d_%H%M%S", time.localtime())
             rule_logger.info(f"Start decontamination for {wildcards.tissue} at {current_time}")
@@ -104,7 +105,6 @@ rule decontamination_run:
                 f.write(f"export NUMBA_NUM_THREADS={threads}\n")
                 f.write(f"export VECLIB_MAXIMUM_THREADS={threads}\n")
                 f.write(" ".join(shlex.quote(str(x)) for x in cmd) + "\n")
-                f.write(f'echo "decontamination for {wildcards.tissue} completed successfully"\n')
             rule_logger.info("Executing: " + " ".join(cmd))
             shutil.copyfile(script, plain_script)
             if SCRIPT_ONLY:
@@ -117,6 +117,11 @@ rule decontamination_run:
             raise RuntimeError(f"Error during decontamination for {wildcards.tissue}: {e}, check the log file {log_path} for more details.\n")
 
 
+        finally:
+            elapsed = time.time() - start_ts
+            rule_logger.info(f"decontamination for {wildcards.tissue} finished at "
+                             f"{time.strftime('%Y%m%d_%H%M%S', time.localtime())} "
+                             f"(elapsed {elapsed:.1f}s)")
 rule decontamination_result:
     input:
         h5ad = expand(outdir + "/{tissue}/decontaminated.h5ad",

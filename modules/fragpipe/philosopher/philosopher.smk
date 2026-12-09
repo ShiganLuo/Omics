@@ -37,6 +37,7 @@ rule philosopher_database:
         log_path = str(log)
         open(log_path, "a").close()
         rule_logger = setup_logger("philosopher_database", log_file=log_path)
+        start_ts = time.time()
         try:
             current_time = time.strftime("%Y%m%d_%H%M%S", time.localtime())
             rule_logger.info(f"Start Philosopher database build at {current_time}")
@@ -53,7 +54,6 @@ rule philosopher_database:
                         "--contam --prefix rev_ --decoymode 0\n")
                 f.write("gen=$(ls -1 *-decoys-contam-*.fas | head -1)\n")
                 f.write(f"mv \"$gen\" {shlex.quote(str(output.db))}\n")
-                f.write(f"echo 'Philosopher database build completed at {current_time}'\n")
             shutil.copyfile(script, plain_script)
             if SCRIPT_ONLY:
                 script_only_touch(output)
@@ -63,6 +63,11 @@ rule philosopher_database:
             rule_logger.error(f"Error during Philosopher database build: {str(e)}\n")
             raise RuntimeError(f"Error during Philosopher database build: {str(e)}\n")
 
+        finally:
+            elapsed = time.time() - start_ts
+            rule_logger.info(f"Philosopher database build finished at "
+                             f"{time.strftime('%Y%m%d_%H%M%S', time.localtime())} "
+                             f"(elapsed {elapsed:.1f}s)")
 rule philosopher_filter:
     input:
         pepxml = indir + "/{sample_id}/{sample_id}.pepXML",
@@ -93,6 +98,7 @@ rule philosopher_filter:
         log_path = str(log)
         open(log_path, "a").close()
         rule_logger = setup_logger("philosopher_filter", log_file=log_path)
+        start_ts = time.time()
         try:
             current_time = time.strftime("%Y%m%d_%H%M%S", time.localtime())
             rule_logger.info(f"Start Philosopher validation/filter for sample {wildcards.sample_id} at {current_time}")
@@ -126,7 +132,6 @@ rule philosopher_filter:
                     filter_cmd.append("--picked")
                 f.write(" ".join(shlex.quote(str(x)) for x in filter_cmd) + "\n")
                 f.write(f"{shlex.quote(str(params.philosopher))} report\n")
-                f.write(f"echo 'Philosopher validation/filter for {wildcards.sample_id} completed at {current_time}'\n")
             shutil.copyfile(script, plain_script)
             if SCRIPT_ONLY:
                 script_only_touch(output)
@@ -135,6 +140,12 @@ rule philosopher_filter:
         except Exception as e:
             rule_logger.error(f"Error during Philosopher filter: {str(e)}\n")
             raise RuntimeError(f"Error during Philosopher filter: {str(e)}\n")
+
+        finally:
+            elapsed = time.time() - start_ts
+            rule_logger.info(f"Philosopher validation/filter for sample {wildcards.sample_id} finished at "
+                             f"{time.strftime('%Y%m%d_%H%M%S', time.localtime())} "
+                             f"(elapsed {elapsed:.1f}s)")
 
 rule philosopher_result:
     input:

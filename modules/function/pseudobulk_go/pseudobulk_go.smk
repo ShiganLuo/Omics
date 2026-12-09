@@ -273,8 +273,9 @@ checkpoint function_pseudobulk_go_index:
         include_subclusters=include_subclusters,
     run:
         log_path = str(log)
-        open(log_path, "w").close()
+        open(log_path, "a").close()
         rule_logger = setup_logger("function_pseudobulk_go_index", log_file=log_path)
+        start_ts = time.time()
         try:
             current_time = time.strftime("%Y%m%d_%H%M%S", time.localtime())
             rule_logger.info(f"Start pseudobulk GO/KEGG unit discovery at {current_time}")
@@ -303,7 +304,6 @@ checkpoint function_pseudobulk_go_index:
                 f.write(f"export NUMBA_NUM_THREADS={threads}\n")
                 f.write(f"export VECLIB_MAXIMUM_THREADS={threads}\n")
                 f.write(" ".join(shlex.quote(str(item)) for item in cmd) + "\n")
-                f.write('echo "pseudobulk GO/KEGG unit discovery was completed successfully"\n')
             rule_logger.info("Executing: " + " ".join(cmd))
             shutil.copyfile(script, plain_script)
             if SCRIPT_ONLY:
@@ -316,6 +316,11 @@ checkpoint function_pseudobulk_go_index:
                 f"Error during unit discovery: {e}, you can check the log "
                 f"file {log_path} for more details.")
 
+        finally:
+            elapsed = time.time() - start_ts
+            rule_logger.info(f"pseudobulk GO/KEGG unit discovery finished at "
+                             f"{time.strftime('%Y%m%d_%H%M%S', time.localtime())} "
+                             f"(elapsed {elapsed:.1f}s)")
 
 rule function_pseudobulk_go:
     """GO/KEGG enrichment for one pseudobulk DEG table (up and down split).
@@ -363,10 +368,11 @@ rule function_pseudobulk_go:
         gsets_mode=gsets_mode,
     run:
         log_path = str(log)
-        open(log_path, "w").close()
+        open(log_path, "a").close()
         rule_logger = setup_logger("function_pseudobulk_go", log_file=log_path)
         unit = (f"{wildcards.counter}/{wildcards.mode}/{wildcards.tissue}"
                 f"/{wildcards.contrast}/{wildcards.cell_type}")
+        start_ts = time.time()
         try:
             current_time = time.strftime("%Y%m%d_%H%M%S", time.localtime())
             rule_logger.info(f"Start GO/KEGG enrichment for {unit} at {current_time}")
@@ -423,7 +429,6 @@ rule function_pseudobulk_go:
                 for group in cmd_groups:
                     f.write(" ".join(shlex.quote(str(item))
                                      for item in group) + "\n")
-                f.write(f'echo "{done_msg}"\n')
             rule_logger.info("Executing: " + "; ".join(
                 " ".join(str(item) for item in group) for group in cmd_groups))
             shutil.copyfile(script, plain_script)
@@ -438,6 +443,11 @@ rule function_pseudobulk_go:
                 f"{e}, you can check the log file {log_path} for more details.")
 
 
+        finally:
+            elapsed = time.time() - start_ts
+            rule_logger.info(f"GO/KEGG enrichment for {unit} finished at "
+                             f"{time.strftime('%Y%m%d_%H%M%S', time.localtime())} "
+                             f"(elapsed {elapsed:.1f}s)")
 rule function_pseudobulk_gsea:
     """Preranked GSEA (fgsea) for one pseudobulk DEG table over the GO/KEGG
     universe of the unit's go-kegg.r tables (data-driven gene sets; ORA
@@ -471,10 +481,11 @@ rule function_pseudobulk_gsea:
         dpi=config.get("Params", {}).get("function", {}).get("pseudobulk_go", {}).get("gsea", {}).get("dpi", 300),
     run:
         log_path = str(log)
-        open(log_path, "w").close()
+        open(log_path, "a").close()
         rule_logger = setup_logger("function_pseudobulk_gsea", log_file=log_path)
         unit = (f"{wildcards.counter}/{wildcards.mode}/{wildcards.tissue}"
                 f"/{wildcards.contrast}/{wildcards.cell_type}")
+        start_ts = time.time()
         try:
             current_time = time.strftime("%Y%m%d_%H%M%S", time.localtime())
             rule_logger.info(f"Start GSEA for {unit} at {current_time}")
@@ -535,8 +546,6 @@ rule function_pseudobulk_gsea:
                 f.write(f"export NUMBA_NUM_THREADS={threads}\n")
                 f.write(f"export VECLIB_MAXIMUM_THREADS={threads}\n")
                 f.write(" ".join(shlex.quote(str(item)) for item in cmd) + "\n")
-                f.write(f'echo "GSEA for {unit} '
-                        f'was completed successfully"\n')
             rule_logger.info("Executing: " + " ".join(cmd))
             shutil.copyfile(script, plain_script)
             if SCRIPT_ONLY:
@@ -550,6 +559,11 @@ rule function_pseudobulk_gsea:
                 f"{e}, you can check the log file {log_path} for more details.")
 
 
+        finally:
+            elapsed = time.time() - start_ts
+            rule_logger.info(f"GSEA for {unit} finished at "
+                             f"{time.strftime('%Y%m%d_%H%M%S', time.localtime())} "
+                             f"(elapsed {elapsed:.1f}s)")
 def sig_sets_inputs(wildcards):
     """Every unit's six GO/KEGG ORA tables plus its set GMT (roster source)."""
     units_file = (checkpoints.function_pseudobulk_go_index
@@ -590,9 +604,10 @@ checkpoint function_pseudobulk_sig_sets:
         script=ROOT_DIR + "/modules/function/bin/discover_sig_sets.py",
     run:
         log_path = str(log)
-        open(log_path, "w").close()
+        open(log_path, "a").close()
         rule_logger = setup_logger("function_pseudobulk_sig_sets",
                                    log_file=log_path)
+        start_ts = time.time()
         try:
             current_time = time.strftime("%Y%m%d_%H%M%S", time.localtime())
             rule_logger.info(f"Start significant-set roster at {current_time}")
@@ -616,8 +631,6 @@ checkpoint function_pseudobulk_sig_sets:
                 f.write(f"export NUMBA_NUM_THREADS={threads}\n")
                 f.write(f"export VECLIB_MAXIMUM_THREADS={threads}\n")
                 f.write(" ".join(shlex.quote(str(item)) for item in cmd) + "\n")
-                f.write('echo "significant-set roster was completed '
-                        'successfully"\n')
             rule_logger.info("Executing: " + " ".join(cmd))
             shutil.copyfile(script, plain_script)
             if SCRIPT_ONLY:
@@ -631,6 +644,11 @@ checkpoint function_pseudobulk_sig_sets:
                 f"the log file {log_path} for more details.")
 
 
+        finally:
+            elapsed = time.time() - start_ts
+            rule_logger.info(f"significant-set roster finished at "
+                             f"{time.strftime('%Y%m%d_%H%M%S', time.localtime())} "
+                             f"(elapsed {elapsed:.1f}s)")
 rule function_pseudobulk_set_focus:
     """ORA vs GSEA focus tables for one unit x one rostered gene set.
 
@@ -664,10 +682,11 @@ rule function_pseudobulk_set_focus:
         dpi=config.get("Params", {}).get("function", {}).get("pseudobulk_go", {}).get("set_focus", {}).get("dpi", 300),
     run:
         log_path = str(log)
-        open(log_path, "w").close()
+        open(log_path, "a").close()
         rule_logger = setup_logger("function_pseudobulk_set_focus", log_file=log_path)
         unit = (f"{wildcards.counter}/{wildcards.mode}/{wildcards.tissue}"
                 f"/{wildcards.contrast}/{wildcards.cell_type}")
+        start_ts = time.time()
         try:
             current_time = time.strftime("%Y%m%d_%H%M%S", time.localtime())
             rule_logger.info(
@@ -717,8 +736,6 @@ rule function_pseudobulk_set_focus:
                 f.write(f"export NUMBA_NUM_THREADS={threads}\n")
                 f.write(f"export VECLIB_MAXIMUM_THREADS={threads}\n")
                 f.write(" ".join(shlex.quote(str(item)) for item in cmd) + "\n")
-                f.write(f'echo "ORA vs GSEA focus analysis for {unit} '
-                        f'set {wildcards.set} was completed successfully"\n')
             rule_logger.info("Executing: " + " ".join(cmd))
             shutil.copyfile(script, plain_script)
             if SCRIPT_ONLY:
@@ -735,6 +752,11 @@ rule function_pseudobulk_set_focus:
                 f"{log_path} for more details.")
 
 
+        finally:
+            elapsed = time.time() - start_ts
+            rule_logger.info(f"function_pseudobulk_set_focus finished at "
+                             f"{time.strftime('%Y%m%d_%H%M%S', time.localtime())} "
+                             f"(elapsed {elapsed:.1f}s)")
 rule function_pseudobulk_set_focus_fig:
     """Focus figures of one unit x one significant roster pair.
 
@@ -770,11 +792,12 @@ rule function_pseudobulk_set_focus_fig:
         dpi=config.get("Params", {}).get("function", {}).get("pseudobulk_go", {}).get("set_focus", {}).get("dpi", 300),
     run:
         log_path = str(log)
-        open(log_path, "w").close()
+        open(log_path, "a").close()
         rule_logger = setup_logger("function_pseudobulk_set_focus_fig",
                                    log_file=log_path)
         unit = (f"{wildcards.counter}/{wildcards.mode}/{wildcards.tissue}"
                 f"/{wildcards.contrast}/{wildcards.cell_type}")
+        start_ts = time.time()
         try:
             current_time = time.strftime("%Y%m%d_%H%M%S", time.localtime())
             rule_logger.info(
@@ -825,8 +848,6 @@ rule function_pseudobulk_set_focus_fig:
                 f.write(f"export NUMBA_NUM_THREADS={threads}\n")
                 f.write(f"export VECLIB_MAXIMUM_THREADS={threads}\n")
                 f.write(" ".join(shlex.quote(str(item)) for item in cmd) + "\n")
-                f.write(f'echo "ORA vs GSEA focus figures for {unit} '
-                        f'set {wildcards.set} was completed successfully"\n')
             rule_logger.info("Executing: " + " ".join(cmd))
             shutil.copyfile(script, plain_script)
             if SCRIPT_ONLY:
@@ -843,6 +864,11 @@ rule function_pseudobulk_set_focus_fig:
                 f"{log_path} for more details.")
 
 
+        finally:
+            elapsed = time.time() - start_ts
+            rule_logger.info(f"function_pseudobulk_set_focus_fig finished at "
+                             f"{time.strftime('%Y%m%d_%H%M%S', time.localtime())} "
+                             f"(elapsed {elapsed:.1f}s)")
 checkpoint function_pseudobulk_set_locus_chain_index:
     """Discover design comparison chains (>= 2 consecutive contrasts)."""
     input:
@@ -863,9 +889,10 @@ checkpoint function_pseudobulk_set_locus_chain_index:
         script=ROOT_DIR + "/modules/function/bin/discover_chains.py",
     run:
         log_path = str(log)
-        open(log_path, "w").close()
+        open(log_path, "a").close()
         rule_logger = setup_logger(
             "function_pseudobulk_set_locus_chain_index", log_file=log_path)
+        start_ts = time.time()
         try:
             current_time = time.strftime("%Y%m%d_%H%M%S", time.localtime())
             rule_logger.info(
@@ -894,7 +921,6 @@ checkpoint function_pseudobulk_set_locus_chain_index:
                 f.write(f"export NUMBA_NUM_THREADS={threads}\n")
                 f.write(f"export VECLIB_MAXIMUM_THREADS={threads}\n")
                 f.write(" ".join(shlex.quote(str(item)) for item in cmd) + "\n")
-                f.write('echo "set_locus chain discovery was completed successfully"\n')
             rule_logger.info("Executing: " + " ".join(cmd))
             shutil.copyfile(script, plain_script)
             if SCRIPT_ONLY:
@@ -909,6 +935,11 @@ checkpoint function_pseudobulk_set_locus_chain_index:
 
 
 
+        finally:
+            elapsed = time.time() - start_ts
+            rule_logger.info(f"function_pseudobulk_set_focus_fig finished at "
+                             f"{time.strftime('%Y%m%d_%H%M%S', time.localtime())} "
+                             f"(elapsed {elapsed:.1f}s)")
 def set_locus_policy_inputs(wildcards):
     """Stats files of the raw chain rows' units (TE-level rows excluded:
     gene sets do not apply to TE-level DEG tables).  Per unit: the six
@@ -970,9 +1001,10 @@ checkpoint function_pseudobulk_set_locus_policy:
         script=ROOT_DIR + "/modules/function/bin/discover_chains.py",
     run:
         log_path = str(log)
-        open(log_path, "w").close()
+        open(log_path, "a").close()
         rule_logger = setup_logger(
             "function_pseudobulk_set_locus_policy", log_file=log_path)
+        start_ts = time.time()
         try:
             current_time = time.strftime("%Y%m%d_%H%M%S", time.localtime())
             rule_logger.info(
@@ -1014,8 +1046,6 @@ checkpoint function_pseudobulk_set_locus_policy:
                 f.write(f"export NUMBA_NUM_THREADS={threads}\n")
                 f.write(f"export VECLIB_MAXIMUM_THREADS={threads}\n")
                 f.write(" ".join(shlex.quote(str(item)) for item in cmd) + "\n")
-                f.write('echo "set_locus chain policy annotation '
-                        'was completed successfully"\n')
             rule_logger.info("Executing: " + " ".join(cmd))
             shutil.copyfile(script, plain_script)
             if SCRIPT_ONLY:
@@ -1028,6 +1058,11 @@ checkpoint function_pseudobulk_set_locus_policy:
                 f"Error during set_locus policy annotation: {e}, you can "
                 f"check the log file {log_path} for more details.")
 
+        finally:
+            elapsed = time.time() - start_ts
+            rule_logger.info(f"function_pseudobulk_set_focus_fig finished at "
+                             f"{time.strftime('%Y%m%d_%H%M%S', time.localtime())} "
+                             f"(elapsed {elapsed:.1f}s)")
 rule function_pseudobulk_set_locus:
     """Set-locus figure for one design comparison chain x cell type x set.
 
@@ -1067,12 +1102,13 @@ rule function_pseudobulk_set_locus:
                                   else "concordance"),
     run:
         log_path = str(log)
-        open(log_path, "w").close()
+        open(log_path, "a").close()
         rule_logger = setup_logger(
             "function_pseudobulk_set_locus", log_file=log_path)
         unit = (f"{wildcards.counter}/{wildcards.mode}/{wildcards.tissue}"
                 f"/{wildcards.comparison}/{wildcards.cell_type}"
                 f"/{wildcards.set}")
+        start_ts = time.time()
         try:
             current_time = time.strftime("%Y%m%d_%H%M%S", time.localtime())
             rule_logger.info(
@@ -1124,8 +1160,6 @@ rule function_pseudobulk_set_locus:
                 f.write(f"export NUMBA_NUM_THREADS={threads}\n")
                 f.write(f"export VECLIB_MAXIMUM_THREADS={threads}\n")
                 f.write(" ".join(shlex.quote(str(item)) for item in cmd) + "\n")
-                f.write(f'echo "set_locus figure ({wildcards.stem}) for {unit} '
-                        f'was completed successfully"\n')
             rule_logger.info("Executing: " + " ".join(cmd))
             shutil.copyfile(script, plain_script)
             if SCRIPT_ONLY:
@@ -1140,6 +1174,11 @@ rule function_pseudobulk_set_locus:
                 f"{e}, you can check the log file {log_path} for more details.")
 
 
+        finally:
+            elapsed = time.time() - start_ts
+            rule_logger.info(f"function_pseudobulk_set_locus finished at "
+                             f"{time.strftime('%Y%m%d_%H%M%S', time.localtime())} "
+                             f"(elapsed {elapsed:.1f}s)")
 def set_locus_overview_inputs(wildcards):
     """Selected chain rows' stats of one comparison x set (overview figures)."""
     policy = checkpoints.function_pseudobulk_set_locus_policy.get(**wildcards)
@@ -1208,11 +1247,12 @@ rule function_pseudobulk_set_locus_overview:
         dpi=config.get("Params", {}).get("function", {}).get("pseudobulk_go", {}).get("set_focus", {}).get("dpi", 300),
     run:
         log_path = str(log)
-        open(log_path, "w").close()
+        open(log_path, "a").close()
         rule_logger = setup_logger(
             "function_pseudobulk_set_locus_overview", log_file=log_path)
         unit = (f"{wildcards.counter}/{wildcards.mode}/{wildcards.tissue}"
                 f"/{wildcards.comparison}/{wildcards.set}")
+        start_ts = time.time()
         try:
             current_time = time.strftime("%Y%m%d_%H%M%S", time.localtime())
             rule_logger.info(
@@ -1253,8 +1293,6 @@ rule function_pseudobulk_set_locus_overview:
                 f.write(f"export NUMBA_NUM_THREADS={threads}\n")
                 f.write(f"export VECLIB_MAXIMUM_THREADS={threads}\n")
                 f.write(" ".join(shlex.quote(str(item)) for item in cmd) + "\n")
-                f.write(f'echo "set_locus pattern overview for {unit} '
-                        f'was completed successfully"\n')
             rule_logger.info("Executing: " + " ".join(cmd))
             shutil.copyfile(script, plain_script)
             if SCRIPT_ONLY:
@@ -1270,6 +1308,11 @@ rule function_pseudobulk_set_locus_overview:
 
 
 
+        finally:
+            elapsed = time.time() - start_ts
+            rule_logger.info(f"function_pseudobulk_set_locus_overview finished at "
+                             f"{time.strftime('%Y%m%d_%H%M%S', time.localtime())} "
+                             f"(elapsed {elapsed:.1f}s)")
 def cross_cell_inputs(wildcards):
     """gsea.csv + the six go-kegg.r ORA tables of this contrast's units.
 
@@ -1337,11 +1380,12 @@ rule function_pseudobulk_cross_cell:
         sig=cross_sig,
     run:
         log_path = str(log)
-        open(log_path, "w").close()
+        open(log_path, "a").close()
         rule_logger = setup_logger(
             "function_pseudobulk_cross_cell", log_file=log_path)
         unit = (f"{wildcards.counter}/{wildcards.mode}/{wildcards.tissue}"
                 f"/{wildcards.contrast}")
+        start_ts = time.time()
         try:
             current_time = time.strftime("%Y%m%d_%H%M%S", time.localtime())
             rule_logger.info(
@@ -1381,8 +1425,6 @@ rule function_pseudobulk_cross_cell:
                 f.write(f"export NUMBA_NUM_THREADS={threads}\n")
                 f.write(f"export VECLIB_MAXIMUM_THREADS={threads}\n")
                 f.write(" ".join(shlex.quote(str(item)) for item in cmd) + "\n")
-                f.write(f'echo "cross-cell NES overview for {unit} '
-                        f'set {wildcards.set} was completed successfully"\n')
             rule_logger.info("Executing: " + " ".join(cmd))
             shutil.copyfile(script, plain_script)
             if SCRIPT_ONLY:
@@ -1399,6 +1441,11 @@ rule function_pseudobulk_cross_cell:
                 f"{log_path} for more details.")
 
 
+        finally:
+            elapsed = time.time() - start_ts
+            rule_logger.info(f"function_pseudobulk_cross_cell finished at "
+                             f"{time.strftime('%Y%m%d_%H%M%S', time.localtime())} "
+                             f"(elapsed {elapsed:.1f}s)")
 def cross_cell_index_inputs(wildcards):
     """Every unit's gsea.csv plus its six go-kegg.r ORA tables.
 
@@ -1460,9 +1507,10 @@ checkpoint function_pseudobulk_cross_cell_index:
         row_gate=cross_row_gate,
     run:
         log_path = str(log)
-        open(log_path, "w").close()
+        open(log_path, "a").close()
         rule_logger = setup_logger(
             "function_pseudobulk_cross_cell_index", log_file=log_path)
+        start_ts = time.time()
         try:
             current_time = time.strftime("%Y%m%d_%H%M%S", time.localtime())
             rule_logger.info(
@@ -1507,7 +1555,6 @@ checkpoint function_pseudobulk_cross_cell_index:
                 f.write(f"export NUMBA_NUM_THREADS={threads}\n")
                 f.write(f"export VECLIB_MAXIMUM_THREADS={threads}\n")
                 f.write(" ".join(shlex.quote(str(item)) for item in cmd) + "\n")
-                f.write('echo "cross-cell index discovery was completed successfully"\n')
             rule_logger.info("Executing: " + " ".join(cmd))
             shutil.copyfile(script, plain_script)
             if SCRIPT_ONLY:
@@ -1522,6 +1569,11 @@ checkpoint function_pseudobulk_cross_cell_index:
 
 
 
+        finally:
+            elapsed = time.time() - start_ts
+            rule_logger.info(f"function_pseudobulk_cross_cell finished at "
+                             f"{time.strftime('%Y%m%d_%H%M%S', time.localtime())} "
+                             f"(elapsed {elapsed:.1f}s)")
 def cross_cell_targets(wildcards):
     """cross_cell figure products of the index, gene mode only.
 
@@ -1670,14 +1722,27 @@ rule function_pseudobulk_go_done:
         sif("../function.yaml", "function_pseudobulk_go_done")
     run:
         log_path = str(log)
-        open(log_path, "w").close()
+        open(log_path, "a").close()
         rule_logger = setup_logger("function_pseudobulk_go_done", log_file=log_path)
-        current_time = time.strftime("%Y%m%d_%H%M%S", time.localtime())
-        with open(str(output.done), "w") as fh:
-            fh.write(current_time + "\n")
-        rule_logger.info(f"pseudobulk GO/KEGG enrichment completed at {current_time}")
+        start_ts = time.time()
+        try:
+            open(log_path, "a").close()
+            rule_logger = setup_logger("function_pseudobulk_go_done", log_file=log_path)
+            current_time = time.strftime("%Y%m%d_%H%M%S", time.localtime())
+            rule_logger.info(f"Start function_pseudobulk_go_done at {current_time}")
+            with open(str(output.done), "w") as fh:
+                fh.write(current_time + "\n")
+            rule_logger.info(f"pseudobulk GO/KEGG enrichment completed at {current_time}")
 
 
+        except Exception as e:
+            rule_logger.error(f"Error occurred during function_pseudobulk_go_done: {e}\n")
+            raise RuntimeError(f"Error occurred during function_pseudobulk_go_done: {e}, you can check the log file {log_path} for more details.\n")
+        finally:
+            elapsed = time.time() - start_ts
+            rule_logger.info(f"function_pseudobulk_go_done finished at "
+                             f"{time.strftime('%Y%m%d_%H%M%S', time.localtime())} "
+                             f"(elapsed {elapsed:.1f}s)")
 rule function_pseudobulk_go_result:
     """Panel rule: every discovered unit's enrichment table plus the sentinel."""
     input:

@@ -78,6 +78,7 @@ rule fiber_cluster:
         log_path = str(log)
         open(log_path, "a").close()
         rule_logger = setup_logger("fiber_cluster", log_file=log_path)
+        start_ts = time.time()
         try:
             current_time = time.strftime("%Y%m%d_%H%M%S", time.localtime())
             rule_logger.info(f"Start fiber_cluster for setting {wildcards.setting} at {current_time}")
@@ -132,7 +133,6 @@ rule fiber_cluster:
                 f.write(f"export NUMBA_NUM_THREADS={threads}\n")
                 f.write(f"export VECLIB_MAXIMUM_THREADS={threads}\n")
                 f.write(" ".join(shlex.quote(str(x)) for x in cmd) + "\n")
-                f.write(f'echo "fiber_cluster for {wildcards.setting} was completed successfully"\n')
             rule_logger.info("Executing: " + " ".join(str(x) for x in cmd))
             shutil.copyfile(script, plain_script)
             if SCRIPT_ONLY:
@@ -161,6 +161,11 @@ rule fiber_cluster:
             raise RuntimeError(f"Error occurred during fiber_cluster for {wildcards.setting}: {e}, you can check the log file {log_path} for more details.\n")
 
 
+        finally:
+            elapsed = time.time() - start_ts
+            rule_logger.info(f"fiber_cluster for setting {wildcards.setting} finished at "
+                             f"{time.strftime('%Y%m%d_%H%M%S', time.localtime())} "
+                             f"(elapsed {elapsed:.1f}s)")
 rule fiber_report:
     """Curate all setting runs into figures/ + summary/ + sensitivity/."""
     input:
@@ -172,7 +177,7 @@ rule fiber_report:
         figures = outdir + "/figures.done",
     log:
         logdir + "/fibercluster/fiber_report.log"
-    threads: 1
+    threads: rule_res("fiber_report").get("threads", 1)
     benchmark: logdir + "/fibercluster/fiber_report.benchmark.tsv",
     resources:
         mem_mb = lambda wildcards, input, attempt: rule_res(
@@ -191,6 +196,7 @@ rule fiber_report:
         log_path = str(log)
         open(log_path, "a").close()
         rule_logger = setup_logger("fiber_report", log_file=log_path)
+        start_ts = time.time()
         try:
             current_time = time.strftime("%Y%m%d_%H%M%S", time.localtime())
             rule_logger.info(f"Start fiber_report at {current_time}")
@@ -211,7 +217,6 @@ rule fiber_report:
             with open(script, "w") as f:
                 f.write("#!/bin/bash\nset -euo pipefail\n")
                 f.write(" ".join(shlex.quote(str(x)) for x in cmd) + "\n")
-                f.write(f'echo "fiber_report was completed successfully"\n')
             rule_logger.info("Executing: " + " ".join(str(x) for x in cmd))
             shutil.copyfile(script, plain_script)
             if SCRIPT_ONLY:
@@ -228,6 +233,11 @@ rule fiber_report:
             raise RuntimeError(f"Error occurred during fiber_report: {e}, you can check the log file {log_path} for more details.\n")
 
 
+        finally:
+            elapsed = time.time() - start_ts
+            rule_logger.info(f"fiber_report finished at "
+                             f"{time.strftime('%Y%m%d_%H%M%S', time.localtime())} "
+                             f"(elapsed {elapsed:.1f}s)")
 rule fibercluster_result:
     """Panel rule: aggregate this module's deliverables as the node.py
     registration point (modules.md 收尾规则)."""

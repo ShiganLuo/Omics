@@ -47,6 +47,7 @@ rule subsample_fastq:
         log_path = str(log)
         open(log_path, 'a').close()
         rule_logger = setup_logger("subsample", log_file=log_path)
+        start_ts = time.time()
         try:
             current_time = time.strftime("%Y%m%d_%H%M%S", time.localtime())
             rule_logger.info(f"Start subsample for sample {wildcards.sample_id} at {current_time}")
@@ -103,3 +104,8 @@ rule subsample_fastq:
         except Exception as e:
             rule_logger.error(f"Error occurred during subsample for sample {wildcards.sample_id}: {e}")
             raise RuntimeError(f"Error occurred: 2, you can check the log file for more details.")
+        finally:
+            elapsed = time.time() - start_ts
+            rule_logger.info(f"subsample for sample {wildcards.sample_id} finished at "
+                             f"{time.strftime('%Y%m%d_%H%M%S', time.localtime())} "
+                             f"(elapsed {elapsed:.1f}s)")

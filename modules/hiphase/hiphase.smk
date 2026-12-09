@@ -51,29 +51,42 @@ rule hiphase_phase:
     container:
         sif("hiphase.yaml", "hiphase_phase")
     run:
-        current_time = time.strftime("%Y%m%d_%H%M%S", time.localtime())
-        logger.info(f"Start hiphase for sample {wildcards.sample_id} at {current_time}")
-        script = receipt_script(f"hiphase_{wildcards.sample_id}_{current_time}.sh")
-        os.makedirs(os.path.dirname(script), exist_ok=True)
-        plain_script = os.path.join(outdir, f"{wildcards.sample_id}/hiphase.sh")
-        cmd1 = [
-            params.hiphase,
-            "--threads", str(threads),
-            "--reference", input.fasta,
-            "--bam", input.bam,
-            "--output-bam", output.bam,
-            "--vcf", input.vcf,
-            "--output-vcf", output.vcf
-        ]
-        with open(script, "w") as f:
-            f.write("#!/usr/bin/env bash\nset -euo pipefail\n")
-            f.write(" ".join(cmd1) + "\n")
-            f.write(f'echo "script completed successfully"\n')
-        shutil.copyfile(script, plain_script)
-        if SCRIPT_ONLY:
-            script_only_touch(output)
-        else:
-            shell("bash {plain_script} >> {log} 2>&1")
+        log_path = str(log)
+        open(log_path, "a").close()
+        rule_logger = setup_logger("hiphase_phase", log_file=log_path)
+        start_ts = time.time()
+        try:
+            current_time = time.strftime("%Y%m%d_%H%M%S", time.localtime())
+            rule_logger.info(f"Start hiphase_phase at {current_time}")
+            logger.info(f"Start hiphase for sample {wildcards.sample_id} at {current_time}")
+            script = receipt_script(f"hiphase_{wildcards.sample_id}_{current_time}.sh")
+            os.makedirs(os.path.dirname(script), exist_ok=True)
+            plain_script = os.path.join(outdir, f"{wildcards.sample_id}/hiphase.sh")
+            cmd1 = [
+                params.hiphase,
+                "--threads", str(threads),
+                "--reference", input.fasta,
+                "--bam", input.bam,
+                "--output-bam", output.bam,
+                "--vcf", input.vcf,
+                "--output-vcf", output.vcf
+            ]
+            with open(script, "w") as f:
+                f.write("#!/usr/bin/env bash\nset -euo pipefail\n")
+                f.write(" ".join(cmd1) + "\n")
+            shutil.copyfile(script, plain_script)
+            if SCRIPT_ONLY:
+                script_only_touch(output)
+            else:
+                shell("bash {plain_script} >> {log} 2>&1")
+        except Exception as e:
+            rule_logger.error(f"Error occurred during hiphase_phase: {e}\n")
+            raise RuntimeError(f"Error occurred during hiphase_phase: {e}, you can check the log file {log_path} for more details.\n")
+        finally:
+            elapsed = time.time() - start_ts
+            rule_logger.info(f"hiphase_phase finished at "
+                             f"{time.strftime('%Y%m%d_%H%M%S', time.localtime())} "
+                             f"(elapsed {elapsed:.1f}s)")
 rule hiphase_result:
     input:
         vcf = outdir + "/{sample_id}/{sample_id}.phased.vcf.gz" if output_substring == "" else outdir + "/{sample_id}/{sample_id}." + output_substring + ".phased.vcf.gz",

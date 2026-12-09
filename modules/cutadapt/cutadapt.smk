@@ -57,10 +57,11 @@ rule trimming_Paired:
     run:
         log_path = str(log)
         open(log_path, "a").close()
-        logger = setup_logger(logger_name="cutadapt_paired", log_file=log_path)
+        rule_logger = setup_logger(logger_name="cutadapt_paired", log_file=log_path)
+        start_ts = time.time()
         try:
             current_time = time.strftime("%Y%m%d_%H%M%S", time.localtime())
-            logger.info(f"Start cutadapt paired trimming for sample {wildcards.sample_id} at {current_time}")
+            rule_logger.info(f"Start cutadapt paired trimming for sample {wildcards.sample_id} at {current_time}")
             script = receipt_script(f"cutadapt_paired_{wildcards.sample_id}_{current_time}.sh")
             os.makedirs(os.path.dirname(script), exist_ok=True)
             plain_script = os.path.join(outdir, f"{wildcards.sample_id}/cutadapt_paired.sh")
@@ -93,17 +94,20 @@ rule trimming_Paired:
             with open(script, "w") as f:
                 f.write("#!/usr/bin/env bash\nset -euo pipefail\n")
                 f.write(cmd_str + "\n")
-                f.write(f"echo 'cutadapt paired trimming finished for {wildcards.sample_id}'\n")
-                f.write(f'echo "script completed successfully"\n')
             shutil.copyfile(script, plain_script)
             if SCRIPT_ONLY:
                 script_only_touch(output)
             else:
                 shell(f"bash {plain_script} > {output.report} 2>> {log_path}")
-            logger.info(f"Finished cutadapt paired trimming for sample {wildcards.sample_id}")
+            rule_logger.info(f"Finished cutadapt paired trimming for sample {wildcards.sample_id}")
         except Exception as e:
             raise
 
+        finally:
+            elapsed = time.time() - start_ts
+            rule_logger.info(f"trimming_Paired finished at "
+                             f"{time.strftime('%Y%m%d_%H%M%S', time.localtime())} "
+                             f"(elapsed {elapsed:.1f}s)")
 rule trimming_Single:
     input:
         get_cutadapt_input_single
@@ -134,6 +138,7 @@ rule trimming_Single:
         log_path = str(log)
         open(log_path, "a").close()
         rule_logger = setup_logger(logger_name="cutadapt_single", log_file=log_path)
+        start_ts = time.time()
         try:
             current_time = time.strftime("%Y%m%d_%H%M%S", time.localtime())
             rule_logger.info(f"Start cutadapt single trimming for sample {wildcards.sample_id} at {current_time}")
@@ -165,8 +170,6 @@ rule trimming_Single:
             with open(script, "w") as f:
                 f.write("#!/usr/bin/env bash\nset -euo pipefail\n")
                 f.write(cmd_str + "\n")
-                f.write(f"echo 'cutadapt single trimming finished for {wildcards.sample_id}'\n")
-                f.write(f'echo "script completed successfully"\n')
             shutil.copyfile(script, plain_script)
             if SCRIPT_ONLY:
                 script_only_touch(output)
@@ -175,3 +178,8 @@ rule trimming_Single:
         except Exception as e:
             rule_logger.error()
             raise
+        finally:
+            elapsed = time.time() - start_ts
+            rule_logger.info(f"cutadapt single trimming for sample {wildcards.sample_id} finished at "
+                             f"{time.strftime('%Y%m%d_%H%M%S', time.localtime())} "
+                             f"(elapsed {elapsed:.1f}s)")

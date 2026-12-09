@@ -85,8 +85,9 @@ rule sv_exp_specific:
         sif("sv.yaml", "sv_exp_specific")
     run:
         log_path = str(log)
-        open(log_path, "w").close()
+        open(log_path, "a").close()
         rule_logger = setup_logger("sv_exp_specific", log_file=log_path)
+        start_ts = time.time()
         try:
             current_time = time.strftime("%Y%m%d_%H%M%S", time.localtime())
             rule_logger.info(f"Start sv_exp_specific for comparison {wildcards.comparison} at {current_time}")
@@ -124,7 +125,6 @@ rule sv_exp_specific:
                 f.write(f"export NUMBA_NUM_THREADS={threads}\n")
                 f.write(f"export VECLIB_MAXIMUM_THREADS={threads}\n")
                 f.write(" ".join(shlex.quote(str(x)) for x in cmd) + "\n")
-                f.write(f'echo "sv_exp_specific for {wildcards.comparison} was completed successfully"\n')
             rule_logger.info("Executing: " + " ".join(shlex.quote(str(x)) for x in cmd))
             shutil.copyfile(script, plain_script)
             if SCRIPT_ONLY:
@@ -139,6 +139,11 @@ rule sv_exp_specific:
             rule_logger.error(f"Error occurred during sv_exp_specific for comparison {wildcards.comparison}: {e}\n")
             raise RuntimeError(f"Error occurred during sv_exp_specific for comparison {wildcards.comparison}: {e}, you can check the log file {log_path} for more details.\n")
 
+        finally:
+            elapsed = time.time() - start_ts
+            rule_logger.info(f"sv_exp_specific for comparison {wildcards.comparison} finished at "
+                             f"{time.strftime('%Y%m%d_%H%M%S', time.localtime())} "
+                             f"(elapsed {elapsed:.1f}s)")
 rule sv_exp_circos:
     """Generate Circos plot for experiment-specific SVs."""
     input:
@@ -167,8 +172,9 @@ rule sv_exp_circos:
         sif("sv.yaml", "sv_exp_circos")
     run:
         log_path = str(log)
-        open(log_path, "w").close()
+        open(log_path, "a").close()
         rule_logger = setup_logger("sv_exp_circos", log_file=log_path)
+        start_ts = time.time()
         try:
             current_time = time.strftime("%Y%m%d_%H%M%S", time.localtime())
             rule_logger.info(f"Start sv_exp_circos for comparison {wildcards.comparison} at {current_time}")
@@ -198,7 +204,6 @@ rule sv_exp_circos:
                 f.write(f"export NUMBA_NUM_THREADS={threads}\n")
                 f.write(f"export VECLIB_MAXIMUM_THREADS={threads}\n")
                 f.write(" ".join(shlex.quote(str(x)) for x in cmd) + "\n")
-                f.write(f'echo "sv_exp_circos for {wildcards.comparison} was completed successfully"\n')
             rule_logger.info("Executing: " + " ".join(shlex.quote(str(x)) for x in cmd))
             shutil.copyfile(script, plain_script)
             if SCRIPT_ONLY:
@@ -211,6 +216,11 @@ rule sv_exp_circos:
             rule_logger.error(f"Error occurred during sv_exp_circos for comparison {wildcards.comparison}: {e}\n")
             raise RuntimeError(f"Error occurred during sv_exp_circos for comparison {wildcards.comparison}: {e}, you can check the log file {log_path} for more details.\n")
 
+        finally:
+            elapsed = time.time() - start_ts
+            rule_logger.info(f"sv_exp_circos for comparison {wildcards.comparison} finished at "
+                             f"{time.strftime('%Y%m%d_%H%M%S', time.localtime())} "
+                             f"(elapsed {elapsed:.1f}s)")
 rule sv_gene_model:
     """Generate gene model plots with SV overlay for specified genes."""
     input:
@@ -238,8 +248,9 @@ rule sv_gene_model:
         sif("sv.yaml", "sv_gene_model")
     run:
         log_path = str(log)
-        open(log_path, "w").close()
+        open(log_path, "a").close()
         rule_logger = setup_logger("sv_gene_model", log_file=log_path)
+        start_ts = time.time()
         try:
             current_time = time.strftime("%Y%m%d_%H%M%S", time.localtime())
             rule_logger.info(f"Start sv_gene_model for comparison {wildcards.comparison} at {current_time}")
@@ -270,7 +281,6 @@ rule sv_gene_model:
                 f.write(f"export NUMBA_NUM_THREADS={threads}\n")
                 f.write(f"export VECLIB_MAXIMUM_THREADS={threads}\n")
                 f.write(" ".join(shlex.quote(str(x)) for x in cmd) + "\n")
-                f.write(f'echo "sv_gene_model for {wildcards.comparison} was completed successfully"\n')
             rule_logger.info("Executing: " + " ".join(shlex.quote(str(x)) for x in cmd))
             shutil.copyfile(script, plain_script)
             if SCRIPT_ONLY:
@@ -283,6 +293,11 @@ rule sv_gene_model:
             rule_logger.error(f"Error occurred during sv_gene_model for comparison {wildcards.comparison}: {e}\n")
             raise RuntimeError(f"Error occurred during sv_gene_model for comparison {wildcards.comparison}: {e}, you can check the log file {log_path} for more details.\n")
 
+        finally:
+            elapsed = time.time() - start_ts
+            rule_logger.info(f"sv_gene_model for comparison {wildcards.comparison} finished at "
+                             f"{time.strftime('%Y%m%d_%H%M%S', time.localtime())} "
+                             f"(elapsed {elapsed:.1f}s)")
 rule sv_diff_analysis:
     """Run SV differential analysis across all comparison groups."""
     input:
@@ -309,8 +324,9 @@ rule sv_diff_analysis:
         sif("sv.yaml", "sv_diff_analysis")
     run:
         log_path = str(log)
-        open(log_path, "w").close()
+        open(log_path, "a").close()
         rule_logger = setup_logger("sv_diff_analysis", log_file=log_path)
+        start_ts = time.time()
         try:
             current_time = time.strftime("%Y%m%d_%H%M%S", time.localtime())
             rule_logger.info(f"Start sv_diff_analysis at {current_time}")
@@ -337,7 +353,6 @@ rule sv_diff_analysis:
                 f.write(f"export NUMBA_NUM_THREADS={threads}\n")
                 f.write(f"export VECLIB_MAXIMUM_THREADS={threads}\n")
                 f.write(" ".join(shlex.quote(str(x)) for x in cmd) + "\n")
-                f.write('echo "sv_diff_analysis was completed successfully"\n')
             rule_logger.info("Executing: " + " ".join(shlex.quote(str(x)) for x in cmd))
             shutil.copyfile(script, plain_script)
             if SCRIPT_ONLY:
@@ -350,6 +365,11 @@ rule sv_diff_analysis:
             rule_logger.error(f"Error occurred during sv_diff_analysis: {e}\n")
             raise RuntimeError(f"Error occurred during sv_diff_analysis: {e}, you can check the log file {log_path} for more details.\n")
 
+        finally:
+            elapsed = time.time() - start_ts
+            rule_logger.info(f"sv_diff_analysis finished at "
+                             f"{time.strftime('%Y%m%d_%H%M%S', time.localtime())} "
+                             f"(elapsed {elapsed:.1f}s)")
 rule sv_oncoprint:
     """Generate OncoPrint plot from annotated SVs, COSMIC genes, and DESeq2 results."""
     input:
@@ -378,8 +398,9 @@ rule sv_oncoprint:
         sif("sv.yaml", "sv_oncoprint")
     run:
         log_path = str(log)
-        open(log_path, "w").close()
+        open(log_path, "a").close()
         rule_logger = setup_logger("sv_oncoprint", log_file=log_path)
+        start_ts = time.time()
         try:
             current_time = time.strftime("%Y%m%d_%H%M%S", time.localtime())
             rule_logger.info(f"Start sv_oncoprint at {current_time}")
@@ -407,7 +428,6 @@ rule sv_oncoprint:
                 f.write(f"export NUMBA_NUM_THREADS={threads}\n")
                 f.write(f"export VECLIB_MAXIMUM_THREADS={threads}\n")
                 f.write(" ".join(shlex.quote(str(x)) for x in cmd) + "\n")
-                f.write('echo "sv_oncoprint was completed successfully"\n')
             rule_logger.info("Executing: " + " ".join(shlex.quote(str(x)) for x in cmd))
             shutil.copyfile(script, plain_script)
             if SCRIPT_ONLY:
@@ -421,6 +441,11 @@ rule sv_oncoprint:
             raise RuntimeError(f"Error occurred during sv_oncoprint: {e}, you can check the log file {log_path} for more details.\n")
 
 
+        finally:
+            elapsed = time.time() - start_ts
+            rule_logger.info(f"sv_oncoprint finished at "
+                             f"{time.strftime('%Y%m%d_%H%M%S', time.localtime())} "
+                             f"(elapsed {elapsed:.1f}s)")
 def sv_mei_inputs(wildcards):
     """sv_mei file inputs — declared so the DAG validates them up front.
 
@@ -483,8 +508,9 @@ rule sv_mei:
         sif("sv.yaml", "sv_mei")
     run:
         log_path = str(log)
-        open(log_path, "w").close()
+        open(log_path, "a").close()
         rule_logger = setup_logger("sv_mei", log_file=log_path)
+        start_ts = time.time()
         try:
             current_time = time.strftime("%Y%m%d_%H%M%S", time.localtime())
             rule_logger.info(f"Start sv_mei for comparison {wildcards.comparison} at {current_time}")
@@ -534,7 +560,6 @@ rule sv_mei:
                 f.write(f"export NUMBA_NUM_THREADS={threads}\n")
                 f.write(f"export VECLIB_MAXIMUM_THREADS={threads}\n")
                 f.write(" ".join(shlex.quote(str(x)) for x in cmd) + "\n")
-                f.write(f'echo "sv_mei for {wildcards.comparison} was completed successfully"\n')
             rule_logger.info("Executing: " + " ".join(shlex.quote(str(x)) for x in cmd))
             shutil.copyfile(script, plain_script)
             if SCRIPT_ONLY:
@@ -548,6 +573,11 @@ rule sv_mei:
             raise RuntimeError(f"Error occurred during sv_mei for comparison {wildcards.comparison}: {e}, you can check the log file {log_path} for more details.\n")
 
 
+        finally:
+            elapsed = time.time() - start_ts
+            rule_logger.info(f"sv_mei for comparison {wildcards.comparison} finished at "
+                             f"{time.strftime('%Y%m%d_%H%M%S', time.localtime())} "
+                             f"(elapsed {elapsed:.1f}s)")
 def sv_tra_te_inputs(wildcards):
     """sv_tra_te file inputs — validated up front.
 
@@ -607,8 +637,9 @@ rule sv_tra_te:
         sif("sv.yaml", "sv_tra_te")
     run:
         log_path = str(log)
-        open(log_path, "w").close()
+        open(log_path, "a").close()
         rule_logger = setup_logger("sv_tra_te", log_file=log_path)
+        start_ts = time.time()
         try:
             current_time = time.strftime("%Y%m%d_%H%M%S", time.localtime())
             rule_logger.info(f"Start sv_tra_te for comparison {wildcards.comparison} at {current_time}")
@@ -641,7 +672,6 @@ rule sv_tra_te:
                 f.write(f"export NUMBA_NUM_THREADS={threads}\n")
                 f.write(f"export VECLIB_MAXIMUM_THREADS={threads}\n")
                 f.write(" ".join(shlex.quote(str(x)) for x in cmd) + "\n")
-                f.write(f'echo "sv_tra_te for {wildcards.comparison} was completed successfully"\n')
             rule_logger.info("Executing: " + " ".join(shlex.quote(str(x)) for x in cmd))
             shutil.copyfile(script, plain_script)
             if SCRIPT_ONLY:
@@ -654,6 +684,11 @@ rule sv_tra_te:
             rule_logger.error(f"Error occurred during sv_tra_te for comparison {wildcards.comparison}: {e}\n")
             raise RuntimeError(f"Error occurred during sv_tra_te for comparison {wildcards.comparison}: {e}, you can check the log file {log_path} for more details.\n")
 
+        finally:
+            elapsed = time.time() - start_ts
+            rule_logger.info(f"sv_tra_te for comparison {wildcards.comparison} finished at "
+                             f"{time.strftime('%Y%m%d_%H%M%S', time.localtime())} "
+                             f"(elapsed {elapsed:.1f}s)")
 rule sv_result:
     """Aggregate all SV analysis outputs as dependency endpoint."""
     input:

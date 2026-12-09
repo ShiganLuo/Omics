@@ -14,6 +14,11 @@
     "nullable": true,
     "required": true
   },
+  "logdir_combine": {
+    "type": "str",
+    "nullable": true,
+    "required": false
+  },
   "samples": {
     "type": "list",
     "nullable": true,

@@ -30,6 +30,7 @@ rule stringtie_lr_assemble:
         log_path = str(log)
         open(log_path, "a").close()
         rule_logger = setup_logger("stringtie_lr_assemble", log_file=log_path)
+        start_ts = time.time()
         try:
             current_time = time.strftime("%Y%m%d_%H%M%S", time.localtime())
             rule_logger.info(f"Start StringTie long-read assembly for sample {wildcards.sample_id} at {current_time}")
@@ -48,7 +49,7 @@ rule stringtie_lr_assemble:
             with open(script, "w") as f:
                 f.write("#!/bin/bash\nset -euo pipefail\n")
                 f.write(" ".join(cmd) + "\n")
-                f.write(f'echo "StringTie LR assembly for {wildcards.sample_id} at {current_time} completed successfully"\n')
+            os.makedirs(os.path.dirname(plain_script), exist_ok=True)
             shutil.copyfile(script, plain_script)
             if SCRIPT_ONLY:
                 script_only_touch(output)
@@ -58,6 +59,11 @@ rule stringtie_lr_assemble:
             rule_logger.error(f"Error during StringTie LR assembly for sample {wildcards.sample_id}: {e}")
             raise RuntimeError(f"Error during StringTie LR assembly for sample {wildcards.sample_id}: {e}\n")
 
+        finally:
+            elapsed = time.time() - start_ts
+            rule_logger.info(f"StringTie long-read assembly for sample {wildcards.sample_id} finished at "
+                             f"{time.strftime('%Y%m%d_%H%M%S', time.localtime())} "
+                             f"(elapsed {elapsed:.1f}s)")
 rule stringtie_lr_merge:
     input:
         gtfs = expand(outdir + "/raw/{sample_id}/{sample_id}.gtf", sample_id=samples)
@@ -81,6 +87,7 @@ rule stringtie_lr_merge:
         log_path = str(log)
         open(log_path, "a").close()
         rule_logger = setup_logger("stringtie_lr_merge", log_file=log_path)
+        start_ts = time.time()
         try:
             current_time = time.strftime("%Y%m%d_%H%M%S", time.localtime())
             rule_logger.info(f"Start StringTie merge at {current_time}")
@@ -91,7 +98,7 @@ rule stringtie_lr_merge:
             with open(script, "w") as f:
                 f.write("#!/bin/bash\nset -euo pipefail\n")
                 f.write(" ".join(cmd) + "\n")
-                f.write(f'echo "StringTie merge at {current_time} completed successfully"\n')
+            os.makedirs(os.path.dirname(plain_script), exist_ok=True)
             shutil.copyfile(script, plain_script)
             if SCRIPT_ONLY:
                 script_only_touch(output)
@@ -101,6 +108,11 @@ rule stringtie_lr_merge:
             rule_logger.error(f"Error during StringTie merge: {e}")
             raise RuntimeError(f"Error during StringTie merge: {e}\n")
 
+        finally:
+            elapsed = time.time() - start_ts
+            rule_logger.info(f"StringTie merge finished at "
+                             f"{time.strftime('%Y%m%d_%H%M%S', time.localtime())} "
+                             f"(elapsed {elapsed:.1f}s)")
 rule stringtie_lr_quant:
     input:
         bam = upstream_indir + "/{sample_id}/{sample_id}.sorted.bam",
@@ -127,6 +139,7 @@ rule stringtie_lr_quant:
         log_path = str(log)
         open(log_path, "a").close()
         rule_logger = setup_logger("stringtie_lr_quant", log_file=log_path)
+        start_ts = time.time()
         try:
             current_time = time.strftime("%Y%m%d_%H%M%S", time.localtime())
             rule_logger.info(f"Start StringTie quantification for sample {wildcards.sample_id} at {current_time}")
@@ -146,7 +159,7 @@ rule stringtie_lr_quant:
             with open(script, "w") as f:
                 f.write("#!/bin/bash\nset -euo pipefail\n")
                 f.write(" ".join(cmd) + "\n")
-                f.write(f'echo "StringTie quantification for {wildcards.sample_id} at {current_time} completed successfully"\n')
+            os.makedirs(os.path.dirname(plain_script), exist_ok=True)
             shutil.copyfile(script, plain_script)
             if SCRIPT_ONLY:
                 script_only_touch(output)
@@ -156,6 +169,11 @@ rule stringtie_lr_quant:
             rule_logger.error(f"Error during StringTie quantification for sample {wildcards.sample_id}: {e}")
             raise RuntimeError(f"Error during StringTie quantification for sample {wildcards.sample_id}: {e}\n")
 
+        finally:
+            elapsed = time.time() - start_ts
+            rule_logger.info(f"StringTie quantification for sample {wildcards.sample_id} finished at "
+                             f"{time.strftime('%Y%m%d_%H%M%S', time.localtime())} "
+                             f"(elapsed {elapsed:.1f}s)")
 rule stringtie_lr_result:
     input:
         merged_gtf = outdir + "/stringtie_merged.gtf",

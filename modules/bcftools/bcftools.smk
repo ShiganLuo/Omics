@@ -26,6 +26,7 @@ rule bcftools_sort:
         log_path = str(log)
         open(log_path, 'a').close()
         rule_logger = setup_logger("bcftools_sort", log_file=log_path)
+        start_ts = time.time()
         try:
             current_time = time.strftime("%Y%m%d_%H%M%S", time.localtime())
             rule_logger.info(f"Start bcftools sort for sample {wildcards.sample_id} at {current_time}")
@@ -43,7 +44,6 @@ rule bcftools_sort:
             with open(script, 'w') as f:
                 f.write("#!/bin/bash\nset -euo pipefail\n")
                 f.write(" ".join(cmd) + "\n")
-                f.write(f"echo 'bcftools sort for {wildcards.sample_id} was completed successfully at {current_time}'")
             shutil.copyfile(script, plain_script)
             if SCRIPT_ONLY:
                 script_only_touch(output)
@@ -53,6 +53,11 @@ rule bcftools_sort:
             rule_logger.error(f"bcftools sort failed for sample {wildcards.sample_id}: {e}")
             raise RuntimeError(f"bcftools sort failed for sample {wildcards.sample_id}: {e}")
 
+        finally:
+            elapsed = time.time() - start_ts
+            rule_logger.info(f"bcftools sort for sample {wildcards.sample_id} finished at "
+                             f"{time.strftime('%Y%m%d_%H%M%S', time.localtime())} "
+                             f"(elapsed {elapsed:.1f}s)")
 rule bcftools_index_csi:
     input:
         vcf = indir + "/{sample_id}/{sample_id}.vcf.gz"
@@ -75,6 +80,7 @@ rule bcftools_index_csi:
         log_path = str(log)
         open(log_path, 'a').close()
         rule_logger = setup_logger("bcftools_index", log_file=log_path)
+        start_ts = time.time()
         try:
             current_time = time.strftime("%Y%m%d_%H%M%S", time.localtime())
             rule_logger.info(f"Start bcftools index for sample {wildcards.sample_id} at {current_time}")
@@ -90,7 +96,6 @@ rule bcftools_index_csi:
             with open(script, 'w') as f:
                 f.write("#!/bin/bash\nset -euo pipefail\n")
                 f.write(" ".join(cmd) + "\n")
-                f.write(f"echo 'bcftools index for {wildcards.sample_id} was completed successfully at {current_time}'")
             shutil.copyfile(script, plain_script)
             if SCRIPT_ONLY:
                 script_only_touch(output)
@@ -100,6 +105,11 @@ rule bcftools_index_csi:
             rule_logger.error(f"bcftools index failed for sample {wildcards.sample_id}: {e}")
             raise RuntimeError(f"bcftools index failed for sample {wildcards.sample_id}: {e}")
 
+        finally:
+            elapsed = time.time() - start_ts
+            rule_logger.info(f"bcftools index for sample {wildcards.sample_id} finished at "
+                             f"{time.strftime('%Y%m%d_%H%M%S', time.localtime())} "
+                             f"(elapsed {elapsed:.1f}s)")
 rule bcftools_result:
     input:
         vcf = outdir + "/sort/{sample_id}/{sample_id}.sorted.vcf.gz",

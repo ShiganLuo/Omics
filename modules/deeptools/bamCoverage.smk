@@ -46,6 +46,7 @@ rule bamCoverage:
         log_path = str(log)
         open(log_path, "a").close()
         rule_logger = setup_logger(logger_name="bamCoverage", log_file=log_path)
+        start_ts = time.time()
         try:
             current_time = time.strftime("%Y%m%d_%H%M%S", time.localtime())
             rule_logger.info(
@@ -75,7 +76,6 @@ rule bamCoverage:
                     f'echo "bamCoverage for {wildcards.sample_id} at '
                     f'{current_time} completed successfully"\n'
                 )
-                f.write(f'echo "script completed successfully"\n')
             rule_logger.info("Executing: " + " ".join(cmd))
             shutil.copyfile(script, plain_script)
             if SCRIPT_ONLY:
@@ -86,6 +86,11 @@ rule bamCoverage:
             rule_logger.error(f"bamCoverage failed for sample {wildcards.sample_id}: {e}")
             raise RuntimeError(f"bamCoverage failed for sample {wildcards.sample_id}: {e}")
 
+        finally:
+            elapsed = time.time() - start_ts
+            rule_logger.info(f"bamCoverage finished at "
+                             f"{time.strftime('%Y%m%d_%H%M%S', time.localtime())} "
+                             f"(elapsed {elapsed:.1f}s)")
 rule bamCoverage_result:
     """Result aggregation rule."""
     input:

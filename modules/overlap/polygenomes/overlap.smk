@@ -72,6 +72,7 @@ rule overlap_run:
         log_path = str(log)
         open(log_path, "a").close()
         rule_logger = setup_logger("overlap_run", log_file=log_path)
+        start_ts = time.time()
         try:
             current_time = time.strftime("%Y%m%d_%H%M%S", time.localtime())
             rule_logger.info(f"Start overlap analysis for genome {wildcards.genome} at {current_time}")
@@ -102,7 +103,6 @@ rule overlap_run:
                 f.write(f"export NUMBA_NUM_THREADS={threads}\n")
                 f.write(f"export VECLIB_MAXIMUM_THREADS={threads}\n")
                 f.write(" ".join(shlex.quote(str(x)) for x in cmd) + "\n")
-                f.write('echo "overlap completed successfully"\n')
             rule_logger.info("Executing: " + " ".join(str(x) for x in cmd))
             shutil.copyfile(script, plain_script)
             if SCRIPT_ONLY:
@@ -115,6 +115,11 @@ rule overlap_run:
             raise RuntimeError(f"Error occurred during overlap for {wildcards.genome}: {e}, you can check the log file {log_path} for more details.\n")
 
 
+        finally:
+            elapsed = time.time() - start_ts
+            rule_logger.info(f"overlap analysis for genome {wildcards.genome} finished at "
+                             f"{time.strftime('%Y%m%d_%H%M%S', time.localtime())} "
+                             f"(elapsed {elapsed:.1f}s)")
 rule overlap_result:
     input:
         figs = expand(outdir + "/{genome}/venn_{panel}.{fmt}",

@@ -145,7 +145,8 @@
       "fai_index": {
         "type": "str",
         "nullable": true,
-        "required": false
+        "required": false,
+        "path": "file"
       }
     }
   },

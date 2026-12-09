@@ -116,6 +116,7 @@ rule quantification_lfq:
         log_path = str(log)
         open(log_path, "a").close()
         rule_logger = setup_logger("quantification_lfq", log_file=log_path)
+        start_ts = time.time()
         try:
             current_time = time.strftime("%Y%m%d_%H%M%S", time.localtime())
             rule_logger.info(f"Start LFQ quantification at {current_time}")
@@ -140,7 +141,6 @@ rule quantification_lfq:
             with open(script, "w") as f:
                 f.write("#!/bin/bash\nset -euo pipefail\n")
                 f.write(" ".join(shlex.quote(str(x)) for x in cmd) + "\n")
-                f.write(f"echo 'LFQ quantification completed at {current_time}'\n")
             shutil.copyfile(script, plain_script)
             if SCRIPT_ONLY:
                 script_only_touch(output)
@@ -150,6 +150,11 @@ rule quantification_lfq:
             rule_logger.error(f"Error during LFQ quantification: {str(e)}\n")
             raise RuntimeError(f"Error during LFQ quantification: {str(e)}\n")
 
+        finally:
+            elapsed = time.time() - start_ts
+            rule_logger.info(f"LFQ quantification finished at "
+                             f"{time.strftime('%Y%m%d_%H%M%S', time.localtime())} "
+                             f"(elapsed {elapsed:.1f}s)")
 rule quantification_tmt_reporter:
     input:
         mzml = mzml_dir + "/{sample_id}/{sample_id}.mzML",
@@ -176,6 +181,7 @@ rule quantification_tmt_reporter:
         log_path = str(log)
         open(log_path, "a").close()
         rule_logger = setup_logger("quantification_tmt_reporter", log_file=log_path)
+        start_ts = time.time()
         try:
             current_time = time.strftime("%Y%m%d_%H%M%S", time.localtime())
             rule_logger.info(f"Start isobaric reporter extraction for sample {wildcards.sample_id} at {current_time}")
@@ -212,7 +218,6 @@ rule quantification_tmt_reporter:
                 f.write("#!/bin/bash\nset -euo pipefail\n")
                 f.write(" ".join(shlex.quote(str(x)) for x in extract_cmd) + "\n")
                 f.write(" ".join(shlex.quote(str(x)) for x in map_cmd) + "\n")
-                f.write(f"echo 'Isobaric reporter extraction for {wildcards.sample_id} completed at {current_time}'\n")
             shutil.copyfile(script, plain_script)
             if SCRIPT_ONLY:
                 script_only_touch(output)
@@ -222,6 +227,11 @@ rule quantification_tmt_reporter:
             rule_logger.error(f"Error during isobaric reporter extraction: {str(e)}\n")
             raise RuntimeError(f"Error during isobaric reporter extraction: {str(e)}\n")
 
+        finally:
+            elapsed = time.time() - start_ts
+            rule_logger.info(f"isobaric reporter extraction for sample {wildcards.sample_id} finished at "
+                             f"{time.strftime('%Y%m%d_%H%M%S', time.localtime())} "
+                             f"(elapsed {elapsed:.1f}s)")
 rule quantification_tmt:
     input:
         mapped = expand(outdir + "/{sample_id}/{sample_id}.mapped.consensusXML",
@@ -252,6 +262,7 @@ rule quantification_tmt:
         log_path = str(log)
         open(log_path, "a").close()
         rule_logger = setup_logger("quantification_tmt", log_file=log_path)
+        start_ts = time.time()
         try:
             current_time = time.strftime("%Y%m%d_%H%M%S", time.localtime())
             rule_logger.info(f"Start TMT quantification at {current_time}")
@@ -338,7 +349,6 @@ rule quantification_tmt:
                 for cmd_line in quant_cmds:
                     f.write(cmd_line + "\n")
                 f.write(stack_cmd + "\n")
-                f.write(f"echo 'TMT quantification completed at {current_time}'\n")
             shutil.copyfile(script, plain_script)
             if SCRIPT_ONLY:
                 script_only_touch(output)
@@ -348,6 +358,11 @@ rule quantification_tmt:
             rule_logger.error(f"Error during TMT quantification: {str(e)}\n")
             raise RuntimeError(f"Error during TMT quantification: {str(e)}\n")
 
+        finally:
+            elapsed = time.time() - start_ts
+            rule_logger.info(f"TMT quantification finished at "
+                             f"{time.strftime('%Y%m%d_%H%M%S', time.localtime())} "
+                             f"(elapsed {elapsed:.1f}s)")
 rule quantification_dia:
     input:
         mzml = expand(mzml_dir + "/{sample_id}/{sample_id}.mzML", sample_id=samples),
@@ -376,6 +391,7 @@ rule quantification_dia:
         log_path = str(log)
         rule_logger = setup_logger("quantification_dia", log_file=log_path)
         open(log_path, "a").close()
+        start_ts = time.time()
         try:
             current_time = time.strftime("%Y%m%d_%H%M%S", time.localtime())
             rule_logger.info(f"Start DIA quantification at {current_time}")
@@ -400,7 +416,6 @@ rule quantification_dia:
             with open(script, "w") as f:
                 f.write("#!/bin/bash\nset -euo pipefail\n")
                 f.write(" ".join(shlex.quote(str(x)) for x in cmd) + "\n")
-                f.write(f"echo 'DIA quantification completed at {current_time}'\n")
             shutil.copyfile(script, plain_script)
             if SCRIPT_ONLY:
                 script_only_touch(output)
@@ -410,6 +425,11 @@ rule quantification_dia:
             rule_logger.error(f"Error during DIA quantification: {str(e)}\n")
             raise RuntimeError(f"Error during DIA quantification: {str(e)}\n")
 
+        finally:
+            elapsed = time.time() - start_ts
+            rule_logger.info(f"DIA quantification finished at "
+                             f"{time.strftime('%Y%m%d_%H%M%S', time.localtime())} "
+                             f"(elapsed {elapsed:.1f}s)")
 _RESULT_MZTAB = {
     "tmt": outdir + "/tmt_quantification.mzTab" if config.get("expdesign", "") else outdir + "/tmt_protein_abundances.csv",
     "lfq": outdir + "/lfq_quantification.mzTab",

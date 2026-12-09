@@ -45,6 +45,7 @@ rule homer_annotatepeaks:
         log_path = str(log)
         open(log_path, 'a').close()
         rule_logger = setup_logger("homer_annotatepeaks", log_file=log_path)
+        start_ts = time.time()
         try:
             current_time = time.strftime("%Y%m%d_%H%M%S", time.localtime())
             rule_logger.info(f"Start HOMER annotatePeaks for sample {wildcards.sample_id} at {current_time}")
@@ -64,7 +65,6 @@ rule homer_annotatepeaks:
                 f.write("#!/usr/bin/env bash\nset -euo pipefail\n")
                 f.write(" ".join(cmd) + "\n")
                 f.write(success_echo + "\n")
-                f.write(f'echo "script completed successfully"\n')
             shutil.copyfile(script, plain_script)
             if SCRIPT_ONLY:
                 script_only_touch(output)
@@ -74,6 +74,11 @@ rule homer_annotatepeaks:
             rule_logger.error(f"Error occurred during HOMER annotatePeaks for sample {wildcards.sample_id}: {e}")
             raise RuntimeError(f"Error occurred: 2, you can check the log file for more details.")
 
+        finally:
+            elapsed = time.time() - start_ts
+            rule_logger.info(f"HOMER annotatePeaks for sample {wildcards.sample_id} finished at "
+                             f"{time.strftime('%Y%m%d_%H%M%S', time.localtime())} "
+                             f"(elapsed {elapsed:.1f}s)")
 rule homer_annotatepeaks_result:
     """
     Result aggregation rule for subworkflow use rule import.

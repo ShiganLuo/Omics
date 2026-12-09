@@ -31,6 +31,7 @@ rule protein_inference:
         log_path = str(log)
         open(log_path, 'a').close()
         rule_logger = setup_logger("protein_inference", log_file=log_path)
+        start_ts = time.time()
         try:
             current_time = time.strftime("%Y%m%d_%H%M%S", time.localtime())
             rule_logger.info(f"Start protein inference for sample {wildcards.sample_id} at {current_time}")
@@ -65,7 +66,6 @@ rule protein_inference:
             with open(script, "w") as f:
                 f.write("#!/bin/bash\nset -euo pipefail\n")
                 f.write(" ".join(shlex.quote(str(x)) for x in cmd) + "\n")
-                f.write(f"echo 'Protein inference for {wildcards.sample_id} was completed successfully'\n")
             shutil.copyfile(script, plain_script)
             if SCRIPT_ONLY:
                 script_only_touch(output)
@@ -75,6 +75,11 @@ rule protein_inference:
             rule_logger.error(f"rule protein_inference was call failed,error: {e}")
             raise RuntimeError(f"rule protein_inference was call failed,error: {e}")
 
+        finally:
+            elapsed = time.time() - start_ts
+            rule_logger.info(f"protein inference for sample {wildcards.sample_id} finished at "
+                             f"{time.strftime('%Y%m%d_%H%M%S', time.localtime())} "
+                             f"(elapsed {elapsed:.1f}s)")
 rule protein_inference_result:
     input:
         protein_idxml = outdir + "/{sample_id}/{sample_id}_protein.idXML"

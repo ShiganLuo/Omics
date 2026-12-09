@@ -71,8 +71,9 @@ rule replicationstress_figure:
         formats = formats,
     run:
         log_path = str(log)
-        open(log_path, "w").close()
+        open(log_path, "a").close()
         rule_logger = setup_logger("replicationstress_figure", log_file=log_path)
+        start_ts = time.time()
         try:
             current_time = time.strftime("%Y%m%d_%H%M%S", time.localtime())
             rule_logger.info(f"Start replication stress figure at {current_time}")
@@ -108,7 +109,6 @@ rule replicationstress_figure:
                 f.write(f"export NUMBA_NUM_THREADS={threads}\n")
                 f.write(f"export VECLIB_MAXIMUM_THREADS={threads}\n")
                 f.write(" ".join(shlex.quote(str(x)) for x in cmd) + "\n")
-                f.write('echo "replication stress figure was completed successfully"\n')
             rule_logger.info("Executing: " + " ".join(shlex.quote(str(x)) for x in cmd))
             shutil.copyfile(script, plain_script)
             if SCRIPT_ONLY:
@@ -120,6 +120,11 @@ rule replicationstress_figure:
             raise RuntimeError(f"Error occurred during replication stress figure: {e}, you can check the log file {log_path} for more details.\n")
 
 
+        finally:
+            elapsed = time.time() - start_ts
+            rule_logger.info(f"replication stress figure finished at "
+                             f"{time.strftime('%Y%m%d_%H%M%S', time.localtime())} "
+                             f"(elapsed {elapsed:.1f}s)")
 rule replicationstress_result:
     input:
         plots = [outdir + "/" + basename + "." + fmt for fmt in formats],

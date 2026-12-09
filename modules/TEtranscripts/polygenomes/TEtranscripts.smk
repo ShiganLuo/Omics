@@ -48,6 +48,7 @@ rule TEcount:
         log_path = str(log)
         open(log_path, 'a').close()
         rule_logger = setup_logger("TEcount", log_file=log_path)
+        start_ts = time.time()
         try:
             current_time = time.strftime("%Y%m%d_%H%M%S", time.localtime())
             rule_logger.info(f"Start TEcount for sample {wildcards.sample_id} at {current_time}")
@@ -70,7 +71,6 @@ rule TEcount:
                 f.write("#!/bin/bash\n")
                 f.write("set -euo pipefail\n")
                 f.write(" ".join(cmd) + "\n")
-                f.write(f"echo 'TEcount for sample {wildcards.sample_id} was completed successfully'\n")
             shutil.copyfile(script, plain_script)
             if SCRIPT_ONLY:
                 script_only_touch(output)
@@ -80,6 +80,11 @@ rule TEcount:
             rule_logger.error(f"Error occurred during TEcount for sample {wildcards.sample_id}: {e}")
             raise RuntimeError(f"TEcount failed for sample {wildcards.sample_id}: {e}")
 
+        finally:
+            elapsed = time.time() - start_ts
+            rule_logger.info(f"TEcount for sample {wildcards.sample_id} finished at "
+                             f"{time.strftime('%Y%m%d_%H%M%S', time.localtime())} "
+                             f"(elapsed {elapsed:.1f}s)")
 def get_input_for_combine_TEcount(wildcards):
     logger.debug(f"[get_input_for_combine_TEcount] called with wildcards: {wildcards}")
     cntTables = []
@@ -120,6 +125,7 @@ rule combine_TEcount:
         log_path = str(log)
         open(log_path, 'a').close()
         rule_logger = setup_logger("combine_TEcount", log_file=log_path)
+        start_ts = time.time()
         try:
             current_time = time.strftime("%Y%m%d_%H%M%S", time.localtime())
             rule_logger.info(f"Start combine_TEcount at {current_time}")
@@ -144,7 +150,6 @@ rule combine_TEcount:
                 f.write("set -euo pipefail\n")
                 f.write(" ".join(cmd1) + "\n")
                 f.write(" ".join(cmd2) + "\n")
-                f.write(f"echo 'combine_TEcount for {wildcards.genome} completed at {current_time}'\n")
             shutil.copyfile(script, plain_script)
             if SCRIPT_ONLY:
                 script_only_touch(output)
@@ -154,6 +159,11 @@ rule combine_TEcount:
             rule_logger.error(f"Error occurred during combine_TEcount: {e}")
             raise RuntimeError(f"Error occurred during combine_TEcount: {e}")
 
+        finally:
+            elapsed = time.time() - start_ts
+            rule_logger.info(f"combine_TEcount finished at "
+                             f"{time.strftime('%Y%m%d_%H%M%S', time.localtime())} "
+                             f"(elapsed {elapsed:.1f}s)")
 def get_input_for_TElocal(wildcards):
     logger.debug(f"[get_input_for_TElocal] called with wildcards: {wildcards}")
     bam = indir + f"/{wildcards.genome}/{wildcards.sample_id}/{wildcards.sample_id}.bam"
@@ -194,6 +204,7 @@ rule TElocal:
         log_path = str(log)
         open(log_path, 'a').close()
         rule_logger = setup_logger("TElocal", log_file=log_path)
+        start_ts = time.time()
         try:
             current_time = time.strftime("%Y%m%d_%H%M%S", time.localtime())
             rule_logger.info(f"Start TElocal for sample {wildcards.sample_id} at {current_time}")
@@ -216,7 +227,6 @@ rule TElocal:
                 f.write("#!/bin/bash\nset -euo pipefail\n")
                 f.write(" ".join(cmd1) + "\n")
                 f.write(" ".join(cmd2) + "\n")
-                f.write(f"echo 'TElocal for sample {wildcards.sample_id} was completed successfully'\n")
             shutil.copyfile(script, plain_script)
             if SCRIPT_ONLY:
                 script_only_touch(output)
@@ -226,6 +236,11 @@ rule TElocal:
             rule_logger.error(f"Error occurred during TElocal for sample {wildcards.sample_id}: {e}")
             raise RuntimeError(f"Error occurred during TElocal for sample {wildcards.sample_id}: {e}")
 
+        finally:
+            elapsed = time.time() - start_ts
+            rule_logger.info(f"TElocal for sample {wildcards.sample_id} finished at "
+                             f"{time.strftime('%Y%m%d_%H%M%S', time.localtime())} "
+                             f"(elapsed {elapsed:.1f}s)")
 def get_input_for_combine_TElocal(wildcards):
     logger.debug(f"[get_input_for_combine_TElocal] called with wildcards: {wildcards}")
     cntTables = []
@@ -266,6 +281,7 @@ rule combine_TElocal:
         log_path = str(log)
         open(log_path, 'a').close()
         rule_logger = setup_logger("combine_TElocal", log_file=log_path)
+        start_ts = time.time()
         try:
             current_time = time.strftime("%Y%m%d_%H%M%S", time.localtime())
             rule_logger.info(f"Start combine_TElocal at {current_time}")
@@ -288,7 +304,6 @@ rule combine_TElocal:
                 f.write("#!/bin/bash\nset -euo pipefail\n")
                 f.write(" ".join(cmd1) + "\n")
                 f.write(" ".join(cmd2) + "\n")
-                f.write(f"echo 'combine_TElocal for {wildcards.genome} was completed successfully'\n")
             shutil.copyfile(script, plain_script)
             if SCRIPT_ONLY:
                 script_only_touch(output)
@@ -298,6 +313,11 @@ rule combine_TElocal:
             rule_logger.error(f"Error occurred during combine_TElocal: {e}")
             raise RuntimeError(f"Error occurred during combine_TElocal: {e}")
 
+        finally:
+            elapsed = time.time() - start_ts
+            rule_logger.info(f"combine_TElocal finished at "
+                             f"{time.strftime('%Y%m%d_%H%M%S', time.localtime())} "
+                             f"(elapsed {elapsed:.1f}s)")
 rule TEtranscripts_result:
     input:
         TEcount = outdir + "/{genome}/{genome}_TEcount.tsv",

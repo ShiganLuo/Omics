@@ -36,6 +36,7 @@ rule soapnuke_filter_paired:
         log_path = str(log)
         open(log_path, "a").close()
         rule_logger = setup_logger("soapnuke_filter_paired", log_file=log_path)
+        start_ts = time.time()
         try:
             current_time = time.strftime("%Y%m%d_%H%M%S", time.localtime())
             rule_logger.info(f"Start soapnuke_filter_paired for sample {wildcards.sample_id} at {current_time}")
@@ -64,7 +65,6 @@ rule soapnuke_filter_paired:
                 f.write(" ".join(cmd) + "\n")
                 f.write(f"mv {sample_outdir}/{params.clean_fastq1} {output.clean_fastq1}\n")
                 f.write(f"mv {sample_outdir}/{params.clean_fastq2} {output.clean_fastq2}\n")
-                f.write(f'echo "script completed successfully"\n')
             shutil.copyfile(script, plain_script)
             if SCRIPT_ONLY:
                 script_only_touch(output)
@@ -75,6 +75,11 @@ rule soapnuke_filter_paired:
             rule_logger.error(f"Error occurred: {e}")
             raise RuntimeError(f"Error occurred: {e}, you can check the log file {log_path} for more details.")
 
+        finally:
+            elapsed = time.time() - start_ts
+            rule_logger.info(f"soapnuke_filter_paired for sample {wildcards.sample_id} finished at "
+                             f"{time.strftime('%Y%m%d_%H%M%S', time.localtime())} "
+                             f"(elapsed {elapsed:.1f}s)")
 rule soapnuke_filter_single:
     input:
         fastq = indir + "/{sample_id}/{sample_id}.single.fq.gz"
@@ -104,6 +109,7 @@ rule soapnuke_filter_single:
         log_path = str(log)
         open(log_path, "a").close()
         rule_logger = setup_logger("soapnuke_filter_single", log_file=log_path)
+        start_ts = time.time()
         try:
             current_time = time.strftime("%Y%m%d_%H%M%S", time.localtime())
             rule_logger.info(f"Start soapnuke_filter_single for sample {wildcards.sample_id} at {current_time}")
@@ -129,7 +135,6 @@ rule soapnuke_filter_single:
                 f.write("#!/usr/bin/env bash\nset -euo pipefail\n")
                 f.write(" ".join(cmd) + "\n")
                 f.write(f"mv {sample_outdir}/{params.clean_fastq} {output.clean_fastq}\n")
-                f.write(f'echo "script completed successfully"\n')
             shutil.copyfile(script, plain_script)
             if SCRIPT_ONLY:
                 script_only_touch(output)
@@ -140,6 +145,11 @@ rule soapnuke_filter_single:
             rule_logger.error(f"Error occurred: {e}")
             raise RuntimeError(f"Error occurred: {e}, you can check the log file {log_path} for more details.")
 
+        finally:
+            elapsed = time.time() - start_ts
+            rule_logger.info(f"soapnuke_filter_single for sample {wildcards.sample_id} finished at "
+                             f"{time.strftime('%Y%m%d_%H%M%S', time.localtime())} "
+                             f"(elapsed {elapsed:.1f}s)")
 rule soapnuke_filter_paired_result:
     input:
         clean_fastq1 = outdir + "/{sample_id}/{sample_id}_1.fq.gz",

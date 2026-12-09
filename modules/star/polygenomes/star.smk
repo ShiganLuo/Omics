@@ -55,6 +55,7 @@ rule star_index:
         log_path = str(log)
         open(log_path, 'a').close()
         rule_logger = setup_logger("star_index", log_file=log_path)
+        start_ts = time.time()
         try:
             current_time = time.strftime("%Y%m%d_%H%M%S", time.localtime())
             rule_logger.info(f"Start star_index for genome {wildcards.genome} at {current_time}")
@@ -99,7 +100,6 @@ rule star_index:
                 f.write("#!/bin/bash\nset -euo pipefail\n")
                 f.write(f'cd "{sample_outdir}"\n')
                 f.write(" ".join(cmd) + "\n")
-                f.write("echo 'STAR index generation completed successfully.'\n")
             shutil.copyfile(script, plain_script)
             if SCRIPT_ONLY:
                 script_only_touch(output)
@@ -109,6 +109,11 @@ rule star_index:
             rule_logger.error(f"Error occurred during star_index for genome {wildcards.genome}: {e}")
             raise RuntimeError(f"star_index failed for genome {wildcards.genome}: {e}")
 
+        finally:
+            elapsed = time.time() - start_ts
+            rule_logger.info(f"star_index for genome {wildcards.genome} finished at "
+                             f"{time.strftime('%Y%m%d_%H%M%S', time.localtime())} "
+                             f"(elapsed {elapsed:.1f}s)")
 def get_star_index(wildcards):
     logger.debug(f"[get_star_index] called with wildcards: {wildcards}")
     config_index_dir = config.get('genome', {}).get('references', {}).get(wildcards.genome, {}).get('star_index_dir') or None
@@ -236,6 +241,7 @@ rule star_align:
         log_path = str(log)
         open(log_path, 'a').close()
         rule_logger = setup_logger(logger_name="star_align", log_file=log_path)
+        start_ts = time.time()
         try:
             current_time = time.strftime("%Y%m%d.%H:%M:%S", time.localtime())
             sample_outdir = os.path.dirname(str(output.bam))
@@ -298,7 +304,6 @@ rule star_align:
                 f.write(" ".join(cmd3) + "\n")
                 f.write(f"test -f {output.unmapped_r1} || touch {output.unmapped_r1}\n")
                 f.write(f"test -f {output.unmapped_r2} || touch {output.unmapped_r2}\n")
-                f.write(f"echo 'STAR alignment for {wildcards.sample_id} completed successfully.'\n")
             shutil.copyfile(script, plain_script)
             if SCRIPT_ONLY:
                 script_only_touch(output)
@@ -307,6 +312,11 @@ rule star_align:
         except Exception as e:
             rule_logger.error(f"Error during STAR alignment for sample {wildcards.sample_id}: {str(e)}")
             raise RuntimeError(f"STAR alignment failed for sample {wildcards.sample_id}: {str(e)}")
+        finally:
+            elapsed = time.time() - start_ts
+            rule_logger.info(f"STAR alignment for sample {wildcards.sample_id} genome {wildcards.genome} finished at "
+                             f"{time.strftime('%Y%m%d_%H%M%S', time.localtime())} "
+                             f"(elapsed {elapsed:.1f}s)")
 rule star_result:
     input:
         star_align = outdir + "/{genome}/{sample_id}/{sample_id}.bam"

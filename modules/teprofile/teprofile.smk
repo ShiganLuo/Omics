@@ -7,7 +7,7 @@ logdir = config.get("logdir", "log")
 ROOT_DIR = config.get("ROOT_DIR", ".")
 indir = config.get("indir", "")
 tissues = config.get("tissues", [])
-pseudobulk_dir = config.get("outdir_pseudobulk", "")
+pseudobulk_dir = config.get("outdir_pseudobulk") or os.path.join(outdir, "pseudobulk")
 
 tep_params = config.get("Params", {}).get("teprofile", {})
 design_source = config.get("design", {}) or {}
@@ -90,6 +90,7 @@ rule te_profile:
         log_path = str(log)
         open(log_path, "a").close()
         rule_logger = setup_logger("te_profile", log_file=log_path)
+        start_ts = time.time()
         try:
             current_time = time.strftime("%Y%m%d_%H%M%S", time.localtime())
             rule_logger.info(f"Start te_profile at {current_time}")
@@ -159,8 +160,8 @@ rule te_profile:
             with open(script, "w") as f:
                 f.write("#!/bin/bash\nset -euo pipefail\n")
                 f.write(" ".join(shlex.quote(str(x)) for x in cmd) + "\n")
-                f.write("echo 'te_profile was completed successfully'\n")
             rule_logger.info("Executing: " + " ".join(str(x) for x in cmd))
+            os.makedirs(os.path.dirname(plain_script), exist_ok=True)
             shutil.copyfile(script, plain_script)
             if SCRIPT_ONLY:
                 script_only_touch(output)
@@ -173,6 +174,11 @@ rule te_profile:
             raise RuntimeError(f"te_profile error: {e}, you can check the log file {log_path} for more details.")
 
 
+        finally:
+            elapsed = time.time() - start_ts
+            rule_logger.info(f"te_profile finished at "
+                             f"{time.strftime('%Y%m%d_%H%M%S', time.localtime())} "
+                             f"(elapsed {elapsed:.1f}s)")
 def _te_fraction_inputs(wildcards):
     """Pseudo-bulk report per design tissue (declared output of
     scanpy_pseudobulk; its counts tables sit in the same out_root and are
@@ -216,6 +222,7 @@ rule te_fraction_cross_tissue:
         log_path = str(log)
         open(log_path, "a").close()
         rule_logger = setup_logger("te_fraction_cross_tissue", log_file=log_path)
+        start_ts = time.time()
         try:
             current_time = time.strftime("%Y%m%d_%H%M%S", time.localtime())
             rule_logger.info(f"Start te_fraction_cross_tissue at {current_time}")
@@ -245,8 +252,8 @@ rule te_fraction_cross_tissue:
             with open(script, "w") as f:
                 f.write("#!/bin/bash\nset -euo pipefail\n")
                 f.write(" ".join(shlex.quote(str(x)) for x in cmd) + "\n")
-                f.write("echo 'te_fraction_cross_tissue was completed successfully'\n")
             rule_logger.info("Executing: " + " ".join(str(x) for x in cmd))
+            os.makedirs(os.path.dirname(plain_script), exist_ok=True)
             shutil.copyfile(script, plain_script)
             if SCRIPT_ONLY:
                 script_only_touch(output)
@@ -258,6 +265,11 @@ rule te_fraction_cross_tissue:
             raise RuntimeError(f"te_fraction_cross_tissue error: {e}, you can check the log file {log_path} for more details.")
 
 
+        finally:
+            elapsed = time.time() - start_ts
+            rule_logger.info(f"te_fraction_cross_tissue finished at "
+                             f"{time.strftime('%Y%m%d_%H%M%S', time.localtime())} "
+                             f"(elapsed {elapsed:.1f}s)")
 rule teprofile_result:
     """Panel rule: aggregate deliverables as the node.py registration point."""
 

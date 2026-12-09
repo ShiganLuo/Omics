@@ -32,6 +32,7 @@ rule iCLIP_bedtools:
         log_path = str(log)
         open(log_path, 'a').close()
         rule_logger = setup_logger("iCLIP_bedtools", log_file=log_path)
+        start_ts = time.time()
         try:
             current_time = time.strftime("%Y%m%d_%H%M%S", time.localtime())
             rule_logger.info(f"Start iCLIP bedtools for sample {wildcards.sample_id} at {current_time}")
@@ -44,7 +45,6 @@ rule iCLIP_bedtools:
                 f.write("#!/usr/bin/env bash\nset -euo pipefail\n")
                 f.write(f"sample_name=$(basename {output.bed} .bed)\n")
                 f.write(f"outdir=$(dirname {output.bed})\n")
-                f.write(f"echo \"Processing sample: ${{sample_name}}; output directory: ${{outdir}}\" >> {log}\n")
                 f.write(f"{params.bedtools} bamtobed -i {input.bam} > {output.bed} 2>> {log}\n")
                 f.write(f"\n")
                 f.write(f"{params.bedtools} shift -m 1 -p -1 -i {output.bed} -g {input.chromosome_sizes} > ${{outdir}}/${{sample_name}}.shifted.bed 2>> {log}\n")
@@ -56,7 +56,6 @@ rule iCLIP_bedtools:
                 f.write(f"{params.bedGraphToBigWig} ${{outdir}}/${{sample_name}}.plus.sorted.bedgraph {input.chromosome_sizes} ${{outdir}}/${{sample_name}}.plus.bw 2>> {log}\n")
                 f.write(f"{params.bedGraphToBigWig} ${{outdir}}/${{sample_name}}.minus.sorted.bedgraph {input.chromosome_sizes} ${{outdir}}/${{sample_name}}.minus.bw 2>> {log}\n")
                 f.write(f"rm ${{outdir}}/${{sample_name}}.shifted.bed ${{outdir}}/${{sample_name}}.plus.bedgraph ${{outdir}}/${{sample_name}}.minus.bedgraph ${{outdir}}/${{sample_name}}.plus.sorted.bedgraph ${{outdir}}/${{sample_name}}.minus.sorted.bedgraph\n")
-                f.write(f'echo "script completed successfully"\n')
             shutil.copyfile(script, plain_script)
             if SCRIPT_ONLY:
                 script_only_touch(output)
@@ -65,3 +64,8 @@ rule iCLIP_bedtools:
         except Exception as e:
             rule_logger.error(f"Error occurred during iCLIP bedtools for sample {wildcards.sample_id}: {e}")
             raise RuntimeError(f"Error occurred: 2, you can check the log file for more details.")
+        finally:
+            elapsed = time.time() - start_ts
+            rule_logger.info(f"iCLIP bedtools for sample {wildcards.sample_id} finished at "
+                             f"{time.strftime('%Y%m%d_%H%M%S', time.localtime())} "
+                             f"(elapsed {elapsed:.1f}s)")

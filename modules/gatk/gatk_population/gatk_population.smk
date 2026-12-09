@@ -46,6 +46,7 @@ rule gatk_population_haplotype_caller:
         log_path = str(log)
         open(log_path, "a").close()
         rule_logger = setup_logger(logger_name="gatk_population_haplotype_caller", log_file=log_path)
+        start_ts = time.time()
         try:
             os.makedirs(os.path.dirname(output.vcf), exist_ok=True)
             current_time = time.strftime("%Y%m%d_%H%M%S", time.localtime())
@@ -62,7 +63,6 @@ rule gatk_population_haplotype_caller:
                 f.write("#!/usr/bin/env bash\nset -euo pipefail\n")
                 f.write(" ".join(str(item) for item in cmd) + "\n")
                 f.write(f"{params.gatk} IndexFeatureFile -I {output.vcf}\n")
-                f.write(f"echo 'gatk_population_haplotype_caller completed successfully for sample {wildcards.sample}'\n")
             shutil.copyfile(script, plain_script)
             if SCRIPT_ONLY:
                 script_only_touch(output)
@@ -72,6 +72,11 @@ rule gatk_population_haplotype_caller:
             rule_logger.error(f"HaplotypeCaller failed for {wildcards.sample}: {exc}")
             raise RuntimeError(f"Error occurred while running HaplotypeCaller for sample {wildcards.sample}: {exc}, you can check the log file {log_path} for more details.")
 
+        finally:
+            elapsed = time.time() - start_ts
+            rule_logger.info(f"gatk_population_haplotype_caller for sample {wildcards.sample} finished at "
+                             f"{time.strftime('%Y%m%d_%H%M%S', time.localtime())} "
+                             f"(elapsed {elapsed:.1f}s)")
 rule gatk_population_joint_genotyping:
     input:
         gvcfs=expand(outdir + "/variants/gvcf/{sample}.g.vcf.gz", sample=samples),
@@ -104,6 +109,7 @@ rule gatk_population_joint_genotyping:
         log_path = str(log)
         open(log_path, "a").close()
         rule_logger = setup_logger(logger_name="gatk_population_joint_genotyping", log_file=log_path)
+        start_ts = time.time()
         try:
             os.makedirs(os.path.dirname(output.vcf), exist_ok=True)
             current_time = time.strftime("%Y%m%d_%H%M%S", time.localtime())
@@ -128,7 +134,6 @@ rule gatk_population_joint_genotyping:
                 f.write(" ".join(str(item) for item in import_cmd) + "\n")
                 f.write(" ".join(str(item) for item in genotype_cmd) + "\n")
                 f.write(f"{params.gatk} IndexFeatureFile -I {output.vcf}\n")
-                f.write(f"echo 'gatk_population_joint_genotyping completed successfully'\n")
             shutil.copyfile(script, plain_script)
             if SCRIPT_ONLY:
                 script_only_touch(output)
@@ -137,3 +142,8 @@ rule gatk_population_joint_genotyping:
         except Exception as exc:
             rule_logger.error(f"Joint genotyping failed: {exc}")
             raise RuntimeError(f"Error occurred while running joint genotyping: {exc}, you can check the log file {log_path} for more details.")
+        finally:
+            elapsed = time.time() - start_ts
+            rule_logger.info(f"gatk_population_joint_genotyping finished at "
+                             f"{time.strftime('%Y%m%d_%H%M%S', time.localtime())} "
+                             f"(elapsed {elapsed:.1f}s)")

@@ -203,8 +203,9 @@ checkpoint cell_communication_index:
             "cell_communication"),
     run:
         log_path = str(log)
-        open(log_path, "w").close()
+        open(log_path, "a").close()
         rule_logger = setup_logger("cell_communication_index", log_file=log_path)
+        start_ts = time.time()
         try:
             current_time = time.strftime("%Y%m%d_%H%M%S", time.localtime())
             rule_logger.info(f"Start cell-communication unit discovery at {current_time}")
@@ -230,7 +231,6 @@ checkpoint cell_communication_index:
                 f.write(f"export NUMBA_NUM_THREADS={threads}\n")
                 f.write(f"export VECLIB_MAXIMUM_THREADS={threads}\n")
                 f.write(" ".join(shlex.quote(str(item)) for item in cmd) + "\n")
-                f.write('echo "cell-communication unit discovery was completed successfully"\n')
             rule_logger.info("Executing: " + " ".join(cmd))
             shutil.copyfile(script, plain_script)
             if SCRIPT_ONLY:
@@ -243,6 +243,11 @@ checkpoint cell_communication_index:
                 f"Error during unit discovery: {e}, you can check the log "
                 f"file {log_path} for more details.")
 
+        finally:
+            elapsed = time.time() - start_ts
+            rule_logger.info(f"cell-communication unit discovery finished at "
+                             f"{time.strftime('%Y%m%d_%H%M%S', time.localtime())} "
+                             f"(elapsed {elapsed:.1f}s)")
 
 rule cell_communication_liana:
     """Per-sample ligand-receptor consensus inference (LIANA rank_aggregate)."""
@@ -275,8 +280,9 @@ rule cell_communication_liana:
         seed=seed,
     run:
         log_path = str(log)
-        open(log_path, "w").close()
+        open(log_path, "a").close()
         rule_logger = setup_logger("cell_communication_liana", log_file=log_path)
+        start_ts = time.time()
         try:
             current_time = time.strftime("%Y%m%d_%H%M%S", time.localtime())
             rule_logger.info(
@@ -310,7 +316,6 @@ rule cell_communication_liana:
                 f.write(f"export NUMBA_NUM_THREADS={threads}\n")
                 f.write(f"export VECLIB_MAXIMUM_THREADS={threads}\n")
                 f.write(" ".join(shlex.quote(str(item)) for item in cmd) + "\n")
-                f.write(f'echo "LIANA per-sample inference for {wildcards.sample_id} was completed successfully"\n')
             rule_logger.info("Executing: " + " ".join(cmd))
             shutil.copyfile(script, plain_script)
             if SCRIPT_ONLY:
@@ -324,6 +329,11 @@ rule cell_communication_liana:
                 f"file {log_path} for more details.")
 
 
+        finally:
+            elapsed = time.time() - start_ts
+            rule_logger.info(f"cell_communication_liana finished at "
+                             f"{time.strftime('%Y%m%d_%H%M%S', time.localtime())} "
+                             f"(elapsed {elapsed:.1f}s)")
 rule cell_communication_diff:
     """Differential LR table of one contrast (control vs experimental)."""
     input:
@@ -352,8 +362,9 @@ rule cell_communication_diff:
         p_cut=p_cut,
     run:
         log_path = str(log)
-        open(log_path, "w").close()
+        open(log_path, "a").close()
         rule_logger = setup_logger("cell_communication_diff", log_file=log_path)
+        start_ts = time.time()
         try:
             current_time = time.strftime("%Y%m%d_%H%M%S", time.localtime())
             rule_logger.info(
@@ -383,7 +394,6 @@ rule cell_communication_diff:
                 f.write(f"export NUMBA_NUM_THREADS={threads}\n")
                 f.write(f"export VECLIB_MAXIMUM_THREADS={threads}\n")
                 f.write(" ".join(shlex.quote(str(item)) for item in cmd) + "\n")
-                f.write(f'echo "differential communication for {wildcards.contrast} was completed successfully"\n')
             rule_logger.info("Executing: " + " ".join(cmd))
             shutil.copyfile(script, plain_script)
             if SCRIPT_ONLY:
@@ -397,6 +407,11 @@ rule cell_communication_diff:
                 f"the log file {log_path} for more details.")
 
 
+        finally:
+            elapsed = time.time() - start_ts
+            rule_logger.info(f"cell_communication_diff finished at "
+                             f"{time.strftime('%Y%m%d_%H%M%S', time.localtime())} "
+                             f"(elapsed {elapsed:.1f}s)")
 rule cell_communication_chain:
     """Chain table, sender/receiver scores, figures and README of one comparison."""
     input:
@@ -438,8 +453,9 @@ rule cell_communication_chain:
         dpi=dpi,
     run:
         log_path = str(log)
-        open(log_path, "w").close()
+        open(log_path, "a").close()
         rule_logger = setup_logger("cell_communication_chain", log_file=log_path)
+        start_ts = time.time()
         try:
             current_time = time.strftime("%Y%m%d_%H%M%S", time.localtime())
             rule_logger.info(
@@ -477,7 +493,6 @@ rule cell_communication_chain:
                 f.write(f"export NUMBA_NUM_THREADS={threads}\n")
                 f.write(f"export VECLIB_MAXIMUM_THREADS={threads}\n")
                 f.write(" ".join(shlex.quote(str(item)) for item in cmd) + "\n")
-                f.write(f'echo "communication chain analysis for {wildcards.comparison} was completed successfully"\n')
             rule_logger.info("Executing: " + " ".join(cmd))
             shutil.copyfile(script, plain_script)
             if SCRIPT_ONLY:
@@ -491,6 +506,11 @@ rule cell_communication_chain:
                 f"file {log_path} for more details.")
 
 
+        finally:
+            elapsed = time.time() - start_ts
+            rule_logger.info(f"cell_communication_chain finished at "
+                             f"{time.strftime('%Y%m%d_%H%M%S', time.localtime())} "
+                             f"(elapsed {elapsed:.1f}s)")
 rule cell_communication_judge:
     """Decision table linking pathway responder profiles to communication edges."""
     input:
@@ -518,8 +538,9 @@ rule cell_communication_judge:
         padj_cut=judge_params.get("padj_cut", 0.05),
     run:
         log_path = str(log)
-        open(log_path, "w").close()
+        open(log_path, "a").close()
         rule_logger = setup_logger("cell_communication_judge", log_file=log_path)
+        start_ts = time.time()
         try:
             current_time = time.strftime("%Y%m%d_%H%M%S", time.localtime())
             rule_logger.info(
@@ -548,7 +569,6 @@ rule cell_communication_judge:
                 f.write(f"export NUMBA_NUM_THREADS={threads}\n")
                 f.write(f"export VECLIB_MAXIMUM_THREADS={threads}\n")
                 f.write(" ".join(shlex.quote(str(item)) for item in cmd) + "\n")
-                f.write(f'echo "judge table for {wildcards.comparison} was completed successfully"\n')
             rule_logger.info("Executing: " + " ".join(cmd))
             shutil.copyfile(script, plain_script)
             if SCRIPT_ONLY:
@@ -562,6 +582,11 @@ rule cell_communication_judge:
                 f"file {log_path} for more details.")
 
 
+        finally:
+            elapsed = time.time() - start_ts
+            rule_logger.info(f"cell_communication_judge finished at "
+                             f"{time.strftime('%Y%m%d_%H%M%S', time.localtime())} "
+                             f"(elapsed {elapsed:.1f}s)")
 rule cell_communication_done:
     """Write the sentinel node.py registers once every unit finished."""
     input:
@@ -572,15 +597,28 @@ rule cell_communication_done:
         logdir + "/cell_communication/cell_communication_done.log"
     run:
         log_path = str(log)
-        open(log_path, "w").close()
+        open(log_path, "a").close()
         rule_logger = setup_logger("cell_communication_done", log_file=log_path)
-        current_time = time.strftime("%Y%m%d_%H%M%S", time.localtime())
-        with open(str(output.done), "w") as fh:
-            fh.write(current_time + "\n")
-        rule_logger.info(
-            f"cell-communication analysis completed at {current_time}")
+        start_ts = time.time()
+        try:
+            open(log_path, "a").close()
+            rule_logger = setup_logger("cell_communication_done", log_file=log_path)
+            current_time = time.strftime("%Y%m%d_%H%M%S", time.localtime())
+            rule_logger.info(f"Start cell_communication_done at {current_time}")
+            with open(str(output.done), "w") as fh:
+                fh.write(current_time + "\n")
+            rule_logger.info(
+                f"cell-communication analysis completed at {current_time}")
 
 
+        except Exception as e:
+            rule_logger.error(f"Error occurred during cell_communication_done: {e}\n")
+            raise RuntimeError(f"Error occurred during cell_communication_done: {e}, you can check the log file {log_path} for more details.\n")
+        finally:
+            elapsed = time.time() - start_ts
+            rule_logger.info(f"cell_communication_done finished at "
+                             f"{time.strftime('%Y%m%d_%H%M%S', time.localtime())} "
+                             f"(elapsed {elapsed:.1f}s)")
 rule cell_communication_result:
     """Panel rule: every unit's outputs plus the sentinel."""
     input:

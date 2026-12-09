@@ -2,6 +2,7 @@
     "indir": "output/cellranger",
     "outdir": "output",
     "logdir": "logs",
+    "logdir_ref": "logs/ref",
     "samples": ["sample1", "sample2"],
     "Procedure": {
         "cellranger": "path/to/cellranger"

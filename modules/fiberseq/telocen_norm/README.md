@@ -14,6 +14,7 @@
 |---|---|
 | `fiberseq_telocen_norm_run` | `region_normalized.tsv`（每区域×样本：aligned_bp、m5CpG/m6A marks、每 Mb 密度）、`class_diff_normalized.tsv`（每类×指标：组均值/SD、diff、log2fc、配对 Wilcoxon p） |
 | `fiberseq_telocen_norm_fig` | `telocen_normalized.<fmt>`（左：m5CpG 密度；右：Hia5-m6A 密度；配对连线 + 星号） |
+| `fiberseq_telocen_norm_result` | 收尾聚合（无产物，登记主要输出供 node.py/DAG 聚合） |
 
 ## 输入配置
 
@@ -36,7 +37,7 @@
 
 ## Pitfalls
 
-- 比较是严格的两组配对设计；`groups` 不足 2 组时 run rule 报友好 ValueError。
+- 比较是严格的两组配对设计；`groups` 不足 2 组时引擎解析报 ValueError（配置形状由 schema 把关，run rule 不重复校验）。
 - `mm_positions` 按 modules.md #0 自包含在 bin 脚本内（模块不得引用其他
   模块的脚本）。
 - 空覆盖区域（aligned_bp=0）密度记 NA，不进配对统计。

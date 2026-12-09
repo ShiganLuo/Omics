@@ -33,7 +33,7 @@
     }
   },
   "genome": {
-    "fai_index": null
+    "fai_index": "path/to/genome.fa.fai"
   },
   "env": {}
 }

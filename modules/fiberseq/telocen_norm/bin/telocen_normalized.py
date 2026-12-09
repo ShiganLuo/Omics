@@ -21,13 +21,13 @@ region-level direction-consistency measure, NOT population significance.
 Usage:
   python telocen_normalized.py \
       --regions Mmul_T2T.telocen_regions.bed \
-      --bam youth=luanchao-21310.fiberseq.fire.sorted.bam \
-      --bam aged=luanchao-11236.fiberseq.fire.sorted.bam \
-      --group youth=youth --group aged=aged \
+      --bams '{"youth": "luanchao-21310.fiberseq.fire.sorted.bam", "aged": "luanchao-11236.fiberseq.fire.sorted.bam"}' \
+      --groups '{"youth": ["youth"], "aged": ["aged"]}' \
       --outdir out/ --threads 32
 """
 import argparse
 import csv
+import json
 import math
 import os
 import re
@@ -63,27 +63,41 @@ def mm_positions(entry, seq):
     return out
 
 
-def parse_kv(items, what):
-    out = {}
-    for it in items or []:
-        if "=" not in it:
-            raise ValueError(f"--{what} expects KEY=VALUE, got: {it!r}")
-        k, v = it.split("=", 1)
-        out[k] = v
-    return out
+def parse_json_map(text, what):
+    """Parse a JSON object argument (config-native dict form).
+
+    Parameters
+    ----------
+    text : str
+        JSON object text, e.g. '{"youth": ["s1"], "aged": ["s2"]}'.
+    what : str
+        Argument name used in error messages.
+
+    Returns
+    -------
+    dict
+        Parsed mapping.
+
+    Raises
+    ------
+    ValueError
+        If text is not a JSON object.
+    """
+    try:
+        val = json.loads(text)
+    except ValueError as e:
+        raise ValueError(f"--{what} expects a JSON object: {e}")
+    if not isinstance(val, dict):
+        raise ValueError(f"--{what} expects a JSON object, got {type(val).__name__}")
+    return val
 
 
-def parse_groups(items):
-    """--group LABEL=S1,S2 -> ordered dict label -> [samples]; exactly 2."""
-    groups = {}
-    for it in items or []:
-        if "=" not in it:
-            raise ValueError(f"--group expects LABEL=S1,S2, got: {it!r}")
-        label, s = it.split("=", 1)
-        groups[label] = [x for x in s.split(",") if x]
+def parse_groups(text):
+    """--groups JSON object -> dict label -> [samples]; exactly 2."""
+    groups = parse_json_map(text, "groups")
     if len(groups) != 2:
         raise ValueError(
-            f"exactly 2 --group entries required (got {len(groups)}); "
+            f"exactly 2 groups required (got {len(groups)}); "
             "the comparison is a paired two-group design")
     return groups
 
@@ -147,16 +161,16 @@ _af = {}
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--regions", required=True, help="BED: chrom start end region_class")
-    ap.add_argument("--bam", action="append", required=True,
-                    help="SAMPLE=PATH aligned fiberseq BAM (repeatable)")
-    ap.add_argument("--group", action="append", required=True,
-                    help="LABEL=S1,S2 (repeatable; exactly 2 groups)")
+    ap.add_argument("--bams", required=True,
+                    help="JSON object: sample -> aligned fiberseq BAM path")
+    ap.add_argument("--groups", required=True,
+                    help="JSON object: label -> [samples]; exactly 2 groups")
     ap.add_argument("--outdir", required=True)
     ap.add_argument("--threads", type=int, default=32)
     args = ap.parse_args()
 
-    bams = parse_kv(args.bam, "bam")
-    groups = parse_groups(args.group)
+    bams = parse_json_map(args.bams, "bams")
+    groups = parse_groups(args.groups)
     for label, slist in groups.items():
         missing = [s for s in slist if s not in bams]
         if missing:

@@ -75,6 +75,7 @@ rule DESeq2_TEcount:
         log_path = str(log)
         open(log_path, 'a').close()
         rule_logger = setup_logger("DESeq2_TEcount", log_file=log_path)
+        start_ts = time.time()
         try:
             current_time = time.strftime("%Y%m%d_%H%M%S", time.localtime())
             rule_logger.info(f"Start DESeq2 TEcount at {current_time}")
@@ -130,10 +131,9 @@ rule DESeq2_TEcount:
 
             with open(script, "w") as f:
                 f.write("#!/bin/bash\nset -euo pipefail\n")
-                f.write(shlex.join(cmd1) + "\n")
-                f.write(shlex.join(cmd2) + "\n")
-                f.write(shlex.join(cmd3) + "\n")
-                f.write("echo 'DESeq2 TEcount analysis completed successfully'\n")
+                f.write(" ".join(shlex.quote(str(x)) for x in cmd1) + "\n")
+                f.write(" ".join(shlex.quote(str(x)) for x in cmd2) + "\n")
+                f.write(" ".join(shlex.quote(str(x)) for x in cmd3) + "\n")
 
             shutil.copyfile(script, plain_script)
             if SCRIPT_ONLY:
@@ -144,6 +144,11 @@ rule DESeq2_TEcount:
             rule_logger.error(f"Error occurred during DESeq2 TEcount: {e}\n")
             raise RuntimeError(f"Error occurred during DESeq2 TEcount: {e}\n")
 
+        finally:
+            elapsed = time.time() - start_ts
+            rule_logger.info(f"DESeq2 TEcount finished at "
+                             f"{time.strftime('%Y%m%d_%H%M%S', time.localtime())} "
+                             f"(elapsed {elapsed:.1f}s)")
 def get_input_for_DESeq2_TElocal(wildcards):
     """Dynamically determines the input count matrix for DESeq2 TElocal based on the contrast."""
     logger.debug(f"[get_input_for_DESeq2_TElocal] called with wildcards: {wildcards}")
@@ -204,6 +209,7 @@ rule DESeq2_TElocal:
         log_path = str(log)
         open(log_path, 'a').close()
         rule_logger = setup_logger("DESeq2_TElocal", log_file=log_path)
+        start_ts = time.time()
         try:
             current_time = time.strftime("%Y%m%d_%H%M%S", time.localtime())
             rule_logger.info(f"Start DESeq2 TElocal at {current_time}")
@@ -260,10 +266,9 @@ rule DESeq2_TElocal:
             with open(script, "w") as f:
                 f.write("#!/bin/bash\n")
                 f.write("set -euo pipefail\n")
-                f.write(shlex.join(cmd1) + "\n")
-                f.write(shlex.join(cmd2) + "\n")
-                f.write(shlex.join(cmd3) + "\n")
-                f.write("echo 'DESeq2 TElocal analysis completed successfully'\n")
+                f.write(" ".join(shlex.quote(str(x)) for x in cmd1) + "\n")
+                f.write(" ".join(shlex.quote(str(x)) for x in cmd2) + "\n")
+                f.write(" ".join(shlex.quote(str(x)) for x in cmd3) + "\n")
 
             shutil.copyfile(script, plain_script)
             if SCRIPT_ONLY:
@@ -275,6 +280,11 @@ rule DESeq2_TElocal:
             raise RuntimeError(f"Error occurred during DESeq2 TElocal: {e}\n")
 
 
+        finally:
+            elapsed = time.time() - start_ts
+            rule_logger.info(f"DESeq2 TElocal finished at "
+                             f"{time.strftime('%Y%m%d_%H%M%S', time.localtime())} "
+                             f"(elapsed {elapsed:.1f}s)")
 _manhattan_formats = config.get("Params", {}).get("DESeq2", {}).get("DESeq2_TElocal_manhattan", {}).get("formats") or ["png"]
 if isinstance(_manhattan_formats, str):
     _manhattan_formats = [_manhattan_formats]
@@ -329,6 +339,7 @@ rule DESeq2_TElocal_manhattan:
         log_path = str(log)
         open(log_path, 'a').close()
         rule_logger = setup_logger("DESeq2_TElocal_manhattan", log_file=log_path)
+        start_ts = time.time()
         try:
             current_time = time.strftime("%Y%m%d_%H%M%S", time.localtime())
             rule_logger.info(f"Start DESeq2 TElocal manhattan at {current_time}")
@@ -364,7 +375,6 @@ rule DESeq2_TElocal_manhattan:
                 f.write("#!/bin/bash\n")
                 f.write("set -euo pipefail\n")
                 f.write(" ".join(shlex.quote(str(x)) for x in cmd) + "\n")
-                f.write("echo 'DESeq2 TElocal manhattan completed successfully'\n")
             shutil.copyfile(script, plain_script)
             if SCRIPT_ONLY:
                 script_only_touch(output)
@@ -375,6 +385,11 @@ rule DESeq2_TElocal_manhattan:
             raise RuntimeError(f"Error occurred during DESeq2 TElocal manhattan: {e}\n")
 
 
+        finally:
+            elapsed = time.time() - start_ts
+            rule_logger.info(f"DESeq2 TElocal manhattan finished at "
+                             f"{time.strftime('%Y%m%d_%H%M%S', time.localtime())} "
+                             f"(elapsed {elapsed:.1f}s)")
 rule DESeq2_TElocal_locus_boxplot:
     input:
         matrix = indir + "/{genome}/{genome}_TElocal.tsv",
@@ -407,6 +422,7 @@ rule DESeq2_TElocal_locus_boxplot:
         log_path = str(log)
         open(log_path, 'a').close()
         rule_logger = setup_logger("DESeq2_TElocal_locus_boxplot", log_file=log_path)
+        start_ts = time.time()
         try:
             current_time = time.strftime("%Y%m%d_%H%M%S", time.localtime())
             rule_logger.info(f"Start DESeq2 TElocal locus boxplot at {current_time}")
@@ -444,7 +460,6 @@ rule DESeq2_TElocal_locus_boxplot:
                 f.write("#!/bin/bash\n")
                 f.write("set -euo pipefail\n")
                 f.write(" ".join(shlex.quote(str(x)) for x in cmd) + "\n")
-                f.write("echo 'DESeq2 TElocal locus boxplot completed successfully'\n")
             shutil.copyfile(script, plain_script)
             if SCRIPT_ONLY:
                 script_only_touch(output)
@@ -455,6 +470,11 @@ rule DESeq2_TElocal_locus_boxplot:
             raise RuntimeError(f"Error occurred during DESeq2 TElocal locus boxplot: {e}\n")
 
 
+        finally:
+            elapsed = time.time() - start_ts
+            rule_logger.info(f"DESeq2 TElocal locus boxplot finished at "
+                             f"{time.strftime('%Y%m%d_%H%M%S', time.localtime())} "
+                             f"(elapsed {elapsed:.1f}s)")
 rule DESeq2_TElocal_subfamily_bar:
     input:
         matrix = indir + "/{genome}/{genome}_TElocal.tsv",
@@ -489,6 +509,7 @@ rule DESeq2_TElocal_subfamily_bar:
         log_path = str(log)
         open(log_path, 'a').close()
         rule_logger = setup_logger("DESeq2_TElocal_subfamily_bar", log_file=log_path)
+        start_ts = time.time()
         try:
             current_time = time.strftime("%Y%m%d_%H%M%S", time.localtime())
             rule_logger.info(f"Start DESeq2 TElocal subfamily bar at {current_time}")
@@ -528,7 +549,6 @@ rule DESeq2_TElocal_subfamily_bar:
                 f.write("#!/bin/bash\n")
                 f.write("set -euo pipefail\n")
                 f.write(" ".join(shlex.quote(str(x)) for x in cmd) + "\n")
-                f.write("echo 'DESeq2 TElocal subfamily bar completed successfully'\n")
             shutil.copyfile(script, plain_script)
             if SCRIPT_ONLY:
                 script_only_touch(output)
@@ -537,3 +557,8 @@ rule DESeq2_TElocal_subfamily_bar:
         except Exception as e:
             rule_logger.error(f"Error occurred during DESeq2 TElocal subfamily bar: {e}\n")
             raise RuntimeError(f"Error occurred during DESeq2 TElocal subfamily bar: {e}\n")
+        finally:
+            elapsed = time.time() - start_ts
+            rule_logger.info(f"DESeq2 TElocal subfamily bar finished at "
+                             f"{time.strftime('%Y%m%d_%H%M%S', time.localtime())} "
+                             f"(elapsed {elapsed:.1f}s)")

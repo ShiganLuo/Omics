@@ -32,6 +32,7 @@ rule manta_config_germline:
         log_path = str(log)
         open(log_path, 'a').close()
         rule_logger = setup_logger(logger_name="manta_config", log_file=log_path)
+        start_ts = time.time()
         try:
             current_time = time.strftime("%Y%m%d_%H%M%S", time.localtime())
             rule_logger.info(f"Start manta config for sample {wildcards.sample_id} at {current_time}")
@@ -47,7 +48,6 @@ rule manta_config_germline:
             with open(script, 'w') as f:
                 f.write("#!/usr/bin/env bash\nset -euo pipefail\n")
                 f.write(' '.join(cmd) + '\n')
-                f.write(f'echo "script completed successfully"\n')
             shutil.copyfile(script, plain_script)
             if SCRIPT_ONLY:
                 script_only_touch(output)
@@ -57,6 +57,11 @@ rule manta_config_germline:
             rule_logger.error(f"manta_config failed for sample {wildcards.sample_id} with error: {e}")
             raise RuntimeError(f"manta_config failed for sample {wildcards.sample_id} with error: {e}")
 
+        finally:
+            elapsed = time.time() - start_ts
+            rule_logger.info(f"manta config for sample {wildcards.sample_id} finished at "
+                             f"{time.strftime('%Y%m%d_%H%M%S', time.localtime())} "
+                             f"(elapsed {elapsed:.1f}s)")
 rule manta_run_germline:
     """Run Manta SV calling."""
     input:
@@ -82,6 +87,7 @@ rule manta_run_germline:
         log_path = str(log)
         open(log_path, 'a').close()
         rule_logger = setup_logger(logger_name="manta_run", log_file=log_path)
+        start_ts = time.time()
         try:
             current_time = time.strftime("%Y%m%d_%H%M%S", time.localtime())
             rule_logger.info(f"Start manta run for sample {wildcards.sample_id} at {current_time}")
@@ -95,7 +101,6 @@ rule manta_run_germline:
             with open(script, 'w') as f:
                 f.write("#!/usr/bin/env bash\nset -euo pipefail\n")
                 f.write(' '.join(cmd) + '\n')
-                f.write(f'echo "script completed successfully"\n')
             shutil.copyfile(script, plain_script)
             if SCRIPT_ONLY:
                 script_only_touch(output)
@@ -105,6 +110,11 @@ rule manta_run_germline:
             rule_logger.error(f"manta_run failed for sample {wildcards.sample_id} with error: {e}")
             raise RuntimeError(f"manta_run failed for sample {wildcards.sample_id} with error: {e}")
 
+        finally:
+            elapsed = time.time() - start_ts
+            rule_logger.info(f"manta run for sample {wildcards.sample_id} finished at "
+                             f"{time.strftime('%Y%m%d_%H%M%S', time.localtime())} "
+                             f"(elapsed {elapsed:.1f}s)")
 rule manta_config_somatic:
     """Configure Manta SV caller for tumor-normal (somatic) mode."""
     input:
@@ -131,6 +141,7 @@ rule manta_config_somatic:
         log_path = str(log)
         open(log_path, 'a').close()
         rule_logger = setup_logger(logger_name="manta_config_somatic", log_file=log_path)
+        start_ts = time.time()
         try:
             current_time = time.strftime("%Y%m%d_%H%M%S", time.localtime())
             rule_logger.info(f"Start manta somatic config for normal sample {wildcards.normal_sample_id} and experimental sample {wildcards.experimental_sample_id} at {current_time}")
@@ -147,7 +158,6 @@ rule manta_config_somatic:
             with open(script, 'w') as f:
                 f.write("#!/usr/bin/env bash\nset -euo pipefail\n")
                 f.write(' '.join(cmd) + '\n')
-                f.write(f'echo "script completed successfully"\n')
             shutil.copyfile(script, plain_script)
             if SCRIPT_ONLY:
                 script_only_touch(output)
@@ -158,6 +168,11 @@ rule manta_config_somatic:
             raise RuntimeError(f"manta_config_somatic failed for normal sample {wildcards.normal_sample_id} and experimental sample {wildcards.experimental_sample_id} with error: {e}")
 
 
+        finally:
+            elapsed = time.time() - start_ts
+            rule_logger.info(f"manta somatic config for normal sample {wildcards.normal_sample_id} and experimental sample {wildcards.experimental_sample_id} finished at "
+                             f"{time.strftime('%Y%m%d_%H%M%S', time.localtime())} "
+                             f"(elapsed {elapsed:.1f}s)")
 rule manta_run_somatic:
     """Run Manta SV calling for tumor-normal (somatic) mode."""
     input:
@@ -183,6 +198,7 @@ rule manta_run_somatic:
         log_path = str(log)
         open(log_path, 'a').close()
         rule_logger = setup_logger(logger_name="manta_run_somatic", log_file=log_path)
+        start_ts = time.time()
         try:
             current_time = time.strftime("%Y%m%d_%H%M%S", time.localtime())
             rule_logger.info(f"Start manta somatic run for normal sample {wildcards.normal_sample_id} and experimental sample {wildcards.experimental_sample_id} at {current_time}")
@@ -196,7 +212,6 @@ rule manta_run_somatic:
             with open(script, 'w') as f:
                 f.write("#!/usr/bin/env bash\nset -euo pipefail\n")
                 f.write(' '.join(cmd) + '\n')
-                f.write(f'echo "script completed successfully"\n')
             shutil.copyfile(script, plain_script)
             if SCRIPT_ONLY:
                 script_only_touch(output)
@@ -206,6 +221,11 @@ rule manta_run_somatic:
             rule_logger.error(f"manta_run_somatic failed for normal sample {wildcards.normal_sample_id} and experimental sample {wildcards.experimental_sample_id} with error: {e}")
             raise RuntimeError(f"manta_run_somatic failed for normal sample {wildcards.normal_sample_id} and experimental sample {wildcards.experimental_sample_id} with error: {e}")
 
+        finally:
+            elapsed = time.time() - start_ts
+            rule_logger.info(f"manta somatic run for normal sample {wildcards.normal_sample_id} and experimental sample {wildcards.experimental_sample_id} finished at "
+                             f"{time.strftime('%Y%m%d_%H%M%S', time.localtime())} "
+                             f"(elapsed {elapsed:.1f}s)")
 rule manta_result:
     """Result aggregation rule for subworkflow use rule import."""
     input:

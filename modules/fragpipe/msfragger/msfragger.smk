@@ -53,6 +53,7 @@ rule msfragger_run:
         log_path = str(log)
         open(log_path, "a").close()
         rule_logger = setup_logger("msfragger", log_file=log_path)
+        start_ts = time.time()
         try:
             current_time = time.strftime("%Y%m%d_%H%M%S", time.localtime())
             rule_logger.info(f"Start MSFragger search for sample {wildcards.sample_id} at {current_time}")
@@ -96,7 +97,6 @@ rule msfragger_run:
             with open(script, "w") as f:
                 f.write("#!/bin/bash\nset -euo pipefail\n")
                 f.write(" ".join(shlex.quote(str(x)) for x in cmd) + "\n")
-                f.write(f"echo 'MSFragger search for {wildcards.sample_id} completed at {current_time}'\n")
             shutil.copyfile(script, plain_script)
             if SCRIPT_ONLY:
                 script_only_touch(output)
@@ -105,6 +105,12 @@ rule msfragger_run:
         except Exception as e:
             rule_logger.error(f"Error during MSFragger search: {str(e)}\n")
             raise RuntimeError(f"Error during MSFragger search: {str(e)}\n")
+
+        finally:
+            elapsed = time.time() - start_ts
+            rule_logger.info(f"MSFragger search for sample {wildcards.sample_id} finished at "
+                             f"{time.strftime('%Y%m%d_%H%M%S', time.localtime())} "
+                             f"(elapsed {elapsed:.1f}s)")
 
 rule msfragger_idxml:
     input:
@@ -133,6 +139,7 @@ rule msfragger_idxml:
         log_path = str(log)
         open(log_path, "a").close()
         rule_logger = setup_logger("msfragger_idxml", log_file=log_path)
+        start_ts = time.time()
         try:
             current_time = time.strftime("%Y%m%d_%H%M%S", time.localtime())
             rule_logger.info(f"Start pepXML -> idXML conversion for sample {wildcards.sample_id} at {current_time}")
@@ -180,7 +187,6 @@ rule msfragger_idxml:
                 f.write(" ".join(shlex.quote(str(x)) for x in index_cmd) + "\n")
                 f.write(annotate_cmd + "\n")
                 f.write(f"rm -f {shlex.quote(tmp_idxml)} {shlex.quote(tmp_pepxml)}\n")
-                f.write(f"echo 'pepXML -> idXML conversion for {wildcards.sample_id} completed at {current_time}'\n")
             shutil.copyfile(script, plain_script)
             if SCRIPT_ONLY:
                 script_only_touch(output)
@@ -190,6 +196,11 @@ rule msfragger_idxml:
             rule_logger.error(f"Error during pepXML -> idXML conversion: {str(e)}\n")
             raise RuntimeError(f"Error during pepXML -> idXML conversion: {str(e)}\n")
 
+        finally:
+            elapsed = time.time() - start_ts
+            rule_logger.info(f"pepXML -> idXML conversion for sample {wildcards.sample_id} finished at "
+                             f"{time.strftime('%Y%m%d_%H%M%S', time.localtime())} "
+                             f"(elapsed {elapsed:.1f}s)")
 rule msfragger_result:
     input:
         expand(outdir + "/{sample_id}/{sample_id}.pepXML", sample_id=samples),

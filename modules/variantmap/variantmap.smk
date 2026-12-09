@@ -14,6 +14,8 @@ _variantmap_formats = (config.get("plot") or {}).get("formats") or ["png"]
 def variantmap_te_inputs(wildcards):
     """Declare the consumed files of variantmap_te (VEP VCFs + TE BED)."""
     vcf_map = dict(config.get("sample_vep_vcf_dict") or {})
+    vcf_map = {k: (v if os.path.isabs(str(v)) else os.path.join(outdir, str(v)))
+               for k, v in vcf_map.items()}
     te_bed = config.get("te_bed")
     if not te_bed:
         raise ValueError(
@@ -26,6 +28,8 @@ def variantmap_te_inputs(wildcards):
 def variantmap_program_inputs(wildcards):
     """Declare the consumed files of variantmap_program (VEP VCFs + GMT)."""
     vcf_map = dict(config.get("sample_vep_vcf_dict") or {})
+    vcf_map = {k: (v if os.path.isabs(str(v)) else os.path.join(outdir, str(v)))
+               for k, v in vcf_map.items()}
     gmt = config.get("gmt")
     if not gmt:
         raise ValueError(
@@ -74,8 +78,9 @@ rule variantmap_te:
         sif("variantmap.yaml", "variantmap_te")
     run:
         log_path = str(log)
-        open(log_path, "w").close()
+        open(log_path, "a").close()
         rule_logger = setup_logger("variantmap_te", log_file=log_path)
+        start_ts = time.time()
         try:
             current_time = time.strftime("%Y%m%d_%H%M%S", time.localtime())
             rule_logger.info(f"Start variantmap te for {len(params.vcf_map)} samples at {current_time}")
@@ -124,8 +129,8 @@ rule variantmap_te:
                 f.write(f"export NUMBA_NUM_THREADS={threads}\n")
                 f.write(f"export VECLIB_MAXIMUM_THREADS={threads}\n")
                 f.write(" ".join(shlex.quote(str(x)) for x in cmd) + "\n")
-                f.write('echo "variantmap te was completed successfully"\n')
             rule_logger.info("Executing: " + " ".join(shlex.quote(str(x)) for x in cmd))
+            os.makedirs(os.path.dirname(plain_script), exist_ok=True)
             shutil.copyfile(script, plain_script)
             if SCRIPT_ONLY:
                 script_only_touch(output)
@@ -137,6 +142,11 @@ rule variantmap_te:
             raise RuntimeError(f"Error occurred during variantmap te: {e}, you can check the log file {log_path} for more details.\n")
 
 
+        finally:
+            elapsed = time.time() - start_ts
+            rule_logger.info(f"variantmap te for {len(params.vcf_map)} samples finished at "
+                             f"{time.strftime('%Y%m%d_%H%M%S', time.localtime())} "
+                             f"(elapsed {elapsed:.1f}s)")
 rule variantmap_program:
     input:
         unpack(variantmap_program_inputs)
@@ -171,8 +181,9 @@ rule variantmap_program:
         sif("variantmap.yaml", "variantmap_program")
     run:
         log_path = str(log)
-        open(log_path, "w").close()
+        open(log_path, "a").close()
         rule_logger = setup_logger("variantmap_program", log_file=log_path)
+        start_ts = time.time()
         try:
             current_time = time.strftime("%Y%m%d_%H%M%S", time.localtime())
             rule_logger.info(f"Start variantmap program for {len(params.vcf_map)} samples at {current_time}")
@@ -222,8 +233,8 @@ rule variantmap_program:
                 f.write(f"export NUMBA_NUM_THREADS={threads}\n")
                 f.write(f"export VECLIB_MAXIMUM_THREADS={threads}\n")
                 f.write(" ".join(shlex.quote(str(x)) for x in cmd) + "\n")
-                f.write('echo "variantmap program was completed successfully"\n')
             rule_logger.info("Executing: " + " ".join(shlex.quote(str(x)) for x in cmd))
+            os.makedirs(os.path.dirname(plain_script), exist_ok=True)
             shutil.copyfile(script, plain_script)
             if SCRIPT_ONLY:
                 script_only_touch(output)
@@ -235,6 +246,11 @@ rule variantmap_program:
             raise RuntimeError(f"Error occurred during variantmap program: {e}, you can check the log file {log_path} for more details.\n")
 
 
+        finally:
+            elapsed = time.time() - start_ts
+            rule_logger.info(f"variantmap program for {len(params.vcf_map)} samples finished at "
+                             f"{time.strftime('%Y%m%d_%H%M%S', time.localtime())} "
+                             f"(elapsed {elapsed:.1f}s)")
 rule variantmap_result:
     input:
         sample_stats = outdir + "/variantmap_te_sample_stats.tsv",

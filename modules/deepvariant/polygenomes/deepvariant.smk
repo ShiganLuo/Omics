@@ -48,11 +48,12 @@ rule deepvariant_run:
     container:
         sif("../deepvariant.yaml", "deepvariant_run")
     run:
+        start_ts = time.time()
         try:
             open(log[0], "a").close()
-            logger = setup_logger(logger_name="deepvariant_run", log_file=log[0])
+            rule_logger = setup_logger(logger_name="deepvariant_run", log_file=log[0])
             current_time = time.strftime("%Y%m%d_%H%M%S", time.localtime())
-            logger.info(f"Start DeepVariant for sample {wildcards.sample_id} genome {wildcards.genome} at {current_time}")
+            rule_logger.info(f"Start DeepVariant for sample {wildcards.sample_id} genome {wildcards.genome} at {current_time}")
             script = receipt_script(f"deepvariant_{wildcards.genome}_{current_time}.sh")
             os.makedirs(os.path.dirname(script), exist_ok=True)
             plain_script = os.path.join(outdir, f"{wildcards.genome}/{wildcards.sample_id}/deepvariant.sh")
@@ -72,7 +73,6 @@ rule deepvariant_run:
                 f.write("#!/usr/bin/env bash\nset -euo pipefail\n")
                 f.write(" ".join(cmd1) + "\n")
                 f.write(" ".join(cmd2) + "\n")
-                f.write(f'echo "script completed successfully"\n')
             shutil.copyfile(script, plain_script)
             if SCRIPT_ONLY:
                 script_only_touch(output)
@@ -81,6 +81,11 @@ rule deepvariant_run:
         except Exception as e:
             raise RuntimeError(f"Error occurred while running DeepVariant for sample {wildcards.sample_id} genome {wildcards.genome}: {e}, you can check the log file {log[0]} for more details.")
 
+        finally:
+            elapsed = time.time() - start_ts
+            rule_logger.info(f"deepvariant_run finished at "
+                             f"{time.strftime('%Y%m%d_%H%M%S', time.localtime())} "
+                             f"(elapsed {elapsed:.1f}s)")
 rule deepvariant_result:
     input:
         vcf = outdir + "/{genome}/{sample_id}/{sample_id}.vcf.gz",

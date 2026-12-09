@@ -59,8 +59,9 @@ rule aging_remodel_te:
             "aging_remodel_te", {}),
     run:
         log_path = str(log)
-        open(log_path, "w").close()
+        open(log_path, "a").close()
         rule_logger = setup_logger("aging_remodel_te", log_file=log_path)
+        start_ts = time.time()
         try:
             current_time = time.strftime("%Y%m%d_%H%M%S", time.localtime())
             rule_logger.info(f"Start TE demethylation analysis at {current_time}")
@@ -89,7 +90,6 @@ rule aging_remodel_te:
                 f.write(f"export NUMBA_NUM_THREADS={threads}\n")
                 f.write(f"export VECLIB_MAXIMUM_THREADS={threads}\n")
                 f.write(" ".join(cmd) + "\n")
-                f.write(f'echo "aging_remodel_te was completed successfully"\n')
             rule_logger.info("Executing: " + " ".join(cmd))
             shutil.copyfile(script, plain_script)
             if SCRIPT_ONLY:
@@ -101,6 +101,11 @@ rule aging_remodel_te:
             raise RuntimeError(f"Error occurred during aging_remodel_te: {e}, you can check the log file {log_path} for more details.\n")
 
 
+        finally:
+            elapsed = time.time() - start_ts
+            rule_logger.info(f"TE demethylation analysis finished at "
+                             f"{time.strftime('%Y%m%d_%H%M%S', time.localtime())} "
+                             f"(elapsed {elapsed:.1f}s)")
 def _aging_remodel_tad_inputs(wildcards):
     """Contacts matrices (GROUP=PATH channels collected as files)."""
     return [path for path in _contacts.values() if path]
@@ -136,8 +141,9 @@ rule aging_remodel_tad:
             "aging_remodel_tad", {}),
     run:
         log_path = str(log)
-        open(log_path, "w").close()
+        open(log_path, "a").close()
         rule_logger = setup_logger("aging_remodel_tad", log_file=log_path)
+        start_ts = time.time()
         try:
             current_time = time.strftime("%Y%m%d_%H%M%S", time.localtime())
             rule_logger.info(f"Start TAD boundary analysis at {current_time}")
@@ -165,7 +171,6 @@ rule aging_remodel_tad:
                 f.write(f"export NUMBA_NUM_THREADS={threads}\n")
                 f.write(f"export VECLIB_MAXIMUM_THREADS={threads}\n")
                 f.write(" ".join(cmd) + "\n")
-                f.write(f'echo "aging_remodel_tad was completed successfully"\n')
             rule_logger.info("Executing: " + " ".join(cmd))
             shutil.copyfile(script, plain_script)
             if SCRIPT_ONLY:
@@ -177,6 +182,11 @@ rule aging_remodel_tad:
             raise RuntimeError(f"Error occurred during aging_remodel_tad: {e}, you can check the log file {log_path} for more details.\n")
 
 
+        finally:
+            elapsed = time.time() - start_ts
+            rule_logger.info(f"TAD boundary analysis finished at "
+                             f"{time.strftime('%Y%m%d_%H%M%S', time.localtime())} "
+                             f"(elapsed {elapsed:.1f}s)")
 def _aging_remodel_compartment_inputs(wildcards):
     """100 kb contacts channels + optional GC/CpG track."""
     files = {"contacts": [path for path in _contacts_100k.values() if path]}
@@ -217,8 +227,9 @@ rule aging_remodel_compartment:
             "aging_remodel_compartment", {}),
     run:
         log_path = str(log)
-        open(log_path, "w").close()
+        open(log_path, "a").close()
         rule_logger = setup_logger("aging_remodel_compartment", log_file=log_path)
+        start_ts = time.time()
         try:
             current_time = time.strftime("%Y%m%d_%H%M%S", time.localtime())
             rule_logger.info(f"Start compartment analysis at {current_time}")
@@ -248,7 +259,6 @@ rule aging_remodel_compartment:
                 f.write(f"export NUMBA_NUM_THREADS={threads}\n")
                 f.write(f"export VECLIB_MAXIMUM_THREADS={threads}\n")
                 f.write(" ".join(cmd) + "\n")
-                f.write(f'echo "aging_remodel_compartment was completed successfully"\n')
             rule_logger.info("Executing: " + " ".join(cmd))
             shutil.copyfile(script, plain_script)
             if SCRIPT_ONLY:
@@ -260,6 +270,11 @@ rule aging_remodel_compartment:
             raise RuntimeError(f"Error occurred during aging_remodel_compartment: {e}, you can check the log file {log_path} for more details.\n")
 
 
+        finally:
+            elapsed = time.time() - start_ts
+            rule_logger.info(f"compartment analysis finished at "
+                             f"{time.strftime('%Y%m%d_%H%M%S', time.localtime())} "
+                             f"(elapsed {elapsed:.1f}s)")
 rule aging_remodel_result:
     input:
         clusters = outdir + "/te_clusters.tsv",

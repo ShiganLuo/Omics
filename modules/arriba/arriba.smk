@@ -58,6 +58,7 @@ rule arriba:
         log_path = str(log)
         open(log_path, 'a').close()
         rule_logger = setup_logger("arriba", log_file=log_path)
+        start_ts = time.time()
         try:
             current_time = time.strftime("%Y%m%d.%H:%M:%S", time.localtime())
             script = receipt_script(f"{wildcards.sample_id}_arriba_{current_time}.sh")
@@ -89,7 +90,6 @@ rule arriba:
             with open(script, "w") as f:
                 f.write("#!/usr/bin/env bash\nset -euo pipefail\n")
                 f.write(" ".join(cmd) + "\n")
-                f.write(f'echo "Arriba fusion detection for sample {wildcards.sample_id} successfully completed!"\n')
             shutil.copyfile(script, plain_script)
             if SCRIPT_ONLY:
                 script_only_touch(output)
@@ -99,6 +99,11 @@ rule arriba:
             rule_logger.error(f"Arriba fusion detection failed for sample {wildcards.sample_id}: {e}, you can check the log file {log_path} for more details.")
             raise RuntimeError(f"Arriba fusion detection failed for sample {wildcards.sample_id}: {e}, you can check the log file {log_path} for more details.")
 
+        finally:
+            elapsed = time.time() - start_ts
+            rule_logger.info(f"arriba finished at "
+                             f"{time.strftime('%Y%m%d_%H%M%S', time.localtime())} "
+                             f"(elapsed {elapsed:.1f}s)")
 rule arriba_report:
     input:
         passed_fusions = expand(outdir + "/{sample_id}/{sample_id}_passed_fusions.tsv", sample_id=samples),
@@ -130,6 +135,7 @@ rule arriba_report:
         log_path = str(log)
         open(log_path, 'a').close()
         rule_logger = setup_logger("arriba_report", log_file=log_path)
+        start_ts = time.time()
         try:
             current_time = time.strftime("%Y%m%d.%H:%M:%S", time.localtime())
             script = receipt_script(f"arriba_report_{current_time}.sh")
@@ -146,7 +152,6 @@ rule arriba_report:
             with open(script, "w") as f:
                 f.write("#!/usr/bin/env bash\nset -euo pipefail\n")
                 f.write(" ".join(cmd) + "\n")
-                f.write(f'echo "Arriba report generation successfully completed!"\n')
             shutil.copyfile(script, plain_script)
             if SCRIPT_ONLY:
                 script_only_touch(output)
@@ -155,6 +160,11 @@ rule arriba_report:
         except Exception as e:
             rule_logger.error(f"Arriba report generation failed: {e}\n")
             raise RuntimeError(f"Arriba report generation failed: {e}\n")
+        finally:
+            elapsed = time.time() - start_ts
+            rule_logger.info(f"arriba_report finished at "
+                             f"{time.strftime('%Y%m%d_%H%M%S', time.localtime())} "
+                             f"(elapsed {elapsed:.1f}s)")
 rule arriba_result:
     input:
         passed_fusion_tsv = outdir + "/{sample_id}/{sample_id}_passed_fusions.tsv",

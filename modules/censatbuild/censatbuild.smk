@@ -59,14 +59,28 @@ rule censatbuild_link_genome:
         log_path = str(log)
         open(log_path, "a").close()
         rule_logger = setup_logger("censatbuild_link_genome", log_file=log_path)
-        link_path = str(output.link)
-        os.makedirs(os.path.dirname(link_path), exist_ok=True)
-        target = os.path.abspath(str(input.fasta))
-        if os.path.islink(link_path) or os.path.exists(link_path):
-            os.remove(link_path)
-        os.symlink(target, link_path)
-        rule_logger.info(f"Linked genome {target} -> {link_path}")
+        start_ts = time.time()
+        try:
+            current_time = time.strftime("%Y%m%d_%H%M%S", time.localtime())
+            rule_logger.info(f"Start censatbuild_link_genome at {current_time}")
+            open(log_path, "a").close()
+            rule_logger = setup_logger("censatbuild_link_genome", log_file=log_path)
+            link_path = str(output.link)
+            os.makedirs(os.path.dirname(link_path), exist_ok=True)
+            target = os.path.abspath(str(input.fasta))
+            if os.path.islink(link_path) or os.path.exists(link_path):
+                os.remove(link_path)
+            os.symlink(target, link_path)
+            rule_logger.info(f"Linked genome {target} -> {link_path}")
 
+        except Exception as e:
+            rule_logger.error(f"Error occurred during censatbuild_link_genome: {e}\n")
+            raise RuntimeError(f"Error occurred during censatbuild_link_genome: {e}, you can check the log file {log_path} for more details.\n")
+        finally:
+            elapsed = time.time() - start_ts
+            rule_logger.info(f"censatbuild_link_genome finished at "
+                             f"{time.strftime('%Y%m%d_%H%M%S', time.localtime())} "
+                             f"(elapsed {elapsed:.1f}s)")
 rule censatbuild_arrays:
     """Cluster monomer hits into satellite arrays and classify them."""
     input:
@@ -96,6 +110,7 @@ rule censatbuild_arrays:
         log_path = str(log)
         open(log_path, "a").close()
         rule_logger = setup_logger("censatbuild_arrays", log_file=log_path)
+        start_ts = time.time()
         try:
             current_time = time.strftime("%Y%m%d_%H%M%S", time.localtime())
             rule_logger.info(f"Start satellite clustering for {genome_name} at {current_time}")
@@ -117,7 +132,6 @@ rule censatbuild_arrays:
                 f.write("#!/bin/bash\n")
                 f.write("set -euo pipefail\n")
                 f.write(" ".join(cmd) + "\n")
-                f.write(f'echo "censatbuild_arrays for {genome_name} at {current_time} completed successfully"\n')
             shutil.copyfile(script, plain_script)
             if SCRIPT_ONLY:
                 script_only_touch(output)
@@ -127,6 +141,11 @@ rule censatbuild_arrays:
             rule_logger.error(f"Error occurred during censatbuild_arrays for {genome_name}: {e}\n")
             raise RuntimeError(f"Error occurred during censatbuild_arrays for {genome_name}: {e}\n")
 
+        finally:
+            elapsed = time.time() - start_ts
+            rule_logger.info(f"satellite clustering for {genome_name} finished at "
+                             f"{time.strftime('%Y%m%d_%H%M%S', time.localtime())} "
+                             f"(elapsed {elapsed:.1f}s)")
 rule censatbuild_flank:
     """Add flanking regions and write the final censat region-class BED."""
     input:
@@ -154,6 +173,7 @@ rule censatbuild_flank:
         log_path = str(log)
         open(log_path, "a").close()
         rule_logger = setup_logger("censatbuild_flank", log_file=log_path)
+        start_ts = time.time()
         try:
             current_time = time.strftime("%Y%m%d_%H%M%S", time.localtime())
             rule_logger.info(f"Start flank/merge for {genome_name} at {current_time}")
@@ -170,7 +190,6 @@ rule censatbuild_flank:
                 f.write(f"awk 'BEGIN{{OFS=\"\\t\"}} !/^#/ {{n[$4]++; s[$4]+=$3-$2}} "
                         f"END{{print \"class\",\"count\",\"total_bp\"; for (c in n) print c, n[c], s[c]}}' "
                         f"{output.bed} > {output.stats}\n")
-                f.write(f'echo "censatbuild_flank for {genome_name} at {current_time} completed successfully"\n')
             shutil.copyfile(script, plain_script)
             if SCRIPT_ONLY:
                 script_only_touch(output)
@@ -180,6 +199,11 @@ rule censatbuild_flank:
             rule_logger.error(f"Error occurred during censatbuild_flank for {genome_name}: {e}\n")
             raise RuntimeError(f"Error occurred during censatbuild_flank for {genome_name}: {e}\n")
 
+        finally:
+            elapsed = time.time() - start_ts
+            rule_logger.info(f"flank/merge for {genome_name} finished at "
+                             f"{time.strftime('%Y%m%d_%H%M%S', time.localtime())} "
+                             f"(elapsed {elapsed:.1f}s)")
 rule censatbuild_mcg_pileup:
     """Optional: CpG methylation pileup (bedGraph) from an aligned BAM.
 
@@ -208,6 +232,7 @@ rule censatbuild_mcg_pileup:
         log_path = str(log)
         open(log_path, "a").close()
         rule_logger = setup_logger("censatbuild_mcg_pileup", log_file=log_path)
+        start_ts = time.time()
         try:
             current_time = time.strftime("%Y%m%d_%H%M%S", time.localtime())
             rule_logger.info(f"Start modkit CpG pileup at {current_time}")
@@ -221,7 +246,6 @@ rule censatbuild_mcg_pileup:
                 f.write(f"modkit pileup --cpg --combine-strands {input.bam} -o {tmp_bed}\n")
                 f.write(f"awk 'BEGIN{{OFS=\"\\t\"}} !/^#/ {{print $1,$2,$3,$11/100}}' "
                         f"{tmp_bed} > {output.bedgraph}\n")
-                f.write(f'echo "censatbuild_mcg_pileup at {current_time} completed successfully"\n')
             shutil.copyfile(script, plain_script)
             if SCRIPT_ONLY:
                 script_only_touch(output)
@@ -230,3 +254,8 @@ rule censatbuild_mcg_pileup:
         except Exception as e:
             rule_logger.error(f"Error occurred during censatbuild_mcg_pileup: {e}\n")
             raise RuntimeError(f"Error occurred during censatbuild_mcg_pileup: {e}\n")
+        finally:
+            elapsed = time.time() - start_ts
+            rule_logger.info(f"modkit CpG pileup finished at "
+                             f"{time.strftime('%Y%m%d_%H%M%S', time.localtime())} "
+                             f"(elapsed {elapsed:.1f}s)")

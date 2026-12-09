@@ -70,6 +70,7 @@ rule qc_summary:
         log_path = str(log)
         open(log_path, "a").close()
         rule_logger = setup_logger("qc_summary", log_file=log_path)
+        start_ts = time.time()
         try:
             current_time = time.strftime("%Y%m%d_%H%M%S", time.localtime())
             rule_logger.info(f"Start qc_summary at {current_time}")
@@ -96,7 +97,6 @@ rule qc_summary:
             with open(script, "w") as f:
                 f.write("#!/usr/bin/env bash\nset -euo pipefail\n")
                 f.write(" ".join(shlex.quote(str(c)) for c in cmd) + "\n")
-                f.write('echo "script completed successfully"\n')
             shutil.copyfile(script, plain_script)
             if SCRIPT_ONLY:
                 script_only_touch(output)
@@ -108,6 +108,11 @@ rule qc_summary:
             raise RuntimeError(f"Error occurred during qc_summary: {e}, you can check the log file {log_path} for more details.")
 
 
+        finally:
+            elapsed = time.time() - start_ts
+            rule_logger.info(f"qc_summary finished at "
+                             f"{time.strftime('%Y%m%d_%H%M%S', time.localtime())} "
+                             f"(elapsed {elapsed:.1f}s)")
 rule qc_summary_result:
     """Result aggregation rule for subworkflow use rule import."""
     input:

@@ -63,8 +63,8 @@ def _get_gtf_for_heatmap(wildcards):
 - **inline awk/sed/printf 魔法**：字段下标、转义符堆积的文本加工——这类
   逻辑在 Python 里是流式逐行 + 具名函数，可测试、可读。
 
-标准形态：回执里只有 `python bin/<engine>.py --a x --b y` 一条命令加收尾
-echo；引擎脚本自包含（规范 #0）、入口 `main()` 只编排、阶段函数单一职责、
+标准形态：回执里只有 `python bin/<engine>.py --a x --b y` 一条命令（无收尾
+echo，完成标记由 run 块的 `finally` 日志行承担）；引擎脚本自包含（规范 #0）、入口 `main()` 只编排、阶段函数单一职责、
 声明型输出（含占位文件）在每条退出路径上都落盘。参照实现：
 `modules/fibertools/bin/call_peaks.py` + `fibertools_analysis.smk::ft_call_peaks`。
 
@@ -454,7 +454,12 @@ rule <tool>_<action>:
         ...
     log:
         logdir + "/{sample_id}/<tool>_<action>.log"
-    threads: N
+    threads: rule_res("<tool>_<action>").get("threads", N)
+    benchmark: logdir + "/{sample_id}/<tool>_<action>.benchmark.tsv"
+    resources:
+        mem_mb = lambda wildcards, input, attempt: rule_res(
+            "<tool>_<action>", input_size=input_size_named(input, "bam"),
+            attempt=attempt).get("mem_mb", N),
     conda:
         "<tool>.yaml"
     container:
@@ -464,8 +469,9 @@ rule <tool>_<action>:
         ...
     run:
         log_path = str(log)
-        open(log_path, "w").close()
+        open(log_path, "a").close()
         rule_logger = setup_logger("<tool>_<action>", log_file=log_path)
+        start_ts = time.time()
         try:
             current_time = time.strftime("%Y%m%d_%H%M%S", time.localtime())
             rule_logger.info(f"Start <tool> <action> for sample {wildcards.sample_id} at {current_time}")
@@ -481,7 +487,6 @@ rule <tool>_<action>:
             with open(script, "w") as f:
                 f.write("#!/bin/bash\nset -euo pipefail\n")
                 f.write(" ".join(cmd) + "\n")
-                f.write(f'echo "<tool> <action> for {wildcards.sample_id} was completed successfully"\n')
             rule_logger.info("Executing: " + " ".join(cmd))
             shutil.copyfile(script, plain_script)
             if not SCRIPT_ONLY:  # 测试模式只落盘回执脚本,不执行
@@ -489,6 +494,12 @@ rule <tool>_<action>:
         except Exception as e:
             rule_logger.error(f"Error occurred during <tool> <action> for sample {wildcards.sample_id}: {e}\n")
             raise RuntimeError(f"Error occurred during <tool> <action> for sample {wildcards.sample_id}: {e}, you can check the log file {log_path} for more details.\n")
+        finally:
+            # 结束标记:与 Start 行同格式时间戳 + 执行耗时,成功失败都落一行
+            elapsed = time.time() - start_ts
+            rule_logger.info(f"<tool> <action> for sample {wildcards.sample_id} finished at "
+                             f"{time.strftime('%Y%m%d_%H%M%S', time.localtime())} "
+                             f"(elapsed {elapsed:.1f}s)")
 ```
 
 每个module snakefile必须含有一个面板规则记录module主要输出，便于node.py确定输出文件，格式如下：
@@ -579,7 +590,7 @@ up-to-date 的规则不会重生成）。
 
 ## 要点
 
-1. **`open(log_path, "w").close()`** — 清空旧日志，避免追加混淆
+1. **`open(log_path, "a").close()`** — 追加模式保留历史日志（重跑/重试不清掉上一轮，失败现场不被下一次运行抹掉）；本次运行边界由 Start/finished 标记行界定
 2. **`setup_logger`** — 从 common.smk 导入，统一日志格式
 3. **`rule_logger.info(...)`** — 开始/结束标记，便于定位问题
 4. **`current_time` 时间戳** — 脚本名加时间戳避免并发写冲突
@@ -587,10 +598,10 @@ up-to-date 的规则不会重生成）。
 6. **`" ".join(cmd)` vs `" ".join(shlex.quote(str(x)) for x in cmd)`** — 不用 `shlex.join()`（需 Python 3.8+，scTE/mimseq 等模块 conda env Python < 3.8 不兼容）
    - **`" ".join(cmd)`** — 参数不含空格/特殊字符时使用（工具路径、flag、数字、标准路径）
    - **`" ".join(shlex.quote(str(x)) for x in cmd)`** — 参数可能含空格或特殊字符时使用（用户输入、含空格路径、动态文件名），兼容 Python 3.3+
-7. **`#!/bin/bash` + `set -euo pipefail`** — 脚本内任何命令失败立即退出，不会执行后续的 echo
-8. **`echo` 完成标记** — 脚本末尾写 `echo "...completed successfully"`，执行成功时日志中有明确结尾
+7. **`#!/bin/bash` + `set -euo pipefail`** — 脚本内任何命令失败立即退出，非零状态回传给 `shell()`
+8. **`finally` 完成标记** — `start_ts = time.time()` 在 `try` 前取，`finally` 打印与 `Start ... at {current_time}` 同格式的结束时间并计算执行耗时（`elapsed {n}s`），成功失败都落一行；回执 `.sh` 内不再写 `echo "... completed successfully"`（完成标记由 finally 的日志行承担）
 9. **`shell(f"bash {script} >> {log_path} 2>&1")`** — 直接路径，不加 `shlex.quote` 包装
-10. **`logger.error(...)` + `raise e`** — snakemake logger 记录错误后 re-raise
+10. **`rule_logger.error(...)` + `raise RuntimeError(...)`** — 错误落日志后抛带 log 文件指引的 RuntimeError（与标准模板一致）；不裸 `raise e`（丢失 log 指引）
 11. **`import shutil`** — 模块头部需要（回执双写的 `shutil.copyfile`）
 
 ## 线程限流环境变量
@@ -651,7 +662,6 @@ with open(script, "w") as f:
     f.write("#!/bin/bash\nset -euo pipefail\n")
     f.write(" ".join(cmd1) + "\n")
     f.write(" ".join(cmd2) + "\n")
-    f.write(f'echo "<tool> completed at {current_time}"\n')
 ```
 
 ## Python 数据处理 + shell 命令混合
@@ -669,7 +679,6 @@ run:
     with open(script, "w") as f:
         f.write("#!/bin/bash\nset -euo pipefail\n")
         f.write(" ".join(cmd) + "\n")
-        f.write(f'echo "<tool> completed at {current_time}"\n')
     shell(f"bash {script} >> {log_path} 2>&1")
 ```
 
@@ -843,6 +852,101 @@ rule fiberseq_mods_longtable:
 
 入口脚本 `main()` 只做编排（解析参数 → 各阶段函数按序调用），阶段逻辑拆单一职责函数；外部工具调用校验返回码与产物存在性，失败信息带修复指引。
 
+# 资源分配机制（rule_res + 校准闭环，强制）
+
+资源数量的唯一入口是 workflow config JSON 的 `resources` 段；模块代码只留
+回退值，改线程/内存只改 config。四层接线缺一即静默失效：
+
+1. `modules/common/common.smk`：`rule_res(name, input_size=None, attempt=1)`
+   （唯一定义，模块不自建同类函数）；
+2. `config/<Workflow>.json`：顶层 `resources` 段（`default` + 每规则键）；
+3. `subworkflow/<Workflow>.smk`：**每个**模块 config dict 透传
+   `"resources": config.get("resources", {})`（漏传 = 该模块只能吃 default，
+   调参静默无效）；
+4. 规则指令（见「标准模板」）：`threads: rule_res(...)` + `benchmark:` +
+   `resources: mem_mb = lambda ...`。
+
+## 规则声明（主流形态，静态写法禁止）
+
+```python
+    threads: rule_res("<tool>_<action>").get("threads", N)
+    benchmark: logdir + "/{sample_id}/<tool>_<action>.benchmark.tsv"
+    resources:
+        mem_mb = lambda wildcards, input, attempt: rule_res(
+            "<tool>_<action>", input_size=input_size_named(input, "bam"),
+            attempt=attempt).get("mem_mb", N),
+```
+
+- **键名 = snakemake 规则名，一规则一键**：一个规则服务多个流程实例（如
+  `star_align` 复用于 TEtranscripts/featureCounts/SNP/fusion）时也只能用
+  规则名——`star_align_for_SNP` 式 per-stage 键永远匹配不上，静默落 default；
+- 内存声明全仓统一 **lambda 形态**，`mem_mb = <int>` 静态写法禁止；
+- 回退值 N = workflow JSON 的**优化值**，不是旧硬编码值：JSON 漏键/误改时
+  规则仍按优化值跑（共享模块被其他 subworkflow 复用时同样继承优化值，
+  这是既定行为）；
+- 收尾/聚合规则（无 shell/run）不配 `benchmark:`、不加 `threads:`/
+  `resources:`（纯聚合无实际工作）。
+
+## rule_res 四步（顺序固定，clamp 必须最后）
+
+1. **静态合并**：`resources.default` < `resources[<规则名>]`；
+2. **scale 缩放**：配了 `scale` 段且传了 `input_size` 才生效（见下节）；
+3. **attempt 翻倍**：重试时 `mem_mb × 2**(attempt-1)`；重试由 run.py
+   `--restart-times`（默认 2）全局透传 snakemake，规则不写 `retries:`；
+4. **host clamp**：`mem_mb ≤ 预算×0.8`、`threads ≤ cpus`。caps 来自 raw.json
+   注入的 `resource_caps` / `OMICS_RESOURCE_CAPS` 环境变量（run.py 的
+   CmdUtil 按各进程 configfile 导出；run_module.py 独立运行无 caps 即无
+   clamp）。截断做在返回 dict 的 `get`/`__getitem__` 上，调用点回退值同样
+   被封堵——放大值绕不过主机预算。
+
+## 输入规模 helper 选用
+
+| helper | 用于 | 语义 |
+|---|---|---|
+| `input_size_named(input, "bam"/"fastq"/"vcf")` | 命名输入的规则（优先） | 指定键的字节和；键不存在自动回退全输入求和 |
+| `input_size_mb(input)` | 位置输入、全输入求和 | 全部输入文件字节和 |
+| `sample_count()` | 聚合类规则 | 跨 genome_paired/single_samples/samples 去重样本数 |
+
+三者无数据时返回 `None` → 规则回退静态值（绝不返回 0——0 会把 mem 压到
+min_mem_mb）。scale 的 `size_metric` 与所传 helper 对应。
+
+## scale 段（数据感知缩放）
+
+`resources.<规则名>.scale` 五字段必填：`size_metric`（`fastq_mb` | `bam_mb` |
+`sample_count`）、`ref_input_size`、`fixed_frac`、`min_mem_mb`、`max_mem_mb`。
+字段缺失/非法在 dry-run 解析期报错。
+
+    mem = base × (fixed_frac + (1 − fixed_frac) × input_size / ref_input_size),
+    clamp 到 [min_mem_mb, max_mem_mb]
+
+`fixed_frac` 按规则内存行为给：索引驻留型 ≈0.9，随数据增长型 0~0.3；
+`ref_input_size` = 手调值验证时的输入规模。单参数幂律与 per-host 覆盖层
+已被否决，不要再引入。
+
+## benchmark 指令（执行型规则必配）
+
+路径从该规则 log 表达式派生（同 wildcards 天然防多 job 写同一文件）：
+log `logdir + "/{sample_id}/<tool>_<action>.log"` ↔ benchmark
+`logdir + "/{sample_id}/<tool>_<action>.benchmark.tsv"`。三约束：
+
+1. 路径携带与 output/log **相同的 wildcards**（静态路径 + 带 wildcard 规则
+   = 建图期 "Not all output, log and benchmark files contain the same
+   wildcards" 假死）；
+2. **不接 callable**（只有 input/log 接受函数）；
+3. 值保持**单行**（多行括号表达式会被 snakemake 解析器当成新指令）。
+
+## 校准闭环（跑完不校准 = 资源表只进不出）
+
+每次真实运行后在 workflow 输出目录下跑
+`src/common/util/calibrate_resources.py`：扫描 `benchmarks/*.tsv` 追加进
+`resource_history.tsv`（append-only）→ 按规则取 p90×安全系数（默认 1.3）出
+`resources_suggest.tsv`（≥3 点才正式建议、单次调整限幅 ±30%）→ **人工审核
+后合入 config**，脚本绝不自动改写 config。config 一级键序：Params, genome,
+env, resources, Procedure, outfiles, ROOT_DIR, tmp_dir；schema
+（`config/<Workflow>.schema.json`）同步声明 resources 段。完整设计与公式见
+repo `docs/resource-balancing-proposal.md`。线程预算传给数值库的配套见
+「线程限流环境变量」。
+
 # 收尾规则（_result）
 
 每个模块提供 `<tool>_result` 规则，仅声明 `input:` 作为依赖聚合点，供 subworkflow 的 `use rule ... as ...` 引用：
@@ -891,7 +995,7 @@ rule generate_report:
         file_inventory = outdir + "/<Workflow>_report_files.xlsx",
     log:
         logdir + "/<Workflow>_report.log"
-    threads: 1
+    threads: rule_res("generate_report").get("threads", 1)
     conda:
         "<Workflow>_report.yaml"
     container:

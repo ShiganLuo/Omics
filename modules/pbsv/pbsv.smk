@@ -40,6 +40,7 @@ rule pbsv_discover:
         log_path = str(log)
         open(log_path, "a").close()
         rule_logger = setup_logger("pbsv_discover",log_file=log_path)
+        start_ts = time.time()
         try:
             current_time = time.strftime("%Y%m%d_%H%M%S", time.localtime())
             rule_logger.info(f"Start pbsv discover for sample {wildcards.sample_id} at {current_time}")
@@ -54,7 +55,6 @@ rule pbsv_discover:
             with open(script, "w") as f:
                 f.write("#!/bin/bash\nset -euo pipefail\n")
                 f.write(" ".join(cmd) + "\n")
-                f.write(f"echo 'pbsv discover was successfully completed for sample {wildcards.sample_id}'\n")
             shutil.copyfile(script, plain_script)
             if SCRIPT_ONLY:
                 script_only_touch(output)
@@ -64,6 +64,11 @@ rule pbsv_discover:
             rule_logger.error(f"pbsv discover failed for sample {wildcards.sample_id}: {e}")
             raise RuntimeError(f"pbsv discover failed: {e}\n")
 
+        finally:
+            elapsed = time.time() - start_ts
+            rule_logger.info(f"pbsv discover for sample {wildcards.sample_id} finished at "
+                             f"{time.strftime('%Y%m%d_%H%M%S', time.localtime())} "
+                             f"(elapsed {elapsed:.1f}s)")
 rule pbsv_call:
     input:
         svsig = outdir + "/{sample_id}/{sample_id}.svsig.gz",
@@ -92,6 +97,7 @@ rule pbsv_call:
         log_path = str(log)
         open(log_path, "a").close()
         rule_logger = setup_logger("pbsv_call", log_file=log_path)
+        start_ts = time.time()
         try:
             current_time = time.strftime("%Y%m%d_%H%M%S", time.localtime())
             rule_logger.info(f"Start pbsv call for sample {wildcards.sample_id} at {current_time}")
@@ -121,7 +127,6 @@ rule pbsv_call:
                 f.write(" ".join(cmd2) + "\n")
                 f.write(" ".join(cmd3) + "\n")
                 f.write(" ".join(cmd4) + "\n")
-                f.write(f"echo 'pbsv call was successfully completed for sample {wildcards.sample_id}'\n")
             shutil.copyfile(script, plain_script)
             if SCRIPT_ONLY:
                 script_only_touch(output)
@@ -131,6 +136,11 @@ rule pbsv_call:
             rule_logger.error(f"pbsv call failed for sample {wildcards.sample_id}: {e}")
             raise RuntimeError(f"pbsv_call error: {e}, please check the log file {log_path} for more details.")
 
+        finally:
+            elapsed = time.time() - start_ts
+            rule_logger.info(f"pbsv call for sample {wildcards.sample_id} finished at "
+                             f"{time.strftime('%Y%m%d_%H%M%S', time.localtime())} "
+                             f"(elapsed {elapsed:.1f}s)")
 rule pbsv_result:
     input:
         vcf = outdir + "/{sample_id}/{sample_id}.sv.vcf.gz",

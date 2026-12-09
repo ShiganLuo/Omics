@@ -108,17 +108,17 @@ SCRIPT_DIR=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
 #     --sdm \
 #     --dry-run
 
-python ${SCRIPT_DIR}/run.py \
-    -m /data/16T/luosg/data/meta_scRNAseq_luancao.tsv \
-    -w scRNAseq \
-    -o /data/16T/luosg/output/luanchao_mulatta \
-    --log /data/16T/luosg/log/mulatta_scRNAseq.log \
-    --sdm \
-    --counters scTE cellranger \
-    --aligner cellranger \
-    --rerun-triggers mtime \
-    --design /data/16T/luosg/data/scRNAseq/design_scRNAseq_luancao.json \
-    --forcerun function_pseudobulk_go_result
+# python ${SCRIPT_DIR}/run.py \
+#     -m /data/16T/luosg/data/meta_scRNAseq_luancao.tsv \
+#     -w scRNAseq \
+#     -o /data/16T/luosg/output/luanchao_mulatta \
+#     --log /data/16T/luosg/log/mulatta_scRNAseq.log \
+#     --sdm \
+#     --counters scTE cellranger \
+#     --aligner cellranger \
+#     --rerun-triggers mtime \
+#     --design /data/16T/luosg/data/scRNAseq/design_scRNAseq_luancao.json \
+#     --forcerun function_pseudobulk_go_result
 #     --dry-run
         #         scanpy_auto:tissue=Uterus,counter=scTE \
         # scanpy_auto:tissue=Uterus,counter=cellranger
@@ -146,13 +146,14 @@ python ${SCRIPT_DIR}/run.py \
 #   --genome.default T2T_mhaESC_v1.5 \
 #   --dry-run
 
-# python ${SCRIPT_DIR}/run.py \
-#   -m /data/16T/luosg/data/meta_Fiberseq_luanchao.tsv \
-#   -w Fiberseq \
-#   -o /data/16T/luosg/output/luanchao_mulatta \
-#   --log /data/16T/luosg/log/luanchao_Fiberseq.log \
-#   --sdm apptainer \
-#   -t 48 \
-#   --rerun-triggers mtime \
-#   --genome.default Mmul_T2T
+python ${SCRIPT_DIR}/run.py \
+  -m /data/16T/luosg/data/meta_Fiberseq_luanchao.tsv \
+  -w Fiberseq \
+  -o /data/16T/luosg/output/luanchao_mulatta \
+  --log /data/16T/luosg/log/luanchao_Fiberseq.log \
+  --sdm apptainer \
+  -t 48 \
+  --rerun-triggers mtime \
+  --genome.default Mmul_T2T \
+  --dry-run
 ##########################

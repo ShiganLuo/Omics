@@ -34,6 +34,7 @@ rule decoy_database:
         log_path = str(log)
         open(log_path, 'a').close()
         rule_logger = setup_logger("decoy_database",log_file=log_path)
+        start_ts = time.time()
         try:
             current_time = time.strftime("%Y%m%d_%H%M%S", time.localtime())
             rule_logger.info(f"Start decoy database generation at {current_time}")
@@ -70,7 +71,6 @@ rule decoy_database:
             with open(script, "w") as f:
                 f.write("#!/bin/bash\nset -euo pipefail\n")
                 f.write(" ".join(cmd) + "\n")
-                f.write(f"echo 'Decoy database generation for {input.protein_fasta} was completed successfully'\n")
             shutil.copyfile(script, plain_script)
             if SCRIPT_ONLY:
                 script_only_touch(output)
@@ -80,6 +80,11 @@ rule decoy_database:
             rule_logger.error(f"rule decoy_database was call failed,error: {e}")
             raise RuntimeError(f"rule decoy_database was call failed,error: {e}")
 
+        finally:
+            elapsed = time.time() - start_ts
+            rule_logger.info(f"decoy database generation finished at "
+                             f"{time.strftime('%Y%m%d_%H%M%S', time.localtime())} "
+                             f"(elapsed {elapsed:.1f}s)")
 rule decoy_database_result:
     input:
         decoy_fasta = outdir + "/genome_decoy.fasta"

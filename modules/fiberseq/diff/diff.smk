@@ -49,6 +49,7 @@ rule fiberseq_diff_run:
         log_path = str(log)
         open(log_path, "a").close()
         rule_logger = setup_logger("fiberseq_diff_run", log_file=log_path)
+        start_ts = time.time()
         try:
             current_time = time.strftime("%Y%m%d_%H%M%S", time.localtime())
             rule_logger.info(f"Start diff analysis for {wildcards.contrast} at {current_time}")
@@ -74,7 +75,6 @@ rule fiberseq_diff_run:
                 f.write("#!/bin/bash\n")
                 f.write("set -euo pipefail\n")
                 f.write(" ".join(cmd) + "\n")
-                f.write(f'echo "fiberseq_diff_run for {wildcards.contrast} at {current_time} completed successfully"\n')
             shutil.copyfile(script, plain_script)
             if SCRIPT_ONLY:
                 script_only_touch(output)
@@ -84,6 +84,11 @@ rule fiberseq_diff_run:
             rule_logger.error(f"Error occurred during fiberseq_diff_run for {wildcards.contrast}: {e}\n")
             raise RuntimeError(f"Error occurred during fiberseq_diff_run for {wildcards.contrast}: {e}\n")
 
+        finally:
+            elapsed = time.time() - start_ts
+            rule_logger.info(f"diff analysis for {wildcards.contrast} finished at "
+                             f"{time.strftime('%Y%m%d_%H%M%S', time.localtime())} "
+                             f"(elapsed {elapsed:.1f}s)")
 rule fiberseq_diff_result:
     input:
         matrix = QUANT_DIR + "/matrix/percent_accessible_matrix.tsv",

@@ -1,48 +1,35 @@
 include: "../../common/common.smk"
 
+import json  # noqa: E402  (not in common.smk; groups/bams -> engine CLI JSON)
+
 
 outdir = config.get("outdir", "fiberseq_analysis/epi_drift")
 logdir = config.get("logdir", "log")
 ROOT_DIR = config.get("ROOT_DIR", ".")
 env = config.get("env", {})
-genome_cfg = config.get("genome", {})
-_inputs = config.get("inputs", {}).get("epi_drift", {})
-_bams = _inputs.get("bam") or {}
-_p = config.get("Params", {}).get("fiberseq_epi_drift", {})
-_groups = _p.get("groups") or {}
-_glabels = list(_groups)
-_run_p = _p.get("fiberseq_epi_drift_run", {})
-_formats_fig = _p.get("fiberseq_epi_drift_fig", {}).get("formats") or ["png"]
-if isinstance(_formats_fig, str):
-    _formats_fig = [_formats_fig]
+
+formats = config.get("Params", {}).get("fiberseq_epi_drift", {}).get("fiberseq_epi_drift_fig", {}).get("formats") or ["png"]
+formats = [formats] if isinstance(formats, str) else formats
 
 
 def _group_bam_list(wildcards):
+    """BAM paths of all samples in the two comparison groups (deduped)."""
+    groups = config.get("Params", {}).get("fiberseq_epi_drift", {}).get("groups") or {}
+    bams = config.get("inputs", {}).get("epi_drift", {}).get("bam") or {}
     out = []
-    for label in _glabels:
-        for s in _groups.get(label) or []:
-            bam = _bams.get(s)
+    for samples in groups.values():
+        for s in samples:
+            bam = bams.get(s)
             if bam and bam not in out:
                 out.append(bam)
     return out
-
-
-def _group_args():
-    args = []
-    for label in _glabels:
-        args += ["--group", f"{label}={','.join(_groups.get(label) or [])}"]
-    for label in _glabels:
-        for s in _groups.get(label) or []:
-            if s in _bams:
-                args += ["--bam", f"{s}={_bams[s]}"]
-    return args
 
 
 rule fiberseq_epi_drift_run:
     """Per-fiber m5CpG fraction variance over random windows for two groups
     (fig9 data): epigenetic_drift_windows.tsv + epigenetic_drift.json."""
     input:
-        fai = lambda wildcards: _require(genome_cfg.get("fai_index"),
+        fai = lambda wildcards: _require(config.get("genome", {}).get("fai_index"),
                                          "genome.fai_index",
                                          "fiberseq_epi_drift"),
         bams = _group_bam_list,
@@ -50,9 +37,9 @@ rule fiberseq_epi_drift_run:
         windows_tsv = outdir + "/epigenetic_drift_windows.tsv",
         summary_json = outdir + "/epigenetic_drift.json",
     log:
-        logdir + "/epi_drift_run.log"
+        logdir + "/epi_drift/fiberseq_epi_drift_run.log"
     threads: rule_res("fiberseq_epi_drift").get("threads", 4)
-    benchmark: logdir + "/epi_drift_run.benchmark.tsv"
+    benchmark: logdir + "/epi_drift/fiberseq_epi_drift_run.benchmark.tsv"
     resources:
         mem_mb = lambda wildcards, input, attempt: rule_res(
             "fiberseq_epi_drift", input_size=input_size_mb(input),
@@ -63,36 +50,28 @@ rule fiberseq_epi_drift_run:
         sif("../fiberseq.yaml", "fiberseq_epi_drift_run")
     params:
         script = ROOT_DIR + "/modules/fiberseq/epi_drift/bin/epi_drift_run.py",
-        group_args = lambda wildcards: _group_args(),
-        win = _run_p.get("win", 5000),
-        min_fibers = _run_p.get("min_fibers", 20),
-        subsample = _run_p.get("subsample", 20),
-        n_windows = _run_p.get("n_windows", 600),
-        seed = _run_p.get("seed", 42),
-        min_chrom_len = _run_p.get("min_chrom_len", 30000000),
-        chrom_prefix = _run_p.get("chrom_prefix", ""),
+        groups = config.get("Params", {}).get("fiberseq_epi_drift", {}).get("groups") or {},
+        bams = config.get("inputs", {}).get("epi_drift", {}).get("bam") or {},
+        win = config.get("Params", {}).get("fiberseq_epi_drift", {}).get("fiberseq_epi_drift_run", {}).get("win", 5000),
+        min_fibers = config.get("Params", {}).get("fiberseq_epi_drift", {}).get("fiberseq_epi_drift_run", {}).get("min_fibers", 20),
+        subsample = config.get("Params", {}).get("fiberseq_epi_drift", {}).get("fiberseq_epi_drift_run", {}).get("subsample", 20),
+        n_windows = config.get("Params", {}).get("fiberseq_epi_drift", {}).get("fiberseq_epi_drift_run", {}).get("n_windows", 600),
+        seed = config.get("Params", {}).get("fiberseq_epi_drift", {}).get("fiberseq_epi_drift_run", {}).get("seed", 42),
+        min_chrom_len = config.get("Params", {}).get("fiberseq_epi_drift", {}).get("fiberseq_epi_drift_run", {}).get("min_chrom_len", 30000000),
+        chrom_prefix = config.get("Params", {}).get("fiberseq_epi_drift", {}).get("fiberseq_epi_drift_run", {}).get("chrom_prefix", ""),
     run:
         log_path = str(log)
         open(log_path, "a").close()
         rule_logger = setup_logger("fiberseq_epi_drift_run", log_file=log_path)
+        start_ts = time.time()
         try:
             current_time = time.strftime("%Y%m%d_%H%M%S", time.localtime())
-            rule_logger.info(f"Start epi_drift run at {current_time}")
-            os.makedirs(outdir, exist_ok=True)
-            if not _glabels or len(_glabels) != 2:
-                raise ValueError(
-                    "Params.fiberseq_epi_drift.groups must define exactly "
-                    f"2 groups (label -> [samples]), got: {_groups!r}")
-            for label in _glabels:
-                missing = [s for s in (_groups.get(label) or [])
-                           if s not in _bams]
-                if missing:
-                    raise ValueError(
-                        f"group {label!r} references samples without a BAM "
-                        f"entry in inputs.epi_drift.bam: {missing}")
+            rule_logger.info(f"Start fiberseq_epi_drift_run at {current_time}")
+            sample_outdir = os.path.dirname(str(output.windows_tsv))
+            os.makedirs(sample_outdir, exist_ok=True)
             script = receipt_script(f"fiberseq_epi_drift_run_{current_time}.sh")
             os.makedirs(os.path.dirname(script), exist_ok=True)
-            plain_script = os.path.join(outdir, "fiberseq_epi_drift_run.sh")
+            plain_script = os.path.join(sample_outdir, "fiberseq_epi_drift_run.sh")
             cmd = [
                 "python", str(params.script),
                 "--fai", str(input.fai),
@@ -105,13 +84,19 @@ rule fiberseq_epi_drift_run:
                 "--seed", str(params.seed),
                 "--min-chrom-len", str(params.min_chrom_len),
                 "--chrom-prefix", str(params.chrom_prefix),
-            ] + list(params.group_args)
+                "--groups", json.dumps(params.groups),
+                "--bams", json.dumps(params.bams),
+            ]
             with open(script, "w") as f:
                 f.write("#!/bin/bash\n")
                 f.write("set -euo pipefail\n")
-                f.write(" ".join(cmd) + "\n")
-                f.write(f'echo "fiberseq_epi_drift_run at {current_time} '
-                        f'completed successfully"\n')
+                f.write(f"export OMP_NUM_THREADS={threads}\n")
+                f.write(f"export OPENBLAS_NUM_THREADS={threads}\n")
+                f.write(f"export MKL_NUM_THREADS={threads}\n")
+                f.write(f"export NUMBA_NUM_THREADS={threads}\n")
+                f.write(f"export VECLIB_MAXIMUM_THREADS={threads}\n")
+                f.write(" ".join(shlex.quote(str(x)) for x in cmd) + "\n")
+            rule_logger.info("Executing: " + " ".join(cmd))
             shutil.copyfile(script, plain_script)
             if SCRIPT_ONLY:
                 script_only_touch(output)
@@ -119,10 +104,12 @@ rule fiberseq_epi_drift_run:
                 shell(f"bash {plain_script} >> {log_path} 2>&1")
         except Exception as e:
             rule_logger.error(f"Error occurred during fiberseq_epi_drift_run: {e}\n")
-            raise RuntimeError(f"Error occurred during fiberseq_epi_drift_run: {e}\n")
+            raise RuntimeError(f"Error occurred during fiberseq_epi_drift_run: {e}, you can check the log file {log_path} for more details.\n")
         finally:
+            elapsed = time.time() - start_ts
             rule_logger.info(f"fiberseq_epi_drift_run finished at "
-                             f"{time.strftime('%Y%m%d_%H%M%S', time.localtime())}")
+                             f"{time.strftime('%Y%m%d_%H%M%S', time.localtime())} "
+                             f"(elapsed {elapsed:.1f}s)")
 
 
 rule fiberseq_epi_drift_fig:
@@ -131,11 +118,11 @@ rule fiberseq_epi_drift_fig:
         windows_tsv = outdir + "/epigenetic_drift_windows.tsv",
         summary_json = outdir + "/epigenetic_drift.json",
     output:
-        plots = [outdir + "/epigenetic_drift." + fmt for fmt in _formats_fig],
+        plots = [outdir + "/epigenetic_drift." + fmt for fmt in formats],
     log:
-        logdir + "/epi_drift_fig.log"
+        logdir + "/epi_drift/fiberseq_epi_drift_fig.log"
     threads: rule_res("fiberseq_epi_drift").get("threads", 2)
-    benchmark: logdir + "/epi_drift_fig.benchmark.tsv"
+    benchmark: logdir + "/epi_drift/fiberseq_epi_drift_fig.benchmark.tsv"
     resources:
         mem_mb = lambda wildcards, input, attempt: rule_res(
             "fiberseq_epi_drift", input_size=input_size_mb(input),
@@ -146,24 +133,27 @@ rule fiberseq_epi_drift_fig:
         sif("../fiberseq.yaml", "fiberseq_epi_drift_fig")
     params:
         script = ROOT_DIR + "/modules/fiberseq/epi_drift/bin/epi_drift_plot.py",
-        formats = _formats_fig,
-        dpi = _p.get("fiberseq_epi_drift_fig", {}).get("dpi", 300),
+        out_base = outdir + "/epigenetic_drift",
+        formats = formats,
+        dpi = config.get("Params", {}).get("fiberseq_epi_drift", {}).get("fiberseq_epi_drift_fig", {}).get("dpi", 300),
     run:
         log_path = str(log)
         open(log_path, "a").close()
         rule_logger = setup_logger("fiberseq_epi_drift_fig", log_file=log_path)
+        start_ts = time.time()
         try:
             current_time = time.strftime("%Y%m%d_%H%M%S", time.localtime())
-            rule_logger.info(f"Start epi_drift fig at {current_time}")
-            os.makedirs(outdir, exist_ok=True)
+            rule_logger.info(f"Start fiberseq_epi_drift_fig at {current_time}")
+            sample_outdir = os.path.dirname(str(output.plots[0]))
+            os.makedirs(sample_outdir, exist_ok=True)
             script = receipt_script(f"fiberseq_epi_drift_fig_{current_time}.sh")
             os.makedirs(os.path.dirname(script), exist_ok=True)
-            plain_script = os.path.join(outdir, "fiberseq_epi_drift_fig.sh")
+            plain_script = os.path.join(sample_outdir, "fiberseq_epi_drift_fig.sh")
             cmd = [
                 "python", str(params.script),
                 "--windows", str(input.windows_tsv),
                 "--summary", str(input.summary_json),
-                "--out-base", outdir + "/epigenetic_drift",
+                "--out-base", params.out_base,
                 "--dpi", str(params.dpi),
             ]
             for fmt in params.formats:
@@ -171,9 +161,13 @@ rule fiberseq_epi_drift_fig:
             with open(script, "w") as f:
                 f.write("#!/bin/bash\n")
                 f.write("set -euo pipefail\n")
-                f.write(" ".join(cmd) + "\n")
-                f.write(f'echo "fiberseq_epi_drift_fig at {current_time} '
-                        f'completed successfully"\n')
+                f.write(f"export OMP_NUM_THREADS={threads}\n")
+                f.write(f"export OPENBLAS_NUM_THREADS={threads}\n")
+                f.write(f"export MKL_NUM_THREADS={threads}\n")
+                f.write(f"export NUMBA_NUM_THREADS={threads}\n")
+                f.write(f"export VECLIB_MAXIMUM_THREADS={threads}\n")
+                f.write(" ".join(shlex.quote(str(x)) for x in cmd) + "\n")
+            rule_logger.info("Executing: " + " ".join(cmd))
             shutil.copyfile(script, plain_script)
             if SCRIPT_ONLY:
                 script_only_touch(output)
@@ -181,7 +175,16 @@ rule fiberseq_epi_drift_fig:
                 shell(f"bash {plain_script} >> {log_path} 2>&1")
         except Exception as e:
             rule_logger.error(f"Error occurred during fiberseq_epi_drift_fig: {e}\n")
-            raise RuntimeError(f"Error occurred during fiberseq_epi_drift_fig: {e}\n")
+            raise RuntimeError(f"Error occurred during fiberseq_epi_drift_fig: {e}, you can check the log file {log_path} for more details.\n")
         finally:
+            elapsed = time.time() - start_ts
             rule_logger.info(f"fiberseq_epi_drift_fig finished at "
-                             f"{time.strftime('%Y%m%d_%H%M%S', time.localtime())}")
+                             f"{time.strftime('%Y%m%d_%H%M%S', time.localtime())} "
+                             f"(elapsed {elapsed:.1f}s)")
+
+
+rule fiberseq_epi_drift_result:
+    input:
+        windows_tsv = outdir + "/epigenetic_drift_windows.tsv",
+        summary_json = outdir + "/epigenetic_drift.json",
+        plots = [outdir + "/epigenetic_drift." + fmt for fmt in formats],

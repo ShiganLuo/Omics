@@ -125,6 +125,7 @@ rule function_go_kegg:
         log_path = str(log)
         open(log_path, 'a').close()
         rule_logger = setup_logger("function_go_kegg", log_file=log_path)
+        start_ts = time.time()
         try:
             current_time = time.strftime("%Y%m%d_%H%M%S", time.localtime())
             rule_logger.info(f"Start GO/KEGG analysis for {wildcards.contrast} at {current_time}")
@@ -161,7 +162,6 @@ rule function_go_kegg:
             with open(script, 'w') as f:
                 f.write("#!/bin/bash\nset -euo pipefail\n")
                 f.write(" ".join(cmd) + "\n")
-                f.write(f"echo 'GO/KEGG analysis completed successfully for {wildcards.genome} and {wildcards.contrast}'\n")
             shutil.copyfile(script, plain_script)
             if SCRIPT_ONLY:
                 script_only_touch(output)
@@ -171,6 +171,11 @@ rule function_go_kegg:
             rule_logger.error(f"GO/KEGG analysis failed: {e}\n")
             raise RuntimeError(f"GO/KEGG analysis failed: {e}\n")
 
+        finally:
+            elapsed = time.time() - start_ts
+            rule_logger.info(f"GO/KEGG analysis for {wildcards.contrast} finished at "
+                             f"{time.strftime('%Y%m%d_%H%M%S', time.localtime())} "
+                             f"(elapsed {elapsed:.1f}s)")
 def get_input_for_function_gsea(wildcards):
     logger.debug(f"[get_input_for_function_gsea] called with wildcards: {wildcards}")
     in_dict = {}
@@ -211,6 +216,7 @@ rule function_gsea:
         log_path = str(log)
         open(log_path, 'a').close()
         rule_logger = setup_logger("function_gsea", log_file=log_path)
+        start_ts = time.time()
         try:
             current_time = time.strftime("%Y%m%d_%H%M%S", time.localtime())
             if wildcards.contrast not in comparisons.get(wildcards.genome, {}):
@@ -244,7 +250,6 @@ rule function_gsea:
             with open(script, 'w') as f:
                 f.write("#!/bin/bash\nset -euo pipefail\n")
                 f.write(" ".join(cmd) + "\n")
-                f.write(f"echo 'GSEA analysis was completed successfully for {wildcards.genome} and {wildcards.contrast}'\n")
             shutil.copyfile(script, plain_script)
             if SCRIPT_ONLY:
                 script_only_touch(output)
@@ -254,6 +259,11 @@ rule function_gsea:
             rule_logger.error(f"GSEA analysis failed: {e}")
             raise RuntimeError(f"GSEA analysis failed: {e}")
 
+        finally:
+            elapsed = time.time() - start_ts
+            rule_logger.info(f"GSEA analysis for {wildcards.contrast} finished at "
+                             f"{time.strftime('%Y%m%d_%H%M%S', time.localtime())} "
+                             f"(elapsed {elapsed:.1f}s)")
 def get_input_for_function_gsva(wildcards):
     """Resolve inputs for function_gsva: featureCounts counts matrix + GMT file."""
     logger.debug(f"[get_input_for_function_gsva] called with wildcards: {wildcards}")
@@ -314,6 +324,7 @@ rule function_gsva:
         log_path = str(log)
         open(log_path, 'a').close()
         rule_logger = setup_logger("function_gsva", log_file=log_path)
+        start_ts = time.time()
         try:
             current_time = time.strftime("%Y%m%d_%H%M%S", time.localtime())
             rule_logger.info(f"Start GSVA analysis at {current_time}")
@@ -348,7 +359,6 @@ rule function_gsva:
                 f.write("#!/usr/bin/env bash\nset -euo pipefail\n")
                 f.write(" ".join(norm_cmd) + "\n")
                 f.write(" ".join(shlex.quote(str(x)) for x in gsva_cmd) + "\n")
-                f.write(f"echo 'GSVA analysis was completed successfully for {wildcards.genome} !'\n")
             shutil.copyfile(script, plain_script)
             if SCRIPT_ONLY:
                 script_only_touch(output)
@@ -358,6 +368,11 @@ rule function_gsva:
             rule_logger.error(f"GSVA analysis failed: {e}")
             raise RuntimeError(f"GSVA analysis failed: {e}")
 
+        finally:
+            elapsed = time.time() - start_ts
+            rule_logger.info(f"GSVA analysis finished at "
+                             f"{time.strftime('%Y%m%d_%H%M%S', time.localtime())} "
+                             f"(elapsed {elapsed:.1f}s)")
 rule function_result:
     input:
         go_kegg = outdir + "/{genome}/{contrast}/go_back_to_back." + _raster_pick(_result_go_fmts),

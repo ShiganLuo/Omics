@@ -37,6 +37,7 @@ rule gatk_index:
         log_path = str(log)
         open(log_path, "a").close()
         rule_logger = setup_logger(logger_name="gatk_index", log_file=log_path)
+        start_ts = time.time()
         try:
             current_time = time.strftime("%Y%m%d_%H%M%S", time.localtime())
             rule_logger.info(f"Start gatk_index at {current_time}")
@@ -64,7 +65,6 @@ rule gatk_index:
                 f.write(" ".join(cmd1) + "\n")
                 f.write(" ".join(cmd2) + "\n")
                 f.write(" ".join(cmd3) + "\n")
-                f.write(f"echo 'gatk_index was completed successfully for {input.fasta} !'\n")
             shutil.copyfile(script, plain_script)
             if SCRIPT_ONLY:
                 script_only_touch(output)
@@ -74,6 +74,11 @@ rule gatk_index:
             rule_logger.error(f"Error during gatk_index execution: {str(e)}\n")
             raise RuntimeError(f"Error occurred while running gatk_index: {e}, you can check the log file {log_path} for more details.")
 
+        finally:
+            elapsed = time.time() - start_ts
+            rule_logger.info(f"gatk_index finished at "
+                             f"{time.strftime('%Y%m%d_%H%M%S', time.localtime())} "
+                             f"(elapsed {elapsed:.1f}s)")
 def get_input_for_addReadsGroup(wildcards):
     logger.debug(f"addReadsGroup called with {wildcards}")
     in_dict = {}
@@ -113,6 +118,7 @@ rule addReadsGroup:
         log_path = str(log)
         open(log_path, "a").close()
         rule_logger = setup_logger(logger_name="addReadsGroup", log_file=log_path)
+        start_ts = time.time()
         try:
             current_time = time.strftime("%Y%m%d_%H%M%S", time.localtime())
             rule_logger.info(f"Start addReadsGroup for sample {wildcards.sample_id} at {current_time}")
@@ -143,7 +149,6 @@ rule addReadsGroup:
                 f.write("#!/bin/bash\nset -euo pipefail\n")
                 f.write(" ".join(cmd1) + "\n")
                 f.write(" ".join(cmd2) + "\n")
-                f.write(f"echo 'addReadsGroup was completed successfully for {wildcards.sample_id} !'\n")
             shutil.copyfile(script, plain_script)
             if SCRIPT_ONLY:
                 script_only_touch(output)
@@ -153,6 +158,11 @@ rule addReadsGroup:
             rule_logger.error(f"Error during addReadsGroup execution for sample {wildcards.sample_id}: {str(e)}\n")
             raise RuntimeError(f"Error occurred while running addReadsGroup for sample {wildcards.sample_id}: {e}, you can check the log file {log_path} for more details.")
 
+        finally:
+            elapsed = time.time() - start_ts
+            rule_logger.info(f"addReadsGroup for sample {wildcards.sample_id} finished at "
+                             f"{time.strftime('%Y%m%d_%H%M%S', time.localtime())} "
+                             f"(elapsed {elapsed:.1f}s)")
 rule MarkDuplicates:
     input:
         bam = outdir + "/{sample_id}/{sample_id}.addReadsGroup.bam",
@@ -181,6 +191,7 @@ rule MarkDuplicates:
         log_path = str(log)
         open(log_path, "a").close()
         rule_logger = setup_logger(logger_name="MarkDuplicates", log_file=log_path)
+        start_ts = time.time()
         try:
             current_time = time.strftime("%Y%m%d_%H%M%S", time.localtime())
             rule_logger.info(f"Start MarkDuplicates for sample {wildcards.sample_id} at {current_time}")
@@ -202,7 +213,6 @@ rule MarkDuplicates:
             with open(script, "w") as f:
                 f.write("#!/bin/bash\nset -euo pipefail\n")
                 f.write(" ".join(cmd) + "\n")
-                f.write(f"echo 'MarkDuplicates was completed successfully for {wildcards.sample_id} !'\n")
             shutil.copyfile(script, plain_script)
             if SCRIPT_ONLY:
                 script_only_touch(output)
@@ -212,6 +222,11 @@ rule MarkDuplicates:
             rule_logger.error(f"Error during MarkDuplicates execution for sample {wildcards.sample_id}: {str(e)}\n")
             raise RuntimeError(f"Error occurred while running MarkDuplicates for sample {wildcards.sample_id}: {e}, you can check the log file {log_path} for more details.")
 
+        finally:
+            elapsed = time.time() - start_ts
+            rule_logger.info(f"MarkDuplicates for sample {wildcards.sample_id} finished at "
+                             f"{time.strftime('%Y%m%d_%H%M%S', time.localtime())} "
+                             f"(elapsed {elapsed:.1f}s)")
 _targets_bed = config.get("genome", {}).get("targets")
 _fai_index = config.get("genome", {}).get("fai_index")
 _dict_index = config.get("genome", {}).get("dict_index")
@@ -283,6 +298,7 @@ rule collectHsMetrics:
         log_path = str(log)
         open(log_path, "a").close()
         rule_logger = setup_logger(logger_name="collectHsMetrics", log_file=log_path)
+        start_ts = time.time()
         try:
             current_time = time.strftime("%Y%m%d_%H%M%S", time.localtime())
             rule_logger.info(f"Start collectHsMetrics for sample {wildcards.sample_id} at {current_time}")
@@ -321,7 +337,6 @@ rule collectHsMetrics:
                 f.write("#!/bin/bash\nset -euo pipefail\n")
                 for cmd in cmds:
                     f.write(" ".join(cmd) + "\n")
-                f.write(f"echo 'collectHsMetrics was completed successfully for {wildcards.sample_id} !'\n")
             shutil.copyfile(script, plain_script)
             if SCRIPT_ONLY:
                 script_only_touch(output)
@@ -332,6 +347,11 @@ rule collectHsMetrics:
             raise RuntimeError(f"Error occurred while running collectHsMetrics for {wildcards.sample_id}: {e}, you can check the log file {log_path} for more information.")
 
 
+        finally:
+            elapsed = time.time() - start_ts
+            rule_logger.info(f"collectHsMetrics for sample {wildcards.sample_id} finished at "
+                             f"{time.strftime('%Y%m%d_%H%M%S', time.localtime())} "
+                             f"(elapsed {elapsed:.1f}s)")
 rule gatk_prepare_result:
     input:
         bam = outdir + "/{sample_id}/{sample_id}.sorted_markdup.bam",

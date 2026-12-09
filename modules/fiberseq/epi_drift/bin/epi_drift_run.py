@@ -3,7 +3,7 @@
 group A vs group B, over random windows (subsampled fibers per side).
 
 Port of conclusion_figures/plot_fig9_drift.py data half to a reusable module
-script: group labels come from --group instead of hardcoded youth/aged.
+script: group labels come from --groups JSON instead of hardcoded youth/aged.
 
 Per window: fibers covering >=50% of the window give a m5CpG fraction
 (m5CpG marks / covered bp); groups with >= --min-fibers fibers are kept and
@@ -21,9 +21,8 @@ Outputs:
 
 Usage:
   python epi_drift_run.py \
-      --bam youth=luanchao-21310.fiberseq.fire.sorted.bam \
-      --bam aged=luanchao-11236.fiberseq.fire.sorted.bam \
-      --group youth=youth --group aged=aged \
+      --bams '{"youth": "luanchao-21310.fiberseq.fire.sorted.bam", "aged": "luanchao-11236.fiberseq.fire.sorted.bam"}' \
+      --groups '{"youth": ["youth"], "aged": ["aged"]}' \
       --fai genome.fa.fai \
       --windows-out out/epigenetic_drift_windows.tsv \
       --summary-out out/epigenetic_drift.json
@@ -64,25 +63,42 @@ def mm_positions(entry, seq):
     return out
 
 
-def parse_kv(items, what):
-    out = {}
-    for it in items or []:
-        if "=" not in it:
-            raise ValueError(f"--{what} expects KEY=VALUE, got: {it!r}")
-        k, v = it.split("=", 1)
-        out[k] = v
-    return out
+def parse_json_map(text, what):
+    """Parse a JSON object argument (config-native dict form).
+
+    Parameters
+    ----------
+    text : str
+        JSON object text, e.g. '{"youth": ["s1"], "aged": ["s2"]}'.
+    what : str
+        Argument name used in error messages.
+
+    Returns
+    -------
+    dict
+        Parsed mapping.
+
+    Raises
+    ------
+    ValueError
+        If text is not a JSON object.
+    """
+    try:
+        val = json.loads(text)
+    except ValueError as e:
+        raise ValueError(f"--{what} expects a JSON object: {e}")
+    if not isinstance(val, dict):
+        raise ValueError(f"--{what} expects a JSON object, got {type(val).__name__}")
+    return val
 
 
-def parse_groups(items):
-    groups = {}
-    for it in items or []:
-        if "=" not in it:
-            raise ValueError(f"--group expects LABEL=S1,S2, got: {it!r}")
-        label, s = it.split("=", 1)
-        groups[label] = [x for x in s.split(",") if x]
+def parse_groups(text):
+    """--groups JSON object -> dict label -> [samples]; exactly 2."""
+    groups = parse_json_map(text, "groups")
     if len(groups) != 2:
-        raise ValueError(f"exactly 2 --group entries required (got {len(groups)})")
+        raise ValueError(
+            f"exactly 2 groups required (got {len(groups)}); "
+            "the comparison is a paired two-group design")
     return groups
 
 
@@ -127,10 +143,10 @@ def fiber_fracs(bams, mm_positions, chrom, s, e):
 
 def main():
     ap = argparse.ArgumentParser()
-    ap.add_argument("--bam", action="append", required=True,
-                    help="SAMPLE=PATH aligned fiberseq BAM (repeatable)")
-    ap.add_argument("--group", action="append", required=True,
-                    help="LABEL=S1,S2 (repeatable; exactly 2 groups)")
+    ap.add_argument("--bams", required=True,
+                    help="JSON object: sample -> aligned fiberseq BAM path")
+    ap.add_argument("--groups", required=True,
+                    help="JSON object: label -> [samples]; exactly 2 groups")
     ap.add_argument("--fai", required=True, help="reference .fai index")
     ap.add_argument("--windows-out", required=True)
     ap.add_argument("--summary-out", required=True)
@@ -145,8 +161,8 @@ def main():
                          "(e.g. NC_ for NCBI accessions)")
     args = ap.parse_args()
 
-    bams = parse_kv(args.bam, "bam")
-    groups = parse_groups(args.group)
+    bams = parse_json_map(args.bams, "bams")
+    groups = parse_groups(args.groups)
     labels = list(groups)
     label_a, label_b = labels
     for label, slist in groups.items():

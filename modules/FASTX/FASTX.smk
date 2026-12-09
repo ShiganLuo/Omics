@@ -32,6 +32,7 @@ rule fastx_quality_filter_single:
         log_path = str(log)
         open(log_path, "a").close()
         rule_logger = setup_logger("fastx_quality_filter_single", log_file=log_path)
+        start_ts = time.time()
         try:
             current_time = time.strftime("%Y%m%d_%H%M%S", time.localtime())
             rule_logger.info(f"Start fastx_quality_filter_single for sample {wildcards.sample_id} at {current_time}")
@@ -51,7 +52,6 @@ rule fastx_quality_filter_single:
             with open(script, "w") as f:
                 f.write("#!/bin/bash\nset -euo pipefail\n")
                 f.write(" ".join(cmd) + "\n")
-                f.write(f'echo "fastx_quality_filter_single for {wildcards.sample_id} at {current_time} completed successfully"\n')
             shutil.copyfile(script, plain_script)
             rule_logger.info("Executing: " + " ".join(cmd))
             if SCRIPT_ONLY:
@@ -62,3 +62,8 @@ rule fastx_quality_filter_single:
         except Exception as e:
             rule_logger.error(f"Error occurred during fastx_quality_filter_single for sample {wildcards.sample_id}: {e}")
             raise RuntimeError(f"Error occurred during fastx_quality_filter_single for sample {wildcards.sample_id}: {e}, you can check the log file {log_path} for more details.")
+        finally:
+            elapsed = time.time() - start_ts
+            rule_logger.info(f"fastx_quality_filter_single for sample {wildcards.sample_id} finished at "
+                             f"{time.strftime('%Y%m%d_%H%M%S', time.localtime())} "
+                             f"(elapsed {elapsed:.1f}s)")

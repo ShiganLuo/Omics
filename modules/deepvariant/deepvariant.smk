@@ -57,6 +57,7 @@ rule deepvariant_run:
         log_path = str(log)
         open(log_path, "a").close()
         rule_logger = setup_logger(logger_name="deepvariant_run", log_file=log_path)
+        start_ts = time.time()
         try:
             current_time = time.strftime("%Y%m%d_%H%M%S", time.localtime())
             rule_logger.info(f"Start DeepVariant for sample {wildcards.sample_id} at {current_time}")
@@ -80,7 +81,6 @@ rule deepvariant_run:
                 f.write(f'export TMPDIR="{tmp_dir}"\n')
                 f.write(" ".join(cmd1) + "\n")
                 f.write(" ".join(cmd2) + "\n")
-                f.write(f'echo "script completed successfully"\n')
             shutil.copyfile(script, plain_script)
             if SCRIPT_ONLY:
                 script_only_touch(output)
@@ -89,6 +89,11 @@ rule deepvariant_run:
         except Exception as e:
             raise RuntimeError(f"Error occurred while running DeepVariant for sample {wildcards.sample_id}: {e}, you can check the log file {log_path} for more details.")
 
+        finally:
+            elapsed = time.time() - start_ts
+            rule_logger.info(f"DeepVariant for sample {wildcards.sample_id} finished at "
+                             f"{time.strftime('%Y%m%d_%H%M%S', time.localtime())} "
+                             f"(elapsed {elapsed:.1f}s)")
 rule deepvariant_result:
     input:
         vcf = outdir + "/{sample_id}/{sample_id}.vcf.gz",

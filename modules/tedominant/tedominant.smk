@@ -53,6 +53,7 @@ rule te_dominant:
         log_path = str(log)
         open(log_path, "a").close()
         rule_logger = setup_logger("te_dominant", log_file=log_path)
+        start_ts = time.time()
         try:
             current_time = time.strftime("%Y%m%d_%H%M%S", time.localtime())
             rule_logger.info(f"Start te_dominant at {current_time}")
@@ -73,7 +74,6 @@ rule te_dominant:
             with open(script, "w") as f:
                 f.write("#!/bin/bash\nset -euo pipefail\n")
                 f.write(" ".join(shlex.quote(str(x)) for x in cmd) + "\n")
-                f.write("echo 'te_dominant was completed successfully'\n")
             rule_logger.info("Executing: " + " ".join(str(x) for x in cmd))
             shutil.copyfile(script, plain_script)
             if SCRIPT_ONLY:
@@ -87,6 +87,11 @@ rule te_dominant:
             raise RuntimeError(f"te_dominant error: {e}, you can check the log file {log_path} for more details.")
 
 
+        finally:
+            elapsed = time.time() - start_ts
+            rule_logger.info(f"te_dominant finished at "
+                             f"{time.strftime('%Y%m%d_%H%M%S', time.localtime())} "
+                             f"(elapsed {elapsed:.1f}s)")
 rule tedominant_result:
     """Panel rule: aggregate deliverables as the node.py registration point."""
 

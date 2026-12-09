@@ -2,7 +2,7 @@
 """fig2-style plot: telomere/centromere region classes, depth-normalized.
 
 Port of conclusion_figures/plot_fig2_telocen_v5.py to a reusable module
-script: group labels come from --group instead of hardcoded youth/aged.
+script: group labels come from --groups JSON instead of hardcoded youth/aged.
 
 Input: region_normalized.tsv (from telocen_normalized.py).
 Two panels: m5CpG per aligned Mb (endogenous methylation) and m6A per
@@ -13,11 +13,12 @@ direction-consistency across regions, NOT population significance.
 Usage:
   python plot_telocen_norm.py \
       --input region_normalized.tsv \
-      --group youth=youth --group aged=aged \
+      --groups '{"youth": ["youth"], "aged": ["aged"]}' \
       --out-base out/telocen_normalized --format png --dpi 300
 """
 import argparse
 import csv
+import json
 import statistics
 
 import matplotlib
@@ -29,15 +30,42 @@ CLASSES = ["cen_core", "cen_flank", "subtelomere", "telomere_core"]
 COLORS = ["#2E86C1", "#C0392B"]
 
 
-def parse_groups(items):
-    groups = {}
-    for it in items or []:
-        if "=" not in it:
-            raise ValueError(f"--group expects LABEL=SAMPLES, got: {it!r}")
-        label, s = it.split("=", 1)
-        groups[label] = [x for x in s.split(",") if x]
+def parse_json_map(text, what):
+    """Parse a JSON object argument (config-native dict form).
+
+    Parameters
+    ----------
+    text : str
+        JSON object text, e.g. '{"youth": ["s1"], "aged": ["s2"]}'.
+    what : str
+        Argument name used in error messages.
+
+    Returns
+    -------
+    dict
+        Parsed mapping.
+
+    Raises
+    ------
+    ValueError
+        If text is not a JSON object.
+    """
+    try:
+        val = json.loads(text)
+    except ValueError as e:
+        raise ValueError(f"--{what} expects a JSON object: {e}")
+    if not isinstance(val, dict):
+        raise ValueError(f"--{what} expects a JSON object, got {type(val).__name__}")
+    return val
+
+
+def parse_groups(text):
+    """--groups JSON object -> dict label -> [samples]; exactly 2."""
+    groups = parse_json_map(text, "groups")
     if len(groups) != 2:
-        raise ValueError(f"exactly 2 --group entries required (got {len(groups)})")
+        raise ValueError(
+            f"exactly 2 groups required (got {len(groups)}); "
+            "the comparison is a paired two-group design")
     return groups
 
 
@@ -54,8 +82,8 @@ def stars(p):
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--input", required=True, help="region_normalized.tsv")
-    ap.add_argument("--group", action="append", required=True,
-                    help="LABEL=S1,S2 (repeatable; exactly 2 groups)")
+    ap.add_argument("--groups", required=True,
+                    help="JSON object: label -> [samples]; exactly 2 groups")
     ap.add_argument("--out-base", required=True, help="extension-less figure base")
     ap.add_argument("--format", action="append", default=None,
                     help="output format (repeatable, default png)")
@@ -63,7 +91,7 @@ def main():
     args = ap.parse_args()
     fmts = args.format or ["png"]
 
-    groups = parse_groups(args.group)
+    groups = parse_groups(args.groups)
     labels = list(groups)
     label_a, label_b = labels
     sample2label = {}

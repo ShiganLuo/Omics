@@ -60,8 +60,9 @@ rule KARRseq_star_align:
         limitIObufferSize = config.get("Params", {}).get("star", {}).get("KARRseq_star_align", {}).get("limitIObufferSize", 1500000000),
     run:
         log_path = str(log)
-        open(log_path, "w").close()
+        open(log_path, "a").close()
         rule_logger = setup_logger("KARRseq_star_align", log_file=log_path)
+        start_ts = time.time()
         try:
             current_time = time.strftime("%Y%m%d_%H%M%S", time.localtime())
             rule_logger.info(f"Start STAR alignment for sample {wildcards.sample_id} at {current_time}")
@@ -102,7 +103,6 @@ rule KARRseq_star_align:
                 f.write(f"export VECLIB_MAXIMUM_THREADS={threads}\n")
                 f.write(" ".join(shlex.quote(str(x)) for x in cmd) + "\n")
                 f.write(" ".join(shlex.quote(str(x)) for x in cmd_index) + "\n")
-                f.write(f'echo "STAR alignment for {wildcards.sample_id} was completed successfully"\n')
             shutil.copyfile(script, plain_script)
             if SCRIPT_ONLY:
                 script_only_touch(output)
@@ -115,6 +115,11 @@ rule KARRseq_star_align:
                 f"you can check the log file {log_path} for more details.")
 
 
+        finally:
+            elapsed = time.time() - start_ts
+            rule_logger.info(f"STAR alignment for sample {wildcards.sample_id} finished at "
+                             f"{time.strftime('%Y%m%d_%H%M%S', time.localtime())} "
+                             f"(elapsed {elapsed:.1f}s)")
 rule star_chimeric_result:
     input:
         aligned = expand(outdir + "/{sample_id}/{sample_id}_Aligned.sortedByCoord.out.bam",

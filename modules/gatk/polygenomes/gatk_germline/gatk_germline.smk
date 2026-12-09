@@ -61,6 +61,7 @@ rule HaplotypeCaller:
         log_path = str(log)
         open(log_path, "a").close()
         rule_logger = setup_logger(logger_name="HaplotypeCaller", log_file=log_path)
+        start_ts = time.time()
         try:
             current_time = time.strftime("%Y%m%d_%H%M%S", time.localtime())
             rule_logger.info(f"Start HaplotypeCaller for sample {wildcards.sample_id} genome {wildcards.genome} at {current_time}")
@@ -78,7 +79,6 @@ rule HaplotypeCaller:
             with open(script, "w") as f:
                 f.write("#!/bin/bash\nset -euo pipefail\n")
                 f.write(" ".join(cmd) + "\n")
-                f.write(f"echo 'HaplotypeCaller completed successfully for sample {wildcards.sample_id} genome {wildcards.genome}'\n")
             shutil.copyfile(script, plain_script)
             if SCRIPT_ONLY:
                 script_only_touch(output)
@@ -88,6 +88,11 @@ rule HaplotypeCaller:
             rule_logger.error(f"Error occurred while running HaplotypeCaller for sample {wildcards.sample_id} genome {wildcards.genome}: {e}")
             raise RuntimeError(f"Error occurred while running HaplotypeCaller for sample {wildcards.sample_id} genome {wildcards.genome}: {e}, you can check the log file {log_path} for more details.")
 
+        finally:
+            elapsed = time.time() - start_ts
+            rule_logger.info(f"HaplotypeCaller for sample {wildcards.sample_id} genome {wildcards.genome} finished at "
+                             f"{time.strftime('%Y%m%d_%H%M%S', time.localtime())} "
+                             f"(elapsed {elapsed:.1f}s)")
 def get_input_filterHaplotypeCallerVcf(wildcards):
     in_dict = {}
     in_dict["vcf"] = os.path.join(outdir, f"{wildcards.genome}/{wildcards.sample_id}/{wildcards.sample_id}.raw.vcf.gz")
@@ -137,6 +142,7 @@ rule filterHaplotypeCallerVcf:
         log_path = str(log)
         open(log_path, "a").close()
         rule_logger = setup_logger(logger_name="filterHaplotypeCallerVcf", log_file=log_path)
+        start_ts = time.time()
         try:
             current_time = time.strftime("%Y%m%d_%H%M%S", time.localtime())
             rule_logger.info(f"Start filterHaplotypeCallerVcf for sample {wildcards.sample_id} genome {wildcards.genome} at {current_time}")
@@ -164,7 +170,6 @@ rule filterHaplotypeCallerVcf:
                 f.write("#!/bin/bash\nset -euo pipefail\n")
                 f.write(" ".join(cmd1) + "\n")
                 f.write(" ".join(cmd2) + "\n")
-                f.write(f"echo 'filterHaplotypeCallerVcf completed successfully for sample {wildcards.sample_id} genome {wildcards.genome}'\n")
             shutil.copyfile(script, plain_script)
             if SCRIPT_ONLY:
                 script_only_touch(output)
@@ -174,6 +179,11 @@ rule filterHaplotypeCallerVcf:
             rule_logger.error(f"Error occurred while filtering HaplotypeCaller VCF for sample {wildcards.sample_id} genome {wildcards.genome}: {e}")
             raise RuntimeError(f"Error occurred while filtering HaplotypeCaller VCF for sample {wildcards.sample_id} genome {wildcards.genome}: {e}, you can check the log file {log_path} for more details.")
 
+        finally:
+            elapsed = time.time() - start_ts
+            rule_logger.info(f"filterHaplotypeCallerVcf for sample {wildcards.sample_id} genome {wildcards.genome} finished at "
+                             f"{time.strftime('%Y%m%d_%H%M%S', time.localtime())} "
+                             f"(elapsed {elapsed:.1f}s)")
 rule gatk_haplotypeCaller_result:
     input:
         vcf = outdir + "/{genome}/{sample_id}/{sample_id}.filtered.vcf.gz",

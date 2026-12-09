@@ -58,8 +58,9 @@ rule diff_exomePeak:
         sif("exomePeak.yaml", "diff_exomePeak")
     run:
         log_path = str(log)
-        open(log_path, "w").close()
+        open(log_path, "a").close()
         rule_logger = setup_logger("diff_exomePeak", log_file=log_path)
+        start_ts = time.time()
         try:
             current_time = time.strftime("%Y%m%d_%H%M%S", time.localtime())
             rule_logger.info(f"Start exomePeak diff at {current_time}")
@@ -85,7 +86,6 @@ rule diff_exomePeak:
                 f.write(f"export NUMBA_NUM_THREADS={threads}\n")
                 f.write(f"export VECLIB_MAXIMUM_THREADS={threads}\n")
                 f.write(" ".join(shlex.quote(str(x)) for x in cmd) + "\n")
-                f.write(f'echo "exomePeak diff was completed successfully"\n')
             rule_logger.info("Executing: " + " ".join(cmd))
             shutil.copyfile(script_path, plain_script)
             if SCRIPT_ONLY:
@@ -97,6 +97,11 @@ rule diff_exomePeak:
             raise RuntimeError(f"Error occurred during exomePeak diff: {e}, you can check the log file {log_path} for more details.\n")
 
 
+        finally:
+            elapsed = time.time() - start_ts
+            rule_logger.info(f"exomePeak diff finished at "
+                             f"{time.strftime('%Y%m%d_%H%M%S', time.localtime())} "
+                             f"(elapsed {elapsed:.1f}s)")
 rule call_exomePeak:
     """峰调用 exomePeak: 单条件 IP/Input 的甲基化峰调用,产出 gene name 注释表。"""
     input:
@@ -123,8 +128,9 @@ rule call_exomePeak:
         sif("exomePeak.yaml", "call_exomePeak")
     run:
         log_path = str(log)
-        open(log_path, "w").close()
+        open(log_path, "a").close()
         rule_logger = setup_logger("call_exomePeak", log_file=log_path)
+        start_ts = time.time()
         try:
             current_time = time.strftime("%Y%m%d_%H%M%S", time.localtime())
             rule_logger.info(f"Start exomePeak call at {current_time}")
@@ -148,7 +154,6 @@ rule call_exomePeak:
                 f.write(f"export NUMBA_NUM_THREADS={threads}\n")
                 f.write(f"export VECLIB_MAXIMUM_THREADS={threads}\n")
                 f.write(" ".join(shlex.quote(str(x)) for x in cmd) + "\n")
-                f.write(f'echo "exomePeak call was completed successfully"\n')
             rule_logger.info("Executing: " + " ".join(cmd))
             shutil.copyfile(script_path, plain_script)
             if SCRIPT_ONLY:
@@ -160,6 +165,11 @@ rule call_exomePeak:
             raise RuntimeError(f"Error occurred during exomePeak call: {e}, you can check the log file {log_path} for more details.\n")
 
 
+        finally:
+            elapsed = time.time() - start_ts
+            rule_logger.info(f"exomePeak call finished at "
+                             f"{time.strftime('%Y%m%d_%H%M%S', time.localtime())} "
+                             f"(elapsed {elapsed:.1f}s)")
 rule exomePeak_result:
     input:
         call_exomePeak = rules.call_exomePeak.output,

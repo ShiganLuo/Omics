@@ -48,6 +48,7 @@ rule stringTie:
         log_path = str(log)
         open(log_path, 'a').close()
         rule_logger = setup_logger(logger_name="stringTie_run", log_file=log_path)
+        start_ts = time.time()
         try:
             current_time = time.strftime("%Y%m%d_%H%M%S", time.localtime())
             rule_logger.info(f"Start stringTie run for sample {wildcards.sample_id} at {current_time}")
@@ -59,7 +60,7 @@ rule stringTie:
             with open(script, 'w') as f:
                 f.write("#!/bin/bash\nset -euo pipefail\n")
                 f.write(' '.join(cmd) + '\n')
-                f.write(f'echo "StringTie for sample {wildcards.sample_id} on genome {wildcards.genome} successfully completed!"\n')
+            os.makedirs(os.path.dirname(plain_script), exist_ok=True)
             shutil.copyfile(script, plain_script)
             if SCRIPT_ONLY:
                 script_only_touch(output)
@@ -69,6 +70,11 @@ rule stringTie:
             rule_logger.error(f"Error occurred during stringTie run: {e}")
             raise RuntimeError(f"Error occurred during stringTie run for sample {wildcards.sample_id}: {e}, you can check the log file for more details: {log_path}\n")
 
+        finally:
+            elapsed = time.time() - start_ts
+            rule_logger.info(f"stringTie run for sample {wildcards.sample_id} finished at "
+                             f"{time.strftime('%Y%m%d_%H%M%S', time.localtime())} "
+                             f"(elapsed {elapsed:.1f}s)")
 def get_input_for_TEChimericTranscripts(wildcards):
     logger.debug(f"[get_input_for_TEChimericTranscripts] called with wildcards: {wildcards}")
     gtf_path = outdir + f"/{wildcards.genome}/raw/{wildcards.sample_id}/{wildcards.sample_id}.gtf"
@@ -102,6 +108,7 @@ rule TEChimericTranscripts:
         log_path = str(log)
         open(log_path, 'a').close()
         rule_logger = setup_logger(logger_name="TEChimericTranscripts_run", log_file=log_path)
+        start_ts = time.time()
         try:
             current_time = time.strftime("%Y%m%d.%H:%M:%S", time.localtime())
             rule_logger.info(f"Start TEChimericTranscripts run for sample {wildcards.sample_id} at {current_time}")
@@ -118,7 +125,7 @@ rule TEChimericTranscripts:
             with open(script, 'w') as f:
                 f.write("#!/bin/bash\nset -euo pipefail\n")
                 f.write(" ".join(cmd) + "\n")
-                f.write(f'echo "TEChimericTranscripts for sample {wildcards.sample_id} on genome {wildcards.genome} successfully completed!"\n')
+            os.makedirs(os.path.dirname(plain_script), exist_ok=True)
             shutil.copyfile(script, plain_script)
             if SCRIPT_ONLY:
                 script_only_touch(output)
@@ -128,6 +135,11 @@ rule TEChimericTranscripts:
             rule_logger.error(f"Error occurred during TEChimericTranscripts: {e}")
             raise RuntimeError(f"Error occurred during TEChimericTranscripts for sample {wildcards.sample_id}: {e}, you can check the log file for more details: {log_path}\n")
 
+        finally:
+            elapsed = time.time() - start_ts
+            rule_logger.info(f"TEChimericTranscripts run for sample {wildcards.sample_id} finished at "
+                             f"{time.strftime('%Y%m%d_%H%M%S', time.localtime())} "
+                             f"(elapsed {elapsed:.1f}s)")
 def get_input_for_TEChimericPlot(wildcards):
     logger.debug(f"[get_input_for_TEChimericPlot] called with wildcards: {wildcards}")
     if wildcards.genome not in genome_samples:
@@ -171,6 +183,7 @@ rule TEChimericPlot:
         log_path = str(log)
         open(log_path, 'a').close()
         rule_logger = setup_logger(logger_name="TEChimericPlot_run", log_file=log_path)
+        start_ts = time.time()
         try:
             current_time = time.strftime("%Y%m%d.%H:%M:%S", time.localtime())
             sample_outdir = os.path.dirname(str(output.group_stack[0]))
@@ -201,7 +214,7 @@ rule TEChimericPlot:
             with open(script, 'w') as f:
                 f.write("#!/bin/bash\nset -euo pipefail\n")
                 f.write(' '.join(cmd) + "\n")
-                f.write(f'echo "TEChimericPlot for genome {wildcards.genome} was successfully completed!"\n')
+            os.makedirs(os.path.dirname(plain_script), exist_ok=True)
             shutil.copyfile(script, plain_script)
             if SCRIPT_ONLY:
                 script_only_touch(output)
@@ -211,6 +224,11 @@ rule TEChimericPlot:
             rule_logger.error(f"Error occurred during TEChimericPlot: {e}")
             raise RuntimeError(f"Error occurred during TEChimericPlot for genome {wildcards.genome}: {e}, you can check the log file for more details: {log_path}\n")
 
+        finally:
+            elapsed = time.time() - start_ts
+            rule_logger.info(f"TEChimericPlot run finished at "
+                             f"{time.strftime('%Y%m%d_%H%M%S', time.localtime())} "
+                             f"(elapsed {elapsed:.1f}s)")
 def get_input_for_stringTieMerge(wildcards):
     logger.debug(f"[get_input_for_stringTieMerge] called with wildcards: {wildcards}")
     gtfs = []
@@ -248,6 +266,7 @@ rule stringTieMerge:
         log_path = str(log)
         open(log_path, 'a').close()
         rule_logger = setup_logger(logger_name="stringTieMerge_run", log_file=log_path)
+        start_ts = time.time()
         try:
             current_time = time.strftime("%Y%m%d_%H%M%S", time.localtime())
             rule_logger.info(f"Start stringTieMerge run at {current_time}")
@@ -259,7 +278,7 @@ rule stringTieMerge:
             with open(script, 'w') as f:
                 f.write("#!/bin/bash\nset -euo pipefail\n")
                 f.write(' '.join(cmd) + '\n')
-                f.write(f'echo "stringTieMerge for genome {wildcards.genome} was successfully completed!"\n')
+            os.makedirs(os.path.dirname(plain_script), exist_ok=True)
             shutil.copyfile(script, plain_script)
             if SCRIPT_ONLY:
                 script_only_touch(output)
@@ -268,3 +287,8 @@ rule stringTieMerge:
         except Exception as e:
             rule_logger.error(f"Error occurred during stringTieMerge: {e}")
             raise RuntimeError(f"Error occurred during stringTieMerge for genome {wildcards.genome}: {e}, you can check the log file for more details: {log_path}\n")
+        finally:
+            elapsed = time.time() - start_ts
+            rule_logger.info(f"stringTieMerge run finished at "
+                             f"{time.strftime('%Y%m%d_%H%M%S', time.localtime())} "
+                             f"(elapsed {elapsed:.1f}s)")

@@ -37,6 +37,7 @@ rule trimmomatic_Paired:
         log_path = str(log)
         open(log_path, "a").close()
         rule_logger = setup_logger("trimmomatic_Paired", log_file=log_path)
+        start_ts = time.time()
         try:
             current_time = time.strftime("%Y%m%d_%H%M%S", time.localtime())
             rule_logger.info(f"Start trimmomatic_Paired for sample {wildcards.sample_id} at {current_time}")
@@ -56,7 +57,6 @@ rule trimmomatic_Paired:
                 f.write(f"    LEADING:3 TRAILING:3 \\\n")
                 f.write(f"    SLIDINGWINDOW:4:15 \\\n")
                 f.write(f"    MINLEN:80 \\\n")
-                f.write(f'echo "script completed successfully"\n')
             shutil.copyfile(script, plain_script)
             if SCRIPT_ONLY:
                 script_only_touch(output)
@@ -67,6 +67,11 @@ rule trimmomatic_Paired:
             rule_logger.error(f"Error occurred: {e}")
             raise RuntimeError(f"Error occurred: {e}, you can check the log file {log_path} for more details.")
 
+        finally:
+            elapsed = time.time() - start_ts
+            rule_logger.info(f"trimmomatic_Paired for sample {wildcards.sample_id} finished at "
+                             f"{time.strftime('%Y%m%d_%H%M%S', time.localtime())} "
+                             f"(elapsed {elapsed:.1f}s)")
 rule trimmomatic_Single:
     input:
         fastq = indir + "/{sample_id}.single.fq.gz"
@@ -96,6 +101,7 @@ rule trimmomatic_Single:
         log_path = str(log)
         open(log_path, "a").close()
         rule_logger = setup_logger("trimmomatic_Single", log_file=log_path)
+        start_ts = time.time()
         try:
             current_time = time.strftime("%Y%m%d_%H%M%S", time.localtime())
             rule_logger.info(f"Start trimmomatic_Single for sample {wildcards.sample_id} at {current_time}")
@@ -113,7 +119,6 @@ rule trimmomatic_Single:
                 f.write(f"    LEADING:3 TRAILING:3 \\\n")
                 f.write(f"    SLIDINGWINDOW:4:15 \\\n")
                 f.write(f"    MINLEN:80 \\\n")
-                f.write(f'echo "script completed successfully"\n')
             shutil.copyfile(script, plain_script)
             if SCRIPT_ONLY:
                 script_only_touch(output)
@@ -123,3 +128,8 @@ rule trimmomatic_Single:
         except Exception as e:
             rule_logger.error(f"Error occurred: {e}")
             raise RuntimeError(f"Error occurred: {e}, you can check the log file {log_path} for more details.")
+        finally:
+            elapsed = time.time() - start_ts
+            rule_logger.info(f"trimmomatic_Single for sample {wildcards.sample_id} finished at "
+                             f"{time.strftime('%Y%m%d_%H%M%S', time.localtime())} "
+                             f"(elapsed {elapsed:.1f}s)")

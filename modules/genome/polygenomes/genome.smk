@@ -31,6 +31,7 @@ rule chromosome_sizes:
         log_path = str(log)
         open(log_path, "a").close()
         rule_logger = setup_logger("chromosome_sizes", log_file=log_path)
+        start_ts = time.time()
         try:
             current_time = time.strftime("%Y%m%d_%H%M%S", time.localtime())
             rule_logger.info(f"Start chromosome_sizes at {current_time}")
@@ -41,7 +42,6 @@ rule chromosome_sizes:
                 f.write("#!/bin/bash\nset -euo pipefail\n")
                 f.write(f"{params.samtools} faidx {input.fasta}\n")
                 f.write(f"cut -f1,2 {input.fasta}.fai > {output.chrom_sizes}\n")
-                f.write(f"echo 'chromosome_sizes completed for genome {wildcards.genome} at {current_time}'\n")
             shutil.copyfile(script, plain_script)
             if SCRIPT_ONLY:
                 script_only_touch(output)
@@ -52,6 +52,11 @@ rule chromosome_sizes:
             rule_logger.error(f"Error occurred during chromosome_sizes: {e}")
             raise RuntimeError(f"Error occurred during chromosome_sizes: {e}, you can check the log file {log_path} for more details.")
 
+        finally:
+            elapsed = time.time() - start_ts
+            rule_logger.info(f"chromosome_sizes finished at "
+                             f"{time.strftime('%Y%m%d_%H%M%S', time.localtime())} "
+                             f"(elapsed {elapsed:.1f}s)")
         # ── Extract smallRNA BED + FASTA from GENCODE GTF ───────────────────────
 rule extract_smallrna:
     input:
@@ -83,6 +88,7 @@ rule extract_smallrna:
         log_path = str(log)
         open(log_path, "a").close()
         rule_logger = setup_logger("extract_smallrna", log_file=log_path)
+        start_ts = time.time()
         try:
             current_time = time.strftime("%Y%m%d_%H%M%S", time.localtime())
             rule_logger.info(f"Start extract_smallrna at {current_time}")
@@ -100,7 +106,6 @@ rule extract_smallrna:
                 f.write(f"    --flank {params.flank} \\\n")
                 f.write(f"    --types {params.types} \\\n")
                 f.write(f"    --bedtools {params.bedtools} \\\n")
-                f.write(f"echo 'extract_smallrna completed successfully at {current_time}'\n")
             shutil.copyfile(script, plain_script)
             if SCRIPT_ONLY:
                 script_only_touch(output)
@@ -109,3 +114,8 @@ rule extract_smallrna:
         except Exception as e:
             rule_logger.error(f"Error occurred during extract_smallrna: {e}")
             raise RuntimeError(f"Error occurred during extract_smallrna: {e}, you can check the log file {log_path} for more details.")
+        finally:
+            elapsed = time.time() - start_ts
+            rule_logger.info(f"extract_smallrna finished at "
+                             f"{time.strftime('%Y%m%d_%H%M%S', time.localtime())} "
+                             f"(elapsed {elapsed:.1f}s)")

@@ -107,6 +107,7 @@ rule somatic_spectrum:
         log_path = str(log)
         open(log_path, "a").close()
         rule_logger = setup_logger("somatic_spectrum", log_file=log_path)
+        start_ts = time.time()
         try:
             current_time = time.strftime("%Y%m%d_%H%M%S", time.localtime())
             rule_logger.info(f"Start somatic spectrum for genome {wildcards.genome} at {current_time}")
@@ -141,7 +142,6 @@ rule somatic_spectrum:
                 f.write(f"export NUMBA_NUM_THREADS={threads}\n")
                 f.write(f"export VECLIB_MAXIMUM_THREADS={threads}\n")
                 f.write(" ".join(cmd) + "\n")
-                f.write('echo "somatic spectrum completed successfully"\n')
             rule_logger.info("Executing: " + " ".join(cmd))
             shutil.copyfile(script, plain_script)
             if SCRIPT_ONLY:
@@ -154,6 +154,11 @@ rule somatic_spectrum:
             raise RuntimeError(f"Error occurred during somatic spectrum for genome {wildcards.genome}: {e}, you can check the log file {log_path} for more details.\n")
 
 
+        finally:
+            elapsed = time.time() - start_ts
+            rule_logger.info(f"somatic spectrum for genome {wildcards.genome} finished at "
+                             f"{time.strftime('%Y%m%d_%H%M%S', time.localtime())} "
+                             f"(elapsed {elapsed:.1f}s)")
 rule somatic_signature_refit:
     input:
         unpack(_signature_inputs)
@@ -186,6 +191,7 @@ rule somatic_signature_refit:
         log_path = str(log)
         open(log_path, "a").close()
         rule_logger = setup_logger("somatic_signature_refit", log_file=log_path)
+        start_ts = time.time()
         try:
             current_time = time.strftime("%Y%m%d_%H%M%S", time.localtime())
             rule_logger.info(f"Start signature refit for genome {wildcards.genome} at {current_time}")
@@ -214,7 +220,6 @@ rule somatic_signature_refit:
                 f.write(f"export NUMBA_NUM_THREADS={threads}\n")
                 f.write(f"export VECLIB_MAXIMUM_THREADS={threads}\n")
                 f.write(" ".join(cmd) + "\n")
-                f.write('echo "somatic signature refit completed successfully"\n')
             rule_logger.info("Executing: " + " ".join(cmd))
             shutil.copyfile(script, plain_script)
             if SCRIPT_ONLY:
@@ -227,6 +232,11 @@ rule somatic_signature_refit:
             raise RuntimeError(f"Error occurred during signature refit for genome {wildcards.genome}: {e}, you can check the log file {log_path} for more details.\n")
 
 
+        finally:
+            elapsed = time.time() - start_ts
+            rule_logger.info(f"signature refit for genome {wildcards.genome} finished at "
+                             f"{time.strftime('%Y%m%d_%H%M%S', time.localtime())} "
+                             f"(elapsed {elapsed:.1f}s)")
 rule somatic_signature_nmf:
     input:
         unpack(_signature_inputs)
@@ -260,6 +270,7 @@ rule somatic_signature_nmf:
         log_path = str(log)
         open(log_path, "a").close()
         rule_logger = setup_logger("somatic_signature_nmf", log_file=log_path)
+        start_ts = time.time()
         try:
             current_time = time.strftime("%Y%m%d_%H%M%S", time.localtime())
             rule_logger.info(f"Start signature NMF for genome {wildcards.genome} at {current_time}")
@@ -289,7 +300,6 @@ rule somatic_signature_nmf:
                 f.write(f"export NUMBA_NUM_THREADS={threads}\n")
                 f.write(f"export VECLIB_MAXIMUM_THREADS={threads}\n")
                 f.write(" ".join(cmd) + "\n")
-                f.write('echo "somatic signature NMF completed successfully"\n')
             rule_logger.info("Executing: " + " ".join(cmd))
             shutil.copyfile(script, plain_script)
             if SCRIPT_ONLY:
@@ -302,6 +312,11 @@ rule somatic_signature_nmf:
             raise RuntimeError(f"Error occurred during signature NMF for genome {wildcards.genome}: {e}, you can check the log file {log_path} for more details.\n")
 
 
+        finally:
+            elapsed = time.time() - start_ts
+            rule_logger.info(f"signature NMF for genome {wildcards.genome} finished at "
+                             f"{time.strftime('%Y%m%d_%H%M%S', time.localtime())} "
+                             f"(elapsed {elapsed:.1f}s)")
 rule spectrum_result:
     input:
         spectrum_stacked_bar = expand(outdir + "/{genome}/somatic_spectrum_stacked_bar.{fmt}", genome=genomes, fmt=_spectrum_formats),

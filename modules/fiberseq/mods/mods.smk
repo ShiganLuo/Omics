@@ -94,6 +94,7 @@ rule fiberseq_mods_longtable:
         log_path = str(log)
         open(log_path, "a").close()
         rule_logger = setup_logger("fiberseq_mods_longtable", log_file=log_path)
+        start_ts = time.time()
         try:
             current_time = time.strftime("%Y%m%d_%H%M%S", time.localtime())
             rule_logger.info(f"Start mods long table at {current_time}")
@@ -136,7 +137,6 @@ rule fiberseq_mods_longtable:
                 f.write("#!/bin/bash\n")
                 f.write("set -euo pipefail\n")
                 f.write(" ".join(shlex.quote(str(x)) for x in cmd) + "\n")
-                f.write(f'echo "fiberseq_mods_longtable at {current_time} completed successfully"\n')
             shutil.copyfile(script, plain_script)
             if SCRIPT_ONLY:
                 script_only_touch(output)
@@ -147,6 +147,11 @@ rule fiberseq_mods_longtable:
             raise RuntimeError(f"Error occurred during fiberseq_mods_longtable: {e}, you can check the log file {log_path} for more details.\n")
 
 
+        finally:
+            elapsed = time.time() - start_ts
+            rule_logger.info(f"mods long table finished at "
+                             f"{time.strftime('%Y%m%d_%H%M%S', time.localtime())} "
+                             f"(elapsed {elapsed:.1f}s)")
 def _sigtest_tsv(wildcards):
     """The sigtest module's result table for one contrast (file-only
     cross-module contract; sigtest_outdir comes from the subworkflow)."""
@@ -185,6 +190,7 @@ rule fiberseq_mods_split:
         log_path = str(log)
         open(log_path, "a").close()
         rule_logger = setup_logger("fiberseq_mods_split", log_file=log_path)
+        start_ts = time.time()
         try:
             current_time = time.strftime("%Y%m%d_%H%M%S", time.localtime())
             rule_logger.info(f"Splitting sigtest results for contrast {wildcards.contrast}")
@@ -206,7 +212,6 @@ rule fiberseq_mods_split:
                 f.write("#!/bin/bash\n")
                 f.write("set -euo pipefail\n")
                 f.write(" ".join(shlex.quote(str(x)) for x in cmd) + "\n")
-                f.write(f'echo "fiberseq_mods_split for {wildcards.contrast} completed successfully"\n')
             shutil.copyfile(script, plain_script)
             if SCRIPT_ONLY:
                 script_only_touch(output)
@@ -217,6 +222,11 @@ rule fiberseq_mods_split:
             raise RuntimeError(f"Error occurred during fiberseq_mods_split for {wildcards.contrast}: {e}, you can check the log file {log_path} for more details.\n")
 
 
+        finally:
+            elapsed = time.time() - start_ts
+            rule_logger.info(f"fiberseq_mods_split finished at "
+                             f"{time.strftime('%Y%m%d_%H%M%S', time.localtime())} "
+                             f"(elapsed {elapsed:.1f}s)")
 rule fiberseq_mods_top_loci:
     """Rank top loci within significant TE subfamilies/families (TE axis only).
 
@@ -259,6 +269,7 @@ rule fiberseq_mods_top_loci:
             log_path = str(log)
             open(log_path, "a").close()
             rule_logger = setup_logger("fiberseq_mods_top_loci", log_file=log_path)
+            start_ts = time.time()
             try:
                 current_time = time.strftime("%Y%m%d_%H%M%S", time.localtime())
                 rule_logger.info(f"Ranking top loci for contrast {wildcards.contrast}")
@@ -285,7 +296,6 @@ rule fiberseq_mods_top_loci:
                     f.write("#!/bin/bash\n")
                     f.write("set -euo pipefail\n")
                     f.write(" ".join(shlex.quote(str(x)) for x in cmd) + "\n")
-                    f.write(f'echo "fiberseq_mods_top_loci for {wildcards.contrast} completed successfully"\n')
                 shutil.copyfile(script, plain_script)
                 if SCRIPT_ONLY:
                     script_only_touch(output)
@@ -295,6 +305,11 @@ rule fiberseq_mods_top_loci:
                 rule_logger.error(f"Error occurred during fiberseq_mods_top_loci for {wildcards.contrast}: {e}\n")
                 raise RuntimeError(f"Error occurred during fiberseq_mods_top_loci for {wildcards.contrast}: {e}, you can check the log file {log_path} for more details.\n")
 
+            finally:
+                elapsed = time.time() - start_ts
+                rule_logger.info(f"fiberseq_mods_top_loci finished at "
+                                 f"{time.strftime('%Y%m%d_%H%M%S', time.localtime())} "
+                                 f"(elapsed {elapsed:.1f}s)")
 
 rule fiberseq_mods_result:
     """Panel: aggregate mods outputs as a dependency point for use rule.

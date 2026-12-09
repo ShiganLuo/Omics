@@ -59,6 +59,7 @@ rule cnvkit_reference:
         log_path = str(log)
         open(log_path, 'a').close()
         rule_logger = setup_logger("cnvkit_reference", log_file=log_path)
+        start_ts = time.time()
         try:
             current_time = time.strftime("%Y%m%d_%H%M%S", time.localtime())
             rule_logger.info(f"Start cnvkit reference build at {current_time}")
@@ -78,7 +79,6 @@ rule cnvkit_reference:
             with open(script, "w") as f:
                 f.write("#!/usr/bin/env bash\nset -euo pipefail\n")
                 f.write(" ".join(cmd) + "\n")
-                f.write(f'echo "script completed successfully"\n')
             shutil.copyfile(script, plain_script)
             if SCRIPT_ONLY:
                 script_only_touch(output)
@@ -88,6 +88,11 @@ rule cnvkit_reference:
             rule_logger.error(f"Error occurred during cnvkit reference build: {e}")
             raise RuntimeError(f"Error occurred during cnvkit reference build: {e}, you can check the log file {log_path} for more details.")
 
+        finally:
+            elapsed = time.time() - start_ts
+            rule_logger.info(f"cnvkit reference build finished at "
+                             f"{time.strftime('%Y%m%d_%H%M%S', time.localtime())} "
+                             f"(elapsed {elapsed:.1f}s)")
 rule cnvkit_batch:
     """Run CNVkit batch analysis on all samples."""
     input:
@@ -119,6 +124,7 @@ rule cnvkit_batch:
         log_path = str(log)
         open(log_path, 'a').close()
         rule_logger = setup_logger("cnvkit_batch", log_file=log_path)
+        start_ts = time.time()
         try:
             current_time = time.strftime("%Y%m%d_%H%M%S", time.localtime())
             rule_logger.info(f"Start cnvkit batch at {current_time}")
@@ -154,7 +160,6 @@ rule cnvkit_batch:
                     f.write(f'    echo "ERROR: declared output {outdir}/{sid}/{sid}.cnr or .cns missing/empty after cnvkit batch" >&2; exit 1\n')
                     f.write(f'fi\n')
                 f.write(f'rm -rf "{params.staging}"\n')
-                f.write(f'echo "script completed successfully"\n')
             shutil.copyfile(script, plain_script)
             if SCRIPT_ONLY:
                 script_only_touch(output)
@@ -164,6 +169,11 @@ rule cnvkit_batch:
             rule_logger.error(f"Error occurred during cnvkit batch: {e}")
             raise RuntimeError(f"Error occurred during cnvkit batch: {e}, you can check the log file {log_path} for more details.")
 
+        finally:
+            elapsed = time.time() - start_ts
+            rule_logger.info(f"cnvkit batch finished at "
+                             f"{time.strftime('%Y%m%d_%H%M%S', time.localtime())} "
+                             f"(elapsed {elapsed:.1f}s)")
 def get_paired_normal_bam(wildcards):
     """Resolve the matched normal BAM for a tumor sample (paired mode)."""
     normal_sid = paired_design.get(wildcards.sample_id)
@@ -213,6 +223,7 @@ rule cnvkit_paired:
         log_path = str(log)
         open(log_path, 'a').close()
         rule_logger = setup_logger("cnvkit_paired", log_file=log_path)
+        start_ts = time.time()
         try:
             current_time = time.strftime("%Y%m%d_%H%M%S", time.localtime())
             rule_logger.info(f"Start cnvkit batch (paired) for sample {wildcards.sample_id} at {current_time}")
@@ -246,7 +257,6 @@ rule cnvkit_paired:
                 f.write(f'if [ ! -s "{outdir}/{sid}/{sid}.cnr" ] || [ ! -s "{outdir}/{sid}/{sid}.cns" ]; then\n')
                 f.write(f'    echo "ERROR: declared output {outdir}/{sid}/{sid}.cnr or .cns missing/empty after cnvkit batch" >&2; exit 1\n')
                 f.write(f'fi\n')
-                f.write(f'echo "script completed successfully"\n')
             shutil.copyfile(script, plain_script)
             if SCRIPT_ONLY:
                 script_only_touch(output)
@@ -256,6 +266,11 @@ rule cnvkit_paired:
             rule_logger.error(f"Error occurred during cnvkit batch (paired) for sample {wildcards.sample_id}: {e}")
             raise RuntimeError(f"Error occurred during cnvkit batch (paired) for sample {wildcards.sample_id}: {e}, you can check the log file {log_path} for more details.")
 
+        finally:
+            elapsed = time.time() - start_ts
+            rule_logger.info(f"cnvkit batch (paired) for sample {wildcards.sample_id} finished at "
+                             f"{time.strftime('%Y%m%d_%H%M%S', time.localtime())} "
+                             f"(elapsed {elapsed:.1f}s)")
 rule cnvkit_result:
     """Result aggregation rule for subworkflow use rule import."""
     input:

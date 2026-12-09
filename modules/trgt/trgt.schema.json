@@ -92,7 +92,8 @@
     "required": false,
     "properties": {
       "repeat_bed": {
-        "type": "null",
+        "type": "str",
+        "path": "file",
         "nullable": true,
         "required": false
       }
@@ -104,12 +105,14 @@
     "required": false,
     "properties": {
       "fasta": {
-        "type": "null",
+        "type": "str",
+        "path": "file",
         "nullable": true,
         "required": false
       },
       "fai": {
-        "type": "null",
+        "type": "str",
+        "path": "file",
         "nullable": true,
         "required": false
       }

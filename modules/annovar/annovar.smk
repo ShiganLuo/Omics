@@ -31,10 +31,11 @@ rule TEcoutCPM:
     run:
         log_path = str(log.log)
         open(log_path, 'a').close()
-        logger = setup_logger(logger_name="TEcoutCPM_run", log_file=log_path)
+        rule_logger = setup_logger(logger_name="TEcoutCPM_run", log_file=log_path)
+        start_ts = time.time()
         try:
             current_time = time.strftime("%Y%m%d_%H%M%S", time.localtime())
-            logger.info(f"Start TEcoutCPM run at {current_time}")
+            rule_logger.info(f"Start TEcoutCPM run at {current_time}")
             script = receipt_script(f"TEcoutCPM_{current_time}.sh")
             os.makedirs(os.path.dirname(script), exist_ok=True)
             plain_script = os.path.join(outdir, f"TEcoutCPM.sh")
@@ -42,7 +43,7 @@ rule TEcoutCPM:
             with open(script, 'w') as f:
                 f.write("#!/usr/bin/env bash\nset -euo pipefail\n")
                 f.write(' '.join(cmd) + '\n')
-                f.write(f'echo "script completed successfully"\n')
+            os.makedirs(os.path.dirname(plain_script), exist_ok=True)
             shutil.copyfile(script, plain_script)
             if SCRIPT_ONLY:
                 script_only_touch(output)
@@ -53,9 +54,10 @@ rule TEcoutCPM:
                 f.write(f"Error: {e}\n")
             raise RuntimeError(f"Error: {e}")
         finally:
-            current_time = time.strftime("%Y%m%d_%H%M%S", time.localtime())
-            logger.info(f"Completed at {current_time}")
-
+            elapsed = time.time() - start_ts
+            rule_logger.info(f"TEcoutCPM finished at "
+                             f"{time.strftime('%Y%m%d_%H%M%S', time.localtime())} "
+                             f"(elapsed {elapsed:.1f}s)")
 rule commonExpression:
     input:
         infile = outdir + "/counts/humanTEcountCPM.cntTable"
@@ -75,10 +77,11 @@ rule commonExpression:
     run:
         log_path = str(log)
         open(log_path, "a").close()
-        logger = setup_logger(logger_name="commonExpression", log_file=log_path)
+        rule_logger = setup_logger(logger_name="commonExpression", log_file=log_path)
+        start_ts = time.time()
         try:
             current_time = time.strftime("%Y%m%d_%H%M%S", time.localtime())
-            logger.info(f"Start commonExpression at {current_time}")
+            rule_logger.info(f"Start commonExpression at {current_time}")
             script = receipt_script(f"commonExpression_{current_time}.sh")
             os.makedirs(os.path.dirname(script), exist_ok=True)
             plain_script = os.path.join(outdir, f"commonExpression.sh")
@@ -91,7 +94,7 @@ rule commonExpression:
             with open(script, "w") as f:
                 f.write("#!/usr/bin/env bash\nset -euo pipefail\n")
                 f.write(" ".join(cmd) + "\n")
-                f.write(f'echo "script completed successfully"\n')
+            os.makedirs(os.path.dirname(plain_script), exist_ok=True)
             shutil.copyfile(script, plain_script)
             if SCRIPT_ONLY:
                 script_only_touch(output)
@@ -100,9 +103,10 @@ rule commonExpression:
         except Exception as e:
             raise RuntimeError(f"commonExpression failed with error: {e}")
         finally:
-            current_time = time.strftime("%Y%m%d_%H%M%S", time.localtime())
-            logger.info(f"commonExpression completed at {current_time}")
-
+            elapsed = time.time() - start_ts
+            rule_logger.info(f"commonExpression finished at "
+                             f"{time.strftime('%Y%m%d_%H%M%S', time.localtime())} "
+                             f"(elapsed {elapsed:.1f}s)")
 rule getBed:
     input:
         infile = outdir + "/counts/humanTEcountCommon.cntTable"
@@ -124,10 +128,11 @@ rule getBed:
     run:
         log_path = str(log)
         open(log_path, "a").close()
-        logger = setup_logger(logger_name="getBed", log_file=log_path)
+        rule_logger = setup_logger(logger_name="getBed", log_file=log_path)
+        start_ts = time.time()
         try:
             current_time = time.strftime("%Y%m%d_%H%M%S", time.localtime())
-            logger.info(f"Start getBed at {current_time}")
+            rule_logger.info(f"Start getBed at {current_time}")
             script = receipt_script(f"getBed_{current_time}.sh")
             os.makedirs(os.path.dirname(script), exist_ok=True)
             plain_script = os.path.join(outdir, f"getBed.sh")
@@ -141,7 +146,7 @@ rule getBed:
             with open(script, "w") as f:
                 f.write("#!/usr/bin/env bash\nset -euo pipefail\n")
                 f.write(" ".join(cmd) + "\n")
-                f.write(f'echo "script completed successfully"\n')
+            os.makedirs(os.path.dirname(plain_script), exist_ok=True)
             shutil.copyfile(script, plain_script)
             if SCRIPT_ONLY:
                 script_only_touch(output)
@@ -150,9 +155,10 @@ rule getBed:
         except Exception as e:
             raise RuntimeError(f"getBed failed with error: {e}")
         finally:
-            current_time = time.strftime("%Y%m%d_%H%M%S", time.localtime())
-            logger.info(f"getBed completed at {current_time}")
-
+            elapsed = time.time() - start_ts
+            rule_logger.info(f"getBed finished at "
+                             f"{time.strftime('%Y%m%d_%H%M%S', time.localtime())} "
+                             f"(elapsed {elapsed:.1f}s)")
 rule vcfIntersectBed:
     input:
         vcf = outdir + "/filter/vcf/human/{sample_id}.vcf.gz",
@@ -172,10 +178,11 @@ rule vcfIntersectBed:
     run:
         log_path = str(log)
         open(log_path, "a").close()
-        logger = setup_logger(logger_name="vcfIntersectBed", log_file=log_path)
+        rule_logger = setup_logger(logger_name="vcfIntersectBed", log_file=log_path)
+        start_ts = time.time()
         try:
             current_time = time.strftime("%Y%m%d_%H%M%S", time.localtime())
-            logger.info(f"Start vcfIntersectBed for sample {wildcards.sample_id} at {current_time}")
+            rule_logger.info(f"Start vcfIntersectBed for sample {wildcards.sample_id} at {current_time}")
             script = receipt_script(f"vcfIntersectBed_{wildcards.sample_id}_{current_time}.sh")
             os.makedirs(os.path.dirname(script), exist_ok=True)
             plain_script = os.path.join(outdir, f"{wildcards.sample_id}/vcfIntersectBed.sh")
@@ -188,7 +195,7 @@ rule vcfIntersectBed:
             with open(script, "w") as f:
                 f.write("#!/usr/bin/env bash\nset -euo pipefail\n")
                 f.write(" ".join(cmd) + "\n")
-                f.write(f'echo "script completed successfully"\n')
+            os.makedirs(os.path.dirname(plain_script), exist_ok=True)
             shutil.copyfile(script, plain_script)
             if SCRIPT_ONLY:
                 script_only_touch(output)
@@ -197,9 +204,10 @@ rule vcfIntersectBed:
         except Exception as e:
             raise RuntimeError(f"vcfIntersectBed failed for sample {wildcards.sample_id} with error: {e}")
         finally:
-            current_time = time.strftime("%Y%m%d_%H%M%S", time.localtime())
-            logger.info(f"vcfIntersectBed completed for sample {wildcards.sample_id} at {current_time}")
-
+            elapsed = time.time() - start_ts
+            rule_logger.info(f"vcfIntersectBed finished at "
+                             f"{time.strftime('%Y%m%d_%H%M%S', time.localtime())} "
+                             f"(elapsed {elapsed:.1f}s)")
 rule annovar_convert:
     input:
         vcf = outdir + "/filter/vcf/human/{sample_id}Common.vcf"
@@ -223,10 +231,11 @@ rule annovar_convert:
     run:
         log_path = str(log.log)
         open(log_path, 'a').close()
-        logger = setup_logger(logger_name="annovar_convert_run", log_file=log_path)
+        rule_logger = setup_logger(logger_name="annovar_convert_run", log_file=log_path)
+        start_ts = time.time()
         try:
             current_time = time.strftime("%Y%m%d_%H%M%S", time.localtime())
-            logger.info(f"Start annovar_convert run for sample {wildcards.sample_id} at {current_time}")
+            rule_logger.info(f"Start annovar_convert run for sample {wildcards.sample_id} at {current_time}")
             script = receipt_script(f"annovar_convert_{wildcards.sample_id}_{current_time}.sh")
             os.makedirs(os.path.dirname(script), exist_ok=True)
             plain_script = os.path.join(outdir, f"{wildcards.sample_id}/annovar_convert.sh")
@@ -234,7 +243,7 @@ rule annovar_convert:
             with open(script, 'w') as f:
                 f.write("#!/usr/bin/env bash\nset -euo pipefail\n")
                 f.write(' '.join(cmd) + '\n')
-                f.write(f'echo "script completed successfully"\n')
+            os.makedirs(os.path.dirname(plain_script), exist_ok=True)
             shutil.copyfile(script, plain_script)
             if SCRIPT_ONLY:
                 script_only_touch(output)
@@ -245,9 +254,10 @@ rule annovar_convert:
                 f.write(f"Error: {e}\n")
             raise RuntimeError(f"Error: {e}")
         finally:
-            current_time = time.strftime("%Y%m%d_%H%M%S", time.localtime())
-            logger.info(f"Completed at {current_time}")
-
+            elapsed = time.time() - start_ts
+            rule_logger.info(f"annovar_convert finished at "
+                             f"{time.strftime('%Y%m%d_%H%M%S', time.localtime())} "
+                             f"(elapsed {elapsed:.1f}s)")
 rule annovar_table:
     input:
         avinput = outdir + "/annovar/human/{sample_id}/{sample_id}.avinput"
@@ -259,7 +269,8 @@ rule annovar_table:
         db = config.get('annovar', {}).get('human', {}).get('db'),
         buildver = config.get('annovar', {}).get('human', {}).get('buildver'),
         table = config.get("Procedure", {}).get("table_annovar") or "table_annovar.pl",
-        out = outdir + "/annovar/human/{sample_id}/{sample_id}"
+        out = outdir + "/annovar/human/{sample_id}/{sample_id}",
+        perl = config.get("Procedure", {}).get("perl") or "perl"
     threads: rule_res("annovar_table").get("threads", 4)
     benchmark: outdir + "/log/human/{sample_id}/annovar_table.benchmark.tsv",
     resources:
@@ -273,10 +284,11 @@ rule annovar_table:
     run:
         log_path = str(log.log)
         open(log_path, 'a').close()
-        logger = setup_logger(logger_name="annovar_table_run", log_file=log_path)
+        rule_logger = setup_logger(logger_name="annovar_table_run", log_file=log_path)
+        start_ts = time.time()
         try:
             current_time = time.strftime("%Y%m%d_%H%M%S", time.localtime())
-            logger.info(f"Start annovar_table run for sample {wildcards.sample_id} at {current_time}")
+            rule_logger.info(f"Start annovar_table run for sample {wildcards.sample_id} at {current_time}")
             script = receipt_script(f"annovar_table_{wildcards.sample_id}_{current_time}.sh")
             os.makedirs(os.path.dirname(script), exist_ok=True)
             plain_script = os.path.join(outdir, f"{wildcards.sample_id}/annovar_table.sh")
@@ -284,7 +296,7 @@ rule annovar_table:
             with open(script, 'w') as f:
                 f.write("#!/usr/bin/env bash\nset -euo pipefail\n")
                 f.write(' '.join(cmd) + '\n')
-                f.write(f'echo "script completed successfully"\n')
+            os.makedirs(os.path.dirname(plain_script), exist_ok=True)
             shutil.copyfile(script, plain_script)
             if SCRIPT_ONLY:
                 script_only_touch(output)
@@ -295,5 +307,7 @@ rule annovar_table:
                 f.write(f"Error: {e}\n")
             raise RuntimeError(f"Error: {e}")
         finally:
-            current_time = time.strftime("%Y%m%d_%H%M%S", time.localtime())
-            logger.info(f"Completed at {current_time}")
+            elapsed = time.time() - start_ts
+            rule_logger.info(f"annovar_table finished at "
+                             f"{time.strftime('%Y%m%d_%H%M%S', time.localtime())} "
+                             f"(elapsed {elapsed:.1f}s)")

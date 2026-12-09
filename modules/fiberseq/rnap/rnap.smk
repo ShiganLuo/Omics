@@ -61,8 +61,9 @@ rule fiberseq_rnap_footprint:
             "fiberseq_rnap_footprint", {}),
     run:
         log_path = str(log)
-        open(log_path, "w").close()
+        open(log_path, "a").close()
         rule_logger = setup_logger("fiberseq_rnap_footprint", log_file=log_path)
+        start_ts = time.time()
         try:
             current_time = time.strftime("%Y%m%d_%H%M%S", time.localtime())
             rule_logger.info(f"Start RNAP footprint for sample {wildcards.sample_id} at {current_time}")
@@ -122,7 +123,6 @@ rule fiberseq_rnap_footprint:
                 f.write(f"export NUMBA_NUM_THREADS={threads}\n")
                 f.write(f"export VECLIB_MAXIMUM_THREADS={threads}\n")
                 f.write(" ".join(cmd) + "\n")
-                f.write(f'echo "fiberseq_rnap_footprint for {wildcards.sample_id} was completed successfully"\n')
             rule_logger.info("Executing: " + " ".join(cmd))
             shutil.copyfile(script, plain_script)
             if SCRIPT_ONLY:
@@ -134,6 +134,11 @@ rule fiberseq_rnap_footprint:
             raise RuntimeError(f"Error occurred during fiberseq_rnap_footprint for {wildcards.sample_id}: {e}, you can check the log file {log_path} for more details.\n")
 
 
+        finally:
+            elapsed = time.time() - start_ts
+            rule_logger.info(f"RNAP footprint for sample {wildcards.sample_id} finished at "
+                             f"{time.strftime('%Y%m%d_%H%M%S', time.localtime())} "
+                             f"(elapsed {elapsed:.1f}s)")
 def _rnap_coupling_inputs(wildcards):
     """Per-sample gene-read tables + gene BED (+ optional TAD BED)."""
     files = {
@@ -181,8 +186,9 @@ rule fiberseq_rnap_coupling:
             "fiberseq_rnap_coupling", {}),
     run:
         log_path = str(log)
-        open(log_path, "w").close()
+        open(log_path, "a").close()
         rule_logger = setup_logger("fiberseq_rnap_coupling", log_file=log_path)
+        start_ts = time.time()
         try:
             current_time = time.strftime("%Y%m%d_%H%M%S", time.localtime())
             rule_logger.info(f"Start RNAP coupling at {current_time}")
@@ -216,7 +222,6 @@ rule fiberseq_rnap_coupling:
                 f.write(f"export NUMBA_NUM_THREADS={threads}\n")
                 f.write(f"export VECLIB_MAXIMUM_THREADS={threads}\n")
                 f.write(" ".join(cmd) + "\n")
-                f.write(f'echo "fiberseq_rnap_coupling was completed successfully"\n')
             rule_logger.info("Executing: " + " ".join(cmd))
             shutil.copyfile(script, plain_script)
             if SCRIPT_ONLY:
@@ -228,6 +233,11 @@ rule fiberseq_rnap_coupling:
             raise RuntimeError(f"Error occurred during fiberseq_rnap_coupling: {e}, you can check the log file {log_path} for more details.\n")
 
 
+        finally:
+            elapsed = time.time() - start_ts
+            rule_logger.info(f"RNAP coupling finished at "
+                             f"{time.strftime('%Y%m%d_%H%M%S', time.localtime())} "
+                             f"(elapsed {elapsed:.1f}s)")
 rule fiberseq_rnap_result:
     input:
         footprints = expand(

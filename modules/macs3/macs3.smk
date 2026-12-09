@@ -73,6 +73,7 @@ rule macs3_callpeak:
         log_path = str(log)
         open(log_path, 'a').close()
         rule_logger = setup_logger("macs3_callpeak",log_file=log_path)
+        start_ts = time.time()
         try:
             current_time = time.strftime("%Y%m%d_%H%M%S", time.localtime())
             rule_logger.info(f"Start macs3 call peak for sample {wildcards.sample_id} at {current_time}")
@@ -114,7 +115,6 @@ rule macs3_callpeak:
                 f.write("set -e\n")
                 f.write(" ".join(cmd) + "\n")
                 f.write(" ".join(broad_cmd) + "\n")
-                f.write(f'echo "macs3 call peak (narrow + broad) for sample {wildcards.sample_id} completed !"'+ "\n")
             shutil.copyfile(script, plain_script)
             if SCRIPT_ONLY:
                 script_only_touch(output)
@@ -124,6 +124,11 @@ rule macs3_callpeak:
             rule_logger.error(f"Error occurred during macs3 for sample {wildcards.sample_id}: {e}")
             raise RuntimeError(f"Error occurred during macs3 for sample {wildcards.sample_id}: {e}, you can check the log file {log_path} for more details.")
 
+        finally:
+            elapsed = time.time() - start_ts
+            rule_logger.info(f"macs3 call peak for sample {wildcards.sample_id} finished at "
+                             f"{time.strftime('%Y%m%d_%H%M%S', time.localtime())} "
+                             f"(elapsed {elapsed:.1f}s)")
 rule macs3_cutoff_plot:
     """
     Plot combined MACS3 cutoff analysis curve for all IP samples.
@@ -152,6 +157,7 @@ rule macs3_cutoff_plot:
         log_path = str(log)
         open(log_path, "a").close()
         rule_logger = setup_logger("macs3_cutoff_plot", log_file=log_path)
+        start_ts = time.time()
         try:
             current_time = time.strftime("%Y%m%d_%H%M%S", time.localtime())
             rule_logger.info(f"Start cutoff plot for {ip_samples} at {current_time}")
@@ -172,7 +178,6 @@ rule macs3_cutoff_plot:
             with open(script, "w") as f:
                 f.write("#!/usr/bin/env bash\nset -euo pipefail\n")
                 f.write(" ".join(shlex.quote(str(c)) for c in cmd) + "\n")
-                f.write(f'echo "script completed successfully"\n')
             shutil.copyfile(script, plain_script)
             if SCRIPT_ONLY:
                 script_only_touch(output)
@@ -182,6 +187,11 @@ rule macs3_cutoff_plot:
             rule_logger.error(f"Error during cutoff plot: {e}")
             raise RuntimeError(f"Error during macs3 cutoff plot: {e}, you can check the log file {log_path} for more details.")
 
+        finally:
+            elapsed = time.time() - start_ts
+            rule_logger.info(f"cutoff plot for {ip_samples} finished at "
+                             f"{time.strftime('%Y%m%d_%H%M%S', time.localtime())} "
+                             f"(elapsed {elapsed:.1f}s)")
 rule macs3_result:
     """
     Result aggregation rule for subworkflow use rule import.

@@ -57,7 +57,9 @@ rule mimseq_tRNAtools:
         sif("../../mimseq.yaml", "mimseq_tRNAtools")
     run:
         log_path = str(log)
+        rule_logger = setup_logger("mimseq_tRNAtools", log_file=log_path)
         open(log_path, "a").close()
+        start_ts = time.time()
         try:
             current_time = time.strftime("%Y%m%d_%H%M%S", time.localtime())
             script_path = receipt_script(f"mimseq_tRNAtools_{wildcards.genome}_{current_time}.sh")
@@ -97,7 +99,6 @@ rule mimseq_tRNAtools:
             with open(script_path, "w") as f:
                 f.write("#!/usr/bin/env bash\nset -euo pipefail\n")
                 f.write(" ".join(cmd) + "\n")
-                f.write(f'echo "script completed successfully"\n')
             shutil.copyfile(script_path, plain_script)
             if SCRIPT_ONLY:
                 script_only_touch(output)
@@ -106,6 +107,11 @@ rule mimseq_tRNAtools:
         except Exception as e:
             raise
 
+        finally:
+            elapsed = time.time() - start_ts
+            rule_logger.info(f"mimseq_tRNAtools finished at "
+                             f"{time.strftime('%Y%m%d_%H%M%S', time.localtime())} "
+                             f"(elapsed {elapsed:.1f}s)")
 rule mimseq_tRNAtools_result:
     """Result rule for tRNAtools module."""
     input:

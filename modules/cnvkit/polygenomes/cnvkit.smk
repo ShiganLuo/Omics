@@ -42,6 +42,7 @@ rule cnvkit_reference:
         log_path = str(log)
         open(log_path, 'a').close()
         rule_logger = setup_logger("cnvkit_reference", log_file=log_path)
+        start_ts = time.time()
         try:
             current_time = time.strftime("%Y%m%d_%H%M%S", time.localtime())
             rule_logger.info(f"Start cnvkit reference build for genome {wildcards.genome} at {current_time}")
@@ -60,7 +61,6 @@ rule cnvkit_reference:
                 f.write(f"    --processes {threads} \\\n")
                 f.write(f"    --output-reference {output.ref} \\\n")
                 f.write(f"    >> {log} 2>&1\n")
-                f.write(f'echo "script completed successfully"\n')
             shutil.copyfile(script, plain_script)
             if SCRIPT_ONLY:
                 script_only_touch(output)
@@ -70,6 +70,11 @@ rule cnvkit_reference:
             rule_logger.error(f"Error occurred during cnvkit reference build for genome {wildcards.genome}: {e}")
             raise RuntimeError(f"Error occurred: 2, you can check the log file for more details.")
 
+        finally:
+            elapsed = time.time() - start_ts
+            rule_logger.info(f"cnvkit reference build for genome {wildcards.genome} finished at "
+                             f"{time.strftime('%Y%m%d_%H%M%S', time.localtime())} "
+                             f"(elapsed {elapsed:.1f}s)")
 rule cnvkit_batch:
     """Run CNVkit batch analysis on all samples."""
     input:
@@ -101,6 +106,7 @@ rule cnvkit_batch:
         log_path = str(log)
         open(log_path, 'a').close()
         rule_logger = setup_logger("cnvkit_batch", log_file=log_path)
+        start_ts = time.time()
         try:
             current_time = time.strftime("%Y%m%d_%H%M%S", time.localtime())
             rule_logger.info(f"Start cnvkit batch for genome {wildcards.genome} at {current_time}")
@@ -129,7 +135,6 @@ rule cnvkit_batch:
                 f.write(f"        --scatter --diagram \\\n")
                 f.write(f"        >> {log} 2>&1\n")
                 f.write(f"fi\n")
-                f.write(f'echo "script completed successfully"\n')
             shutil.copyfile(script, plain_script)
             if SCRIPT_ONLY:
                 script_only_touch(output)
@@ -139,6 +144,11 @@ rule cnvkit_batch:
             rule_logger.error(f"Error occurred during cnvkit batch for genome {wildcards.genome}: {e}")
             raise RuntimeError(f"Error occurred: 2, you can check the log file for more details.")
 
+        finally:
+            elapsed = time.time() - start_ts
+            rule_logger.info(f"cnvkit batch for genome {wildcards.genome} finished at "
+                             f"{time.strftime('%Y%m%d_%H%M%S', time.localtime())} "
+                             f"(elapsed {elapsed:.1f}s)")
 rule cnvkit_result:
     """Result aggregation rule for subworkflow use rule import."""
     input:

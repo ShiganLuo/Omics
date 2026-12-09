@@ -35,6 +35,7 @@ rule scTE_build_index:
         log_path = str(log)
         open(log_path, 'a').close()
         rule_logger = setup_logger("scTE_build_index",log_file=log_path)
+        start_ts = time.time()
         try:
             current_time = time.strftime("%Y%m%d_%H%M%S", time.localtime())
             out_prefix = os.path.join(params.index_dir, params.genome)
@@ -62,8 +63,6 @@ rule scTE_build_index:
             with open(command_script, "w") as f:
                 f.write("#!/usr/bin/env bash\nset -euo pipefail\n")
                 f.write(" ".join(str(item) for item in cmd) + "\n")
-                f.write(f'echo "scTE index built at {output.index} successfully"\n')
-                f.write(f'echo "script completed successfully"\n')
             shutil.copyfile(command_script, plain_script)
             if SCRIPT_ONLY:
                 script_only_touch(output)
@@ -73,6 +72,11 @@ rule scTE_build_index:
             rule_logger.error(f"scTE_build_index failed: {e}\n")
             raise RuntimeError(f"scTE_build_index failed: {e}\n")
 
+        finally:
+            elapsed = time.time() - start_ts
+            rule_logger.info(f"scTE_build_index finished at "
+                             f"{time.strftime('%Y%m%d_%H%M%S', time.localtime())} "
+                             f"(elapsed {elapsed:.1f}s)")
 def get_input_for_scTE_quantify(wildcards):
     """Get input files for scTE_quantify rule."""
     in_dict = {}
@@ -114,6 +118,7 @@ rule scTE_quantify:
         log_path = str(log)
         open(log_path, 'a').close()
         rule_logger = setup_logger("scTE_quantify", log_file=log_path)
+        start_ts = time.time()
         try:
             rule_logger.info(f"Quantifying TE expression for sample {wildcards.sample_id}")
             current_time = time.strftime("%Y%m%d_%H%M%S", time.localtime())
@@ -134,7 +139,6 @@ rule scTE_quantify:
             with open(command_script, "w") as f:
                 f.write("#!/usr/bin/env bash\nset -euo pipefail\n")
                 f.write(" ".join(str(item) for item in cmd) + "\n")
-                f.write(f'echo "scTE quantification for sample {wildcards.sample_id} completed successfully"\n')
             shutil.copyfile(command_script, plain_script)
             if SCRIPT_ONLY:
                 script_only_touch(output)
@@ -144,3 +148,8 @@ rule scTE_quantify:
             rule_logger.error(f"scTE_quantify failed: {e}\n")
             raise RuntimeError(f"scTE_quantify failed: {e}\n")
 
+        finally:
+            elapsed = time.time() - start_ts
+            rule_logger.info(f"scTE_quantify finished at "
+                             f"{time.strftime('%Y%m%d_%H%M%S', time.localtime())} "
+                             f"(elapsed {elapsed:.1f}s)")

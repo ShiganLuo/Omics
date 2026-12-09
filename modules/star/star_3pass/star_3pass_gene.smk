@@ -60,6 +60,7 @@ rule star_3pg_gene_specific:
         log_path = str(log)
         open(log_path, "a").close()
         rule_logger = setup_logger("star_3pg_gene_specific", log_file=log_path)
+        start_ts = time.time()
         try:
             current_time = time.strftime("%Y%m%d_%H%M%S", time.localtime())
             rule_logger.info(f"Start star_3pg_gene_specific for sample {wildcards.sample_id} at {current_time}")
@@ -140,7 +141,6 @@ rule star_3pg_gene_specific:
             with open(script, "w") as f:
                 f.write("#!/bin/bash\nset -euo pipefail\n")
                 f.write(" ".join(shlex.quote(str(x)) for x in cmd) + "\n")
-                f.write(f"echo 'star_3pg_gene_specific for sample {wildcards.sample_id} completed successfully'\n")
             shutil.copyfile(script, plain_script)
             if SCRIPT_ONLY:
                 script_only_touch(output)
@@ -149,3 +149,8 @@ rule star_3pg_gene_specific:
         except Exception as e:
             rule_logger.error(f"star_3pg_gene_specific failed for sample {wildcards.sample_id}: {e}")
             raise RuntimeError(f"star_3pg_gene_specific failed for sample {wildcards.sample_id}: {e}, you can check the log file {log_path} for more details.")
+        finally:
+            elapsed = time.time() - start_ts
+            rule_logger.info(f"star_3pg_gene_specific for sample {wildcards.sample_id} finished at "
+                             f"{time.strftime('%Y%m%d_%H%M%S', time.localtime())} "
+                             f"(elapsed {elapsed:.1f}s)")

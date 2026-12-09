@@ -145,6 +145,7 @@ rule generate_report:
         log_path = str(log)
         open(log_path, "a").close()
         rule_logger = setup_logger("RNAseq_generate_report", log_file=log_path)
+        start_ts = time.time()
         try:
             current_time = time.strftime("%Y%m%d_%H%M%S", time.localtime())
             rule_logger.info(f"Start RNAseq report generation at {current_time}")
@@ -182,7 +183,6 @@ rule generate_report:
             with open(script_path, "w") as f:
                 f.write("#!/bin/bash\nset -euo pipefail\n")
                 f.write(" ".join([shlex.quote(str(x)) for x in cmd]) + "\n")
-                f.write("echo 'RNAseq report generation completed successfully.'\n")
             shutil.copyfile(script_path, plain_script)
             if SCRIPT_ONLY:
                 script_only_touch(output)
@@ -192,6 +192,11 @@ rule generate_report:
             rule_logger.error(f"RNAseq report generation failed: {e}")
             raise RuntimeError(f"RNAseq report generation failed: {e}, please check the log file: {log_path} for details.")
 
+        finally:
+            elapsed = time.time() - start_ts
+            rule_logger.info(f"RNAseq report generation finished at "
+                             f"{time.strftime('%Y%m%d_%H%M%S', time.localtime())} "
+                             f"(elapsed {elapsed:.1f}s)")
 rule report_result:
     input:
         report = outdir + "/RNAseq_report.pptx",

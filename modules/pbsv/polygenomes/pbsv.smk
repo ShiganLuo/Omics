@@ -36,26 +36,40 @@ rule pbsv_discover:
     container:
         sif("../pbsv.yaml", "pbsv_discover")
     run:
-        current_time = time.strftime("%Y%m%d_%H%M%S", time.localtime())
-        logger.info(f"Start pbsv discover for sample {wildcards.sample_id} genome {wildcards.genome} at {current_time}")
-        script = receipt_script(f"pbsv_discover_{wildcards.sample_id}_{current_time}.sh")
-        os.makedirs(os.path.dirname(script), exist_ok=True)
-        plain_script = os.path.join(outdir, f"{wildcards.genome}/{wildcards.sample_id}/pbsv_discover.sh")
-        cmd = [
-            params.pbsv, "discover",
-            "--num-threads", str(threads),
-            input.bam,
-            output.svsig
-        ]
-        with open(script, "w") as f:
-            f.write("#!/usr/bin/env bash\nset -euo pipefail\n")
-            f.write(" ".join(cmd) + "\n")
-            f.write(f'echo "script completed successfully"\n')
-        shutil.copyfile(script, plain_script)
-        if SCRIPT_ONLY:
-            script_only_touch(output)
-        else:
-            shell("bash {plain_script} >> {log} 2>&1")
+        log_path = str(log)
+        open(log_path, "a").close()
+        rule_logger = setup_logger("pbsv_discover", log_file=log_path)
+        start_ts = time.time()
+        try:
+            current_time = time.strftime("%Y%m%d_%H%M%S", time.localtime())
+            rule_logger.info(f"Start pbsv_discover at {current_time}")
+            logger.info(f"Start pbsv discover for sample {wildcards.sample_id} genome {wildcards.genome} at {current_time}")
+            script = receipt_script(f"pbsv_discover_{wildcards.sample_id}_{current_time}.sh")
+            os.makedirs(os.path.dirname(script), exist_ok=True)
+            plain_script = os.path.join(outdir, f"{wildcards.genome}/{wildcards.sample_id}/pbsv_discover.sh")
+            cmd = [
+                params.pbsv, "discover",
+                "--num-threads", str(threads),
+                input.bam,
+                output.svsig
+            ]
+            with open(script, "w") as f:
+                f.write("#!/usr/bin/env bash\nset -euo pipefail\n")
+                f.write(" ".join(cmd) + "\n")
+            rule_logger.info("Executing: " + " ".join(cmd))
+            shutil.copyfile(script, plain_script)
+            if SCRIPT_ONLY:
+                script_only_touch(output)
+            else:
+                shell("bash {plain_script} >> {log} 2>&1")
+        except Exception as e:
+            rule_logger.error(f"Error occurred during pbsv_discover: {e}\n")
+            raise RuntimeError(f"Error occurred during pbsv_discover: {e}, you can check the log file {log_path} for more details.\n")
+        finally:
+            elapsed = time.time() - start_ts
+            rule_logger.info(f"pbsv_discover finished at "
+                             f"{time.strftime('%Y%m%d_%H%M%S', time.localtime())} "
+                             f"(elapsed {elapsed:.1f}s)")
 rule pbsv_call:
     input:
         svsig = outdir + "/{genome}/{sample_id}/{sample_id}.svsig.gz",
@@ -81,40 +95,53 @@ rule pbsv_call:
     container:
         sif("../pbsv.yaml", "pbsv_call")
     run:
-        current_time = time.strftime("%Y%m%d_%H%M%S", time.localtime())
-        logger.info(f"Start pbsv call for sample {wildcards.sample_id} genome {wildcards.genome} at {current_time}")
-        script = receipt_script(f"pbsv_call_{wildcards.genome}_{current_time}.sh")
-        os.makedirs(os.path.dirname(script), exist_ok=True)
-        plain_script = os.path.join(outdir, f"{wildcards.genome}/{wildcards.sample_id}/pbsv_call.sh")
-        cmd1 = [
-            params.pbsv, "call",
-            "--num-threads", str(threads),
-            input.fasta,
-            input.svsig,
-            params.vcf
-        ]
-        cmd2 = [
-            params.bgzip, params.vcf,
-            "-o", output.vcf_gz
-        ]
-        cmd3 = [
-            params.bcftools, "index", output.vcf_gz
-        ]
-        cmd4 = [
-            "rm", params.vcf
-        ]
-        with open(script, "w") as f:
-            f.write("#!/usr/bin/env bash\nset -euo pipefail\n")
-            f.write(" ".join(cmd1) + "\n")
-            f.write(" ".join(cmd2) + "\n")
-            f.write(" ".join(cmd3) + "\n")
-            f.write(" ".join(cmd4) + "\n")
-            f.write(f'echo "script completed successfully"\n')
-        shutil.copyfile(script, plain_script)
-        if SCRIPT_ONLY:
-            script_only_touch(output)
-        else:
-            shell("bash {plain_script} >> {log} 2>&1")
+        log_path = str(log)
+        open(log_path, "a").close()
+        rule_logger = setup_logger("pbsv_call", log_file=log_path)
+        start_ts = time.time()
+        try:
+            current_time = time.strftime("%Y%m%d_%H%M%S", time.localtime())
+            rule_logger.info(f"Start pbsv_call at {current_time}")
+            logger.info(f"Start pbsv call for sample {wildcards.sample_id} genome {wildcards.genome} at {current_time}")
+            script = receipt_script(f"pbsv_call_{wildcards.genome}_{current_time}.sh")
+            os.makedirs(os.path.dirname(script), exist_ok=True)
+            plain_script = os.path.join(outdir, f"{wildcards.genome}/{wildcards.sample_id}/pbsv_call.sh")
+            cmd1 = [
+                params.pbsv, "call",
+                "--num-threads", str(threads),
+                input.fasta,
+                input.svsig,
+                params.vcf
+            ]
+            cmd2 = [
+                params.bgzip, params.vcf,
+                "-o", output.vcf_gz
+            ]
+            cmd3 = [
+                params.bcftools, "index", output.vcf_gz
+            ]
+            cmd4 = [
+                "rm", params.vcf
+            ]
+            with open(script, "w") as f:
+                f.write("#!/usr/bin/env bash\nset -euo pipefail\n")
+                f.write(" ".join(cmd1) + "\n")
+                f.write(" ".join(cmd2) + "\n")
+                f.write(" ".join(cmd3) + "\n")
+                f.write(" ".join(cmd4) + "\n")
+            shutil.copyfile(script, plain_script)
+            if SCRIPT_ONLY:
+                script_only_touch(output)
+            else:
+                shell("bash {plain_script} >> {log} 2>&1")
+        except Exception as e:
+            rule_logger.error(f"Error occurred during pbsv_call: {e}\n")
+            raise RuntimeError(f"Error occurred during pbsv_call: {e}, you can check the log file {log_path} for more details.\n")
+        finally:
+            elapsed = time.time() - start_ts
+            rule_logger.info(f"pbsv_call finished at "
+                             f"{time.strftime('%Y%m%d_%H%M%S', time.localtime())} "
+                             f"(elapsed {elapsed:.1f}s)")
 rule pbsv_result:
     input:
         vcf = outdir + "/{genome}/{sample_id}/{sample_id}.sv.vcf.gz",

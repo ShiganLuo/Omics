@@ -45,6 +45,7 @@ rule sexcheck_idxstats:
         log_path = str(log)
         open(log_path, "a").close()
         rule_logger = setup_logger("sexcheck_idxstats", log_file=log_path)
+        start_ts = time.time()
         try:
             current_time = time.strftime("%Y%m%d_%H%M%S", time.localtime())
             rule_logger.info(f"Start sexcheck idxstats for sample {wildcards.sample_id} at {current_time}")
@@ -63,7 +64,6 @@ rule sexcheck_idxstats:
             with open(script, "w") as f:
                 f.write("#!/usr/bin/env bash\nset -euo pipefail\n")
                 f.write(" ".join(str(c) for c in cmd) + "\n")
-                f.write(f'echo "script completed successfully"\n')
             shutil.copyfile(script, plain_script)
             if SCRIPT_ONLY:
                 script_only_touch(output)
@@ -74,6 +74,11 @@ rule sexcheck_idxstats:
             raise RuntimeError(f"Error occurred during sexcheck idxstats for sample {wildcards.sample_id}: {e}, you can check the log file {log_path} for more details.")
 
 
+        finally:
+            elapsed = time.time() - start_ts
+            rule_logger.info(f"sexcheck idxstats for sample {wildcards.sample_id} finished at "
+                             f"{time.strftime('%Y%m%d_%H%M%S', time.localtime())} "
+                             f"(elapsed {elapsed:.1f}s)")
 rule sexcheck:
     """Infer sample sex from sex-chromosome coverage (group rule: consumes
     every sample's idxstats table and calls XX/XY/unknown)."""
@@ -122,6 +127,7 @@ rule sexcheck:
         log_path = str(log)
         open(log_path, "a").close()
         rule_logger = setup_logger("sexcheck", log_file=log_path)
+        start_ts = time.time()
         try:
             current_time = time.strftime("%Y%m%d_%H%M%S", time.localtime())
             rule_logger.info(f"Start sexcheck at {current_time}")
@@ -174,7 +180,6 @@ rule sexcheck:
             with open(script, "w") as f:
                 f.write("#!/usr/bin/env bash\nset -euo pipefail\n")
                 f.write(" ".join(shlex.quote(str(c)) for c in cmd) + "\n")
-                f.write('echo "script completed successfully"\n')
             shutil.copyfile(script, plain_script)
             if SCRIPT_ONLY:
                 script_only_touch(output)
@@ -185,6 +190,11 @@ rule sexcheck:
             raise RuntimeError(f"Error occurred during sexcheck: {e}, you can check the log file {log_path} for more details.")
 
 
+        finally:
+            elapsed = time.time() - start_ts
+            rule_logger.info(f"sexcheck finished at "
+                             f"{time.strftime('%Y%m%d_%H%M%S', time.localtime())} "
+                             f"(elapsed {elapsed:.1f}s)")
 rule sexcheck_result:
     """Result aggregation rule for subworkflow use rule import."""
     input:

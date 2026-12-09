@@ -37,7 +37,9 @@ rule mimseq_coverage:
         sif("../mimseq.yaml", "mimseq_coverage")
     run:
         log_path = str(log)
+        rule_logger = setup_logger("mimseq_coverage", log_file=log_path)
         open(log_path, "a").close()
+        start_ts = time.time()
         try:
             current_time = time.strftime("%Y%m%d_%H%M%S", time.localtime())
             script_path = receipt_script(f"mimseq_coverage_{current_time}.sh")
@@ -63,7 +65,6 @@ rule mimseq_coverage:
             with open(script_path, "w") as f:
                 f.write("#!/usr/bin/env bash\nset -euo pipefail\n")
                 f.write(" ".join(cmd) + "\n")
-                f.write(f'echo "script completed successfully"\n')
             shutil.copyfile(script_path, plain_script)
             if SCRIPT_ONLY:
                 script_only_touch(output)
@@ -72,6 +73,11 @@ rule mimseq_coverage:
         except Exception as e:
             raise
 
+        finally:
+            elapsed = time.time() - start_ts
+            rule_logger.info(f"mimseq_coverage finished at "
+                             f"{time.strftime('%Y%m%d_%H%M%S', time.localtime())} "
+                             f"(elapsed {elapsed:.1f}s)")
 rule mimseq_coverage_result:
     """Result rule for coverage module."""
     input:

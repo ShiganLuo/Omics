@@ -75,6 +75,7 @@ rule generate_report:
         log_path = str(log)
         open(log_path, "a").close()
         rule_logger = setup_logger("ncRNAseq_generate_report", log_file=log_path)
+        start_ts = time.time()
         try:
             current_time = time.strftime("%Y%m%d_%H%M%S", time.localtime())
             rule_logger.info(f"Start ncRNAseq report generation at {current_time}")
@@ -124,6 +125,11 @@ rule generate_report:
             rule_logger.error(f"ncRNAseq report generation failed: {e}")
             raise
 
+        finally:
+            elapsed = time.time() - start_ts
+            rule_logger.info(f"generate_report finished at "
+                             f"{time.strftime('%Y%m%d_%H%M%S', time.localtime())} "
+                             f"(elapsed {elapsed:.1f}s)")
 rule report_result:
     input:
         report = outdir + "/ncRNAseq_report.pptx",

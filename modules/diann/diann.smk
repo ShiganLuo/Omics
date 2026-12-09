@@ -66,6 +66,7 @@ rule diann_run:
         log_path = str(log)
         open(log_path, "a").close()
         rule_logger = setup_logger("diann_run", log_file=log_path)
+        start_ts = time.time()
         try:
             current_time = time.strftime("%Y%m%d_%H%M%S", time.localtime())
             rule_logger.info(f"Start DIA-NN over {len(samples)} runs at {current_time}")
@@ -106,7 +107,6 @@ rule diann_run:
                 f.write("#!/bin/bash\n")
                 f.write("set -euo pipefail\n")
                 f.write(" ".join(cmd) + "\n")
-                f.write(f'echo "diann_run at {current_time} completed successfully"\n')
             shutil.copyfile(script, plain_script)
             if SCRIPT_ONLY:
                 script_only_touch(output)
@@ -116,6 +116,11 @@ rule diann_run:
             rule_logger.error(f"Error occurred during diann_run: {e}\n")
             raise RuntimeError(f"Error occurred during diann_run: {e}\n")
 
+        finally:
+            elapsed = time.time() - start_ts
+            rule_logger.info(f"DIA-NN over {len(samples)} runs finished at "
+                             f"{time.strftime('%Y%m%d_%H%M%S', time.localtime())} "
+                             f"(elapsed {elapsed:.1f}s)")
 rule diann_summary:
     """Per-run QC summary and protein matrix from the DIA-NN report."""
     input:
@@ -141,6 +146,7 @@ rule diann_summary:
         log_path = str(log)
         open(log_path, "a").close()
         rule_logger = setup_logger("diann_summary", log_file=log_path)
+        start_ts = time.time()
         try:
             current_time = time.strftime("%Y%m%d_%H%M%S", time.localtime())
             rule_logger.info(f"Start DIA-NN summary at {current_time}")
@@ -158,7 +164,6 @@ rule diann_summary:
                 f.write("#!/bin/bash\n")
                 f.write("set -euo pipefail\n")
                 f.write(" ".join(cmd) + "\n")
-                f.write(f'echo "diann_summary at {current_time} completed successfully"\n')
             shutil.copyfile(script, plain_script)
             if SCRIPT_ONLY:
                 script_only_touch(output)
@@ -168,6 +173,11 @@ rule diann_summary:
             rule_logger.error(f"Error occurred during diann_summary: {e}\n")
             raise RuntimeError(f"Error occurred during diann_summary: {e}\n")
 
+        finally:
+            elapsed = time.time() - start_ts
+            rule_logger.info(f"DIA-NN summary finished at "
+                             f"{time.strftime('%Y%m%d_%H%M%S', time.localtime())} "
+                             f"(elapsed {elapsed:.1f}s)")
 rule diann_result:
     input:
         report = outdir + "/diann.report.tsv",

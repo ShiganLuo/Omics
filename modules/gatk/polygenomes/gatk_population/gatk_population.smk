@@ -54,6 +54,7 @@ rule gatk_population_haplotype_caller:
         log_path = str(log)
         open(log_path, "a").close()
         rule_logger = setup_logger(logger_name="gatk_population_haplotype_caller", log_file=log_path)
+        start_ts = time.time()
         try:
             os.makedirs(os.path.dirname(output.vcf), exist_ok=True)
             current_time = time.strftime("%Y%m%d_%H%M%S", time.localtime())
@@ -80,6 +81,11 @@ rule gatk_population_haplotype_caller:
             rule_logger.error(f"HaplotypeCaller failed for {wildcards.sample} genome {wildcards.genome}: {exc}")
             raise RuntimeError(f"HaplotypeCaller failed for {wildcards.sample} genome {wildcards.genome}: {exc}, you can check the log file {log_path} for more details.")
 
+        finally:
+            elapsed = time.time() - start_ts
+            rule_logger.info(f"gatk_population_haplotype_caller finished at "
+                             f"{time.strftime('%Y%m%d_%H%M%S', time.localtime())} "
+                             f"(elapsed {elapsed:.1f}s)")
 rule gatk_population_joint_genotyping:
     input:
         gvcfs=expand(outdir + "/{{genome}}/variants/gvcf/{sample}.g.vcf.gz", sample=samples),
@@ -112,6 +118,7 @@ rule gatk_population_joint_genotyping:
         log_path = str(log)
         open(log_path, "a").close()
         rule_logger = setup_logger(logger_name="gatk_population_joint_genotyping", log_file=log_path)
+        start_ts = time.time()
         try:
             os.makedirs(os.path.dirname(output.vcf), exist_ok=True)
             current_time = time.strftime("%Y%m%d_%H%M%S", time.localtime())
@@ -147,3 +154,8 @@ rule gatk_population_joint_genotyping:
         except Exception as exc:
             rule_logger.error(f"Joint genotyping failed for genome {wildcards.genome}: {exc}")
             raise RuntimeError(f"Joint genotyping failed for genome {wildcards.genome}: {exc}, you can check the log file {log_path} for more details.")
+        finally:
+            elapsed = time.time() - start_ts
+            rule_logger.info(f"gatk_population_joint_genotyping finished at "
+                             f"{time.strftime('%Y%m%d_%H%M%S', time.localtime())} "
+                             f"(elapsed {elapsed:.1f}s)")

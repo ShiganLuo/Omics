@@ -945,6 +945,30 @@ def main(argv: List[str] | None = None) -> None:
             v = cfg.get(key)
             if isinstance(v, str) and v and not os.path.isabs(v):
                 cfg[key] = os.path.join(outdir, v)
+    # schema-declared logdir-family keys must never fall back to a module's
+    # relative default (which snakemake would resolve against the repo root,
+    # since the harness runs it with cwd=ROOT_DIR): fill absolute when absent
+    # or blank.
+    if schema_path and os.path.isfile(schema_path):
+        import json as _json
+        try:
+            with open(schema_path) as fh:
+                _schema = _json.load(fh)
+        except ValueError:
+            _schema = {}
+
+        def _logdir_keys(node):
+            if isinstance(node, dict):
+                for k, v in node.items():
+                    if isinstance(k, str) and "logdir" in k:
+                        yield k
+                    yield from _logdir_keys(v)
+
+        for key in sorted(set(_logdir_keys(_schema))):
+            v = cfg.get(key)
+            if isinstance(v, str) and v:
+                continue
+            cfg[key] = os.path.join(outdir, "log")
     os.makedirs(cfg["outdir"], exist_ok=True)
     os.makedirs(cfg["logdir"], exist_ok=True)
     cfg["OUTDIR_ROOT"] = outdir

@@ -50,6 +50,7 @@ rule raw2mzml:
         log_path = str(log)
         open(log_path, 'a').close()
         rule_logger = setup_logger("raw2mzml",log_file=log_path)
+        start_ts = time.time()
         try:
             current_time = time.strftime("%Y%m%d_%H%M%S", time.localtime())
             rule_logger.info(f"Start raw2mzml for sample {wildcards.sample_id} at {current_time}")
@@ -84,7 +85,6 @@ rule raw2mzml:
             with open(script, "w") as f:
                 f.write("#!/bin/bash\nset -euo pipefail\n")
                 f.write(" ".join(shlex.quote(x) for x in cmd) + "\n")
-                f.write(f'echo "raw2mzml completed for sample {wildcards.sample_id} at $(date)"\n')
             shutil.copyfile(script, plain_script)
             if SCRIPT_ONLY:
                 script_only_touch(output)
@@ -94,6 +94,11 @@ rule raw2mzml:
             rule_logger.error(f"rule raw2mzml was call failed,error: {e}")
             raise RuntimeError(f"rule raw2mzml was call failed,error: {e}")
 
+        finally:
+            elapsed = time.time() - start_ts
+            rule_logger.info(f"raw2mzml for sample {wildcards.sample_id} finished at "
+                             f"{time.strftime('%Y%m%d_%H%M%S', time.localtime())} "
+                             f"(elapsed {elapsed:.1f}s)")
 rule raw2mzml_result:
     input:
         expand(outdir + "/{sample_id}/{sample_id}.mzML", sample_id=samples)

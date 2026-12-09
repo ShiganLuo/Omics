@@ -36,6 +36,7 @@ rule BaseRecalibrator:
         log_path = str(log)
         open(log_path, "a").close()
         rule_logger = setup_logger(logger_name="BaseRecalibrator", log_file=log_path)
+        start_ts = time.time()
         try:
             current_time = time.strftime("%Y%m%d_%H%M%S", time.localtime())
             rule_logger.info(f"Start BaseRecalibrator for sample {wildcards.sample_id} at {current_time}")
@@ -61,7 +62,7 @@ rule BaseRecalibrator:
             with open(script, "w") as f:
                 f.write("#!/bin/bash\nset -euo pipefail\n")
                 f.write(" ".join(cmd) + "\n")
-                f.write(f"echo 'BaseRecalibrator completed successfully for sample {wildcards.sample_id}'\n")
+            os.makedirs(os.path.dirname(plain_script), exist_ok=True)
             shutil.copyfile(script, plain_script)
             if SCRIPT_ONLY:
                 script_only_touch(output)
@@ -71,6 +72,11 @@ rule BaseRecalibrator:
             rule_logger.error(f"Error during BaseRecalibrator execution: {str(e)}")
             raise RuntimeError(f"Error occurred while running BaseRecalibrator for sample {wildcards.sample_id}: {e}, you can check the log file {log_path} for more details.")
 
+        finally:
+            elapsed = time.time() - start_ts
+            rule_logger.info(f"BaseRecalibrator for sample {wildcards.sample_id} finished at "
+                             f"{time.strftime('%Y%m%d_%H%M%S', time.localtime())} "
+                             f"(elapsed {elapsed:.1f}s)")
 rule ApplyBQSR:
     input:
         bam = indir + "/{sample_id}/{sample_id}.sorted_markdup.bam",
@@ -100,6 +106,7 @@ rule ApplyBQSR:
         log_path = str(log)
         open(log_path, "a").close()
         rule_logger = setup_logger(logger_name="ApplyBQSR", log_file=log_path)
+        start_ts = time.time()
         try:
             current_time = time.strftime("%Y%m%d_%H%M%S", time.localtime())
             rule_logger.info(f"Start ApplyBQSR for sample {wildcards.sample_id} at {current_time}")
@@ -123,7 +130,7 @@ rule ApplyBQSR:
             with open(script, "w") as f:
                 f.write("#!/bin/bash\nset -euo pipefail\n")
                 f.write(" ".join(cmd) + "\n")
-                f.write(f"echo 'ApplyBQSR completed successfully for sample {wildcards.sample_id}'\n")
+            os.makedirs(os.path.dirname(plain_script), exist_ok=True)
             shutil.copyfile(script, plain_script)
             if SCRIPT_ONLY:
                 script_only_touch(output)
@@ -133,6 +140,11 @@ rule ApplyBQSR:
             rule_logger.error(f"Error during ApplyBQSR execution: {str(e)}")
             raise RuntimeError(f"Error occurred while running ApplyBQSR for sample {wildcards.sample_id}: {e}, you can check the log file {log_path} for more details.")
 
+        finally:
+            elapsed = time.time() - start_ts
+            rule_logger.info(f"ApplyBQSR for sample {wildcards.sample_id} finished at "
+                             f"{time.strftime('%Y%m%d_%H%M%S', time.localtime())} "
+                             f"(elapsed {elapsed:.1f}s)")
 rule gatk_bqsr_result:
     input:
         bam = outdir + "/{sample_id}/{sample_id}.sorted_markdup.bqsr.bam",

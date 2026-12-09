@@ -38,6 +38,7 @@ rule extract_rRNA:
         sif("../RmrRNA.yaml", "extract_rRNA")
     run:
         log_path = str(log)
+        start_ts = time.time()
         try:
             open(log_path,'a').close()
             rule_logger = setup_logger("extract_rRNA", log_file=log_path)
@@ -55,7 +56,6 @@ rule extract_rRNA:
                 f.write("#!/bin/bash\n")
                 f.write("set -euo pipefail\n")
                 f.write(" ".join(cmd) + "\n")
-                f.write(f"echo 'extract_rRNA for genome {wildcards.genome} completed'\n")
             shutil.copyfile(script, plain_script)
             if SCRIPT_ONLY:
                 script_only_touch(output)
@@ -64,3 +64,8 @@ rule extract_rRNA:
         except Exception as e:
             rule_logger.error(f"Error occurred during extract_rRNA for genome {wildcards.genome}: {e}")
             raise RuntimeError(f"extract_rRNA failed for genome {wildcards.genome}: {e}")
+        finally:
+            elapsed = time.time() - start_ts
+            rule_logger.info(f"extract_rRNA finished at "
+                             f"{time.strftime('%Y%m%d_%H%M%S', time.localtime())} "
+                             f"(elapsed {elapsed:.1f}s)")

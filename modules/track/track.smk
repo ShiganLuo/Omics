@@ -32,6 +32,7 @@ rule ucsc_track_single:
         log_path = str(log)
         open(log_path, "a").close()
         rule_logger = setup_logger(logger_name="ucsc_track_bedtools", log_file=log_path)
+        start_ts = time.time()
         try:
             current_time = time.strftime("%Y%m%d_%H%M%S", time.localtime())
             rule_logger.info(f"Start ucsc_track_bedtools at {current_time}")
@@ -52,7 +53,6 @@ rule ucsc_track_single:
             with open(script, "w") as f:
                 f.write("#!/usr/bin/env bash\nset -euo pipefail\n")
                 f.write(" ".join(cmd) + "\n")
-                f.write(f'echo "ucsc_track_bedtools successfully completed !"'+ "\n")
             shutil.copyfile(script, plain_script)
             if SCRIPT_ONLY:
                 script_only_touch(output)
@@ -62,6 +62,11 @@ rule ucsc_track_single:
             rule_logger.error(f"ucsc_track_bedtools failed with error: {e}")
             raise RuntimeError(f"Error occurred: 2, you can check the log file for more details.")
 
+        finally:
+            elapsed = time.time() - start_ts
+            rule_logger.info(f"ucsc_track_bedtools finished at "
+                             f"{time.strftime('%Y%m%d_%H%M%S', time.localtime())} "
+                             f"(elapsed {elapsed:.1f}s)")
 rule ucsc_track_iclip:
     input:
         plus_bw = expand("{indir}/{sample_id}/{sample_id}.plus.bw", indir=indir, sample_id=samples),
@@ -84,6 +89,7 @@ rule ucsc_track_iclip:
         log_path = str(log)
         open(log_path, "a").close()
         rule_logger = setup_logger(logger_name="ucsc_track_iclip", log_file=log_path)
+        start_ts = time.time()
         try:
             current_time = time.strftime("%Y%m%d_%H%M%S", time.localtime())
             rule_logger.info(f"Start ucsc_track_iclip at {current_time}")
@@ -105,7 +111,6 @@ rule ucsc_track_iclip:
             with open(script, "w") as f:
                 f.write("#!/usr/bin/env bash\nset -euo pipefail\n")
                 f.write(" ".join(cmd) + "\n")
-                f.write(f'echo "ucsc_track_iclip successfully completed !"'+ "\n")
             shutil.copyfile(script, plain_script)
             if SCRIPT_ONLY:
                 script_only_touch(output)
@@ -115,6 +120,11 @@ rule ucsc_track_iclip:
             rule_logger.error(f"ucsc_track_iclip failed with error: {e}")
             raise RuntimeError(f"Error occurred: 2, you can check the log file for more details.")
 
+        finally:
+            elapsed = time.time() - start_ts
+            rule_logger.info(f"ucsc_track_iclip finished at "
+                             f"{time.strftime('%Y%m%d_%H%M%S', time.localtime())} "
+                             f"(elapsed {elapsed:.1f}s)")
 rule igv_track_single:
     input:
         bigwigs = expand("{indir}/{sample_id}/{sample_id}.bigwig", indir=indir, sample_id=samples)
@@ -138,6 +148,7 @@ rule igv_track_single:
         log_path = str(log)
         open(log_path, "a").close()
         rule_logger = setup_logger(logger_name="igv_track_bedtools", log_file=log_path)
+        start_ts = time.time()
         try:
             import json
             current_time = time.strftime("%Y%m%d_%H%M%S", time.localtime())
@@ -170,7 +181,6 @@ rule igv_track_single:
             with open(script, "w") as f:
                 f.write("#!/usr/bin/env bash\nset -euo pipefail\n")
                 f.write(" ".join(cmd) + "\n")
-                f.write(f'echo "igv_track_bedtools successfully completed !"'+ "\n")
             shutil.copyfile(script, plain_script)
             if SCRIPT_ONLY:
                 script_only_touch(output)
@@ -180,6 +190,11 @@ rule igv_track_single:
             rule_logger.error(f"igv_track_bedtools failed with error: {e}")
             raise RuntimeError(f"Error occurred: 2, you can check the log file for more details.")
 
+        finally:
+            elapsed = time.time() - start_ts
+            rule_logger.info(f"igv_track_bedtools finished at "
+                             f"{time.strftime('%Y%m%d_%H%M%S', time.localtime())} "
+                             f"(elapsed {elapsed:.1f}s)")
 rule igv_track_iclip:
     input:
         plus_bw = expand("{indir}/{sample_id}/{sample_id}.plus.bw", indir=indir, sample_id=samples),
@@ -204,6 +219,7 @@ rule igv_track_iclip:
         log_path = str(log)
         open(log_path, "a").close()
         rule_logger = setup_logger(logger_name="igv_track_iclip", log_file=log_path)
+        start_ts = time.time()
         try:
             import json
             current_time = time.strftime("%Y%m%d_%H%M%S", time.localtime())
@@ -237,7 +253,6 @@ rule igv_track_iclip:
             with open(script, "w") as f:
                 f.write("#!/usr/bin/env bash\nset -euo pipefail\n")
                 f.write(" ".join(cmd) + "\n")
-                f.write(f'echo "igv_track_iclip successfully completed !"'+ "\n")
             shutil.copyfile(script, plain_script)
             if SCRIPT_ONLY:
                 script_only_touch(output)
@@ -246,3 +261,8 @@ rule igv_track_iclip:
         except Exception as e:
             rule_logger.error(f"igv_track_iclip failed with error: {e}")
             raise RuntimeError(f"Error occurred: 2, you can check the log file for more details.")
+        finally:
+            elapsed = time.time() - start_ts
+            rule_logger.info(f"igv_track_iclip finished at "
+                             f"{time.strftime('%Y%m%d_%H%M%S', time.localtime())} "
+                             f"(elapsed {elapsed:.1f}s)")

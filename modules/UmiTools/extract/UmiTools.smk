@@ -30,6 +30,7 @@ rule UmiTools_extract_single:
         log_path = str(log)
         open(log_path, "a").close()
         rule_logger = setup_logger("UmiTools_extract_single", log_file=log_path)
+        start_ts = time.time()
         try:
             current_time = time.strftime("%Y%m%d_%H%M%S", time.localtime())
             rule_logger.info(f"Start UmiTools_extract_single for sample {wildcards.sample_id} at {current_time}")
@@ -45,7 +46,6 @@ rule UmiTools_extract_single:
                 f.write(f"    --bc-pattern={params.bc_pattern} \\\n")
                 f.write(f"    -I {input.fastq} \\\n")
                 f.write(f"    -S {output.fastq} \\\n")
-                f.write(f'echo "script completed successfully"\n')
             shutil.copyfile(script, plain_script)
             if SCRIPT_ONLY:
                 script_only_touch(output)
@@ -56,6 +56,11 @@ rule UmiTools_extract_single:
             rule_logger.error(f"Error occurred: {e}")
             raise RuntimeError(f"Error occurred: {e}, you can check the log file {log_path} for more details.")
 
+        finally:
+            elapsed = time.time() - start_ts
+            rule_logger.info(f"UmiTools_extract_single for sample {wildcards.sample_id} finished at "
+                             f"{time.strftime('%Y%m%d_%H%M%S', time.localtime())} "
+                             f"(elapsed {elapsed:.1f}s)")
 rule UmiTools_extract_paired:
     input:
         fastq1 = indir + "/{sample_id}_1.fq.gz",
@@ -84,6 +89,7 @@ rule UmiTools_extract_paired:
         log_path = str(log)
         open(log_path, "a").close()
         rule_logger = setup_logger("UmiTools_extract_paired", log_file=log_path)
+        start_ts = time.time()
         try:
             current_time = time.strftime("%Y%m%d_%H%M%S", time.localtime())
             rule_logger.info(f"Start UmiTools_extract_paired for sample {wildcards.sample_id} at {current_time}")
@@ -101,7 +107,6 @@ rule UmiTools_extract_paired:
                 f.write(f"    --bc-pattern2={params.bc_pattern2} \\\n")
                 f.write(f"    --read2-in={input.fastq2} \\\n")
                 f.write(f"    --read2-out={output.fastq2} \\\n")
-                f.write(f'echo "script completed successfully"\n')
             shutil.copyfile(script, plain_script)
             if SCRIPT_ONLY:
                 script_only_touch(output)
@@ -111,3 +116,8 @@ rule UmiTools_extract_paired:
         except Exception as e:
             rule_logger.error(f"Error occurred: {e}")
             raise RuntimeError(f"Error occurred: {e}, you can check the log file {log_path} for more details.")
+        finally:
+            elapsed = time.time() - start_ts
+            rule_logger.info(f"UmiTools_extract_paired for sample {wildcards.sample_id} finished at "
+                             f"{time.strftime('%Y%m%d_%H%M%S', time.localtime())} "
+                             f"(elapsed {elapsed:.1f}s)")

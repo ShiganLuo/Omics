@@ -41,6 +41,7 @@ rule bowtie2_index:
         log_path = str(log)
         open(log_path, 'a').close()
         rule_logger = setup_logger("bowtie2_index", log_file=log_path)
+        start_ts = time.time()
         try:
             current_time = time.strftime("%Y%m%d.%H:%M:%S", time.localtime())
             rule_logger.info(f"Start bowtie2 index at {current_time}")
@@ -55,7 +56,6 @@ rule bowtie2_index:
             with open(script, "w") as f:
                 f.write("#!/bin/bash\nset -euo pipefail\n")
                 f.write(" ".join(cmd) + "\n")
-                f.write(f'echo "bowtie2 index was successfully completed !"\n')
             shutil.copyfile(script, plain_script)
             if SCRIPT_ONLY:
                 script_only_touch(output)
@@ -65,6 +65,11 @@ rule bowtie2_index:
             rule_logger.error(f"Error occurred during bowtie2 index, error: {e}\n")
             raise RuntimeError(f"Error occurred during bowtie2 index, error: {e}, please check the {log_path} file for more details.\n")
 
+        finally:
+            elapsed = time.time() - start_ts
+            rule_logger.info(f"bowtie2 index finished at "
+                             f"{time.strftime('%Y%m%d_%H%M%S', time.localtime())} "
+                             f"(elapsed {elapsed:.1f}s)")
 def get_alignment_input(wildcards):
     """
     function: Dynamically determines the input file type: paired-end or single-end sequencing.
@@ -139,6 +144,7 @@ rule bowtie2_align_paired:
         log_path = str(log)
         open(log_path, 'a').close()
         rule_logger = setup_logger("bowtie2_align_paired", log_file=log_path)
+        start_ts = time.time()
         try:
             current_time = time.strftime("%Y%m%d.%H:%M:%S", time.localtime())
             sample_outdir = os.path.dirname(str(output.bam))
@@ -164,7 +170,6 @@ rule bowtie2_align_paired:
                 f.write(" ".join(cmd2) + "\n")
                 f.write(" ".join(cmd3) + "\n")
                 f.write(success_echo + "\n")
-                f.write(f'echo "script completed successfully"\n')
             shutil.copyfile(script, plain_script)
             if SCRIPT_ONLY:
                 script_only_touch(output)
@@ -174,6 +179,11 @@ rule bowtie2_align_paired:
             rule_logger.error(f"error occurred in bowtie2_align_paired for sample {wildcards.sample_id}, error: {e}\n")
             raise RuntimeError(f"error occurred in bowtie2_align_paired for sample {wildcards.sample_id}, error: {e}\n")
 
+        finally:
+            elapsed = time.time() - start_ts
+            rule_logger.info(f"bowtie2_align_paired finished at "
+                             f"{time.strftime('%Y%m%d_%H%M%S', time.localtime())} "
+                             f"(elapsed {elapsed:.1f}s)")
 rule bowtie2_align_single:
     input:
         fastq = indir + "/{sample_id}/{sample_id}.single.fq.gz",
@@ -204,6 +214,7 @@ rule bowtie2_align_single:
         log_path = str(log)
         open(log_path, 'a').close()
         rule_logger = setup_logger("bowtie2_align_single", log_file=log_path)
+        start_ts = time.time()
         try:
             current_time = time.strftime("%Y%m%d.%H:%M:%S", time.localtime())
             sample_outdir = os.path.dirname(str(output.bam))
@@ -226,7 +237,6 @@ rule bowtie2_align_single:
                 f.write(" ".join(cmd1) + "\n")
                 f.write(" ".join(cmd2) + "\n")
                 f.write(success_echo + "\n")
-                f.write(f'echo "script completed successfully"\n')
             shutil.copyfile(script, plain_script)
             if SCRIPT_ONLY:
                 script_only_touch(output)
@@ -235,3 +245,8 @@ rule bowtie2_align_single:
         except Exception as e:
             rule_logger.error(f"error occured in rule bowtie2_align_single for sample {wildcards.sample_id}, error: {e}\n")
             raise RuntimeError(f"error occured in rule bowtie2_align_single for sample {wildcards.sample_id}, error: {e}\n")
+        finally:
+            elapsed = time.time() - start_ts
+            rule_logger.info(f"bowtie2_align_single finished at "
+                             f"{time.strftime('%Y%m%d_%H%M%S', time.localtime())} "
+                             f"(elapsed {elapsed:.1f}s)")

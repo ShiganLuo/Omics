@@ -86,8 +86,9 @@ rule teffect_analyze:
         sif("TransEffect.yaml", "teffect_analyze")
     run:
         log_path = str(log)
-        open(log_path, "w").close()
+        open(log_path, "a").close()
         rule_logger = setup_logger("teffect_analyze", log_file=log_path)
+        start_ts = time.time()
         try:
             current_time = time.strftime("%Y%m%d_%H%M%S", time.localtime())
             rule_logger.info(f"Start teffect analyze at {current_time}")
@@ -123,7 +124,6 @@ rule teffect_analyze:
             with open(script_path, "w") as f:
                 f.write("#!/bin/bash\nset -euo pipefail\n")
                 f.write(" ".join(shlex.quote(str(x)) for x in cmd) + "\n")
-                f.write('echo "teffect analyze was completed successfully"\n')
             rule_logger.info("Executing: " + " ".join(cmd))
             shutil.copyfile(script_path, plain_script)
             if SCRIPT_ONLY:
@@ -135,6 +135,11 @@ rule teffect_analyze:
             raise RuntimeError(f"Error occurred during teffect analyze: {e}, you can check the log file {log_path} for more details.\n")
 
 
+        finally:
+            elapsed = time.time() - start_ts
+            rule_logger.info(f"teffect analyze finished at "
+                             f"{time.strftime('%Y%m%d_%H%M%S', time.localtime())} "
+                             f"(elapsed {elapsed:.1f}s)")
 rule teffect_figures:
     """读 analyze 产物画图(重绘不重算)."""
     input:
@@ -158,8 +163,9 @@ rule teffect_figures:
         sif("TransEffect.yaml", "teffect_figures")
     run:
         log_path = str(log)
-        open(log_path, "w").close()
+        open(log_path, "a").close()
         rule_logger = setup_logger("teffect_figures", log_file=log_path)
+        start_ts = time.time()
         try:
             current_time = time.strftime("%Y%m%d_%H%M%S", time.localtime())
             rule_logger.info(f"Start teffect figures at {current_time}")
@@ -173,7 +179,6 @@ rule teffect_figures:
             with open(script_path, "w") as f:
                 f.write("#!/bin/bash\nset -euo pipefail\n")
                 f.write(" ".join(shlex.quote(str(x)) for x in cmd) + "\n")
-                f.write('echo "teffect figures was completed successfully"\n')
             rule_logger.info("Executing: " + " ".join(cmd))
             shutil.copyfile(script_path, plain_script)
             if SCRIPT_ONLY:
@@ -183,3 +188,8 @@ rule teffect_figures:
         except Exception as e:
             rule_logger.error(f"Error occurred during teffect figures: {e}\n")
             raise RuntimeError(f"Error occurred during teffect figures: {e}, you can check the log file {log_path} for more details.\n")
+        finally:
+            elapsed = time.time() - start_ts
+            rule_logger.info(f"teffect figures finished at "
+                             f"{time.strftime('%Y%m%d_%H%M%S', time.localtime())} "
+                             f"(elapsed {elapsed:.1f}s)")

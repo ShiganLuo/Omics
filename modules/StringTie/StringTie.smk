@@ -36,17 +36,19 @@ rule stringTie:
         log_path = str(log)
         open(log_path, 'a').close()
         rule_logger = setup_logger(logger_name="stringTie_run", log_file=log_path)
+        start_ts = time.time()
         try:
             current_time = time.strftime("%Y%m%d_%H%M%S", time.localtime())
             rule_logger.info(f"Start stringTie run for sample {wildcards.sample_id} at {current_time}")
             script = receipt_script(f"stringTie_{wildcards.sample_id}_{current_time}.sh")
             os.makedirs(os.path.dirname(script), exist_ok=True)
-            plain_script = f"...{wildcards.sample_id}/stringTie.sh"
+            plain_script = os.path.join(os.path.dirname(str(output.gtf)), "stringTie.sh")
+            os.makedirs(os.path.dirname(plain_script), exist_ok=True)
             cmd = [params.stringtie, "-o", output.gtf, input.bam, "-G", params.gtf, "-p", str(threads)]
             with open(script, 'w') as f:
                 f.write("#!/bin/bash\nset -euo pipefail\n")
                 f.write(' '.join(cmd) + '\n')
-                f.write(f"echo 'stringTie run completed for sample {wildcards.sample_id} was successful completed'\n")
+            os.makedirs(os.path.dirname(plain_script), exist_ok=True)
             shutil.copyfile(script, plain_script)
             if SCRIPT_ONLY:
                 script_only_touch(output)
@@ -56,6 +58,11 @@ rule stringTie:
             rule_logger.error(f"Error occurred during stringTie run for sample {wildcards.sample_id}: {e}")
             raise RuntimeError(f"Error occurred during stringTie run for sample {wildcards.sample_id}: {e}\n")
 
+        finally:
+            elapsed = time.time() - start_ts
+            rule_logger.info(f"stringTie run for sample {wildcards.sample_id} finished at "
+                             f"{time.strftime('%Y%m%d_%H%M%S', time.localtime())} "
+                             f"(elapsed {elapsed:.1f}s)")
 rule TEChimericTranscripts:
     input:
         gtf = outdir + "/raw/{sample_id}/{sample_id}.gtf"
@@ -80,17 +87,19 @@ rule TEChimericTranscripts:
         log_path = str(log)
         open(log_path, 'a').close()
         rule_logger = setup_logger(logger_name="TEChimericTranscripts_run", log_file=log_path)
+        start_ts = time.time()
         try:
             current_time = time.strftime("%Y%m%d.%H:%M:%S", time.localtime())
             rule_logger.info(f"Start TEChimericTranscripts run for sample {wildcards.sample_id} at {current_time}")
             script = receipt_script(f"TEChimericTranscripts_{wildcards.sample_id}_{current_time}.sh")
             os.makedirs(os.path.dirname(script), exist_ok=True)
-            plain_script = f"...{wildcards.sample_id}/TEChimericTranscripts.sh"
+            plain_script = os.path.join(os.path.dirname(str(list(output)[0])), "TEChimericTranscripts.sh")
+            os.makedirs(os.path.dirname(plain_script), exist_ok=True)
             cmd = f"python {params.TEChimericTranscripts} -s {input.gtf} -t {params.te_gtf} -o {output.txt} >> {log} 2>&1"
             with open(script, 'w') as f:
                 f.write("#!/bin/bash\nset -euo pipefail\n")
                 f.write(cmd + "\n")
-                f.write(f"echo 'TEChimericTranscripts run completed for sample {wildcards.sample_id} was successful completed'\n")
+            os.makedirs(os.path.dirname(plain_script), exist_ok=True)
             shutil.copyfile(script, plain_script)
             if SCRIPT_ONLY:
                 script_only_touch(output)
@@ -100,6 +109,11 @@ rule TEChimericTranscripts:
             rule_logger.error(f"Error occurred during TEChimericTranscripts for sample {wildcards.sample_id}: {e}")
             raise RuntimeError(f"Error occurred during TEChimericTranscripts for sample {wildcards.sample_id}: {e}\n")
 
+        finally:
+            elapsed = time.time() - start_ts
+            rule_logger.info(f"TEChimericTranscripts run for sample {wildcards.sample_id} finished at "
+                             f"{time.strftime('%Y%m%d_%H%M%S', time.localtime())} "
+                             f"(elapsed {elapsed:.1f}s)")
 rule TEChimericPlot:
     input:
         txts = expand(outdir + "/raw/{sample_id}/{sample_id}_TE_chimeric_transcripts.txt", sample_id=samples)
@@ -133,6 +147,7 @@ rule TEChimericPlot:
         log_path = str(log)
         open(log_path, 'a').close()
         rule_logger = setup_logger(logger_name="TEChimericPlot_run", log_file=log_path)
+        start_ts = time.time()
         try:
             current_time = time.strftime("%Y%m%d.%H:%M:%S", time.localtime())
             script = receipt_script(f"TEChimericPlot_{current_time}.sh")
@@ -156,7 +171,8 @@ rule TEChimericPlot:
             with open(script, 'w') as f:
                 f.write("#!/bin/bash\nset -euo pipefail\n")
                 f.write(' '.join(cmd) + "\n")
-                f.write(f"echo 'TEChimericPlot run completed successfully'\n")
+            plain_script = os.path.join(outdir, "TE_chimeric", "TEChimericPlot.sh")
+            os.makedirs(os.path.dirname(plain_script), exist_ok=True)
             shutil.copyfile(script, plain_script)
             if SCRIPT_ONLY:
                 script_only_touch(output)
@@ -166,6 +182,11 @@ rule TEChimericPlot:
             rule_logger.error(f"Error occurred during TEChimericPlot: {e}")
             raise RuntimeError(f"Error occurred during TEChimericPlot: {e}\n")
 
+        finally:
+            elapsed = time.time() - start_ts
+            rule_logger.info(f"TEChimericPlot run finished at "
+                             f"{time.strftime('%Y%m%d_%H%M%S', time.localtime())} "
+                             f"(elapsed {elapsed:.1f}s)")
 rule stringTieMerge:
     input:
         gtfs = expand(outdir + "/raw/{sample_id}/{sample_id}.gtf",sample_id=samples)
@@ -190,6 +211,7 @@ rule stringTieMerge:
         log_path = str(log)
         open(log_path, 'a').close()
         rule_logger = setup_logger(logger_name="stringTieMerge_run", log_file=log_path)
+        start_ts = time.time()
         try:
             current_time = time.strftime("%Y%m%d_%H%M%S", time.localtime())
             rule_logger.info(f"Start stringTieMerge run at {current_time}")
@@ -200,7 +222,7 @@ rule stringTieMerge:
             with open(script, 'w') as f:
                 f.write("#!/bin/bash\nset -euo pipefail\n")
                 f.write(' '.join(cmd) + '\n')
-                f.write(f"echo 'stringTieMerge run completed successfully'\n")
+            os.makedirs(os.path.dirname(plain_script), exist_ok=True)
             shutil.copyfile(script, plain_script)
             if SCRIPT_ONLY:
                 script_only_touch(output)
@@ -209,3 +231,8 @@ rule stringTieMerge:
         except Exception as e:
             rule_logger.error(f"Error occurred during stringTieMerge: {e}")
             raise RuntimeError(f"Error occurred during stringTieMerge: {e}\n")
+        finally:
+            elapsed = time.time() - start_ts
+            rule_logger.info(f"stringTieMerge run finished at "
+                             f"{time.strftime('%Y%m%d_%H%M%S', time.localtime())} "
+                             f"(elapsed {elapsed:.1f}s)")

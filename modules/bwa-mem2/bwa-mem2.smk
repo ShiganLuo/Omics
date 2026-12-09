@@ -40,6 +40,7 @@ rule bwaMem2_index:
         log_path = str(log)
         open(log_path, 'a').close()
         rule_logger = setup_logger("bwaMem2_index", log_file=log_path)
+        start_ts = time.time()
         try:
             current_time = time.strftime("%Y%m%d_%H%M%S", time.localtime())
             rule_logger.info(f"Start bwa-mem2 index at {current_time}")
@@ -56,7 +57,6 @@ rule bwaMem2_index:
             with open(script, "w") as f:
                 f.write("#!/usr/bin/env bash\nset -euo pipefail\n")
                 f.write(" ".join(cmd) + "\n")
-                f.write(f'echo "script completed successfully"\n')
             shutil.copyfile(script, plain_script)
             if SCRIPT_ONLY:
                 script_only_touch(output)
@@ -65,6 +65,11 @@ rule bwaMem2_index:
         except Exception as e:
             rule_logger.error(f"Error occurred during bwa-mem2 index: {e}")
             raise RuntimeError(f"Error occurred: 2, you can check the log file for more details.")
+        finally:
+            elapsed = time.time() - start_ts
+            rule_logger.info(f"bwa-mem2 index finished at "
+                             f"{time.strftime('%Y%m%d_%H%M%S', time.localtime())} "
+                             f"(elapsed {elapsed:.1f}s)")
 def get_bwaMem2_index(wildcards):
     logger.debug(f"[get_bwaMem2_index] called with wildcards: {wildcards}")
     config_index_prefix = config.get('genome',{}).get("index_prefix") or None
@@ -138,6 +143,7 @@ rule bwaMem2_alignment:
         log_path = str(log)
         open(log_path, 'a').close()
         rule_logger = setup_logger("bwaMem2_alignment", log_file=log_path)
+        start_ts = time.time()
         try:
             current_time = time.strftime("%Y%m%d_%H%M%S", time.localtime())
             rule_logger.info(f"Start bwa-mem2 alignment for sample {wildcards.sample_id} at {current_time}")
@@ -171,7 +177,6 @@ rule bwaMem2_alignment:
                 f.write("#!/usr/bin/env bash\nset -euo pipefail\n")
                 f.write(" ".join(cmd1) + "\n")
                 f.write(" ".join(cmd2) + "\n")
-                f.write(f'echo "script completed successfully"\n')
             shutil.copyfile(script, plain_script)
             if SCRIPT_ONLY:
                 script_only_touch(output)
@@ -181,6 +186,11 @@ rule bwaMem2_alignment:
             rule_logger.error(f"Error occurred during bwa-mem2 alignment for sample {wildcards.sample_id}: {e}")
             raise RuntimeError(f"Error occurred: 2, you can check the log file for more details.")
 
+        finally:
+            elapsed = time.time() - start_ts
+            rule_logger.info(f"bwa-mem2 alignment for sample {wildcards.sample_id} finished at "
+                             f"{time.strftime('%Y%m%d_%H%M%S', time.localtime())} "
+                             f"(elapsed {elapsed:.1f}s)")
 rule bwaMemm2_result:
     input:
         bam = outdir + "/{sample_id}/{sample_id}.bam"

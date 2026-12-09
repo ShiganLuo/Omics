@@ -32,7 +32,9 @@ rule mimseq_prepare_sample_data:
         sif("mimseq.yaml", "mimseq_prepare_sample_data")
     run:
         log_path = str(log)
+        rule_logger = setup_logger("mimseq_prepare_sample_data", log_file=log_path)
         open(log_path, "a").close()
+        start_ts = time.time()
         try:
             sample_condition_dict = extract_condition(input.meta)
             os.makedirs(outdir, exist_ok=True)
@@ -47,6 +49,11 @@ rule mimseq_prepare_sample_data:
         except Exception as e:
             raise
 
+        finally:
+            elapsed = time.time() - start_ts
+            rule_logger.info(f"mimseq_prepare_sample_data finished at "
+                             f"{time.strftime('%Y%m%d_%H%M%S', time.localtime())} "
+                             f"(elapsed {elapsed:.1f}s)")
 include: "tRNAtools/tRNAtools.smk"
 include: "align/align.smk"
 include: "clusters/clusters.smk"

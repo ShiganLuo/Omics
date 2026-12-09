@@ -159,6 +159,7 @@ rule decoil_reconstruct:
         log_path = str(log)
         rule_logger = setup_logger(logger_name="decoil_reconstruct", log_file=log_path)
         open(log_path, "a").close()
+        start_ts = time.time()
         try:
             current_time = time.strftime("%Y%m%d_%H%M%S", time.localtime())
             rule_logger.info(
@@ -210,7 +211,6 @@ rule decoil_reconstruct:
                     f'echo "decoil_reconstruct for {wildcards.sample_id} at '
                     f'{current_time} completed successfully"\n'
                 )
-                f.write(f'echo "script completed successfully"\n')
             rule_logger.info("Executing: " + " ".join(cmd))
             shutil.copyfile(script, plain_script)
             if SCRIPT_ONLY:
@@ -221,6 +221,11 @@ rule decoil_reconstruct:
             rule_logger.error(f"decoil_reconstruct failed for sample {wildcards.sample_id}: {e}")
             raise RuntimeError(f"decoil_reconstruct failed for sample {wildcards.sample_id}: {e}")
 
+        finally:
+            elapsed = time.time() - start_ts
+            rule_logger.info(f"decoil_reconstruct finished at "
+                             f"{time.strftime('%Y%m%d_%H%M%S', time.localtime())} "
+                             f"(elapsed {elapsed:.1f}s)")
 rule decoil_result:
     """Result aggregation — touch sentinel for Snakemake DAG tracking."""
     input:
@@ -261,6 +266,7 @@ rule decoil_plot:
         log_path = str(log)
         rule_logger = setup_logger(logger_name="decoil_plot", log_file=log_path)
         open(log_path, "a").close()
+        start_ts = time.time()
         try:
             current_time = time.strftime("%Y%m%d_%H%M%S", time.localtime())
             rule_logger.info(f"Start decoil_plot for sample {wildcards.sample_id} at {current_time}")
@@ -282,7 +288,6 @@ rule decoil_plot:
             with open(script, "w") as f:
                 f.write("#!/usr/bin/env bash\nset -euo pipefail\n")
                 f.write(" ".join(cmd) + "\n")
-                f.write(f'echo "script completed successfully"\n')
             rule_logger.info("Executing: " + " ".join(cmd))
             shutil.copyfile(script, plain_script)
             if SCRIPT_ONLY:
@@ -293,6 +298,11 @@ rule decoil_plot:
             rule_logger.error(f"decoil_plot failed for sample {wildcards.sample_id}: {e}")
             raise RuntimeError(f"decoil_plot failed for sample {wildcards.sample_id}: {e}")
 
+        finally:
+            elapsed = time.time() - start_ts
+            rule_logger.info(f"decoil_plot for sample {wildcards.sample_id} finished at "
+                             f"{time.strftime('%Y%m%d_%H%M%S', time.localtime())} "
+                             f"(elapsed {elapsed:.1f}s)")
 rule decoil_compare:
     """Cross-sample ecDNA comparison panel + shared/unique region table.
 
@@ -327,6 +337,7 @@ rule decoil_compare:
         log_path = str(log)
         rule_logger = setup_logger(logger_name="decoil_compare", log_file=log_path)
         open(log_path, "a").close()
+        start_ts = time.time()
         try:
             current_time = time.strftime("%Y%m%d_%H%M%S", time.localtime())
             rule_logger.info(f"Start decoil_compare for samples {samples} at {current_time}")
@@ -350,7 +361,6 @@ rule decoil_compare:
             with open(script, "w") as f:
                 f.write("#!/usr/bin/env bash\nset -euo pipefail\n")
                 f.write(" ".join(cmd) + "\n")
-                f.write(f'echo "script completed successfully"\n')
             rule_logger.info("Executing: " + " ".join(cmd))
             shutil.copyfile(script, plain_script)
             if SCRIPT_ONLY:
@@ -361,6 +371,11 @@ rule decoil_compare:
             rule_logger.error(f"decoil_compare failed: {e}")
             raise RuntimeError(f"decoil_compare failed: {e}")
 
+        finally:
+            elapsed = time.time() - start_ts
+            rule_logger.info(f"decoil_compare for samples {samples} finished at "
+                             f"{time.strftime('%Y%m%d_%H%M%S', time.localtime())} "
+                             f"(elapsed {elapsed:.1f}s)")
 rule decoil_structure:
     """Per-cycle ecDNA structure plots with detection guard.
 
@@ -400,6 +415,7 @@ rule decoil_structure:
         log_path = str(log)
         rule_logger = setup_logger(logger_name="decoil_structure", log_file=log_path)
         open(log_path, "a").close()
+        start_ts = time.time()
         try:
             current_time = time.strftime("%Y%m%d_%H%M%S", time.localtime())
             rule_logger.info(f"Start decoil_structure for sample {wildcards.sample_id} at {current_time}")
@@ -426,7 +442,6 @@ rule decoil_structure:
             with open(script, "w") as f:
                 f.write("#!/usr/bin/env bash\nset -euo pipefail\n")
                 f.write(" ".join(cmd) + "\n")
-                f.write(f'echo "script completed successfully"\n')
             rule_logger.info("Executing: " + " ".join(cmd))
             shutil.copyfile(script, plain_script)
             if SCRIPT_ONLY:
@@ -437,6 +452,11 @@ rule decoil_structure:
             rule_logger.error(f"decoil_structure failed for sample {wildcards.sample_id}: {e}")
             raise RuntimeError(f"decoil_structure failed for sample {wildcards.sample_id}: {e}")
 
+        finally:
+            elapsed = time.time() - start_ts
+            rule_logger.info(f"decoil_structure for sample {wildcards.sample_id} finished at "
+                             f"{time.strftime('%Y%m%d_%H%M%S', time.localtime())} "
+                             f"(elapsed {elapsed:.1f}s)")
 rule decoil_igv:
     """Interactive IGV.js HTML per sample: coverage bigwig + ecDNA BED + GTF.
 
@@ -471,6 +491,7 @@ rule decoil_igv:
         log_path = str(log)
         rule_logger = setup_logger(logger_name="decoil_igv", log_file=log_path)
         open(log_path, "a").close()
+        start_ts = time.time()
         try:
             import json
             current_time = time.strftime("%Y%m%d_%H%M%S", time.localtime())
@@ -513,7 +534,6 @@ rule decoil_igv:
                 f.write("#!/usr/bin/env bash\nset -euo pipefail\n")
                 f.write(" ".join(cmd1) + "\n")
                 f.write(" ".join(cmd2) + "\n")
-                f.write(f'echo "script completed successfully"\n')
             rule_logger.info("Executing: " + " ".join(cmd1) + " && " + " ".join(cmd2))
             shutil.copyfile(script, plain_script)
             if SCRIPT_ONLY:
@@ -524,6 +544,11 @@ rule decoil_igv:
             rule_logger.error(f"decoil_igv failed for sample {wildcards.sample_id}: {e}")
             raise RuntimeError(f"decoil_igv failed for sample {wildcards.sample_id}: {e}")
 
+        finally:
+            elapsed = time.time() - start_ts
+            rule_logger.info(f"decoil_igv for sample {wildcards.sample_id} finished at "
+                             f"{time.strftime('%Y%m%d_%H%M%S', time.localtime())} "
+                             f"(elapsed {elapsed:.1f}s)")
 rule decoil_ucsc:
     """UCSC Genome Browser track line file per sample.
 
@@ -555,6 +580,7 @@ rule decoil_ucsc:
         log_path = str(log)
         rule_logger = setup_logger(logger_name="decoil_ucsc", log_file=log_path)
         open(log_path, "a").close()
+        start_ts = time.time()
         try:
             current_time = time.strftime("%Y%m%d_%H%M%S", time.localtime())
             rule_logger.info(f"Start decoil_ucsc for sample {wildcards.sample_id} at {current_time}")
@@ -576,7 +602,6 @@ rule decoil_ucsc:
                     f'echo "decoil_ucsc for {wildcards.sample_id} for '
                     f'{wildcards.sample_id} was completed successfully"\n'
                 )
-                f.write(f'echo "script completed successfully"\n')
             rule_logger.info("Executing: " + " ".join(cmd))
             shutil.copyfile(script, plain_script)
             if SCRIPT_ONLY:
@@ -586,3 +611,8 @@ rule decoil_ucsc:
         except Exception as e:
             rule_logger.error(f"decoil_ucsc failed for sample {wildcards.sample_id}: {e}")
             raise RuntimeError(f"decoil_ucsc failed for sample {wildcards.sample_id}: {e}")
+        finally:
+            elapsed = time.time() - start_ts
+            rule_logger.info(f"decoil_ucsc for sample {wildcards.sample_id} finished at "
+                             f"{time.strftime('%Y%m%d_%H%M%S', time.localtime())} "
+                             f"(elapsed {elapsed:.1f}s)")

@@ -59,6 +59,7 @@ rule DESeq2_TEcount:
         log_path = str(log)
         open(log_path, 'a').close()
         rule_logger = setup_logger("DESeq2_TEcount", log_file=log_path)
+        start_ts = time.time()
         try:
             current_time = time.strftime("%Y%m%d_%H%M%S", time.localtime())
             rule_logger.info(f"Start DESeq2 TEcount at {current_time}")
@@ -111,10 +112,9 @@ rule DESeq2_TEcount:
             with open(script, "w") as f:
                 f.write("#!/bin/bash\n")
                 f.write("set -euo pipefail\n")
-                f.write(shlex.join(cmd1) + "\n")
-                f.write(shlex.join(cmd2) + "\n")
-                f.write(shlex.join(cmd3) + "\n")
-                f.write("echo 'DESeq2 TEcount analysis completed successfully'\n")
+                f.write(" ".join(shlex.quote(str(x)) for x in cmd1) + "\n")
+                f.write(" ".join(shlex.quote(str(x)) for x in cmd2) + "\n")
+                f.write(" ".join(shlex.quote(str(x)) for x in cmd3) + "\n")
 
             shutil.copyfile(script, plain_script)
             if SCRIPT_ONLY:
@@ -124,3 +124,9 @@ rule DESeq2_TEcount:
         except Exception as e:
             rule_logger.error(f"Error occurred during DESeq2 TEcount: {e}\n")
             raise RuntimeError(f"Error occurred during DESeq2 TEcount: {e}\n")
+
+        finally:
+            elapsed = time.time() - start_ts
+            rule_logger.info(f"DESeq2 TEcount finished at "
+                             f"{time.strftime('%Y%m%d_%H%M%S', time.localtime())} "
+                             f"(elapsed {elapsed:.1f}s)")

@@ -50,6 +50,7 @@ rule ngs_disambiguate:
         log_path = str(log)
         open(log_path, 'a').close()
         rule_logger = setup_logger("ngs_disambiguate", log_file=log_path)
+        start_ts = time.time()
         try:
             current_time = time.strftime("%Y%m%d_%H%M%S", time.localtime())
             rule_logger.info(f"Start ngs_disambiguate for sample {wildcards.sample_id} at {current_time}")
@@ -68,7 +69,6 @@ rule ngs_disambiguate:
                 f.write(f"    {params.bamA_sortN} \\\n")
                 f.write(f"    {params.bamB_sortN}\n")
                 f.write(f"rm -f {params.bamA_sortN} {params.bamB_sortN}\n")
-                f.write(f'echo "script completed successfully"\n')
             shutil.copyfile(script, plain_script)
             if SCRIPT_ONLY:
                 script_only_touch(output)
@@ -78,6 +78,11 @@ rule ngs_disambiguate:
             rule_logger.error(f"Error occurred during ngs_disambiguate for sample {wildcards.sample_id}: {e}")
             raise RuntimeError(f"Error occurred: 2, you can check the log file for more details.")
 
+        finally:
+            elapsed = time.time() - start_ts
+            rule_logger.info(f"ngs_disambiguate for sample {wildcards.sample_id} finished at "
+                             f"{time.strftime('%Y%m%d_%H%M%S', time.localtime())} "
+                             f"(elapsed {elapsed:.1f}s)")
 rule disambiguate_sort_rename:
     input:
         summary = outdir + "/{sample_id}/{sample_id}_summary.tsv",
@@ -111,6 +116,7 @@ rule disambiguate_sort_rename:
         log_path = str(log)
         open(log_path, 'a').close()
         rule_logger = setup_logger("disambiguate_sort_rename", log_file=log_path)
+        start_ts = time.time()
         try:
             current_time = time.strftime("%Y%m%d_%H%M%S", time.localtime())
             rule_logger.info(f"Start disambiguate_sort_rename for sample {wildcards.sample_id} at {current_time}")
@@ -131,7 +137,6 @@ rule disambiguate_sort_rename:
                 f.write(f"{params.samtools} index {output.clean_bamA}\n")
                 f.write(f"{params.samtools} index {output.clean_bamB}\n")
                 f.write(f"rm -f {input.summary}\n")
-                f.write(f'echo "script completed successfully"\n')
             shutil.copyfile(script, plain_script)
             if SCRIPT_ONLY:
                 script_only_touch(output)
@@ -141,6 +146,11 @@ rule disambiguate_sort_rename:
             rule_logger.error(f"Error occurred during disambiguate_sort_rename for sample {wildcards.sample_id}: {e}")
             raise RuntimeError(f"Error occurred: 2, you can check the log file for more details.")
 
+        finally:
+            elapsed = time.time() - start_ts
+            rule_logger.info(f"disambiguate_sort_rename for sample {wildcards.sample_id} finished at "
+                             f"{time.strftime('%Y%m%d_%H%M%S', time.localtime())} "
+                             f"(elapsed {elapsed:.1f}s)")
 rule disambiguate_report:
     input:
         reports = expand(outdir + "/{sample_id}/{sample_id}_summary_renamed.tsv", sample_id=paired_samples + single_samples)
@@ -164,6 +174,7 @@ rule disambiguate_report:
         log_path = str(log)
         open(log_path, 'a').close()
         rule_logger = setup_logger("disambiguate_report", log_file=log_path)
+        start_ts = time.time()
         try:
             current_time = time.strftime("%Y%m%d_%H%M%S", time.localtime())
             rule_logger.info(f"Start disambiguate_report at {current_time}")
@@ -177,7 +188,6 @@ rule disambiguate_report:
                 f.write(f"python {params.combine_script} \\\n")
                 f.write(f"    -i {reports_str} \\\n")
                 f.write(f"    -o {output.report}\n")
-                f.write(f'echo "script completed successfully"\n')
             shutil.copyfile(script, plain_script)
             if SCRIPT_ONLY:
                 script_only_touch(output)
@@ -187,6 +197,11 @@ rule disambiguate_report:
             rule_logger.error(f"Error occurred during disambiguate_report: {e}")
             raise RuntimeError(f"Error occurred: 2, you can check the log file for more details.")
 
+        finally:
+            elapsed = time.time() - start_ts
+            rule_logger.info(f"disambiguate_report finished at "
+                             f"{time.strftime('%Y%m%d_%H%M%S', time.localtime())} "
+                             f"(elapsed {elapsed:.1f}s)")
 rule ngs_disambiguate_result:
     input:
         bamA = lambda wc: f"{outdir}/{wc.sample_id}/{wc.sample_id}.disambiguatedSpecies_{genome_pairs[0]}.bam",

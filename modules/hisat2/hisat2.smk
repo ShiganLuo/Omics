@@ -33,6 +33,7 @@ rule hisat2_index:
         log_path = str(log)
         open(log_path, 'a').close()
         rule_logger = setup_logger(logger_name="hisat2_index", log_file=log_path)
+        start_ts = time.time()
         try:
             current_time = time.strftime("%Y%m%d_%H%M%S", time.localtime())
             rule_logger.info(f"Start hisat2 index at {current_time}")
@@ -53,7 +54,6 @@ rule hisat2_index:
             with open(script, 'w') as f:
                 f.write("#!/bin/bash\nset -euo pipefail\n")
                 f.write(cmd_str)
-                f.write(f"echo 'hisat2 index was successfully completed'\n")
             shutil.copyfile(script, plain_script)
             if SCRIPT_ONLY:
                 script_only_touch(output)
@@ -63,6 +63,11 @@ rule hisat2_index:
             rule_logger.error(f"hisat2_index failed: {e}")
             raise RuntimeError(f"hisat2_index failed: {e}")
 
+        finally:
+            elapsed = time.time() - start_ts
+            rule_logger.info(f"hisat2 index finished at "
+                             f"{time.strftime('%Y%m%d_%H%M%S', time.localtime())} "
+                             f"(elapsed {elapsed:.1f}s)")
 def get_hisat2_index(wildcards):
     logger.debug(f"[get_hisat2_index] called with wildcards: {wildcards}")
     config_index_prefix = config.get('genome',{}).get('index_prefix') or None
@@ -138,6 +143,7 @@ rule hisat2_align:
         log_path = str(log)
         open(log_path, "a").close()
         rule_logger = setup_logger("hisat2_align", log_file=log_path)
+        start_ts = time.time()
         try:
             current_time = time.strftime("%Y%m%d.%H:%M:%S", time.localtime())
             sample_outdir = os.path.dirname(output.outfile)
@@ -165,7 +171,6 @@ rule hisat2_align:
                 f.write("#!/bin/bash\nset -euo pipefail\n")
                 f.write(" ".join(cmd) +"\n")
                 f.write(f"{params.samtools} index {output.outfile}\n")
-                f.write(f"echo 'hisat_align for {wildcards.sample_id} was completed successfully at {current_time}'")
             shutil.copyfile(script, plain_script)
             if SCRIPT_ONLY:
                 script_only_touch(output)
@@ -175,6 +180,11 @@ rule hisat2_align:
             rule_logger.error(f"hisat_align failed for sample {wildcards.sample_id}: {e}")
             raise RuntimeError(f"histat_align failed: {e}")
 
+        finally:
+            elapsed = time.time() - start_ts
+            rule_logger.info(f"hisat2_align finished at "
+                             f"{time.strftime('%Y%m%d_%H%M%S', time.localtime())} "
+                             f"(elapsed {elapsed:.1f}s)")
 rule hisat2_result:
     input:
         bam = outdir + "/{sample_id}/{sample_id}.bam"

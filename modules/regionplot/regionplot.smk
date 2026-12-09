@@ -129,6 +129,7 @@ rule regionplot:
         log_path = str(log)
         open(log_path, "a").close()
         rule_logger = setup_logger("regionplot", log_file=log_path)
+        start_ts = time.time()
         try:
             import json as _json
             current_time = time.strftime("%Y%m%d_%H%M%S", time.localtime())
@@ -180,7 +181,6 @@ rule regionplot:
                 f.write("#!/bin/bash\n")
                 f.write("set -euo pipefail\n")
                 f.write(" ".join(cmd) + "\n")
-                f.write(f'echo "regionplot for {wildcards.panel} at {current_time} completed successfully"\n')
             _shutil.copyfile(script, plain_script)
             if SCRIPT_ONLY:
                 script_only_touch(output)
@@ -191,6 +191,11 @@ rule regionplot:
             raise RuntimeError(f"Error occurred during regionplot for {wildcards.panel}: {e}\n")
 
 
+        finally:
+            elapsed = time.time() - start_ts
+            rule_logger.info(f"regionplot for panel {wildcards.panel} finished at "
+                             f"{time.strftime('%Y%m%d_%H%M%S', time.localtime())} "
+                             f"(elapsed {elapsed:.1f}s)")
 _panels = _panel_names(_regions_regionplot_result) if _regions_regionplot_result else []
 
 rule regionplot_result:

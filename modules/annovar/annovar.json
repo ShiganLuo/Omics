@@ -5,14 +5,25 @@
     "table_annovar": "/opt/annovar/table_annovar.pl"
   },
   "genome": {
-    "gtf": "",
-    "TE_gtf": ""
+    "gtf": "path/to/genome.gtf",
+    "TE_gtf": "path/to/TE.gtf"
   },
   "Params": {
     "annovar": {
       "db": "/ChIP_seq_2/Data/index/Mus_musculus/GENCODE/GRCm39/annovar/GRCm39/",
       "buildver": "GRCm39"
     }
+  },
+  "bed": {
+    "human": {
+      "gtf": "path/to/genome.gtf",
+      "TE_gtf": "path/to/TE.gtf"
+    }
+  },
+  "annovar": {
+    "human": {
+      "db": "/ChIP_seq_2/Data/index/Mus_musculus/GENCODE/GRCm39/annovar/GRCm39/",
+      "buildver": "GRCm39"
+    }
   }
-
 }

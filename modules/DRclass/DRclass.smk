@@ -30,8 +30,9 @@ rule drclass_anchors:
         sif("DRclass.yaml", "drclass_anchors")
     run:
         log_path = str(log)
-        open(log_path, "w").close()
+        open(log_path, "a").close()
         rule_logger = setup_logger("drclass_anchors", log_file=log_path)
+        start_ts = time.time()
         try:
             current_time = time.strftime("%Y%m%d_%H%M%S", time.localtime())
             rule_logger.info(f"Start drclass anchors for sample {wildcards.sample_id} at {current_time}")
@@ -50,7 +51,6 @@ rule drclass_anchors:
             with open(script_path, "w") as f:
                 f.write("#!/bin/bash\nset -euo pipefail\n")
                 f.write(" ".join(shlex.quote(str(x)) for x in cmd) + "\n")
-                f.write(f'echo "drclass anchors for {wildcards.sample_id} was completed successfully"\n')
             rule_logger.info("Executing: " + " ".join(cmd))
             shutil.copyfile(script_path, plain_script)
             if SCRIPT_ONLY:
@@ -62,6 +62,11 @@ rule drclass_anchors:
             raise RuntimeError(f"Error occurred during drclass anchors for sample {wildcards.sample_id}: {e}, you can check the log file {log_path} for more details.\n")
 
 
+        finally:
+            elapsed = time.time() - start_ts
+            rule_logger.info(f"drclass anchors for sample {wildcards.sample_id} finished at "
+                             f"{time.strftime('%Y%m%d_%H%M%S', time.localtime())} "
+                             f"(elapsed {elapsed:.1f}s)")
 rule drclass_pileup:
     """M3 RNA 定量: bcftools mpileup 对 RNA BAM 在锚位点计数 (-L anchors.bed)."""
     input:
@@ -88,8 +93,9 @@ rule drclass_pileup:
         sif("DRclass.yaml", "drclass_pileup")
     run:
         log_path = str(log)
-        open(log_path, "w").close()
+        open(log_path, "a").close()
         rule_logger = setup_logger("drclass_pileup", log_file=log_path)
+        start_ts = time.time()
         try:
             current_time = time.strftime("%Y%m%d_%H%M%S", time.localtime())
             rule_logger.info(f"Start drclass pileup for sample {wildcards.sample_id} at {current_time}")
@@ -116,7 +122,6 @@ rule drclass_pileup:
                 f.write(f"export NUMBA_NUM_THREADS={threads}\n")
                 f.write(f"export VECLIB_MAXIMUM_THREADS={threads}\n")
                 f.write(mpileup_cmd + " | " + query_cmd + "\n")
-                f.write(f'echo "drclass pileup for {wildcards.sample_id} was completed successfully"\n')
             rule_logger.info("Executing: " + " ".join(mpileup_args) + " | " + " ".join(query_args))
             shutil.copyfile(script_path, plain_script)
             if SCRIPT_ONLY:
@@ -128,6 +133,11 @@ rule drclass_pileup:
             raise RuntimeError(f"Error occurred during drclass pileup for sample {wildcards.sample_id}: {e}, you can check the log file {log_path} for more details.\n")
 
 
+        finally:
+            elapsed = time.time() - start_ts
+            rule_logger.info(f"drclass pileup for sample {wildcards.sample_id} finished at "
+                             f"{time.strftime('%Y%m%d_%H%M%S', time.localtime())} "
+                             f"(elapsed {elapsed:.1f}s)")
 def drclass_classify_inputs(wildcards):
     """声明全部输入文件;可选文件配置了才进 input(建图期存在性校验)."""
     s = samples[wildcards.sample_id]
@@ -173,8 +183,9 @@ rule drclass_classify:
         sif("DRclass.yaml", "drclass_classify")
     run:
         log_path = str(log)
-        open(log_path, "w").close()
+        open(log_path, "a").close()
         rule_logger = setup_logger("drclass_classify", log_file=log_path)
+        start_ts = time.time()
         try:
             current_time = time.strftime("%Y%m%d_%H%M%S", time.localtime())
             rule_logger.info(f"Start drclass classify for sample {wildcards.sample_id} at {current_time}")
@@ -209,7 +220,6 @@ rule drclass_classify:
             with open(script_path, "w") as f:
                 f.write("#!/bin/bash\nset -euo pipefail\n")
                 f.write(" ".join(shlex.quote(str(x)) for x in cmd) + "\n")
-                f.write(f'echo "drclass classify for {wildcards.sample_id} was completed successfully"\n')
             rule_logger.info("Executing: " + " ".join(cmd))
             shutil.copyfile(script_path, plain_script)
             if SCRIPT_ONLY:
@@ -221,6 +231,11 @@ rule drclass_classify:
             raise RuntimeError(f"Error occurred during drclass classify for sample {wildcards.sample_id}: {e}, you can check the log file {log_path} for more details.\n")
 
 
+        finally:
+            elapsed = time.time() - start_ts
+            rule_logger.info(f"drclass classify for sample {wildcards.sample_id} finished at "
+                             f"{time.strftime('%Y%m%d_%H%M%S', time.localtime())} "
+                             f"(elapsed {elapsed:.1f}s)")
 def drclass_summary_inputs(wildcards):
     """O3 summary inputs: one O1/O2 table pair per DRclass sample.
 
@@ -265,8 +280,9 @@ rule drclass_summary:
         sif("DRclass.yaml", "drclass_summary")
     run:
         log_path = str(log)
-        open(log_path, "w").close()
+        open(log_path, "a").close()
         rule_logger = setup_logger("drclass_summary", log_file=log_path)
+        start_ts = time.time()
         try:
             current_time = time.strftime("%Y%m%d_%H%M%S", time.localtime())
             rule_logger.info(f"Start drclass summary at {current_time}")
@@ -285,7 +301,6 @@ rule drclass_summary:
             with open(script_path, "w") as f:
                 f.write("#!/bin/bash\nset -euo pipefail\n")
                 f.write(" ".join(shlex.quote(str(x)) for x in cmd) + "\n")
-                f.write(f'echo "drclass summary was completed successfully"\n')
             rule_logger.info("Executing: " + " ".join(cmd))
             shutil.copyfile(script_path, plain_script)
             if SCRIPT_ONLY:
@@ -297,6 +312,11 @@ rule drclass_summary:
             raise RuntimeError(f"Error occurred during drclass summary: {e}, you can check the log file {log_path} for more details.\n")
 
 
+        finally:
+            elapsed = time.time() - start_ts
+            rule_logger.info(f"drclass summary finished at "
+                             f"{time.strftime('%Y%m%d_%H%M%S', time.localtime())} "
+                             f"(elapsed {elapsed:.1f}s)")
 rule drclass_result:
     input:
         summary=outdir + "/DRclass_summary.tsv",

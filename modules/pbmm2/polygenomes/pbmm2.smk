@@ -29,8 +29,9 @@ rule pbmm2_align:
         samtools = config.get("Procedure", {}).get("samtools") or "samtools"
     run:
         log_path = str(log)
-        open(log_path, "w").close()
+        open(log_path, "a").close()
         rule_logger = setup_logger("pbmm2_align", log_file=log_path)
+        start_ts = time.time()
         try:
             current_time = time.strftime("%Y%m%d_%H%M%S", time.localtime())
             rule_logger.info(f"Start pbmm2 alignment for sample {wildcards.sample_id} on genome {wildcards.genome} at {current_time}")
@@ -69,7 +70,6 @@ rule pbmm2_align:
                 f.write(" ".join(cmd2) + "\n")
                 f.write(" ".join(cmd3) + "\n")
                 f.write(" ".join(cmd4) + "\n")
-                f.write(f'echo "pbmm2 alignment for sample {wildcards.sample_id} on genome {wildcards.genome} was completed successfully"\n')
             rule_logger.info("Executing: " + " && ".join(" ".join(str(x) for x in c) for c in (cmd1, cmd2, cmd3, cmd4)))
             shutil.copyfile(script, plain_script)
             if SCRIPT_ONLY:
@@ -80,6 +80,11 @@ rule pbmm2_align:
             rule_logger.error(f"Error occurred during pbmm2 alignment for sample {wildcards.sample_id} on genome {wildcards.genome}: {e}\n")
             raise RuntimeError(f"Error occurred during pbmm2 alignment for sample {wildcards.sample_id} on genome {wildcards.genome}: {e}, you can check the log file {log_path} for more details.\n")
 
+        finally:
+            elapsed = time.time() - start_ts
+            rule_logger.info(f"pbmm2 alignment for sample {wildcards.sample_id} on genome {wildcards.genome} finished at "
+                             f"{time.strftime('%Y%m%d_%H%M%S', time.localtime())} "
+                             f"(elapsed {elapsed:.1f}s)")
 rule pbmm2_result:
     input:
         bam = outdir + "/{genome}/{sample_id}/{sample_id}.sorted.bam",

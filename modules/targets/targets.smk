@@ -44,6 +44,7 @@ rule derive_targets:
         log_path = str(log)
         open(log_path, 'a').close()
         rule_logger = setup_logger("derive_targets", log_file=log_path)
+        start_ts = time.time()
         try:
             current_time = time.strftime("%Y%m%d_%H%M%S", time.localtime())
             rule_logger.info(f"Start derive_targets at {current_time}")
@@ -64,7 +65,6 @@ rule derive_targets:
             with open(script, "w") as f:
                 f.write("#!/usr/bin/env bash\nset -euo pipefail\n")
                 f.write(" ".join(cmd) + "\n")
-                f.write(f'echo "script completed successfully"\n')
             shutil.copyfile(script, plain_script)
             if SCRIPT_ONLY:
                 script_only_touch(output)
@@ -73,3 +73,8 @@ rule derive_targets:
         except Exception as e:
             rule_logger.error(f"Error occurred during derive_targets: {e}")
             raise RuntimeError(f"Error occurred during derive_targets: {e}, you can check the log file {log_path} for more details.")
+        finally:
+            elapsed = time.time() - start_ts
+            rule_logger.info(f"derive_targets finished at "
+                             f"{time.strftime('%Y%m%d_%H%M%S', time.localtime())} "
+                             f"(elapsed {elapsed:.1f}s)")

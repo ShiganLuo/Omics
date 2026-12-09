@@ -43,6 +43,7 @@ rule ldsc_annot:
         log_path = str(log)
         open(log_path, "a").close()
         rule_logger = setup_logger("ldsc_annot", log_file=log_path)
+        start_ts = time.time()
         try:
             current_time = time.strftime("%Y%m%d_%H%M%S", time.localtime())
             rule_logger.info(f"Start ldsc_annot at {current_time}")
@@ -64,7 +65,6 @@ rule ldsc_annot:
                 f.write("#!/bin/bash\n")
                 f.write("set -euo pipefail\n")
                 f.write(" ".join(cmd) + "\n")
-                f.write(f'echo "ldsc_annot at {current_time} completed successfully"\n')
             shutil.copyfile(script, plain_script)
             if SCRIPT_ONLY:
                 script_only_touch(output)
@@ -74,6 +74,11 @@ rule ldsc_annot:
             rule_logger.error(f"Error occurred during ldsc_annot: {e}\n")
             raise RuntimeError(f"Error occurred during ldsc_annot: {e}\n")
 
+        finally:
+            elapsed = time.time() - start_ts
+            rule_logger.info(f"ldsc_annot finished at "
+                             f"{time.strftime('%Y%m%d_%H%M%S', time.localtime())} "
+                             f"(elapsed {elapsed:.1f}s)")
 rule ldsc_munge:
     """Munge one GWAS sumstats file with munge_sumstats.py."""
     input:
@@ -101,6 +106,7 @@ rule ldsc_munge:
         log_path = str(log)
         open(log_path, "a").close()
         rule_logger = setup_logger("ldsc_munge", log_file=log_path)
+        start_ts = time.time()
         try:
             current_time = time.strftime("%Y%m%d_%H%M%S", time.localtime())
             rule_logger.info(f"Start ldsc_munge for {wildcards.trait} at {current_time}")
@@ -122,7 +128,6 @@ rule ldsc_munge:
                 f.write("#!/bin/bash\n")
                 f.write("set -euo pipefail\n")
                 f.write(" ".join(cmd) + "\n")
-                f.write(f'echo "ldsc_munge for {wildcards.trait} at {current_time} completed successfully"\n')
             shutil.copyfile(script, plain_script)
             if SCRIPT_ONLY:
                 script_only_touch(output)
@@ -132,6 +137,11 @@ rule ldsc_munge:
             rule_logger.error(f"Error occurred during ldsc_munge for {wildcards.trait}: {e}\n")
             raise RuntimeError(f"Error occurred during ldsc_munge for {wildcards.trait}: {e}\n")
 
+        finally:
+            elapsed = time.time() - start_ts
+            rule_logger.info(f"ldsc_munge for {wildcards.trait} finished at "
+                             f"{time.strftime('%Y%m%d_%H%M%S', time.localtime())} "
+                             f"(elapsed {elapsed:.1f}s)")
 rule ldsc_h2_cts:
     """Partitioned heritability (ldsc.py --h2-cts) for one GWAS trait."""
     input:
@@ -159,6 +169,7 @@ rule ldsc_h2_cts:
         log_path = str(log)
         open(log_path, "a").close()
         rule_logger = setup_logger("ldsc_h2_cts", log_file=log_path)
+        start_ts = time.time()
         try:
             current_time = time.strftime("%Y%m%d_%H%M%S", time.localtime())
             rule_logger.info(f"Start ldsc_h2_cts for {wildcards.trait} at {current_time}")
@@ -178,7 +189,6 @@ rule ldsc_h2_cts:
                 f.write("#!/bin/bash\n")
                 f.write("set -euo pipefail\n")
                 f.write(" ".join(cmd) + "\n")
-                f.write(f'echo "ldsc_h2_cts for {wildcards.trait} at {current_time} completed successfully"\n')
             shutil.copyfile(script, plain_script)
             if SCRIPT_ONLY:
                 script_only_touch(output)
@@ -188,6 +198,11 @@ rule ldsc_h2_cts:
             rule_logger.error(f"Error occurred during ldsc_h2_cts for {wildcards.trait}: {e}\n")
             raise RuntimeError(f"Error occurred during ldsc_h2_cts for {wildcards.trait}: {e}\n")
 
+        finally:
+            elapsed = time.time() - start_ts
+            rule_logger.info(f"ldsc_h2_cts for {wildcards.trait} finished at "
+                             f"{time.strftime('%Y%m%d_%H%M%S', time.localtime())} "
+                             f"(elapsed {elapsed:.1f}s)")
 rule ldsc_result:
     """Panel of per-trait LDSC results."""
     input:

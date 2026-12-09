@@ -55,6 +55,7 @@ rule scanpy_qc:
         log_path = str(log)
         open(log_path, "a").close()
         rule_logger = setup_logger("scanpy_qc", log_file=log_path)
+        start_ts = time.time()
         try:
             current_time = time.strftime("%Y%m%d_%H%M%S", time.localtime())
             rule_logger.info(f"Start scanpy QC for sample {wildcards.sample_id} at {current_time}")
@@ -87,7 +88,6 @@ rule scanpy_qc:
                 f.write(f"export NUMBA_NUM_THREADS={threads}\n")
                 f.write(f"export VECLIB_MAXIMUM_THREADS={threads}\n")
                 f.write(" ".join(shlex.quote(str(item)) for item in cmd) + "\n")
-                f.write(f'echo "scanpy QC for {wildcards.sample_id} at {current_time} completed successfully"\n')
             shutil.copyfile(script, plain_script)
             if SCRIPT_ONLY:
                 script_only_touch(output)
@@ -97,6 +97,11 @@ rule scanpy_qc:
             rule_logger.error(f"Error occurred during scanpy QC for sample {wildcards.sample_id}: {e}")
             raise RuntimeError(f"Error occurred during scanpy QC for sample {wildcards.sample_id}: {e}")
 
+        finally:
+            elapsed = time.time() - start_ts
+            rule_logger.info(f"scanpy QC for sample {wildcards.sample_id} finished at "
+                             f"{time.strftime('%Y%m%d_%H%M%S', time.localtime())} "
+                             f"(elapsed {elapsed:.1f}s)")
 def get_tissue_qc_files(wildcards):
     """Get QC'd h5ad paths for all samples in a tissue group."""
     sample_ids = tissue_samples[wildcards.tissue]
@@ -131,6 +136,7 @@ rule scanpy_merge:
         log_path = str(log)
         open(log_path, "a").close()
         rule_logger = setup_logger("scanpy_merge", log_file=log_path)
+        start_ts = time.time()
         try:
             current_time = time.strftime("%Y%m%d_%H%M%S", time.localtime())
             rule_logger.info(f"Start scanpy merge for tissue {wildcards.tissue} at {current_time}")
@@ -156,7 +162,6 @@ rule scanpy_merge:
                 f.write(f"export NUMBA_NUM_THREADS={threads}\n")
                 f.write(f"export VECLIB_MAXIMUM_THREADS={threads}\n")
                 f.write(" ".join(shlex.quote(str(item)) for item in cmd) + "\n")
-                f.write(f'echo "scanpy merge for {wildcards.tissue} at {current_time} completed successfully"\n')
             shutil.copyfile(script, plain_script)
             if SCRIPT_ONLY:
                 script_only_touch(output)
@@ -166,6 +171,11 @@ rule scanpy_merge:
             rule_logger.error(f"Error occurred during scanpy merge for tissue {wildcards.tissue}: {e}")
             raise RuntimeError(f"Error occurred during scanpy merge for tissue {wildcards.tissue}: {e}")
 
+        finally:
+            elapsed = time.time() - start_ts
+            rule_logger.info(f"scanpy merge for tissue {wildcards.tissue} finished at "
+                             f"{time.strftime('%Y%m%d_%H%M%S', time.localtime())} "
+                             f"(elapsed {elapsed:.1f}s)")
 rule scanpy_auto:
     """Automated Scanpy analysis for merged tissue data, including clustering and annotation.
     """
@@ -217,6 +227,7 @@ rule scanpy_auto:
         log_path = str(log)
         open(log_path, "a").close()
         rule_logger = setup_logger("scanpy_auto", log_file=log_path)
+        start_ts = time.time()
         try:
             current_time = time.strftime("%Y%m%d_%H%M%S", time.localtime())
             rule_logger.info(f"Start scanpy auto for tissue {wildcards.tissue} at {current_time}")
@@ -275,7 +286,6 @@ rule scanpy_auto:
                 f.write(f"export NUMBA_NUM_THREADS={threads}\n")
                 f.write(f"export VECLIB_MAXIMUM_THREADS={threads}\n")
                 f.write(" ".join(shlex.quote(str(item)) for item in cmd) + "\n")
-                f.write(f'echo "scanpy auto for {wildcards.tissue} at {current_time} completed successfully"\n')
             shutil.copyfile(script_path, plain_script)
             if SCRIPT_ONLY:
                 script_only_touch(output)
@@ -285,6 +295,11 @@ rule scanpy_auto:
             rule_logger.error(f"Error occurred during scanpy auto for tissue {wildcards.tissue}: {e}")
             raise RuntimeError(f"Error occurred during scanpy auto for tissue {wildcards.tissue}: {e}")
 
+        finally:
+            elapsed = time.time() - start_ts
+            rule_logger.info(f"scanpy auto for tissue {wildcards.tissue} finished at "
+                             f"{time.strftime('%Y%m%d_%H%M%S', time.localtime())} "
+                             f"(elapsed {elapsed:.1f}s)")
 def scanpy_reannotate_overrides(wildcards):
     """Override JSON path for this tissue/counter under scanpy_reannotate's
     own key (Params.scanpy.<counter>.scanpy_reannotate.cluster_annotations),
@@ -362,6 +377,7 @@ rule scanpy_reannotate:
         log_path = str(log)
         open(log_path, "a").close()
         rule_logger = setup_logger("scanpy_reannotate", log_file=log_path)
+        start_ts = time.time()
         try:
             current_time = time.strftime("%Y%m%d_%H%M%S", time.localtime())
             rule_logger.info(f"Start scanpy reannotate (in-place) for tissue {wildcards.tissue}")
@@ -382,7 +398,6 @@ rule scanpy_reannotate:
             with open(script, "w") as f:
                 f.write("#!/bin/bash\nset -euo pipefail\n")
                 f.write(" ".join(shlex.quote(str(item)) for item in cmd) + "\n")
-                f.write(f'echo "scanpy reannotate for {wildcards.tissue} at {current_time} completed successfully"\n')
             shutil.copyfile(script, plain_script)
             if SCRIPT_ONLY:
                 script_only_touch(output)
@@ -394,6 +409,11 @@ rule scanpy_reannotate:
             rule_logger.error(f"Error occurred during scanpy reannotate for tissue {wildcards.tissue}: {e}")
             raise RuntimeError(f"Error occurred during scanpy reannotate for tissue {wildcards.tissue}: {e}")
 
+        finally:
+            elapsed = time.time() - start_ts
+            rule_logger.info(f"scanpy_reannotate finished at "
+                             f"{time.strftime('%Y%m%d_%H%M%S', time.localtime())} "
+                             f"(elapsed {elapsed:.1f}s)")
 rule scanpy_advanced:
     """Advanced Scanpy analysis for merged tissue data, including trajectory inference, RNA velocity, cell-cell communication, and CNV analysis.
     """
@@ -431,6 +451,7 @@ rule scanpy_advanced:
         log_path = str(log)
         open(log_path, "a").close()
         rule_logger = setup_logger("scanpy_advanced", log_file=log_path)
+        start_ts = time.time()
         try:
             current_time = time.strftime("%Y%m%d_%H%M%S", time.localtime())
             rule_logger.info(f"Start scanpy advanced analysis for tissue {wildcards.tissue} at {current_time}")
@@ -469,7 +490,6 @@ rule scanpy_advanced:
                 f.write(f"export NUMBA_NUM_THREADS={threads}\n")
                 f.write(f"export VECLIB_MAXIMUM_THREADS={threads}\n")
                 f.write(" ".join(shlex.quote(str(item)) for item in cmd) + "\n")
-                f.write(f'echo "scanpy advanced analysis for {wildcards.tissue} at {current_time} completed successfully"\n')
             shutil.copyfile(script, plain_script)
             if SCRIPT_ONLY:
                 script_only_touch(output)
@@ -479,6 +499,11 @@ rule scanpy_advanced:
             rule_logger.error(f"Error occurred during scanpy advanced analysis for tissue {wildcards.tissue}: {e}")
             raise RuntimeError(f"Error occurred during scanpy advanced analysis for tissue {wildcards.tissue}: {e}")
 
+        finally:
+            elapsed = time.time() - start_ts
+            rule_logger.info(f"scanpy advanced analysis for tissue {wildcards.tissue} finished at "
+                             f"{time.strftime('%Y%m%d_%H%M%S', time.localtime())} "
+                             f"(elapsed {elapsed:.1f}s)")
 rule scanpy_pseudobulk:
     """Pseudo-bulk DEG via PyDESeq2: annotations from scanpy_auto, full-gene
     raw counts from the merged h5ad. When overrides are configured for the
@@ -519,6 +544,7 @@ rule scanpy_pseudobulk:
         log_path = str(log)
         open(log_path, "a").close()
         rule_logger = setup_logger("scanpy_pseudobulk", log_file=log_path)
+        start_ts = time.time()
         try:
             current_time = time.strftime("%Y%m%d_%H%M%S", time.localtime())
             rule_logger.info(f"Start scanpy pseudobulk for tissue {wildcards.tissue} at {current_time}")
@@ -558,7 +584,6 @@ rule scanpy_pseudobulk:
                 f.write(f"export NUMBA_NUM_THREADS={threads}\n")
                 f.write(f"export VECLIB_MAXIMUM_THREADS={threads}\n")
                 f.write(" ".join(shlex.quote(str(item)) for item in cmd) + "\n")
-                f.write(f'echo "scanpy pseudobulk for {wildcards.tissue} at {current_time} completed successfully"\n')
             shutil.copyfile(script, plain_script)
             if SCRIPT_ONLY:
                 script_only_touch(output)
@@ -567,3 +592,8 @@ rule scanpy_pseudobulk:
         except Exception as e:
             rule_logger.error(f"Error occurred during scanpy pseudobulk for tissue {wildcards.tissue}: {e}")
             raise RuntimeError(f"Error occurred during scanpy pseudobulk for tissue {wildcards.tissue}: {e}")
+        finally:
+            elapsed = time.time() - start_ts
+            rule_logger.info(f"scanpy pseudobulk for tissue {wildcards.tissue} finished at "
+                             f"{time.strftime('%Y%m%d_%H%M%S', time.localtime())} "
+                             f"(elapsed {elapsed:.1f}s)")

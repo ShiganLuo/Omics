@@ -53,8 +53,9 @@ rule sawfish_discover:
         sif("sawfish.yaml", "sawfish_discover")
     run:
         log_path = str(log)
-        open(log_path, "w").close()
+        open(log_path, "a").close()
         rule_logger = setup_logger("sawfish_discover", log_file=log_path)
+        start_ts = time.time()
         try:
             current_time = time.strftime("%Y%m%d_%H%M%S", time.localtime())
             rule_logger.info(f"Start sawfish discover for sample {wildcards.sample_id} at {current_time}")
@@ -87,7 +88,7 @@ rule sawfish_discover:
                 f.write(f"export NUMBA_NUM_THREADS={threads}\n")
                 f.write(f"export VECLIB_MAXIMUM_THREADS={threads}\n")
                 f.write(" ".join(shlex.quote(str(c)) for c in cmd) + "\n")
-                f.write(f"echo 'sawfish discover for {wildcards.sample_id} was completed successfully'\n")
+            os.makedirs(os.path.dirname(plain_script), exist_ok=True)
             shutil.copyfile(script, plain_script)
             if SCRIPT_ONLY:
                 script_only_touch(output)
@@ -99,6 +100,11 @@ rule sawfish_discover:
             rule_logger.error(f"sawfish discover failed for sample {wildcards.sample_id}: {e}")
             raise RuntimeError(f"sawfish discover failed for sample {wildcards.sample_id}: {e}, please check the log file {log_path} for more details.")
 
+        finally:
+            elapsed = time.time() - start_ts
+            rule_logger.info(f"sawfish discover for sample {wildcards.sample_id} finished at "
+                             f"{time.strftime('%Y%m%d_%H%M%S', time.localtime())} "
+                             f"(elapsed {elapsed:.1f}s)")
 rule sawfish_joint_call:
     """Cross-sample sawfish joint-call: merge/genotype SV haplotypes, re-run
     CNV segmentation on all samples, unify SV/CNV records into one VCF."""
@@ -126,8 +132,9 @@ rule sawfish_joint_call:
         sif("sawfish.yaml", "sawfish_joint_call")
     run:
         log_path = str(log)
-        open(log_path, "w").close()
+        open(log_path, "a").close()
         rule_logger = setup_logger("sawfish_joint_call", log_file=log_path)
+        start_ts = time.time()
         try:
             current_time = time.strftime("%Y%m%d_%H%M%S", time.localtime())
             rule_logger.info(f"Start sawfish joint-call at {current_time}")
@@ -158,7 +165,7 @@ rule sawfish_joint_call:
                 f.write(f"export NUMBA_NUM_THREADS={threads}\n")
                 f.write(f"export VECLIB_MAXIMUM_THREADS={threads}\n")
                 f.write(" ".join(shlex.quote(str(c)) for c in cmd) + "\n")
-                f.write("echo 'sawfish joint-call was completed successfully'\n")
+            os.makedirs(os.path.dirname(plain_script), exist_ok=True)
             shutil.copyfile(script, plain_script)
             if SCRIPT_ONLY:
                 script_only_touch(output)
@@ -168,6 +175,11 @@ rule sawfish_joint_call:
             rule_logger.error(f"sawfish joint-call failed: {e}")
             raise RuntimeError(f"sawfish joint-call failed: {e}, please check the log file {log_path} for more details.")
 
+        finally:
+            elapsed = time.time() - start_ts
+            rule_logger.info(f"sawfish joint-call finished at "
+                             f"{time.strftime('%Y%m%d_%H%M%S', time.localtime())} "
+                             f"(elapsed {elapsed:.1f}s)")
 rule sawfish_cnv_filter:
     """Split the joint-call VCF by SVCLAIM into the CNV set (default
     deliverable) and, only when Params.sawfish.call_sv, the breakpoint-SV
@@ -201,8 +213,9 @@ rule sawfish_cnv_filter:
         sif("sawfish.yaml", "sawfish_cnv_filter")
     run:
         log_path = str(log)
-        open(log_path, "w").close()
+        open(log_path, "a").close()
         rule_logger = setup_logger("sawfish_cnv_filter", log_file=log_path)
+        start_ts = time.time()
         try:
             current_time = time.strftime("%Y%m%d_%H%M%S", time.localtime())
             rule_logger.info(f"Start sawfish CNV/SV VCF split at {current_time}")
@@ -226,7 +239,7 @@ rule sawfish_cnv_filter:
                 f.write(f"export NUMBA_NUM_THREADS={threads}\n")
                 f.write(f"export VECLIB_MAXIMUM_THREADS={threads}\n")
                 f.write(" ".join(shlex.quote(str(c)) for c in cmd) + "\n")
-                f.write("echo 'sawfish cnv_filter was completed successfully'\n")
+            os.makedirs(os.path.dirname(plain_script), exist_ok=True)
             shutil.copyfile(script, plain_script)
             if SCRIPT_ONLY:
                 script_only_touch(output)
@@ -236,6 +249,11 @@ rule sawfish_cnv_filter:
             rule_logger.error(f"sawfish cnv_filter failed: {e}")
             raise RuntimeError(f"sawfish cnv_filter failed: {e}, please check the log file {log_path} for more details.")
 
+        finally:
+            elapsed = time.time() - start_ts
+            rule_logger.info(f"sawfish CNV/SV VCF split finished at "
+                             f"{time.strftime('%Y%m%d_%H%M%S', time.localtime())} "
+                             f"(elapsed {elapsed:.1f}s)")
 rule sawfish_result:
     """Aggregate sawfish CNV (and optional SV) outputs as dependency endpoint."""
     input:

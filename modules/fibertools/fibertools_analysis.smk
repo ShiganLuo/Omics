@@ -54,6 +54,7 @@ rule ft_extract:
         log_path = str(log)
         open(log_path, 'a').close()
         rule_logger = setup_logger("ft_extract", log_file=log_path)
+        start_ts = time.time()
         try:
             rule_logger.info(f"Extracting Fiber-seq data for sample {wildcards.sample_id}")
             current_time = time.strftime("%Y%m%d_%H%M%S", time.localtime())
@@ -76,7 +77,6 @@ rule ft_extract:
                 f.write(" ".join(cmd) + "\n")
                 for bed in (output.m6a, output.nuc, output.msp, output.cpg):
                     f.write(f"tabix -f -p bed {bed}\n")
-                f.write(f'echo "Fiber-seq extraction completed for sample {wildcards.sample_id}"\n')
             shutil.copyfile(command_script, plain_script)
             if SCRIPT_ONLY:
                 script_only_touch(output)
@@ -86,6 +86,11 @@ rule ft_extract:
             rule_logger.error(f"ft_extract failed: {e}\n")
             raise RuntimeError(f"ft_extract failed: {e}\n")
 
+        finally:
+            elapsed = time.time() - start_ts
+            rule_logger.info(f"ft_extract finished at "
+                             f"{time.strftime('%Y%m%d_%H%M%S', time.localtime())} "
+                             f"(elapsed {elapsed:.1f}s)")
 def _ft_call_peaks_inputs(wildcards):
     """Declare every file ft_call_peaks consumes; missing ones fail at DAG
     build time instead of mid-job (modules.md: 消费的文件必须声明为 input).
@@ -148,6 +153,7 @@ rule ft_call_peaks:
         log_path = str(log)
         open(log_path, "a").close()
         rule_logger = setup_logger("ft_call_peaks", log_file=log_path)
+        start_ts = time.time()
         try:
             sample_outdir = os.path.join(outdir, wildcards.sample_id)
             os.makedirs(sample_outdir, exist_ok=True)
@@ -182,7 +188,6 @@ rule ft_call_peaks:
                 f.write("#!/usr/bin/env bash\nset -euo pipefail\n")
                 f.write(f"export TMPDIR={params.tmp_dir}\n")
                 f.write(" ".join(shlex.quote(str(x)) for x in cmd) + "\n")
-                f.write(f'echo "FIRE peak calling completed for sample {wildcards.sample_id}"\n')
             shutil.copyfile(command_script, plain_script)
             if SCRIPT_ONLY:
                 script_only_touch(output)
@@ -192,6 +197,11 @@ rule ft_call_peaks:
             rule_logger.error(f"ft_call_peaks failed: {e}\n")
             raise RuntimeError(f"ft_call_peaks failed: {e}\n")
 
+        finally:
+            elapsed = time.time() - start_ts
+            rule_logger.info(f"ft_call_peaks finished at "
+                             f"{time.strftime('%Y%m%d_%H%M%S', time.localtime())} "
+                             f"(elapsed {elapsed:.1f}s)")
 rule ft_qc:
     """Collect QC metrics from a Fiber-seq BAM.
 
@@ -221,6 +231,7 @@ rule ft_qc:
         log_path = str(log)
         open(log_path, 'a').close()
         rule_logger = setup_logger("ft_qc", log_file=log_path)
+        start_ts = time.time()
         try:
             rule_logger.info(f"Collecting QC metrics for sample {wildcards.sample_id}")
             current_time = time.strftime("%Y%m%d_%H%M%S", time.localtime())
@@ -239,8 +250,6 @@ rule ft_qc:
             with open(command_script, "w") as f:
                 f.write("#!/usr/bin/env bash\nset -euo pipefail\n")
                 f.write(" ".join(cmd) + "\n")
-                f.write(f'echo "QC metrics collected for sample {wildcards.sample_id}"\n')
-                f.write(f'echo "script completed successfully"\n')
             shutil.copyfile(command_script, plain_script)
             if SCRIPT_ONLY:
                 script_only_touch(output)
@@ -250,6 +259,11 @@ rule ft_qc:
             rule_logger.error(f"ft_qc failed: {e}\n")
             raise RuntimeError(f"ft_qc failed: {e}\n")
 
+        finally:
+            elapsed = time.time() - start_ts
+            rule_logger.info(f"ft_qc finished at "
+                             f"{time.strftime('%Y%m%d_%H%M%S', time.localtime())} "
+                             f"(elapsed {elapsed:.1f}s)")
 wildcard_constraints:
     hap = "hap[12]",
 
@@ -282,6 +296,7 @@ rule ft_extract_fire:
         log_path = str(log)
         open(log_path, 'a').close()
         rule_logger = setup_logger("ft_extract_fire", log_file=log_path)
+        start_ts = time.time()
         try:
             rule_logger.info(f"Extracting FIRE elements for sample {wildcards.sample_id}")
             current_time = time.strftime("%Y%m%d_%H%M%S", time.localtime())
@@ -308,7 +323,6 @@ rule ft_extract_fire:
                 f.write(f"LC_ALL=C sort -k1,1 -k2,2n {tmp_fire} | bgzip -c > {output.fire}\n")
                 f.write(f"tabix -f -p bed {output.fire}\n")
                 f.write(f"rm -f {tmp_fire}\n")
-                f.write(f'echo "FIRE extraction completed for sample {wildcards.sample_id}"\n')
             shutil.copyfile(command_script, plain_script)
             if SCRIPT_ONLY:
                 script_only_touch(output)
@@ -318,6 +332,11 @@ rule ft_extract_fire:
             rule_logger.error(f"ft_extract_fire failed: {e}\n")
             raise RuntimeError(f"ft_extract_fire failed: {e}\n")
 
+        finally:
+            elapsed = time.time() - start_ts
+            rule_logger.info(f"ft_extract_fire finished at "
+                             f"{time.strftime('%Y%m%d_%H%M%S', time.localtime())} "
+                             f"(elapsed {elapsed:.1f}s)")
 rule ft_split_hap:
     """Split an HP-tagged aligned BAM into haplotype BAMs with samtools."""
     input:
@@ -343,6 +362,7 @@ rule ft_split_hap:
         log_path = str(log)
         open(log_path, 'a').close()
         rule_logger = setup_logger(f"ft_split_hap_{wildcards.hap}", log_file=log_path)
+        start_ts = time.time()
         try:
             rule_logger.info(f"Splitting {wildcards.hap} reads for sample {wildcards.sample_id}")
             current_time = time.strftime("%Y%m%d_%H%M%S", time.localtime())
@@ -355,7 +375,6 @@ rule ft_split_hap:
                 f.write(f'samtools view -b -@ {threads} -d HP:{params.hp_value} '
                         f'{input.bam} > {output.bam}\n')
                 f.write(f'samtools index {output.bam}\n')
-                f.write(f'echo "Haplotype split completed for sample {wildcards.sample_id}"\n')
             shutil.copyfile(command_script, plain_script)
             if SCRIPT_ONLY:
                 script_only_touch(output)
@@ -365,6 +384,11 @@ rule ft_split_hap:
             rule_logger.error(f"ft_split_hap failed: {e}\n")
             raise RuntimeError(f"ft_split_hap failed: {e}\n")
 
+        finally:
+            elapsed = time.time() - start_ts
+            rule_logger.info(f"ft_split_hap finished at "
+                             f"{time.strftime('%Y%m%d_%H%M%S', time.localtime())} "
+                             f"(elapsed {elapsed:.1f}s)")
 rule ft_extract_hap:
     """Extract m6A/nuc/MSP/CpG BEDs from a haplotype-split BAM."""
     input:
@@ -397,6 +421,7 @@ rule ft_extract_hap:
         log_path = str(log)
         open(log_path, 'a').close()
         rule_logger = setup_logger(f"ft_extract_{wildcards.hap}", log_file=log_path)
+        start_ts = time.time()
         try:
             rule_logger.info(f"Extracting {wildcards.hap} elements for sample {wildcards.sample_id}")
             current_time = time.strftime("%Y%m%d_%H%M%S", time.localtime())
@@ -419,7 +444,6 @@ rule ft_extract_hap:
                 f.write(" ".join(cmd) + "\n")
                 for bed in (output.m6a, output.nuc, output.msp, output.cpg):
                     f.write(f"tabix -f -p bed {bed}\n")
-                f.write(f'echo "Haplotype extraction completed for sample {wildcards.sample_id}"\n')
             shutil.copyfile(command_script, plain_script)
             if SCRIPT_ONLY:
                 script_only_touch(output)
@@ -430,6 +454,11 @@ rule ft_extract_hap:
             raise RuntimeError(f"ft_extract_hap failed: {e}\n")
 
 
+        finally:
+            elapsed = time.time() - start_ts
+            rule_logger.info(f"ft_extract_hap finished at "
+                             f"{time.strftime('%Y%m%d_%H%M%S', time.localtime())} "
+                             f"(elapsed {elapsed:.1f}s)")
 rule fibertools_analysis_result:
     """Panel rule: aggregate this module's main outputs as a dependency
     point for subworkflow `use rule` (modules.md 收尾规则)."""

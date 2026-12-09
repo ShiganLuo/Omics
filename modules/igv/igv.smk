@@ -32,6 +32,7 @@ rule samtools_dedup:
     run:
         log_path = str(log)
         rule_logger = setup_logger("dedup",log_file=log_path)
+        start_ts = time.time()
         try:
             current_time = time.strftime("%Y%m%d_%H%M%S", time.localtime())
             rule_logger.info(f"Start rule dedup for sample {wildcards.sample_id} at {current_time}")
@@ -73,6 +74,11 @@ rule samtools_dedup:
             raise RuntimeError(f"samtools dedup failed: {e}\n")
             
 
+        finally:
+            elapsed = time.time() - start_ts
+            rule_logger.info(f"samtools_dedup finished at "
+                             f"{time.strftime('%Y%m%d_%H%M%S', time.localtime())} "
+                             f"(elapsed {elapsed:.1f}s)")
 rule wig:
     input:
         bam = outdir + "/{sample_id}/{sample_id}.dedup.bam",
@@ -100,6 +106,7 @@ rule wig:
     run:
         log_path = str(log)
         rule_logger = setup_logger("wig",log_file=log_path)
+        start_ts = time.time()
         try:
             current_time = time.strftime("%Y%m%d_%H%M%S", time.localtime())
             rule_logger.info(f"Start rule wig for sample {wildcards.sample_id} at {current_time}")
@@ -125,7 +132,6 @@ rule wig:
             with open(script_path,"w") as f:
                 f.write("#!/usr/bin/env bash\nset -euo pipefail\n")
                 f.write(" ".join(cmd) + "\n")
-                f.write(f'echo "wig completed successfully"\n')
             shutil.copyfile(script_path, plain_script)
             if SCRIPT_ONLY:
                 script_only_touch(output)
@@ -135,6 +141,11 @@ rule wig:
             rule_logger.error(f"bamCoverage wig failed: {e}\n")
             raise RuntimeError(f"bamCoverage wig failed: {e}\n")
 
+        finally:
+            elapsed = time.time() - start_ts
+            rule_logger.info(f"rule wig for sample {wildcards.sample_id} finished at "
+                             f"{time.strftime('%Y%m%d_%H%M%S', time.localtime())} "
+                             f"(elapsed {elapsed:.1f}s)")
 rule igv_result:
     input:
         bigwig = outdir + "/{sample_id}/{sample_id}.bigwig"

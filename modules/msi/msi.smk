@@ -51,6 +51,7 @@ rule msi_scan:
         log_path = str(log)
         open(log_path, "a").close()
         rule_logger = setup_logger("msi_scan", log_file=log_path)
+        start_ts = time.time()
         try:
             current_time = time.strftime("%Y%m%d_%H%M%S", time.localtime())
             rule_logger.info(f"Start msi scan at {current_time}")
@@ -67,7 +68,6 @@ rule msi_scan:
             with open(script, "w") as f:
                 f.write("#!/bin/bash\nset -euo pipefail\n")
                 f.write(" ".join(cmd) + "\n")
-                f.write(f'echo "msi scan was completed successfully"\n')
             rule_logger.info("Executing: " + " ".join(cmd))
             shutil.copyfile(script, plain_script)
             if SCRIPT_ONLY:
@@ -78,6 +78,11 @@ rule msi_scan:
             rule_logger.error(f"Error occurred during msi scan: {e}\n")
             raise RuntimeError(f"Error occurred during msi scan: {e}, you can check the log file {log_path} for more details.\n")
 
+        finally:
+            elapsed = time.time() - start_ts
+            rule_logger.info(f"msi scan finished at "
+                             f"{time.strftime('%Y%m%d_%H%M%S', time.localtime())} "
+                             f"(elapsed {elapsed:.1f}s)")
 rule msi_call:
     """MSI score per tumor sample against the matched normal
     (msisensor-pro msi)."""
@@ -107,6 +112,7 @@ rule msi_call:
         log_path = str(log)
         open(log_path, "a").close()
         rule_logger = setup_logger("msi_call", log_file=log_path)
+        start_ts = time.time()
         try:
             current_time = time.strftime("%Y%m%d_%H%M%S", time.localtime())
             rule_logger.info(f"Start msi call for sample {wildcards.sample_id} at {current_time}")
@@ -125,7 +131,6 @@ rule msi_call:
             with open(script, "w") as f:
                 f.write("#!/bin/bash\nset -euo pipefail\n")
                 f.write(" ".join(cmd) + "\n")
-                f.write(f'echo "msi call for {wildcards.sample_id} was completed successfully"\n')
             rule_logger.info("Executing: " + " ".join(cmd))
             shutil.copyfile(script, plain_script)
             if SCRIPT_ONLY:
@@ -136,6 +141,11 @@ rule msi_call:
             rule_logger.error(f"Error occurred during msi call for sample {wildcards.sample_id}: {e}\n")
             raise RuntimeError(f"Error occurred during msi call for sample {wildcards.sample_id}: {e}, you can check the log file {log_path} for more details.\n")
 
+        finally:
+            elapsed = time.time() - start_ts
+            rule_logger.info(f"msi call for sample {wildcards.sample_id} finished at "
+                             f"{time.strftime('%Y%m%d_%H%M%S', time.localtime())} "
+                             f"(elapsed {elapsed:.1f}s)")
 rule msi_plot:
     """Aggregate per-sample MSI scores into msi_input.txt and render the
     cross-sample bar plot (bin/bar_plot.r)."""
@@ -166,6 +176,7 @@ rule msi_plot:
         log_path = str(log)
         open(log_path, "a").close()
         rule_logger = setup_logger("msi_plot", log_file=log_path)
+        start_ts = time.time()
         try:
             current_time = time.strftime("%Y%m%d_%H%M%S", time.localtime())
             rule_logger.info(f"Start msi plot at {current_time}")
@@ -192,7 +203,6 @@ rule msi_plot:
             with open(script, "w") as f:
                 f.write("#!/bin/bash\nset -euo pipefail\n")
                 f.write(" ".join(cmd) + "\n")
-                f.write(f'echo "msi plot was completed successfully"\n')
             rule_logger.info("Executing: " + " ".join(cmd))
             shutil.copyfile(script, plain_script)
             if SCRIPT_ONLY:
@@ -203,6 +213,11 @@ rule msi_plot:
             rule_logger.error(f"Error occurred during msi plot: {e}\n")
             raise RuntimeError(f"Error occurred during msi plot: {e}, you can check the log file {log_path} for more details.\n")
 
+        finally:
+            elapsed = time.time() - start_ts
+            rule_logger.info(f"msi plot finished at "
+                             f"{time.strftime('%Y%m%d_%H%M%S', time.localtime())} "
+                             f"(elapsed {elapsed:.1f}s)")
 rule msi_result:
     input:
         scan = outdir + "/msi_scan/msisensor_scan.tsv",

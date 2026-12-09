@@ -59,7 +59,9 @@ rule sv_exp_specific:
         sif("../sv.yaml", "sv_exp_specific")
     run:
         log_path = str(log)
+        rule_logger = setup_logger("sv_exp_specific", log_file=log_path)
         open(log_path, "a").close()
+        start_ts = time.time()
         try:
             current_time = time.strftime("%Y%m%d_%H%M%S", time.localtime())
             outprefix = f"{outdir}/{wildcards.genome}/{wildcards.comparison}/{wildcards.comparison}"
@@ -82,7 +84,6 @@ rule sv_exp_specific:
             with open(script_path, "w") as f:
                 f.write("#!/usr/bin/env bash\nset -euo pipefail\n")
                 f.write(" ".join(cmd) + "\n")
-                f.write(f'echo "script completed successfully"\n')
             shutil.copyfile(script_path, plain_script)
             if SCRIPT_ONLY:
                 script_only_touch(output)
@@ -91,6 +92,11 @@ rule sv_exp_specific:
         except Exception as e:
             raise
 
+        finally:
+            elapsed = time.time() - start_ts
+            rule_logger.info(f"sv_exp_specific finished at "
+                             f"{time.strftime('%Y%m%d_%H%M%S', time.localtime())} "
+                             f"(elapsed {elapsed:.1f}s)")
 rule sv_exp_circos:
     """Generate Circos plot for experiment-specific SVs."""
     input:
@@ -117,7 +123,9 @@ rule sv_exp_circos:
         sif("../sv.yaml", "sv_exp_circos")
     run:
         log_path = str(log)
+        rule_logger = setup_logger("sv_exp_circos", log_file=log_path)
         open(log_path, "a").close()
+        start_ts = time.time()
         try:
             current_time = time.strftime("%Y%m%d_%H%M%S", time.localtime())
             circos_outdir = f"{outdir}/{wildcards.genome}/{wildcards.comparison}/circos"
@@ -139,7 +147,6 @@ rule sv_exp_circos:
             with open(script_path, "w") as f:
                 f.write("#!/usr/bin/env bash\nset -euo pipefail\n")
                 f.write(" ".join(cmd) + "\n")
-                f.write(f'echo "script completed successfully"\n')
             shutil.copyfile(script_path, plain_script)
             if SCRIPT_ONLY:
                 script_only_touch(output)
@@ -148,6 +155,11 @@ rule sv_exp_circos:
         except Exception as e:
             raise
 
+        finally:
+            elapsed = time.time() - start_ts
+            rule_logger.info(f"sv_exp_circos finished at "
+                             f"{time.strftime('%Y%m%d_%H%M%S', time.localtime())} "
+                             f"(elapsed {elapsed:.1f}s)")
 rule sv_gene_model:
     """Generate gene model plots with SV overlay for specified genes."""
     input:
@@ -174,7 +186,9 @@ rule sv_gene_model:
         sif("../sv.yaml", "sv_gene_model")
     run:
         log_path = str(log)
+        rule_logger = setup_logger("sv_gene_model", log_file=log_path)
         open(log_path, "a").close()
+        start_ts = time.time()
         try:
             current_time = time.strftime("%Y%m%d_%H%M%S", time.localtime())
             gene_outdir = f"{outdir}/{wildcards.genome}/{wildcards.comparison}/gene_model"
@@ -197,7 +211,6 @@ rule sv_gene_model:
             with open(script_path, "w") as f:
                 f.write("#!/usr/bin/env bash\nset -euo pipefail\n")
                 f.write(" ".join(cmd) + "\n")
-                f.write(f'echo "script completed successfully"\n')
             shutil.copyfile(script_path, plain_script)
             if SCRIPT_ONLY:
                 script_only_touch(output)
@@ -207,6 +220,11 @@ rule sv_gene_model:
             raise
 
 
+        finally:
+            elapsed = time.time() - start_ts
+            rule_logger.info(f"sv_gene_model finished at "
+                             f"{time.strftime('%Y%m%d_%H%M%S', time.localtime())} "
+                             f"(elapsed {elapsed:.1f}s)")
 rule sv_diff_analysis:
     """Run SV differential analysis across all comparison groups."""
     input:
@@ -230,7 +248,9 @@ rule sv_diff_analysis:
         sif("../sv.yaml", "sv_diff_analysis")
     run:
         log_path = str(log)
+        rule_logger = setup_logger("sv_diff_analysis", log_file=log_path)
         open(log_path, "a").close()
+        start_ts = time.time()
         try:
             current_time = time.strftime("%Y%m%d_%H%M%S", time.localtime())
             diff_outdir = f"{outdir}/{wildcards.genome}/sv_diff_analysis"
@@ -251,7 +271,6 @@ rule sv_diff_analysis:
             with open(script_path, "w") as f:
                 f.write("#!/usr/bin/env bash\nset -euo pipefail\n")
                 f.write(" ".join(cmd) + "\n")
-                f.write(f'echo "script completed successfully"\n')
             shutil.copyfile(script_path, plain_script)
             if SCRIPT_ONLY:
                 script_only_touch(output)
@@ -260,6 +279,11 @@ rule sv_diff_analysis:
         except Exception as e:
             raise
 
+        finally:
+            elapsed = time.time() - start_ts
+            rule_logger.info(f"sv_diff_analysis finished at "
+                             f"{time.strftime('%Y%m%d_%H%M%S', time.localtime())} "
+                             f"(elapsed {elapsed:.1f}s)")
 rule sv_oncoprint:
     """Generate OncoPrint plot from annotated SVs, COSMIC genes, and DESeq2 results."""
     input:
@@ -285,7 +309,9 @@ rule sv_oncoprint:
         sif("../sv.yaml", "sv_oncoprint")
     run:
         log_path = str(log)
+        rule_logger = setup_logger("sv_oncoprint", log_file=log_path)
         open(log_path, "a").close()
+        start_ts = time.time()
         try:
             current_time = time.strftime("%Y%m%d_%H%M%S", time.localtime())
             oncoprint_outdir = f"{outdir}/{wildcards.genome}/sv_oncoprint"
@@ -309,7 +335,6 @@ rule sv_oncoprint:
             with open(script_path, "w") as f:
                 f.write("#!/usr/bin/env bash\nset -euo pipefail\n")
                 f.write(" ".join(cmd) + "\n")
-                f.write(f'echo "script completed successfully"\n')
             shutil.copyfile(script_path, plain_script)
             if SCRIPT_ONLY:
                 script_only_touch(output)
@@ -319,6 +344,11 @@ rule sv_oncoprint:
             raise
 
 
+        finally:
+            elapsed = time.time() - start_ts
+            rule_logger.info(f"sv_oncoprint finished at "
+                             f"{time.strftime('%Y%m%d_%H%M%S', time.localtime())} "
+                             f"(elapsed {elapsed:.1f}s)")
 rule sv_result:
     """Aggregate all SV analysis outputs as dependency endpoint."""
     input:

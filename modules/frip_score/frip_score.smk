@@ -39,6 +39,7 @@ rule frip_score:
         log_path = str(log)
         open(log_path, 'a').close()
         rule_logger = setup_logger("frip_score", log_file=log_path)
+        start_ts = time.time()
         try:
             current_time = time.strftime("%Y%m%d_%H%M%S", time.localtime())
             rule_logger.info(f"Start FRiP score calculation for sample {wildcards.sample_id} at {current_time}")
@@ -82,7 +83,6 @@ echo "FRiP score: $FRIP"
             with open(script, "w") as f:
                 f.write("#!/usr/bin/env bash\nset -euo pipefail\n")
                 f.write(script_content)
-                f.write(f'echo "script completed successfully"\n')
             
             rule_logger.info(f"Executing script: {script}")
             shutil.copyfile(script, plain_script)
@@ -95,6 +95,12 @@ echo "FRiP score: $FRIP"
         except Exception as e:
             rule_logger.error(f"Error occurred during FRiP score calculation for sample {wildcards.sample_id}: {e}")
             raise RuntimeError(f"Error occurred: 2, you can check the log file for more details.")
+
+        finally:
+            elapsed = time.time() - start_ts
+            rule_logger.info(f"FRiP score calculation for sample {wildcards.sample_id} finished at "
+                             f"{time.strftime('%Y%m%d_%H%M%S', time.localtime())} "
+                             f"(elapsed {elapsed:.1f}s)")
 
 rule frip_score_result:
     """

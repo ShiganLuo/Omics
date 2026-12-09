@@ -33,6 +33,7 @@ rule flexbar_demultiplex:
         log_path = str(log)
         open(log_path, "a").close()
         rule_logger = setup_logger("flexbar_demultiplex", log_file=log_path)
+        start_ts = time.time()
         try:
             current_time = time.strftime("%Y%m%d_%H%M%S", time.localtime())
             rule_logger.info(f"Start flexbar_demultiplex for sample {wildcards.sample_id} at {current_time}")
@@ -47,7 +48,6 @@ rule flexbar_demultiplex:
                 f.write(f"    -n {params.min_overlap} -m {params.allow_mismatch} \\\n")
                 f.write(f"    -t {params.outdir}/{wildcards.sample_id}.demux \\\n")
                 f.write(f"pigz -c {params.outdir}/{wildcards.sample_id}.demux_1.fastq > {output.demux}\n")
-                f.write(f'echo "script completed successfully"\n')
             shutil.copyfile(script, plain_script)
             if SCRIPT_ONLY:
                 script_only_touch(output)
@@ -57,3 +57,8 @@ rule flexbar_demultiplex:
         except Exception as e:
             rule_logger.error(f"Error occurred: {e}")
             raise RuntimeError(f"Error occurred: {e}, you can check the log file {log_path} for more details.")
+        finally:
+            elapsed = time.time() - start_ts
+            rule_logger.info(f"flexbar_demultiplex for sample {wildcards.sample_id} finished at "
+                             f"{time.strftime('%Y%m%d_%H%M%S', time.localtime())} "
+                             f"(elapsed {elapsed:.1f}s)")

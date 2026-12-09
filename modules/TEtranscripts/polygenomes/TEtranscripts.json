@@ -2,6 +2,7 @@
   "indir": "input",
   "outdir": "output",
   "logdir": "logs",
+  "logdir_combine": "log/combine",
   "genome": {
     "GRCm39": {
       "TE_gtf": "path/to/TE.gtf",

@@ -77,6 +77,7 @@ rule somaticMutect2:
         log_path = str(log)
         open(log_path, "a").close()
         rule_logger = setup_logger(logger_name="somaticMutect2", log_file=log_path)
+        start_ts = time.time()
         try:
             current_time = time.strftime("%Y%m%d_%H%M%S", time.localtime())
             rule_logger.info(f"Start somaticMutect2 for normal sample {wildcards.normal_sample_id} and experimental sample {wildcards.experimental_sample_id} at {current_time}")
@@ -105,7 +106,6 @@ rule somaticMutect2:
             with open(script, "w") as f:
                 f.write("#!/bin/bash\nset -euo pipefail\n")
                 f.write(" ".join(cmd) + "\n")
-                f.write(f"echo 'somaticMutect2 completed successfully for normal sample {wildcards.normal_sample_id} and experimental sample {wildcards.experimental_sample_id}'\n")
             shutil.copyfile(script, plain_script)
             if SCRIPT_ONLY:
                 script_only_touch(output)
@@ -117,6 +117,11 @@ rule somaticMutect2:
 
 
 
+        finally:
+            elapsed = time.time() - start_ts
+            rule_logger.info(f"somaticMutect2 for normal sample {wildcards.normal_sample_id} and experimental sample {wildcards.experimental_sample_id} finished at "
+                             f"{time.strftime('%Y%m%d_%H%M%S', time.localtime())} "
+                             f"(elapsed {elapsed:.1f}s)")
 def get_strain_for_pair(wildcards):
     """Resolve the strain name for a pair's tumor (experimental) sample."""
     strain = pair_strains.get(wildcards.experimental_sample_id)
@@ -196,6 +201,7 @@ rule germline_resource_strain:
         log_path = str(log)
         open(log_path, "a").close()
         rule_logger = setup_logger("germline_resource_strain", log_file=log_path)
+        start_ts = time.time()
         try:
             current_time = time.strftime("%Y%m%d_%H%M%S", time.localtime())
             rule_logger.info(f"Start germline resource build for strain {wildcards.strain} at {current_time}")
@@ -224,7 +230,6 @@ rule germline_resource_strain:
             with open(script, "w") as f:
                 f.write("#!/bin/bash\nset -euo pipefail\n")
                 f.write(" ".join(cmd) + "\n")
-                f.write(f'echo "germline resource for strain {wildcards.strain} completed successfully"\n')
             shutil.copyfile(script, plain_script)
             if SCRIPT_ONLY:
                 script_only_touch(output)
@@ -235,6 +240,11 @@ rule germline_resource_strain:
             raise RuntimeError(f"Error occurred during germline resource build for strain {wildcards.strain}: {e}, you can check the log file {log_path} for more details.")
 
 
+        finally:
+            elapsed = time.time() - start_ts
+            rule_logger.info(f"germline resource build for strain {wildcards.strain} finished at "
+                             f"{time.strftime('%Y%m%d_%H%M%S', time.localtime())} "
+                             f"(elapsed {elapsed:.1f}s)")
 rule filterMutectCalls:
     """Apply GATK FilterMutectCalls to a raw Mutect2 VCF (per pair).
 
@@ -273,6 +283,7 @@ rule filterMutectCalls:
         log_path = str(log)
         open(log_path, "a").close()
         rule_logger = setup_logger("filterMutectCalls", log_file=log_path)
+        start_ts = time.time()
         try:
             current_time = time.strftime("%Y%m%d_%H%M%S", time.localtime())
             rule_logger.info(f"Start FilterMutectCalls for {wildcards.normal_sample_id} vs {wildcards.experimental_sample_id} at {current_time}")
@@ -292,7 +303,6 @@ rule filterMutectCalls:
             with open(script, "w") as f:
                 f.write("#!/bin/bash\nset -euo pipefail\n")
                 f.write(" ".join(cmd) + "\n")
-                f.write(f'echo "filterMutectCalls completed successfully for {wildcards.normal_sample_id} vs {wildcards.experimental_sample_id}"\n')
             shutil.copyfile(script, plain_script)
             if SCRIPT_ONLY:
                 script_only_touch(output)
@@ -303,6 +313,11 @@ rule filterMutectCalls:
             raise RuntimeError(f"Error occurred during filterMutectCalls for {wildcards.experimental_sample_id}: {e}, you can check the log file {log_path} for more details.")
 
 
+        finally:
+            elapsed = time.time() - start_ts
+            rule_logger.info(f"FilterMutectCalls for {wildcards.normal_sample_id} vs {wildcards.experimental_sample_id} finished at "
+                             f"{time.strftime('%Y%m%d_%H%M%S', time.localtime())} "
+                             f"(elapsed {elapsed:.1f}s)")
 _design_pairs = config.get("design_pairs") or []
 rule gatk_somatic_result:
     """Result aggregation rule for subworkflow use rule import."""

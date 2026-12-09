@@ -43,6 +43,7 @@ rule featureCounts_single_noMultiple:
         log_path = str(log)
         open(log_path, "a").close()
         rule_logger = setup_logger("featureCounts_single_noMultiple", log_file=log_path)
+        start_ts = time.time()
         try:
             current_time = time.strftime("%Y%m%d_%H%M%S", time.localtime())
             rule_logger.info(f"Start featureCounts_single_noMultiple at {current_time}")
@@ -63,7 +64,6 @@ rule featureCounts_single_noMultiple:
             with open(script, "w") as f:
                 f.write("#!/bin/bash\nset -euo pipefail\n")
                 f.write(" ".join(cmd) + "\n")
-                f.write(f"echo 'featureCounts_single_noMultiple for {wildcards.genome} completed at {current_time}'\n")
             shutil.copyfile(script, plain_script)
             if SCRIPT_ONLY:
                 script_only_touch(output)
@@ -73,6 +73,11 @@ rule featureCounts_single_noMultiple:
             rule_logger.error(f"featureCounts_single_noMultiple failed: {e}\n")
             raise RuntimeError(f"featureCounts_single_noMultiple failed: {e}\n")
 
+        finally:
+            elapsed = time.time() - start_ts
+            rule_logger.info(f"featureCounts_single_noMultiple finished at "
+                             f"{time.strftime('%Y%m%d_%H%M%S', time.localtime())} "
+                             f"(elapsed {elapsed:.1f}s)")
 def get_bams_for_featureCounts_paired(wildcards):
     logger.debug(f"[get_bams_for_featureCounts_paired] called with wildcards: {wildcards}")
     bams = []
@@ -112,6 +117,7 @@ rule featureCounts_paired_noMultiple:
         log_path = str(log)
         open(log_path, "a").close()
         rule_logger = setup_logger("featureCounts_paired_noMultiple", log_file=log_path)
+        start_ts = time.time()
         try:
             current_time = time.strftime("%Y%m%d_%H%M%S", time.localtime())
             rule_logger.info(f"Start featureCounts_paired_noMultiple at {current_time}")
@@ -139,7 +145,6 @@ rule featureCounts_paired_noMultiple:
             with open(script, "w") as f:
                 f.write("#!/bin/bash\nset -euo pipefail\n")
                 f.write(" ".join(cmd) + "\n")
-                f.write(f"echo 'featureCounts_paired_noMultiple for {wildcards.genome} completed at {current_time}'\n")
             shutil.copyfile(script, plain_script)
             if SCRIPT_ONLY:
                 script_only_touch(output)
@@ -149,6 +154,11 @@ rule featureCounts_paired_noMultiple:
             rule_logger.error(f"featureCounts_paired_noMultiple failed: {e}\n")
             raise RuntimeError(f"featureCounts_paired_noMultiple failed: {e}\n")
 
+        finally:
+            elapsed = time.time() - start_ts
+            rule_logger.info(f"featureCounts_paired_noMultiple finished at "
+                             f"{time.strftime('%Y%m%d_%H%M%S', time.localtime())} "
+                             f"(elapsed {elapsed:.1f}s)")
 def get_input_for_featureCounts_merge(wildcards):
     """Resolve merge inputs based on which sample layouts exist for this genome."""
     logger.debug(f"[get_input_for_featureCounts_merge] called with wildcards: {wildcards}")
@@ -184,6 +194,7 @@ rule featureCounts_merge:
         log_path = str(log)
         open(log_path, "a").close()
         rule_logger = setup_logger("featureCounts_merge", log_file=log_path)
+        start_ts = time.time()
         try:
             rule_logger.info(f"Start featureCounts merge for {wildcards.genome}")
             os.makedirs(os.path.dirname(output.merged), exist_ok=True)
@@ -209,6 +220,11 @@ rule featureCounts_merge:
             rule_logger.error(f"featureCounts merge failed: {e}\n")
             raise RuntimeError(f"featureCounts merge failed: {e}\n")
 
+        finally:
+            elapsed = time.time() - start_ts
+            rule_logger.info(f"featureCounts_merge finished at "
+                             f"{time.strftime('%Y%m%d_%H%M%S', time.localtime())} "
+                             f"(elapsed {elapsed:.1f}s)")
 rule featureCounts_results:
     input:
         merged = outdir + "/{genome}/{genome}_featureCounts.tsv"

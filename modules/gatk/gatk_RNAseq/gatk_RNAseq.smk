@@ -48,6 +48,7 @@ rule SplitNCigarReads:
         log_path = str(log)
         open(log_path, "a").close()
         rule_logger = setup_logger(logger_name="SplitNCigarReads", log_file=log_path)
+        start_ts = time.time()
         try:
             current_time = time.strftime("%Y%m%d_%H%M%S", time.localtime())
             rule_logger.info(f"Start SplitNCigarReads for sample {wildcards.sample_id} at {current_time}")
@@ -73,7 +74,6 @@ rule SplitNCigarReads:
             with open(script, "w") as f:
                 f.write("#!/bin/bash\nset -euo pipefail\n")
                 f.write(" ".join(cmd) + "\n")
-                f.write(f"echo 'SplitNCigarReads completed successfully for sample {wildcards.sample_id}'\n")
             shutil.copyfile(script, plain_script)
             if SCRIPT_ONLY:
                 script_only_touch(output)
@@ -83,6 +83,11 @@ rule SplitNCigarReads:
             rule_logger.error(f"Error during SplitNCigarReads execution: {str(e)}")
             raise RuntimeError(f"Error occurred while running SplitNCigarReads for sample {wildcards.sample_id}: {e}, you can check the log file {log_path} for more details.")
 
+        finally:
+            elapsed = time.time() - start_ts
+            rule_logger.info(f"SplitNCigarReads for sample {wildcards.sample_id} finished at "
+                             f"{time.strftime('%Y%m%d_%H%M%S', time.localtime())} "
+                             f"(elapsed {elapsed:.1f}s)")
 rule VarientCalling:
     input:
         bam = outdir + "/{sample_id}/{sample_id}.split.bam",
@@ -111,6 +116,7 @@ rule VarientCalling:
         log_path = str(log)
         open(log_path, "a").close()
         rule_logger = setup_logger(logger_name="VarientCalling", log_file=log_path)
+        start_ts = time.time()
         try:
             current_time = time.strftime("%Y%m%d_%H%M%S", time.localtime())
             rule_logger.info(f"Start VarientCalling for sample {wildcards.sample_id} at {current_time}")
@@ -136,7 +142,6 @@ rule VarientCalling:
             with open(script, "w") as f:
                 f.write("#!/bin/bash\nset -euo pipefail\n")
                 f.write(" ".join(cmd) + "\n")
-                f.write(f"echo 'VarientCalling completed successfully for sample {wildcards.sample_id}'\n")
             shutil.copyfile(script, plain_script)
             if SCRIPT_ONLY:
                 script_only_touch(output)
@@ -146,6 +151,11 @@ rule VarientCalling:
             rule_logger.error(f"Error occurred during VarientCalling for sample {wildcards.sample_id}: {e}")
             raise RuntimeError(f"Error occurred while running VarientCalling for sample {wildcards.sample_id}: {e}, you can check the log file {log_path} for more details.")
 
+        finally:
+            elapsed = time.time() - start_ts
+            rule_logger.info(f"VarientCalling for sample {wildcards.sample_id} finished at "
+                             f"{time.strftime('%Y%m%d_%H%M%S', time.localtime())} "
+                             f"(elapsed {elapsed:.1f}s)")
 rule vcf_filter:
     input:
         vcf = outdir + "/{sample_id}/{sample_id}.raw.vcf.gz",
@@ -174,6 +184,7 @@ rule vcf_filter:
         log_path = str(log)
         open(log_path, "a").close()
         rule_logger = setup_logger(logger_name="vcf_filter", log_file=log_path)
+        start_ts = time.time()
         try:
             current_time = time.strftime("%Y%m%d_%H%M%S", time.localtime())
             rule_logger.info(f"Start vcf_filter for sample {wildcards.sample_id} at {current_time}")
@@ -204,7 +215,6 @@ rule vcf_filter:
                 f.write("#!/bin/bash\nset -euo pipefail\n")
                 f.write(" ".join(cmd1) + "\n")
                 f.write(f"{params.bgzip} {str(output.vcf).replace('.vcf.gz', '.vcf')}\n")
-                f.write(f"echo 'vcf_filter completed successfully for sample {wildcards.sample_id}'\n")
             shutil.copyfile(script, plain_script)
             if SCRIPT_ONLY:
                 script_only_touch(output)
@@ -213,3 +223,8 @@ rule vcf_filter:
         except Exception as e:
             rule_logger.error(f"Error occurred during vcf_filter for sample {wildcards.sample_id}: {e}")
             raise RuntimeError(f"Error occurred while running vcf_filter for sample {wildcards.sample_id}: {e}, you can check the log file {log_path} for more details.")
+        finally:
+            elapsed = time.time() - start_ts
+            rule_logger.info(f"vcf_filter for sample {wildcards.sample_id} finished at "
+                             f"{time.strftime('%Y%m%d_%H%M%S', time.localtime())} "
+                             f"(elapsed {elapsed:.1f}s)")

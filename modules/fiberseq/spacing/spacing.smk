@@ -47,8 +47,9 @@ rule fiberseq_spacing_typing:
             "fiberseq_spacing_typing", {}),
     run:
         log_path = str(log)
-        open(log_path, "w").close()
+        open(log_path, "a").close()
         rule_logger = setup_logger("fiberseq_spacing_typing", log_file=log_path)
+        start_ts = time.time()
         try:
             current_time = time.strftime("%Y%m%d_%H%M%S", time.localtime())
             rule_logger.info(f"Start fiber typing for sample {wildcards.sample_id} at {current_time}")
@@ -86,7 +87,6 @@ rule fiberseq_spacing_typing:
                 f.write(f"export NUMBA_NUM_THREADS={threads}\n")
                 f.write(f"export VECLIB_MAXIMUM_THREADS={threads}\n")
                 f.write(" ".join(cmd) + "\n")
-                f.write(f'echo "fiberseq_spacing_typing for {wildcards.sample_id} was completed successfully"\n')
             rule_logger.info("Executing: " + " ".join(cmd))
             shutil.copyfile(script, plain_script)
             if SCRIPT_ONLY:
@@ -98,6 +98,11 @@ rule fiberseq_spacing_typing:
             raise RuntimeError(f"Error occurred during fiberseq_spacing_typing for {wildcards.sample_id}: {e}, you can check the log file {log_path} for more details.\n")
 
 
+        finally:
+            elapsed = time.time() - start_ts
+            rule_logger.info(f"fiber typing for sample {wildcards.sample_id} finished at "
+                             f"{time.strftime('%Y%m%d_%H%M%S', time.localtime())} "
+                             f"(elapsed {elapsed:.1f}s)")
 def _homotypy_inputs(wildcards):
     files = {
         "pairs": _require(
@@ -143,8 +148,9 @@ rule fiberseq_spacing_homotypy:
         formats = _formats_hom,
     run:
         log_path = str(log)
-        open(log_path, "w").close()
+        open(log_path, "a").close()
         rule_logger = setup_logger("fiberseq_spacing_homotypy", log_file=log_path)
+        start_ts = time.time()
         try:
             current_time = time.strftime("%Y%m%d_%H%M%S", time.localtime())
             rule_logger.info(f"Start homotypy analysis at {current_time}")
@@ -176,7 +182,6 @@ rule fiberseq_spacing_homotypy:
                 f.write(f"export NUMBA_NUM_THREADS={threads}\n")
                 f.write(f"export VECLIB_MAXIMUM_THREADS={threads}\n")
                 f.write(" ".join(cmd) + "\n")
-                f.write(f'echo "fiberseq_spacing_homotypy was completed successfully"\n')
             rule_logger.info("Executing: " + " ".join(cmd))
             shutil.copyfile(script, plain_script)
             if SCRIPT_ONLY:
@@ -188,6 +193,11 @@ rule fiberseq_spacing_homotypy:
             raise RuntimeError(f"Error occurred during fiberseq_spacing_homotypy: {e}, you can check the log file {log_path} for more details.\n")
 
 
+        finally:
+            elapsed = time.time() - start_ts
+            rule_logger.info(f"homotypy analysis finished at "
+                             f"{time.strftime('%Y%m%d_%H%M%S', time.localtime())} "
+                             f"(elapsed {elapsed:.1f}s)")
 rule fiberseq_spacing_result:
     input:
         types = expand(outdir + "/{sample_id}/{sample_id}.fiber_types.tsv",

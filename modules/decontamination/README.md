@@ -12,12 +12,11 @@
 |---|---|---|
 | `tissues` | list | 组织轴;每个 tissue 一个 `decontamination_run` 任务 |
 | `counts_h5ad` | dict `{tissue: 路径}` | **必需**:全基因整数 counts h5ad(scanpy merged h5ad;`layers["counts"]` 优先于 X)。既是计数底座也是输出结构模板 |
-| `h5ad` | dict `{tissue: 路径}` | **可选**:标注 h5ad(scanpy auto h5ad),提供 obs 标签列;省略则进入**无标注模式**(引擎内 Leiden 聚类作源类别) |
 | `Params.decontamination.panels` | dict `{panel: [基因]}` 或 JSON 文件路径 | 验证面板;dict 直传引擎,文件路径则声明为 DAG 输入 |
 | `env` | dict | 需含 `"decontamination": <SIF 路径>`(复用 scanpy.sif 时指向 `/data/16T/Database/env/scanpy/scanpy.sif`) |
 
-标注文件只需覆盖 counts 的全部细胞(标签按条码对齐到 counts 行序);样本列优先取
-counts 模板的 `sample_key` 列,缺失时回退到标注文件。
+源标签来自引擎内对计数矩阵的 Leiden 聚类(标签列 `cluster`,`cluster_resolution`
+控制分辨率),不接受注释输入;样本列取 counts 模板的 `sample_key` 列。
 
 ### 1.2 输出(`{outdir}/{tissue}/` 下)
 
@@ -29,8 +28,7 @@ counts 模板的 `sample_key` 列,缺失时回退到标注文件。
 | `table/panel_stats.tsv` | 标签 × 面板 × 阶段(before/after)的检出率与面板 UMI 统计 |
 | `table/umap_coords.tsv` | 逐细胞校正前后 UMAP 坐标 |
 | `figure/fig1_contamination_rho.{fmt}` | 各标签 ρ 分布小提琴图 |
-| `figure/fig2_umap_before_after.{fmt}` | 校正前后成对 UMAP |
-| `figure/fig3_panel_before_after.{fmt}` | 各面板 p50 面板 UMI 前后对比条形图 |
+| `figure/fig2_umap_effect.{fmt}` | 输入嵌入上逐细胞 ρ 与去除 UMI 比例双联图 |
 | `run_summary.json` | 参数、输入指纹、EM 收敛、ρ 汇总 |
 | `.decontamination_stamp.json` | 缓存戳(输入与参数不变时跳过重算) |
 
@@ -38,9 +36,8 @@ counts 模板的 `sample_key` 列,缺失时回退到标注文件。
 
 | config 键(`Params.decontamination.*`) | CLI | 默认值 | 说明 |
 |---|---|---|---|
-| `label_key` | `-k/--label-key` | `cell_type` | 定义标签与源类别的 obs 列(无标注模式忽略,标签为 Leiden cluster) |
+| `cluster_resolution` | `-q/--cluster-resolution` | `1.0` | 源标签的 Leiden 聚类分辨率 |
 | `sample_key` | `-s/--sample-key` | `sample_id` | 样本列(`--per-sample` 与 Harmony 需要) |
-| `cluster_resolution` | `-q/--cluster-resolution` | `1.0` | 无标注模式的 Leiden 分辨率 |
 | `est_gene_min_umis` | `-g/--est-gene-min-umis` | **必填,无默认** | 基因进入估计集的总 UMI 下限(分析口径值) |
 | `min_rho` | `-m/--min-rho` | **必填,无默认** | ρ 低于此值的细胞不校正(分析口径值) |
 | `rounding` | `-r/--rounding` | **必填,无默认** | 校正计数定稿方式:`floor`/`round`/`none`(分析口径值) |
@@ -66,18 +63,6 @@ counts 模板的 `sample_key` 列,缺失时回退到标注文件。
 | — | `-l/--log` | `""`(仅 stdout) | 日志文件 |
 
 直接调用引擎(scanpy.sif;`est_gene_min_umis/min_rho/rounding/panels` 为分析口径值,示例即 Intestine 试跑取值):
-
-```bash
-apptainer exec --bind /data/16T /data/16T/Database/env/scanpy/scanpy.sif \
-  python modules/decontamination/bin/decontamination.py \
-  -a <tissue>_scTE_auto.h5ad -c <tissue>_scTE_merged.h5ad \
-  -o <outdir>/<tissue> -g 500 -m 0.05 -r floor \
-  -p validation_panels.json --per-sample -b sample_id -M 20 \
-  -l <outdir>/<tissue>/decontamination.log
-```
-
-无标注模式(直接校正原始 merged h5ad):去掉 `-a` 即可,源类别来自引擎内 Leiden
-聚类(`-q` 控制分辨率),其余不变:
 
 ```bash
 apptainer exec --bind /data/16T /data/16T/Database/env/scanpy/scanpy.sif \
@@ -130,25 +115,23 @@ run_module.py --test shell -m decontamination --config <cfg>.json
 
 ### 2.2 图像结构与元件含义
 
-**fig1_contamination_rho**:每标签一个小提琴,按 ρ 中位数降序排;蓝灰色提琴内白色短横线为中位数。
-y 轴为污染比例 ρ(0–1)。看图要点:预期"清白"群体的提琴应压在 0 附近;高提琴 = 该
-标签液滴携带大量外部转录本。
+**fig1_contamination_rho**:上下两个面板(上 before decontamination = 第 1 轮估计的
+污染比例 ρ,下 after decontamination = 末轮 refit 残余污染比例 `rho_residual`),
+每标签一个小提琴,按 before 的 ρ 中位数降序排、两面板同标签序同刻度(0–1);蓝灰色
+提琴内白色短横线为中位数,x 轴标签只在下板显示。看图要点:上板高提琴 = 该标签液滴
+携带大量外部转录本;下板对应提琴应整体下压(残余接近 0 = 扣减到位),仍高 = 残余污染。
 
-**fig2_umap_before_after**:左右两面板(左 before、右 after),同一配色(标签名字典序取
-tab20)、同一坐标配方与随机种子。点为细胞,颜色为标签;坐标轴 UMAP1/UMAP2 带刻度、
-无网格。看图要点:关注被污染群体在 after 面板是否从"宿主"区域移回自己的地盘;
-两面板的位移只应发生在被污染群体上,清白群体的布局应保持稳定。
-
-**fig3_panel_before_after**:每个验证面板一个子图;x 轴为标签,蓝(before)/橙(after)
-成对条形,纵轴为 p50 面板 UMI/细胞。看图要点:污染面板(如 T 细胞面板)在"宿主"
-标签上的橙条应显著低于蓝条;身份面板(如上皮/defensin 面板)在本主标签上的橙条
-不应明显塌陷(守护过度扣减)。
+**fig2_umap_effect**:同一套输入(校正前)UMAP 坐标两个面板,左为逐细胞 ρ
+(第 1 轮估计的污染比例),右为逐细胞去除 UMI 比例(1 − 校正后总 UMI/校正前
+总 UMI),色标同为 0–1。看图要点:两面板高值应共定位在被污染群体——左图亮 =
+污染在哪,右图亮 = 实际扣了多少;右图应整体略暗于左图(ρ 系统性低估、低 ρ
+细胞第 1 轮不动,见 §3.8)。
 
 ### 2.3 验证口径(交付判据)
 
 1. 上皮类标签的 T 面板 `p50_panel_umi_per_cell` 从高位回落到接近 0;
 2. T 类标签的 defensin 面板检出率与 p50 回落;
-3. fig2 中被污染群体移出宿主区域;
+3. fig2 右图(去除 UMI 比例)高值与左图(ρ)高值共定位在被污染群体;
 4. 身份面板(本主标签自身 marker)前后基本保留(过度扣减防护)。
 
 ### 2.4 h5ad 读法
@@ -162,10 +145,9 @@ tab20)、同一坐标配方与随机种子。点为细胞,颜色为标签;坐标
 
 ### 3.1 源谱(source profile)
 
-源类别 = `label_key` 列(或 `--per-sample` 时的 `sample×label` 组合)。**无标注模式**
-(省略 `-a`)下源类别为引擎内对计数矩阵的 Leiden 聚类(normalize → log1p → HVG →
-scale → PCA → Harmony → kNN → Leiden,DecontX 无标签时的同款回退),标签列名固定
-为 `cluster`。对源 c 的基因比例(多项分布 MLE):
+源类别 = 引擎内对计数矩阵的 Leiden 聚类(标签列 `cluster`;`--per-sample` 时为
+`sample×cluster` 组合),配方 normalize → log1p → HVG → scale → PCA → Harmony →
+kNN → Leiden(DecontX 无标签时的同款回退)。对源 c 的基因比例(多项分布 MLE):
 
     p_cg = S_cg / N_c,   S_cg = Σ_{i∈c} y_ig,   N_c = Σ_g S_cg
 
@@ -201,7 +183,7 @@ p^(i)_{c_i g} = (S_{c_i g} − y_ig)/(N_{c_i} − n_i),其余源用全谱——�
 对全基因计数,细胞 i 的期望污染计数:
 
     e_ig = n_i · Σ_{c: label(c) ≠ label(i)} β_ic p_cg
-    y'_ig = clip(y_ig − e_ig, 0),   rho_i < min_rho 的细胞原样保留
+    y'_ig = clip(y_ig − e_ig, 0),   本轮 rho_i < min_rho 的细胞原样保留
 
 `rounding` 定稿:`floor` 取整、`round` 四舍五入、`none` 保留浮点。
 clip 后残余负值截断为 0(截断量记录于 rho_residual 的语义边界,见局限)。
@@ -225,13 +207,15 @@ harmonypy 直调(sif 内 scanpy 包装器的 Z_corr 方向缺陷,见 scanpy#3940
 - `pct_detected`:面板基因合计 UMI > 0 的细胞占比(整数计数口径)。
 - `p50_panel_umi_per_cell`:逐细胞"面板基因合计 UMI"取中位数,即每液滴面板计数 p50。
 - ρ 四分位数:逐细胞 ρ 的经验分位数(每标签)。
+- 去除 UMI 比例:逐细胞 1 − 校正后总 UMI/校正前总 UMI(未建模源的细胞恒为 0;
+  `min_rho` 门槛逐轮判定,第 1 轮 ρ < min_rho 的细胞在 refit 轮仍可能被扣减)。
 
 ### 3.7 阈值与判定
 
 | 阈值 | 作用 | 判定 |
 |---|---|---|
 | `est_gene_min_umis` | 估计基因集准入 | 过滤低计数噪声基因;不影响扣减基因集(扣减在全基因上) |
-| `min_rho` | 校正准入 | 低于阈值不动,避免在清白细胞上反复扣减引入伪影 |
+| `min_rho` | 校正准入 | 每轮低于阈值不动,避免在清白细胞上反复扣减引入伪影(逐轮判定,refit 轮的残余 ρ 超阈仍会扣减) |
 | `min_source_cells` | 源准入 | 小源谱噪声大,不建模 |
 | `tol`/`max_iter` | EM 收敛 | 同标签不可辨识方向上 β 会轻微游走,不影响跨标签 ρ 与扣减 |
 

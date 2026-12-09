@@ -17,9 +17,6 @@ def _decontamination_inputs(wildcards):
             (config.get("counts_h5ad") or {}).get(tissue),
             f"counts_h5ad.{tissue}", tool="decontamination"),
     }
-    annotated = (config.get("h5ad") or {}).get(tissue)
-    if annotated:
-        files["h5ad"] = annotated
     panels = (config.get("Params", {}).get("decontamination", {}) or {}).get("panels")
     if isinstance(panels, str) and panels:
         files["panels"] = panels
@@ -38,10 +35,8 @@ rule decontamination_run:
         summary = outdir + "/{tissue}/run_summary.json",
         fig_rho = [outdir + "/{tissue}/figure/fig1_contamination_rho." + fmt
                    for fmt in decontamination_formats],
-        fig_umap = [outdir + "/{tissue}/figure/fig2_umap_before_after." + fmt
+        fig_umap = [outdir + "/{tissue}/figure/fig2_umap_effect." + fmt
                     for fmt in decontamination_formats],
-        fig_panel = [outdir + "/{tissue}/figure/fig3_panel_before_after." + fmt
-                     for fmt in decontamination_formats],
     log:
         logdir + "/decontamination/{tissue}.log"
     threads: rule_res("decontamination_run").get("threads", 1)
@@ -49,7 +44,6 @@ rule decontamination_run:
         mem_mb = rule_res("decontamination_run").get("mem_mb", 8000),
     params:
         script = os.path.join(ROOT_DIR, "modules", "decontamination", "bin", "decontamination.py"),
-        label_key = config.get("Params", {}).get("decontamination", {}).get("label_key") or "cell_type",
         sample_key = config.get("Params", {}).get("decontamination", {}).get("sample_key") or "sample_id",
         est_gene_min_umis = config.get("Params", {}).get("decontamination", {}).get("est_gene_min_umis"),
         min_rho = config.get("Params", {}).get("decontamination", {}).get("min_rho"),
@@ -82,7 +76,6 @@ rule decontamination_run:
                 "python", params.script,
                 "-c", str(input.counts_h5ad),
                 "-o", tissue_outdir,
-                "-k", str(params.label_key),
                 "-s", str(params.sample_key),
                 "-g", str(params.est_gene_min_umis),
                 "-m", str(params.min_rho),
@@ -95,8 +88,6 @@ rule decontamination_run:
                 "-e", str(params.seed),
                 "-l", log_path,
             ]
-            if getattr(input, "h5ad", ""):
-                cmd += ["-a", str(input.h5ad)]
             if isinstance(params.panels, dict):
                 cmd += ["-p", json.dumps(params.panels)]
             else:
@@ -142,6 +133,5 @@ rule decontamination_result:
                          tissue=decontamination_tissues),
         figures = expand(outdir + "/{tissue}/figure/{fig}.{fmt}",
                          tissue=decontamination_tissues,
-                         fig=["fig1_contamination_rho", "fig2_umap_before_after",
-                              "fig3_panel_before_after"],
+                         fig=["fig1_contamination_rho", "fig2_umap_effect"],
                          fmt=decontamination_formats),

@@ -5,7 +5,7 @@
 """Co-encapsulation / ambient RNA decontamination for scRNA-seq count data.
 
 Estimates, for every droplet, how much of its transcriptome comes from source
-populations other than its own annotation, then subtracts the expected
+populations other than its own cluster, then subtracts the expected
 contaminating counts. The model is a multinomial mixture over per-source gene
 profiles (a simplified DecontX-adjacent scheme; module README section
 "算法原理" carries the derivations): source profiles are summed-count gene
@@ -17,34 +17,30 @@ cells.
 
 Data contract
 -------------
---h5ad          annotated h5ad carrying obs labels (e.g. scanpy auto h5ad)
 --counts-h5ad   h5ad with FULL-GENE INTEGER counts (e.g. scanpy merged h5ad;
-                layers["counts"] is used when present, else X). Every cell of
-                --h5ad must exist in the counts object (fail loudly).
-Both objects are loaded fully into memory (budget: about 3 GB RAM for a
+                layers["counts"] is used when present, else X). Source labels
+                are de-novo Leiden clusters of the counts; no annotation input.
+The object is loaded fully into memory (budget: about 3 GB RAM for a
 30k-cell x 80k-gene integer dataset).
 
 Outputs (under --outdir)
 ------------------------
-decontaminated.h5ad              corrected counts (X = corrected; layers
-                                 "counts" = corrected integer, "counts_
-                                 uncorrected" = input counts), obs annotations,
-                                 obsm X_umap (corrected embedding) and
-                                 X_umap_uncorrected, uns["decontamination"]
+decontaminated.h5ad              corrected counts in the merged-h5ad contract:
+                                 X = layers["counts"] = corrected integer
+                                 counts, obs/var copied from the input, no
+                                 obsm/uns
 table/contamination_per_cell.tsv per-cell rho and dominant external source
 table/contamination_per_cluster.tsv  per-label rho quartiles + dominant source
 table/panel_stats.tsv            per label x panel x stage detection/UMI stats
 table/umap_coords.tsv            before/after UMAP coordinates per cell
-figure/fig1_contamination_rho    per-label rho violin
-figure/fig2_umap_before_after    paired UMAP, identical recipe and seed
-figure/fig3_panel_before_after   per-panel p50 panel-UMI bars before vs after
+figure/fig1_contamination_rho         per-label rho/residual-rho violins before vs after
+figure/fig2_umap_effect               input embedding: per-cell rho and removed UMI fraction
 run_summary.json                 parameters, inputs, convergence, key numbers
 .decontamination_stamp.json      cache stamp (skip when inputs+params match)
 
 Usage:
     # reference command (Intestine scTE pilot; analysis values pinned here)
     python decontamination.py \
-        -a /data/16T/luosg/output/luancao_mouse/scRNAseq/common/5_combine_h5ad/Intestine/Intestine_scTE_auto.h5ad \
         -c /data/16T/luosg/output/luancao_mouse/scRNAseq/common/5_combine_h5ad/Intestine/Intestine_scTE_merged.h5ad \
         -o /data/16T/luosg/results/decontamination/Intestine_scTE \
         -g 500 -m 0.05 -r floor \
@@ -53,7 +49,7 @@ Usage:
         -l /data/16T/luosg/results/decontamination/Intestine_scTE/decontamination.log
 
     # fast tables-only iteration (no embedding, no figures)
-    python decontamination.py -a ... -c ... -o ... -g 500 -m 0.05 -r floor \
+    python decontamination.py -c ... -o ... -g 500 -m 0.05 -r floor \
         -p panels.json --skip-embedding --skip-figures
 """
 from __future__ import annotations
@@ -86,8 +82,7 @@ EXPECTED_OUTPUTS: Tuple[str, ...] = (
     "table/panel_stats.tsv",
     "table/umap_coords.tsv",
     "figure/fig1_contamination_rho.png",
-    "figure/fig2_umap_before_after.png",
-    "figure/fig3_panel_before_after.png",
+    "figure/fig2_umap_effect.png",
     "run_summary.json",
 )
 
@@ -148,45 +143,6 @@ logger = setup_logger("decontamination", stream=sys.stdout)
 # loading and input contract
 # ---------------------------------------------------------------------------
 
-def load_annotations(path: str, label_key: str, sample_key: str) -> pd.DataFrame:
-    """Load obs annotations from the labels h5ad without touching X.
-
-    Parameters
-    ----------
-    path : str
-        Annotated h5ad path (e.g. scanpy auto h5ad).
-    label_key : str
-        obs column defining cell labels and mixture sources.
-    sample_key : str
-        obs column holding sample ids ("" skips the sample column).
-
-    Returns
-    -------
-    pd.DataFrame
-        obs subset indexed by barcode; column order: label_key first, then
-        sample_key when given.
-    """
-    import anndata as ad
-
-    adata = ad.read_h5ad(path, backed="r")
-    try:
-        obs = adata.obs.copy()
-    finally:
-        adata.file.close()
-    for key in (label_key, sample_key):
-        if key and key not in obs.columns:
-            raise KeyError(
-                f"obs column '{key}' not found in {path}; available columns: "
-                f"{list(obs.columns)}. Fix --label-key/--sample-key."
-            )
-    keep = [label_key] + ([sample_key] if sample_key else [])
-    obs = obs[keep].astype(str)
-    if (obs[label_key].isna().any() or (obs[label_key] == "nan").any()
-            or (obs[label_key] == "").any()):
-        raise ValueError(f"obs['{label_key}'] contains missing labels in {path}")
-    return obs
-
-
 def load_counts_h5ad(path: str) -> Tuple[sparse.csr_matrix, pd.DataFrame, pd.DataFrame]:
     """Load full-gene integer counts plus the obs/var template, in file order.
 
@@ -228,12 +184,11 @@ def load_counts_h5ad(path: str) -> Tuple[sparse.csr_matrix, pd.DataFrame, pd.Dat
 
 def derive_cluster_labels(counts: sparse.csr_matrix, obs: pd.DataFrame,
                           args: argparse.Namespace) -> np.ndarray:
-    """De-novo source labels by Leiden clustering (label-free mode).
+    """De-novo source labels by Leiden clustering.
 
-    Used when no annotated h5ad is given: source classes are derived from
-    the count matrix itself (normalize -> log1p -> HVG -> scale -> PCA ->
-    optional Harmony -> kNN -> Leiden), mirroring how DecontX falls back to
-    clustering when no cell labels exist.
+    Source classes are derived from the count matrix itself (normalize ->
+    log1p -> HVG -> scale -> PCA -> optional Harmony -> kNN -> Leiden),
+    mirroring how DecontX falls back to clustering when no cell labels exist.
 
     Returns
     -------
@@ -265,53 +220,32 @@ def derive_cluster_labels(counts: sparse.csr_matrix, obs: pd.DataFrame,
     sc.pp.neighbors(adata, n_neighbors=args.n_neighbors, use_rep=rep)
     sc.tl.leiden(adata, resolution=args.cluster_resolution)
     labels = adata.obs["leiden"].astype(str).to_numpy()
-    logger.info("label-free mode: %d Leiden clusters (resolution %.2f) as source labels",
+    logger.info("%d Leiden clusters (resolution %.2f) as source labels",
                 len(np.unique(labels)), args.cluster_resolution)
     return labels
 
 
 def resolve_labels(args: argparse.Namespace, counts: sparse.csr_matrix,
                    template_obs: pd.DataFrame,
-                   barcodes: pd.Index) -> Tuple[pd.DataFrame, str]:
+                   barcodes: pd.Index) -> pd.DataFrame:
     """Build the per-cell label/sample obs frame for the mixture model.
 
-    With --h5ad, labels come from its obs (every counts barcode must be
-    covered); without it, labels are de-novo Leiden clusters of the counts.
-    The sample column is taken from the counts template when present,
-    otherwise from the annotation file.
+    Labels are de-novo Leiden clusters of the counts (column 'cluster'); the
+    sample column is taken from the counts template when present.
 
     Returns
     -------
-    (pd.DataFrame, str)
-        obs with the label column (plus sample column when available) and
-        the effective label column name.
+    pd.DataFrame
+        obs with the cluster label column (plus sample column when available).
     """
     sample_col = pd.Series("", index=barcodes, dtype=str)
-    if args.sample_key:
-        if args.sample_key in template_obs.columns:
-            sample_col = template_obs[args.sample_key].astype(str)
-        elif args.h5ad:
-            ann_all = load_annotations(args.h5ad, args.label_key, args.sample_key)
-            sample_col = ann_all[args.sample_key].reindex(barcodes).astype(str)
-    if args.h5ad:
-        ann = load_annotations(args.h5ad, args.label_key, args.sample_key)
-        missing = barcodes.difference(ann.index)
-        if len(missing) > 0:
-            raise ValueError(
-                f"{len(missing)} counts cells are absent from {args.h5ad} "
-                f"(e.g. {list(missing[:5])}); the annotation file must cover "
-                "every cell of the counts h5ad"
-            )
-        label_key_eff = args.label_key
-        labels = ann[label_key_eff].reindex(barcodes).astype(str).to_numpy()
-    else:
-        label_key_eff = "cluster"
-        labels = derive_cluster_labels(counts, template_obs, args)
+    if args.sample_key and args.sample_key in template_obs.columns:
+        sample_col = template_obs[args.sample_key].astype(str)
     obs = pd.DataFrame(index=barcodes)
-    obs[label_key_eff] = labels
+    obs["cluster"] = derive_cluster_labels(counts, template_obs, args)
     if args.sample_key:
         obs[args.sample_key] = sample_col.to_numpy()
-    return obs, label_key_eff
+    return obs
 
 
 # ---------------------------------------------------------------------------
@@ -335,7 +269,7 @@ def build_source_ids(obs: pd.DataFrame, label_key: str, sample_key: str,
         if not sample_key or sample_key not in obs.columns:
             raise ValueError(
                 "--per-sample needs a sample column; pass --sample-key with a "
-                "valid obs column of the labels h5ad"
+                "valid obs column of the counts h5ad"
             )
         source_ids = (obs[sample_key].astype(str) + "|" + obs[label_key].astype(str)).to_numpy()
     else:
@@ -768,12 +702,6 @@ def stage_embedding(counts: sparse.csr_matrix, corrected: sparse.csr_matrix,
 # figures
 # ---------------------------------------------------------------------------
 
-def label_palette(labels: List[str]) -> Dict[str, Any]:
-    """Deterministic label->color map (tab20 cycling, stable fallback)."""
-    cmap = plt.get_cmap("tab20")
-    return {lab: cmap(i % 20) for i, lab in enumerate(sorted(labels))}
-
-
 def save_fig(fig: plt.Figure, out_prefix: str, formats: List[str], dpi: int) -> None:
     """Save a figure for every requested format at <out_prefix>.<fmt>."""
     for fmt in formats:
@@ -786,85 +714,61 @@ def save_fig(fig: plt.Figure, out_prefix: str, formats: List[str], dpi: int) -> 
 
 def draw_rho_violin(per_cell: pd.DataFrame, out_prefix: str,
                     formats: List[str], dpi: int) -> None:
-    """Per-label rho violins ordered by median rho (descending)."""
+    """Per-label rho violins before vs after decontamination (stacked panels)."""
     order = (per_cell.groupby("label")["rho"].median()
              .sort_values(ascending=False).index.tolist())
-    data = [per_cell.loc[per_cell["label"] == lab, "rho"].to_numpy() for lab in order]
-    fig, ax = plt.subplots(figsize=(max(8, 0.6 * len(order) + 4), 5))
-    parts = ax.violinplot(data, showmedians=True, showextrema=False)
-    for body in parts["bodies"]:
-        body.set_facecolor("#4C72B0")
-        body.set_alpha(0.6)
-    ax.set_xticks(np.arange(1, len(order) + 1))
-    ax.set_xticklabels(order, rotation=45, ha="right")
-    ax.set_ylabel("contamination fraction (rho)")
-    ax.grid(False)
-    for spine in ("top", "right"):
-        ax.spines[spine].set_visible(False)
+    fig, axes = plt.subplots(2, 1, figsize=(max(10, 0.6 * len(order) + 4), 9),
+                             sharex=True, sharey=True)
+    for ax, column, title in ((axes[0], "rho", "before decontamination (rho)"),
+                              (axes[1], "rho_residual",
+                               "after decontamination (rho_residual)")):
+        data = [per_cell.loc[per_cell["label"] == lab, column].to_numpy()
+                for lab in order]
+        parts = ax.violinplot(data, showmedians=True, showextrema=False)
+        for body in parts["bodies"]:
+            body.set_facecolor("#4C72B0")
+            body.set_alpha(0.6)
+        ax.set_ylabel("contamination fraction")
+        ax.set_title(title)
+        ax.grid(False)
+        for spine in ("top", "right"):
+            ax.spines[spine].set_visible(False)
+    axes[0].tick_params(labelbottom=False)
+    axes[1].set_xticks(np.arange(1, len(order) + 1))
+    axes[1].set_xticklabels(order, rotation=45, ha="right")
+    axes[1].set_ylim(0.0, 1.0)
+    fig.tight_layout()
     save_fig(fig, out_prefix, formats, dpi)
 
 
-def draw_umap_pair(umap_before: np.ndarray, umap_after: np.ndarray,
-                   labels: np.ndarray, out_prefix: str,
-                   formats: List[str], dpi: int) -> None:
-    """Paired before/after UMAP with one shared color map and legend."""
-    palette = label_palette(sorted(pd.unique(labels)))
-    fig, axes = plt.subplots(1, 2, figsize=(14, 6))
-    for ax, coords, title in ((axes[0], umap_before, "before"),
-                              (axes[1], umap_after, "after")):
-        for lab in sorted(pd.unique(labels)):
-            sel = labels == lab
-            ax.scatter(coords[sel, 0], coords[sel, 1], s=2, c=[palette[lab]],
-                       label=lab, rasterized=True)
+def draw_effect_maps(coords: np.ndarray, rho: np.ndarray,
+                     removed_frac: np.ndarray, out_prefix: str,
+                     formats: List[str], dpi: int) -> None:
+    """Input embedding colored by per-cell rho and removed UMI fraction."""
+    fig, axes = plt.subplots(1, 2, figsize=(12, 5.2))
+    for ax, values, title, cbar_label in (
+            (axes[0], rho, "estimated contamination (rho)",
+             "contamination fraction (rho)"),
+            (axes[1], removed_frac, "removed UMI fraction",
+             "removed UMI fraction (1 - after/before)")):
+        order = np.argsort(values, kind="stable")
+        sc = ax.scatter(coords[order, 0], coords[order, 1], c=values[order],
+                        s=2, cmap="magma", vmin=0.0, vmax=1.0, rasterized=True)
+        fig.colorbar(sc, ax=ax, fraction=0.046, pad=0.02).set_label(cbar_label)
         ax.set_xlabel("UMAP1")
         ax.set_ylabel("UMAP2")
         ax.set_title(title)
         ax.grid(False)
         for spine in ("top", "right"):
             ax.spines[spine].set_visible(False)
-    handles, labs = axes[1].get_legend_handles_labels()
-    fig.legend(handles, labs, loc="center left", bbox_to_anchor=(1.0, 0.5),
-               fontsize=8, frameon=False, ncol=2)
-    fig.tight_layout(rect=(0, 0, 0.85, 1))
-    save_fig(fig, out_prefix, formats, dpi)
-
-
-def draw_panel_bars(panel_stats: pd.DataFrame, out_prefix: str,
-                    formats: List[str], dpi: int) -> None:
-    """Per panel: p50 panel-UMI per label, before vs after grouped bars."""
-    panels = panel_stats["panel"].unique().tolist()
-    n_col = min(3, len(panels))
-    n_row = int(np.ceil(len(panels) / n_col))
-    fig, axes = plt.subplots(n_row, n_col,
-                             figsize=(7 * n_col, 4.5 * n_row), squeeze=False)
-    for ax, panel in zip(axes.ravel(), panels):
-        sub = panel_stats[panel_stats["panel"] == panel]
-        labels = sub["label"].unique().tolist()
-        before = [sub[(sub["label"] == lb) & (sub["stage"] == "before")]
-                  ["p50_panel_umi_per_cell"].iloc[0] for lb in labels]
-        after = [sub[(sub["label"] == lb) & (sub["stage"] == "after")]
-                 ["p50_panel_umi_per_cell"].iloc[0] for lb in labels]
-        x = np.arange(len(labels))
-        ax.bar(x - 0.2, before, width=0.4, label="before", color="#4C72B0")
-        ax.bar(x + 0.2, after, width=0.4, label="after", color="#DD8452")
-        ax.set_xticks(x)
-        ax.set_xticklabels(labels, rotation=45, ha="right", fontsize=7)
-        ax.set_title(f"{panel} (p50 panel UMI per cell)")
-        ax.grid(False)
-        for spine in ("top", "right"):
-            ax.spines[spine].set_visible(False)
-    for ax in axes.ravel()[len(panels):]:
-        ax.axis("off")
-    handles, labs = axes.ravel()[0].get_legend_handles_labels()
-    fig.legend(handles, labs, loc="upper right", frameon=False)
     fig.tight_layout()
     save_fig(fig, out_prefix, formats, dpi)
 
 
-def stage_figures(per_cell: pd.DataFrame, panel_stats: pd.DataFrame,
-                  umap_before: Optional[np.ndarray], umap_after: Optional[np.ndarray],
-                  labels: np.ndarray, args: argparse.Namespace, outdir: str) -> None:
-    """Render the three validation figures (multi-format)."""
+def stage_figures(per_cell: pd.DataFrame, coords: Optional[np.ndarray],
+                  removed_frac: np.ndarray, args: argparse.Namespace,
+                  outdir: str) -> None:
+    """Render the two validation figures (multi-format)."""
     if args.skip_figures:
         return
     formats = args.formats or ["png"]
@@ -872,12 +776,10 @@ def stage_figures(per_cell: pd.DataFrame, panel_stats: pd.DataFrame,
     os.makedirs(fig_dir, exist_ok=True)
     draw_rho_violin(per_cell, os.path.join(fig_dir, "fig1_contamination_rho"),
                     formats, args.dpi)
-    if umap_before is not None and umap_after is not None:
-        draw_umap_pair(umap_before, umap_after, labels,
-                       os.path.join(fig_dir, "fig2_umap_before_after"),
-                       formats, args.dpi)
-    draw_panel_bars(panel_stats, os.path.join(fig_dir, "fig3_panel_before_after"),
-                    formats, args.dpi)
+    if coords is not None:
+        draw_effect_maps(coords, per_cell["rho"].to_numpy(), removed_frac,
+                         os.path.join(fig_dir, "fig2_umap_effect"),
+                         formats, args.dpi)
 
 
 # ---------------------------------------------------------------------------
@@ -915,14 +817,9 @@ def build_run_summary(args: argparse.Namespace, source_names: np.ndarray,
                       panel_stats: pd.DataFrame) -> Dict[str, Any]:
     """Assemble the run summary (parameters, inputs, convergence, key numbers)."""
     inputs = {}
-    for key in ("h5ad", "counts_h5ad"):
-        value = getattr(args, key)
-        if not value:
-            inputs[key] = None
-            continue
-        st = os.stat(value)
-        inputs[key] = {"path": os.path.abspath(value),
-                       "size": st.st_size, "mtime": st.st_mtime}
+    st = os.stat(args.counts_h5ad)
+    inputs["counts_h5ad"] = {"path": os.path.abspath(args.counts_h5ad),
+                             "size": st.st_size, "mtime": st.st_mtime}
     return {
         "parameters": {k: v for k, v in vars(args).items()
                        if k not in ("force_rerun", "log")},
@@ -946,14 +843,10 @@ def build_run_summary(args: argparse.Namespace, source_names: np.ndarray,
 def run_fingerprint(args: argparse.Namespace) -> str:
     """Fingerprint of input files (path/size/mtime) plus every CLI parameter."""
     parts: List[str] = []
-    for name, path in (("h5ad", args.h5ad), ("counts_h5ad", args.counts_h5ad)):
-        if not path:
-            parts.append(f"{name}=absent")
-            continue
-        st = os.stat(path)
-        parts.append(f"{os.path.abspath(path)}|{st.st_size}|{st.st_mtime_ns}")
+    st = os.stat(args.counts_h5ad)
+    parts.append(f"{os.path.abspath(args.counts_h5ad)}|{st.st_size}|{st.st_mtime_ns}")
     for key, value in sorted(vars(args).items()):
-        if key not in ("h5ad", "counts_h5ad", "force_rerun"):
+        if key not in ("counts_h5ad", "force_rerun"):
             parts.append(f"{key}={value}")
     return hashlib.sha1("\n".join(parts).encode()).hexdigest()
 
@@ -996,16 +889,10 @@ def parse_args() -> argparse.Namespace:
     """Parse CLI arguments."""
     parser = argparse.ArgumentParser(
         description="Co-encapsulation / ambient RNA decontamination for scRNA-seq")
-    parser.add_argument("-a", "--h5ad", default="",
-                        help="annotated h5ad with obs labels (scanpy auto h5ad); "
-                             "omit for label-free mode (sources from Leiden "
-                             "clusters of the counts)")
     parser.add_argument("-c", "--counts-h5ad", required=True,
                         help="h5ad with full-gene integer counts (scanpy merged h5ad)")
     parser.add_argument("-o", "--outdir", required=True, help="output directory")
     parser.add_argument("-l", "--log", default="", help="log file (also logs to stdout)")
-    parser.add_argument("-k", "--label-key", default="cell_type",
-                        help="obs column defining labels and sources (default: cell_type)")
     parser.add_argument("-s", "--sample-key", default="sample_id",
                         help="obs column holding sample ids (default: sample_id)")
     parser.add_argument("-g", "--est-gene-min-umis", type=int, required=True,
@@ -1076,11 +963,11 @@ def main() -> None:
         return
     panels = parse_panels(args.panels)
     counts, template_obs, template_var = load_counts_h5ad(args.counts_h5ad)
-    obs, label_key_eff = resolve_labels(args, counts, template_obs, template_obs.index)
+    obs = resolve_labels(args, counts, template_obs, template_obs.index)
     var_names = template_var.index
-    labels = obs[label_key_eff].to_numpy()
+    labels = obs["cluster"].to_numpy()
     source_ids, source_names, codes, source_label_codes, label_codes = build_source_ids(
-        obs, label_key_eff, args.sample_key, args.per_sample)
+        obs, "cluster", args.sample_key, args.per_sample)
     source_sizes = np.bincount(codes, minlength=len(source_names))
     cell_ok = source_sizes[codes] >= args.min_source_cells
     if not cell_ok.any():
@@ -1107,8 +994,12 @@ def main() -> None:
                                               args, args.outdir)
     write_corrected_h5ad(template_obs, template_var, corrected,
                          vars(args), os.path.join(args.outdir, "decontaminated.h5ad"))
-    stage_figures(per_cell, panel_stats, umap_before, umap_after, labels,
-                  args, args.outdir)
+    before_totals = np.asarray(counts.sum(axis=1)).ravel()
+    after_totals = np.asarray(corrected.sum(axis=1)).ravel()
+    removed_frac = np.where(before_totals > 0,
+                            1.0 - after_totals / np.maximum(before_totals, 1),
+                            0.0)
+    stage_figures(per_cell, umap_before, removed_frac, args, args.outdir)
     summary = build_run_summary(args, source_names, info_list, rho_first, panel_stats)
     with open(os.path.join(args.outdir, "run_summary.json"), "w", encoding="utf-8") as fh:
         json.dump(summary, fh, indent=2, ensure_ascii=False, default=str)

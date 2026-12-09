@@ -9,12 +9,6 @@
     "properties": {}
   },
   "tissues": {"type": "list", "nullable": true, "required": false},
-  "h5ad": {
-    "type": "dict",
-    "nullable": true,
-    "required": false,
-    "properties": {}
-  },
   "counts_h5ad": {
     "type": "dict",
     "nullable": true,
@@ -31,7 +25,6 @@
         "nullable": true,
         "required": false,
         "properties": {
-          "label_key": {"type": "str", "nullable": true, "required": false},
           "sample_key": {"type": "str", "nullable": true, "required": false},
           "est_gene_min_umis": {"type": "int", "nullable": true, "required": false},
           "min_rho": {"type": "float", "nullable": true, "required": false},

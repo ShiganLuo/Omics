@@ -4,11 +4,9 @@
   "ROOT_DIR": ".",
   "env": {},
   "tissues": [],
-  "h5ad": {},
   "counts_h5ad": {},
   "Params": {
     "decontamination": {
-      "label_key": null,
       "sample_key": null,
       "est_gene_min_umis": null,
       "min_rho": null,

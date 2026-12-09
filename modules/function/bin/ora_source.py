@@ -27,7 +27,7 @@ import typing as _t
 
 import pandas as pd
 
-_ID_SUFFIX = re.compile(r" \((?:GO:[0-9]+|[a-z]{3}[0-9]+)\)$")
+_ID_SUFFIX = re.compile(r" \((?:GO:[0-9]+|[a-z]{3}[0-9]+|gset(?::[0-9]+)?)\)$")
 
 PADDED = (0, 0, 1.0, 1.0)          # k, K, pvalue, padj
 STEMS = ("go_up", "go_down", "kegg_up", "kegg_down", "gset_up", "gset_down")

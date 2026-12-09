@@ -93,7 +93,7 @@ def read_rows(path):
     return []
 
 
-_ID_SUFFIX = __import__("re").compile(r" \((?:GO:[0-9]+|[a-z]{3}[0-9]+)\)$")
+_ID_SUFFIX = __import__("re").compile(r" \((?:GO:[0-9]+|[a-z]{3}[0-9]+|gset(?::[0-9]+)?)\)$")
 
 
 def norm_set(name):

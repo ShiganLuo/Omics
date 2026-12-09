@@ -23,7 +23,8 @@
             "png"
           ],
           "dpi": 300,
-          "gsets": null
+          "gsets": null,
+          "gsets_mode": "override"
         },
         "gsea": {
           "value_col": "stat",

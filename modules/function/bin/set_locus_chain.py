@@ -305,15 +305,19 @@ def shrink_legend(fig, lg, logger=None) -> None:
 
     Long gene-set names can exhaust the shrink range; that is a cosmetic
     defect, so the last resort is a warning, never a failed job."""
+    texts = lg.get_texts()
+    size = texts[0].get_fontsize() if texts else 8.5
     for _ in range(16):
         fig.canvas.draw()
         bb = lg.get_window_extent(fig.canvas.get_renderer())
         if bb.x0 >= -1 and bb.x1 <= fig.bbox.x1 + 1:
             return
-        lg.set_fontsize(max(4.0, lg.get_fontsize() - 0.7))
+        size = max(4.0, size - 0.7)
+        for t in texts:
+            t.set_fontsize(size)
     if logger is not None:
         logger.warning("[set_locus] degrading: legend does not fit the canvas: "
-                       + lg.get_texts()[0].get_text())
+                       + (texts[0].get_text() if texts else "?"))
 
 
 def render_set_locus(panels, legend_prefix: str, out_base: str,
@@ -702,7 +706,7 @@ def parse_args(argv: _t.List[str]) -> argparse.Namespace:
     return parser.parse_args(argv)
 
 
-_ID_SUFFIX = __import__("re").compile(r" \((?:GO:[0-9]+|[a-z]{3}[0-9]+)\)$")
+_ID_SUFFIX = __import__("re").compile(r" \((?:GO:[0-9]+|[a-z]{3}[0-9]+|gset(?::[0-9]+)?)\)$")
 
 
 def norm_set(name):

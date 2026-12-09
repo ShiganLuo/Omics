@@ -279,7 +279,8 @@
             "png"
           ],
           "dpi": 300,
-          "gsets": null
+          "gsets": ["/data/16T/luosg/output/luanchao_mulatta/scRNAseq/function/bak20261207_sig_human.gmt"],
+          "gsets_mode": "additive"
         },
         "gsea": {
           "value_col": "stat",

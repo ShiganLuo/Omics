@@ -367,7 +367,12 @@ run_custom_gsets <- function(up_genes, down_genes, per_file) {
 ## whole universe.
 export_go_kegg_sets <- function(go_up, go_down, kegg_up, kegg_down,
                                gset_up, gset_down, custom = list(),
-                               species = "human", outfile = "") {
+                               species = "human", mode = "additive",
+                               outfile = "") {
+  # "override" (only meaningful with custom sets): the GMT carries custom
+  # sets only -- no GO/KEGG membership lookup, no KEGG download, and the
+  # collision census spans custom names alone.
+  override <- length(custom) > 0 && identical(mode, "override")
   if (species == "human") {
     OrgDb <- org.Hs.eg.db
     kegg_org <- "hsa"
@@ -429,7 +434,7 @@ export_go_kegg_sets <- function(go_up, go_down, kegg_up, kegg_down,
     }
   }
 
-  if (length(kegg_ids) > 0 || TRUE) {
+  if (!override) {
     kegg_dl <- NULL
     for (attempt in 1:3) {
       kegg_dl <- tryCatch(clusterProfiler::download_KEGG(kegg_org),
@@ -473,7 +478,7 @@ export_go_kegg_sets <- function(go_up, go_down, kegg_up, kegg_down,
   # description is shared by more than one term ID in the full GO+KEGG+custom
   # annotation (not just this unit's tables), so every unit names a term the
   # same way and set tokens are stable across the tree.
-  go_desc <- tryCatch({
+  go_desc <- if (override) character(0) else tryCatch({
     suppressMessages({
       goterms <- AnnotationDbi::Ontology(GO.db::GOTERM)
       names_ <- vapply(GO.db::GOTERM, function(g) g@Term, character(1))
@@ -490,10 +495,22 @@ export_go_kegg_sets <- function(go_up, go_down, kegg_up, kegg_down,
                         character(1), USE.NAMES = FALSE)
   census <- c(go_desc, kegg_desc, custom_desc)
   dup_desc <- names(which(table(census) > 1))
+  # Custom sets never take the " (ID)" form: a custom term ID (e.g. an MSigDB
+  # URL) is not strippable by norm_set's closed suffix vocabulary. Colliding
+  # custom names take a fixed marker instead: " (gset)", " (gset:2)", ... in
+  # registry order. Set membership is untouched either way.
+  gset_seq <- new.env(parent = emptyenv())
   set_names <- vapply(ids, function(id) {
     nm <- clean_pathway_description(desc_of[[id]])
     if (!nzchar(nm)) nm <- id
-    if (nm %in% dup_desc) paste0(nm, " (", id, ")") else nm
+    if (!(nm %in% dup_desc)) return(nm)
+    if (id %in% names(custom)) {
+      n <- if (is.null(gset_seq[[nm]])) 1L else gset_seq[[nm]] + 1L
+      gset_seq[[nm]] <- n
+      if (n == 1L) paste0(nm, " (gset)") else paste0(nm, " (gset:", n, ")")
+    } else {
+      paste0(nm, " (", id, ")")
+    }
   }, character(1), USE.NAMES = FALSE)
 
   lines <- character(0)
@@ -527,7 +544,8 @@ run_pipeline <- function(
   top = 10,
   formats = "png",
   dpi = 300,
-  gsets = character(0)
+  gsets = character(0),
+  gsets_mode = "override"
 ) {
   dir.create(outdir, recursive = TRUE, showWarnings = FALSE)
   validate_formats(formats)
@@ -552,25 +570,35 @@ run_pipeline <- function(
   writeLines(genes$up, file.path(outdir, "up_genes.txt"))
   writeLines(genes$down, file.path(outdir, "down_genes.txt"))
 
+  override <- length(gsets) > 0 && identical(gsets_mode, "override")
   ora_res <- list()
   for (type in c("go", "kegg")) {
-    message("Running ", toupper(type), " enrichment ...")
+    if (override) {
+      log_msg("INFO", "gsets-mode=override: skipping ", toupper(type),
+              " ORA; empty tables written")
+      up_res <- empty_ora_table()
+      down_res <- empty_ora_table()
+    } else {
+      message("Running ", toupper(type), " enrichment ...")
 
-    up_res <- run_go_kegg(genes$up, species, type)
-    down_res <- run_go_kegg(genes$down, species, type)
+      up_res <- run_go_kegg(genes$up, species, type)
+      down_res <- run_go_kegg(genes$down, species, type)
+    }
 
     write.csv(up_res, file.path(outdir, paste0(type, "_up.csv")), row.names = FALSE)
     write.csv(down_res, file.path(outdir, paste0(type, "_down.csv")), row.names = FALSE)
 
-    plot_back_to_back(
-      up_res,
-      down_res,
-      top = top,
-      title = paste(toupper(type), "enrichment"),
-      out_base = file.path(outdir, paste0(type, "_back_to_back")),
-      formats = formats,
-      dpi = dpi
-    )
+    if (!override) {
+      plot_back_to_back(
+        up_res,
+        down_res,
+        top = top,
+        title = paste(toupper(type), "enrichment"),
+        out_base = file.path(outdir, paste0(type, "_back_to_back")),
+        formats = formats,
+        dpi = dpi
+      )
+    }
     ora_res[[type]] <- list(up = up_res, down = down_res)
   }
 
@@ -585,6 +613,7 @@ run_pipeline <- function(
     ora_res[["kegg"]][["up"]], ora_res[["kegg"]][["down"]],
     gset_res$up, gset_res$down, custom$registry,
     species = species,
+    mode = gsets_mode,
     outfile = file.path(outdir, "go_kegg_sets.gmt")
   )
 }
@@ -618,6 +647,9 @@ parser$add_argument("--dpi", type = "integer", default = 300,
 parser$add_argument("--gsets", action = "append", type = "character",
                     metavar = "GMT",
                     help = "Custom gene-set GMT (set name, term ID or empty, member SYMBOLs); repeatable. Each GMT is ORA-tested against the up/down genes via enricher() and written to gset_up.csv/gset_down.csv; all custom sets merge into go_kegg_sets.gmt")
+parser$add_argument("--gsets-mode", dest = "gsets_mode", default = "override",
+                    choices = c("override", "additive"), type = "character",
+                    help = "How gsets combine with GO/KEGG: 'override' (default) runs ONLY the custom gene sets (GO/KEGG four tables come out empty, no back-to-back figures); 'additive' runs GO/KEGG plus the custom sets. Ignored when --gsets is not given.")
 args <- parser$parse_args()
 
 formats <- if (is.null(args$formats)) "png" else unlist(args$formats)
@@ -628,6 +660,7 @@ log_msg("INFO", "Outdir:", args$outdir)
 log_msg("INFO", "Species:", args$species)
 log_msg("INFO", "Custom gene-set GMTs:",
         if (is.null(args$gsets)) 0 else length(args$gsets))
+log_msg("INFO", "gsets-mode:", args$gsets_mode)
 
 run_pipeline(
   infile = args$input,
@@ -641,7 +674,8 @@ run_pipeline(
   top = args$top,
   formats = formats,
   dpi = args$dpi,
-  gsets = if (is.null(args$gsets)) character(0) else unlist(args$gsets)
+  gsets = if (is.null(args$gsets)) character(0) else unlist(args$gsets),
+  gsets_mode = args$gsets_mode
 )
 
 log_msg("INFO", "GO/KEGG analysis completed.")

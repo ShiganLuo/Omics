@@ -624,7 +624,7 @@ def _num(value: _t.Any, fmt: _t.Callable[[float], str]) -> str:
     return "" if v != v else fmt(v)          # NaN -> blank cell
 
 
-_ID_SUFFIX = __import__("re").compile(r" \((?:GO:[0-9]+|[a-z]{3}[0-9]+)\)$")
+_ID_SUFFIX = __import__("re").compile(r" \((?:GO:[0-9]+|[a-z]{3}[0-9]+|gset(?::[0-9]+)?)\)$")
 
 
 def norm_set(name):

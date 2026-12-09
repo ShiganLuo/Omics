@@ -12,6 +12,11 @@ counters = config.get("Params", {}).get("function", {}).get("pseudobulk_go", {})
 # counters == [] means no restriction: consume every counter scanpy produced
 
 go_formats = config.get("Params", {}).get("function", {}).get("pseudobulk_go", {}).get("go_kegg", {}).get("formats", ["png"])
+gsets_list = config.get("Params", {}).get("function", {}).get("pseudobulk_go", {}).get("go_kegg", {}).get("gsets") or []
+gsets_mode = config.get("Params", {}).get("function", {}).get("pseudobulk_go", {}).get("go_kegg", {}).get("gsets_mode") or "override"
+# gsets_mode=override runs ONLY the custom gene sets: the GO/KEGG
+# back-to-back figures are not produced and must not be declared outputs.
+gsets_override = bool(gsets_list) and gsets_mode == "override"
 gsea_formats = config.get("Params", {}).get("function", {}).get("pseudobulk_go", {}).get("gsea", {}).get("formats", ["png"])
 focus_formats = config.get("Params", {}).get("function", {}).get("pseudobulk_go", {}).get("set_focus", {}).get("formats", ["png"])
 focus_figures = config.get("Params", {}).get("function", {}).get("pseudobulk_go", {}).get("set_focus", {}).get("figures", ["ora_vs_gsea", "single_panel", "rank_aligned"])
@@ -136,8 +141,9 @@ def go_inputs(wildcards):
         names = (["go_up.csv", "go_down.csv", "kegg_up.csv", "kegg_down.csv",
                   "gset_up.csv", "gset_down.csv",
                   "up_genes.txt", "down_genes.txt", "go_kegg_sets.gmt"]
-                 + [f"go_back_to_back.{fmt}" for fmt in go_formats]
-                 + [f"kegg_back_to_back.{fmt}" for fmt in go_formats])
+                 + ([] if gsets_override else
+                    [f"go_back_to_back.{fmt}" for fmt in go_formats]
+                    + [f"kegg_back_to_back.{fmt}" for fmt in go_formats]))
         return {"srcs": [os.path.join(cdir, n) for n in names]}
     return {"deg": deg_table(wildcards)}
 
@@ -327,8 +333,8 @@ rule function_pseudobulk_go:
         kegg_down=go_unit_dir + "/kegg_down.csv",
         gset_up=go_unit_dir + "/gset_up.csv",
         gset_down=go_unit_dir + "/gset_down.csv",
-        go_plot=[go_unit_dir + "/go_back_to_back." + fmt for fmt in go_formats],
-        kegg_plot=[go_unit_dir + "/kegg_back_to_back." + fmt for fmt in go_formats],
+        go_plot=[] if gsets_override else [go_unit_dir + "/go_back_to_back." + fmt for fmt in go_formats],
+        kegg_plot=[] if gsets_override else [go_unit_dir + "/kegg_back_to_back." + fmt for fmt in go_formats],
         up_genes=go_unit_dir + "/up_genes.txt",
         down_genes=go_unit_dir + "/down_genes.txt",
         sets_gmt=go_unit_dir + "/go_kegg_sets.gmt",
@@ -354,6 +360,7 @@ rule function_pseudobulk_go:
         formats=go_formats,
         dpi=config.get("Params", {}).get("function", {}).get("pseudobulk_go", {}).get("go_kegg", {}).get("dpi", 300),
         gsets=config.get("Params", {}).get("function", {}).get("pseudobulk_go", {}).get("go_kegg", {}).get("gsets") or [],
+        gsets_mode=gsets_mode,
     run:
         log_path = str(log)
         open(log_path, "w").close()
@@ -393,6 +400,7 @@ rule function_pseudobulk_go:
                 cmd_groups[0] += ["--dpi", str(params.dpi)]
                 for gset in params.gsets:
                     cmd_groups[0] += ["--gsets", str(gset)]
+                cmd_groups[0] += ["--gsets-mode", str(params.gsets_mode)]
                 done_msg = (f"GO/KEGG enrichment for {unit} "
                             f"was completed successfully")
             script = receipt_script(

@@ -85,7 +85,14 @@
             "type": "list",
             "nullable": true,
             "required": false,
-            "description": "自定义基因集 GMT 路径列表(可多个,叠加在 GO/KEGG 之上);每个 GMT 经 enricher() 对 up/down 基因各跑一次,产出 gset_up.csv/gset_down.csv(与 go/kegg 四表同 schema),自定义集全量并入 go_kegg_sets.gmt(成员=GMT 原成员,SYMBOL 硬匹配,不做物种映射);默认 null = 不启用,gset_* 为空表"
+            "description": "自定义基因集 GMT 路径列表(可多个);每个 GMT 经 enricher() 对 up/down 基因各跑一次,产出 gset_up.csv/gset_down.csv(与 go/kegg 四表同 schema),自定义集全量并入 go_kegg_sets.gmt(成员=GMT 原成员,SYMBOL 硬匹配,不做物种映射);默认 null = 不启用,gset_* 为空表。与 GO/KEGG 的合并方式由 gsets_mode 决定"
+          },
+          "gsets_mode": {
+            "type": "enum",
+            "values": ["override", "additive"],
+            "required": false,
+            "nullable": true,
+            "description": "gsets 与 GO/KEGG 的关系:override(默认)=覆盖,只执行自定义基因集(GO/KEGG 四表出空表、不产 back-to-back 图,go_kegg_sets.gmt 只含自定义集);additive=叠加(GO/KEGG 四表照旧 + gset 表,全量并入 gmt)。gsets 为空时本参数无效,始终跑 GO/KEGG"
           }
         },
         "gsea": {

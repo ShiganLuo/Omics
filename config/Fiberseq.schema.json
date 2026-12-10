@@ -2433,6 +2433,53 @@
         "required": false,
         "default": false,
         "description": "Force the cached window computation to rerun even when the input fingerprint matches (stamp cache default reuses epigenetic_drift_windows.tsv + epigenetic_drift.json and only re-renders plots)."
+      },
+      "cen_read_level": {
+        "type": "dict",
+        "nullable": true,
+        "required": false,
+        "properties": {
+          "enabled": {
+            "type": "bool",
+            "nullable": true,
+            "required": false
+          },
+          "groups": {
+            "type": "dict",
+            "nullable": true,
+            "required": false
+          },
+          "floor": {
+            "type": "float",
+            "nullable": true,
+            "required": false
+          },
+          "density_min": {
+            "type": "float",
+            "nullable": true,
+            "required": false
+          },
+          "threads": {
+            "type": "int",
+            "nullable": true,
+            "required": false
+          },
+          "formats": {
+            "type": "list",
+            "nullable": true,
+            "required": false
+          },
+          "dpi": {
+            "type": "int",
+            "nullable": true,
+            "required": false
+          },
+          "force_rerun": {
+            "type": "bool",
+            "nullable": true,
+            "required": false
+          }
+        }
       }
     }
   },

@@ -498,6 +498,33 @@ module fiberseq_epi_drift:
 logger.debug(f"fiberseq_epi_drift config: {fiberseq_epi_drift_config}")
 use rule epi_drift from fiberseq_epi_drift as Fiberseq_epi_drift
 
+fiberseq_cen_read_level_config = {
+    "ROOT_DIR": ROOT_DIR,
+    "OUTDIR_ROOT": outdir,
+    "env": config.get("env", {}),
+    "indir": prepare_outdir,
+    "aligned_indir": aligned_dir,
+    "outdir": f"{analysis_outdir}/cen_read_level",
+    "logdir": f"{logdir}/group",
+    "samples": samples,
+    "Params": {
+        "cen_read_level": params.get("cen_read_level", {})
+    },
+    "genome": {
+        "sat_arrays_bed": genome_ref.get("sat_arrays_bed"),
+        "alphasat_panel": genome_ref.get("alphasat_panel"),
+    },
+    "resources": config.get("resources", {}),
+}
+module fiberseq_cen_read_level:
+    snakefile: "../modules/fiberseq/cen_read_level/cen_read_level.smk"
+    config: fiberseq_cen_read_level_config
+logger.debug(f"fiberseq_cen_read_level config: {fiberseq_cen_read_level_config}")
+use rule cen_read_level_known_aligned from fiberseq_cen_read_level as Fiberseq_cen_read_level_known_aligned
+use rule cen_read_level_scan from fiberseq_cen_read_level as Fiberseq_cen_read_level_scan
+use rule cen_read_level_compare from fiberseq_cen_read_level as Fiberseq_cen_read_level_compare
+use rule cen_read_level_result from fiberseq_cen_read_level as Fiberseq_cen_read_level_result
+
 fiberseq_track_config = {
     "ROOT_DIR": ROOT_DIR,
     "OUTDIR_ROOT": outdir,

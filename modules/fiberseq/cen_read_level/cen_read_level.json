@@ -1,0 +1,24 @@
+{
+  "enabled": true,
+  "outdir": "fiberseq_analysis/cen_read_level",
+  "logdir": "log",
+  "Params": {
+    "cen_read_level": {
+      "enabled": true,
+      "groups": {},
+      "floor": 0.002,
+      "density_min": 0.05,
+      "threads": 2,
+      "formats": [
+        "png"
+      ],
+      "dpi": 200,
+      "force_rerun": false
+    }
+  },
+  "genome": {
+    "sat_arrays_bed": null,
+    "alphasat_panel": null
+  },
+  "outfiles": []
+}

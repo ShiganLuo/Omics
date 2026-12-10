@@ -1,0 +1,90 @@
+{
+  "enabled": {
+    "type": "bool",
+    "nullable": true,
+    "required": false
+  },
+  "outdir": {
+    "type": "str",
+    "nullable": true,
+    "required": false
+  },
+  "logdir": {
+    "type": "str",
+    "nullable": true,
+    "required": false
+  },
+  "Params": {
+    "type": "dict",
+    "nullable": true,
+    "required": false,
+    "properties": {
+      "cen_read_level": {
+        "type": "dict",
+        "nullable": true,
+        "required": false,
+        "properties": {
+          "enabled": {
+            "type": "bool",
+            "nullable": true,
+            "required": false
+          },
+          "groups": {
+            "type": "dict",
+            "nullable": true,
+            "required": false
+          },
+          "floor": {
+            "type": "float",
+            "nullable": true,
+            "required": false
+          },
+          "density_min": {
+            "type": "float",
+            "nullable": true,
+            "required": false
+          },
+          "threads": {
+            "type": "int",
+            "nullable": true,
+            "required": false
+          },
+          "formats": {
+            "type": "list",
+            "nullable": true,
+            "required": false
+          },
+          "dpi": {
+            "type": "int",
+            "nullable": true,
+            "required": false
+          },
+          "force_rerun": {
+            "type": "bool",
+            "nullable": true,
+            "required": false
+          }
+        }
+      }
+    }
+  },
+  "genome": {
+    "type": "dict",
+    "nullable": true,
+    "required": false,
+    "properties": {
+      "sat_arrays_bed": {
+        "type": "str",
+        "nullable": true,
+        "required": false,
+        "path": "file"
+      },
+      "alphasat_panel": {
+        "type": "str",
+        "nullable": true,
+        "required": false,
+        "path": "file"
+      }
+    }
+  }
+}

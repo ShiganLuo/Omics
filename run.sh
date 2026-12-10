@@ -155,6 +155,6 @@ python ${SCRIPT_DIR}/run.py \
   -t 48 \
   --rerun-triggers mtime \
   --genome.default Mmul_T2T \
-  --forcerun epi_drift
+  --forcerun telocen_norm
 
 ##########################

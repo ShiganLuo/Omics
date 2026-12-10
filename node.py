@@ -2859,7 +2859,7 @@ def runFiberseq(
             outfiles.append(f"{outdir}/variation/germline_cnv/cnv/sawfish.sv.vcf.gz.csi")
 
     _run_compare = {}
-    for _step in ("telocen_norm", "epi_drift"):
+    for _step in ("telocen_norm", "epi_drift", "cen_read_level"):
         if not _enabled(datajson, _step):
             _run_compare[_step] = False
             continue
@@ -2903,6 +2903,22 @@ def runFiberseq(
         outfiles.append(f"{outdir}/fiberseq_analysis/epi_drift/epigenetic_drift.json")
         outfiles += _figs(f"{outdir}/fiberseq_analysis/epi_drift/epigenetic_drift",
                           _ed_fmts)
+    if _run_compare.get("cen_read_level"):
+        _cl_fmts = (datajson.get("Params", {}).get("cen_read_level", {})
+                    .get("formats") or ["png"])
+        if isinstance(_cl_fmts, str):
+            _cl_fmts = [_cl_fmts]
+        _cl_out = f"{outdir}/fiberseq_analysis/cen_read_level"
+        _cl_groups = (datajson.get("Params", {}).get("cen_read_level", {})
+                      .get("groups") or {})
+        for _cl_s in [s for v in _cl_groups.values() for s in v]:
+            outfiles.append(f"{_cl_out}/{_cl_s}_known_aligned_names.txt")
+            outfiles.append(f"{_cl_out}/{_cl_s}_alphasat_reads.tsv")
+            outfiles.append(f"{_cl_out}/{_cl_s}_scan_summary.json")
+        outfiles.append(f"{_cl_out}/cen_read_level_stats.tsv")
+        outfiles += _figs(f"{_cl_out}/fig1_attrition_abundance", _cl_fmts)
+        outfiles += _figs(f"{_cl_out}/fig2_accessibility", _cl_fmts)
+        outfiles += _figs(f"{_cl_out}/fig3_mcpg", _cl_fmts)
 
     if len(genome_versions) != 1:
         raise ValueError(f"meta don't support multiple organsim temporarily, please check your meta file, found: {genome_versions}")

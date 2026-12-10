@@ -11,8 +11,8 @@
 
 | rule | 输出 |
 |---|---|
-| `fiberseq_epi_drift_run` | `epigenetic_drift_windows.tsv`（chrom/start/end、两组 mean/var）、`epigenetic_drift.json`（groups、n、signs、sign_test_p、median_var_ratio、params）、`epigenetic_drift.<fmt>`（左：log2 方差比直方图 + 中位线；右：drift vs mean shift 散点） |
-| `fiberseq_epi_drift_result` | 收尾聚合（无产物，登记主要输出供 node.py/DAG 聚合） |
+| `epi_drift` | `epigenetic_drift_windows.tsv`（chrom/start/end、两组 mean/var）、`epigenetic_drift.json`（groups、n、signs、sign_test_p、median_var_ratio、params）、`epigenetic_drift.<fmt>`（左：log2 方差比直方图 + 中位线；右：drift vs mean shift 散点） |
+| `epi_drift_result` | 收尾聚合（无产物，登记主要输出供 node.py/DAG 聚合） |
 
 ## 输入配置
 
@@ -20,7 +20,7 @@
 "inputs": {"epi_drift": {"bam": {"<sample>": "<aligned .fiberseq.fire.sorted.bam>"}}},
 "Params": {"epi_drift": {
     "groups": {"youth": ["S1"], "aged": ["S2"]},
-    "epi_drift_run": {"chrom_prefix": "NC_"}}},
+    "chrom_prefix": "NC_"}}},
 "genome": {"fai_index": "/path/genome.fa.fai"}
 ```
 

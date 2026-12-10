@@ -18,8 +18,8 @@ Cell Rep Methods 2024 [1]、Genome Res 2024 [2]、Nat Genet 2025 [3]。
 | `coactuation/` | fiberseq_coactuation_run | coactuation*.tsv |
 | `haplotype/` | fiberseq_haplotype_diff | haplotype_diff.tsv |
 | `censat/` | fiberseq_censat_run | censat_*.tsv + PDF |
-| `telocen_norm/` | fiberseq_telocen_norm_run, fiberseq_telocen_norm_fig | region_normalized.tsv / class_diff_normalized.tsv + telocen_normalized.{fmt}（两组端粒-着丝粒区域深度归一化比较，fig2） |
-| `epi_drift/` | fiberseq_epi_drift_run | epigenetic_drift_windows.tsv / epigenetic_drift.json + epigenetic_drift.{fmt}（两组单纤维 m5CpG 方差漂移检验，fig9） |
+| `telocen_norm/` | telocen_norm | region_normalized.tsv / class_diff_normalized.tsv + telocen_normalized.{fmt}（两组端粒-着丝粒区域深度归一化比较，fig2） |
+| `epi_drift/` | epi_drift | epigenetic_drift_windows.tsv / epigenetic_drift.json + epigenetic_drift.{fmt}（两组单纤维 m5CpG 方差漂移检验，fig9） |
 | `track/` | fiberseq_track_run | *.bw + trackDb.txt |
 | `idli/` | fiberseq_idli_run, fiberseq_idli_fig | idli_{footprints,type_summary,horizon,enrichment,triplets,qc}.tsv + idli_{horizon,umap,enrichment}.{fmt}（IDLI 核小体形变分型，Yang 2026） |
 | `spacing/` | fiberseq_spacing_typing, fiberseq_spacing_homotypy | fiber_type{s,_summary,_profiles}.tsv + homotypy/{pair_or,homotypy_score,distance_decay,stratified_tests}.tsv + 图（单分子 NRL 分型 + fiber 同型互作，Zhang 2026 / Ostrowski 2025） |
@@ -43,8 +43,8 @@ raw rgba`（matplotlib savefig 全集），非法值在解析期即报错。dpi 
 | `Params.fiberseq_nucpos.formats` | `-f/--format`（可重复） | pdf | `{sample_id}.nucpos` |
 | `Params.fiberseq_diff.formats` | `-f/--format`（可重复） | pdf | `volcano_{contrast}` |
 | `Params.fiberseq_censat.formats` | `--format`（可重复） | pdf | `{sample_id}.censat_profile` |
-| `Params.fiberseq_telocen_norm.fiberseq_telocen_norm_fig.formats` | `--format`（可重复） | png | `telocen_normalized` |
-| `Params.epi_drift.epi_drift_run.formats` | `--format`（可重复） | png | `epigenetic_drift` |
+| `Params.telocen_norm.formats` | `--format`（可重复） | png | `telocen_normalized` |
+| `Params.epi_drift.formats` | `--format`（可重复） | png | `epigenetic_drift` |
 
 注：`censat_profile.py`/`footprint_profile.py`/`motif_profile.py` 的 `-f`
 已被 `--flank` 占用，故这三个脚本只有长选项 `--format`。

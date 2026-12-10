@@ -54,7 +54,7 @@
     "nullable": true,
     "required": false,
     "properties": {
-      "fiberseq_telocen_norm": {
+      "telocen_norm": {
         "type": "dict",
         "nullable": true,
         "required": false,
@@ -69,34 +69,25 @@
             "nullable": true,
             "required": false
           },
-          "fiberseq_telocen_norm_run": {
-            "type": "dict",
+          "threads": {
+            "type": "int",
             "nullable": true,
-            "required": false,
-            "properties": {
-              "threads": {
-                "type": "int",
-                "nullable": true,
-                "required": false
-              }
-            }
+            "required": false
           },
-          "fiberseq_telocen_norm_fig": {
-            "type": "dict",
+          "formats": {
+            "type": "list",
             "nullable": true,
-            "required": false,
-            "properties": {
-              "formats": {
-                "type": "list",
-                "nullable": true,
-                "required": false
-              },
-              "dpi": {
-                "type": "int",
-                "nullable": true,
-                "required": false
-              }
-            }
+            "required": false
+          },
+          "dpi": {
+            "type": "int",
+            "nullable": true,
+            "required": false
+          },
+          "force_rerun": {
+            "type": "bool",
+            "nullable": true,
+            "required": false
           }
         }
       }

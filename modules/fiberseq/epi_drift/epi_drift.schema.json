@@ -69,67 +69,60 @@
             "nullable": true,
             "required": false
           },
-          "epi_drift_run": {
-            "type": "dict",
+          "threads": {
+            "type": "int",
             "nullable": true,
-            "required": false,
-            "properties": {
-              "threads": {
-                "type": "int",
-                "nullable": true,
-                "required": false
-              },
-              "win": {
-                "type": "int",
-                "nullable": true,
-                "required": false
-              },
-              "min_fibers": {
-                "type": "int",
-                "nullable": true,
-                "required": false
-              },
-              "subsample": {
-                "type": "int",
-                "nullable": true,
-                "required": false
-              },
-              "n_windows": {
-                "type": "int",
-                "nullable": true,
-                "required": false
-              },
-              "seed": {
-                "type": "int",
-                "nullable": true,
-                "required": false
-              },
-              "min_chrom_len": {
-                "type": "int",
-                "nullable": true,
-                "required": false
-              },
-              "chrom_prefix": {
-                "type": "str",
-                "nullable": true,
-                "required": false
-              },
-              "formats": {
-                "type": "list",
-                "nullable": true,
-                "required": false
-              },
-              "dpi": {
-                "type": "int",
-                "nullable": true,
-                "required": false
-              },
-              "force_rerun": {
-                "type": "bool",
-                "nullable": true,
-                "required": false
-              }
-            }
+            "required": false
+          },
+          "win": {
+            "type": "int",
+            "nullable": true,
+            "required": false
+          },
+          "min_fibers": {
+            "type": "int",
+            "nullable": true,
+            "required": false
+          },
+          "subsample": {
+            "type": "int",
+            "nullable": true,
+            "required": false
+          },
+          "n_windows": {
+            "type": "int",
+            "nullable": true,
+            "required": false
+          },
+          "seed": {
+            "type": "int",
+            "nullable": true,
+            "required": false
+          },
+          "min_chrom_len": {
+            "type": "int",
+            "nullable": true,
+            "required": false
+          },
+          "chrom_prefix": {
+            "type": "str",
+            "nullable": true,
+            "required": false
+          },
+          "formats": {
+            "type": "list",
+            "nullable": true,
+            "required": false
+          },
+          "dpi": {
+            "type": "int",
+            "nullable": true,
+            "required": false
+          },
+          "force_rerun": {
+            "type": "bool",
+            "nullable": true,
+            "required": false
           }
         }
       }

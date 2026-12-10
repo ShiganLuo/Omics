@@ -2887,7 +2887,7 @@ def runFiberseq(
             _run_compare[_step] = True
     if _run_compare.get("telocen_norm"):
         _tn_fmts = (datajson.get("Params", {}).get("telocen_norm", {})
-                    .get("fiberseq_telocen_norm_fig", {}).get("formats") or ["png"])
+                    .get("formats") or ["png"])
         if isinstance(_tn_fmts, str):
             _tn_fmts = [_tn_fmts]
         outfiles.append(f"{outdir}/fiberseq_analysis/telocen_norm/region_normalized.tsv")
@@ -2896,7 +2896,7 @@ def runFiberseq(
                           _tn_fmts)
     if _run_compare.get("epi_drift"):
         _ed_fmts = (datajson.get("Params", {}).get("epi_drift", {})
-                    .get("epi_drift_run", {}).get("formats") or ["png"])
+                    .get("formats") or ["png"])
         if isinstance(_ed_fmts, str):
             _ed_fmts = [_ed_fmts]
         outfiles.append(f"{outdir}/fiberseq_analysis/epi_drift/epigenetic_drift_windows.tsv")

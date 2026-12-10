@@ -11,18 +11,15 @@
   },
   "Procedure": {},
   "Params": {
-    "fiberseq_telocen_norm": {
+    "telocen_norm": {
       "enabled": true,
       "groups": {},
-      "fiberseq_telocen_norm_run": {
-        "threads": 16
-      },
-      "fiberseq_telocen_norm_fig": {
-        "formats": [
-          "png"
-        ],
-        "dpi": 300
-      }
+      "threads": 16,
+      "formats": [
+        "png"
+      ],
+      "dpi": 300,
+      "force_rerun": false
     }
   },
   "genome": {

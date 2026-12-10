@@ -2308,51 +2308,43 @@
         "default": {},
         "description": "Exactly 2 groups: {label: [sample_id,...]}, first label = baseline. Samples must have BAMs in the workflow's aligned BAM dir. 手工覆盖两组样本表(第一组=对照);留空时由 node.py 从 meta 设计(ctr_/exp_)自动推导,对照在前、实验在后——正常情况下留空。"
       },
-      "fiberseq_telocen_norm_run": {
-        "type": "dict",
-        "nullable": true,
+      "threads": {
+        "type": "int",
         "required": false,
-        "properties": {
-          "threads": {
-            "type": "int",
-            "required": false,
-            "default": 16
-          }
-        }
+        "default": 16
       },
-      "fiberseq_telocen_norm_fig": {
-        "type": "dict",
-        "nullable": true,
+      "formats": {
+        "type": "list",
         "required": false,
-        "properties": {
-          "formats": {
-            "type": "list",
-            "required": false,
-            "default": [
-              "png"
-            ],
-            "description": "图片格式(多种同时输出);合法值: png pdf svg ps eps tif tiff jpg jpeg pgf raw rgba(matplotlib savefig 全集;R 侧 ggsave 设备集)",
-            "enum": [
-              "png",
-              "pdf",
-              "svg",
-              "ps",
-              "eps",
-              "tif",
-              "tiff",
-              "jpg",
-              "jpeg",
-              "pgf",
-              "raw",
-              "rgba"
-            ]
-          },
-          "dpi": {
-            "type": "int",
-            "required": false,
-            "default": 300
-          }
-        }
+        "default": [
+          "png"
+        ],
+        "description": "图片格式(多种同时输出);合法值: png pdf svg ps eps tif tiff jpg jpeg pgf raw rgba(matplotlib savefig 全集;R 侧 ggsave 设备集)",
+        "enum": [
+          "png",
+          "pdf",
+          "svg",
+          "ps",
+          "eps",
+          "tif",
+          "tiff",
+          "jpg",
+          "jpeg",
+          "pgf",
+          "raw",
+          "rgba"
+        ]
+      },
+      "dpi": {
+        "type": "int",
+        "required": false,
+        "default": 300
+      },
+      "force_rerun": {
+        "type": "bool",
+        "required": false,
+        "default": false,
+        "description": "Force the cached region computation to rerun even when the input fingerprint matches (stamp cache default replays region_normalized.tsv + class_diff_normalized.tsv and only re-renders plots)."
       }
     },
     "epi_drift": {
@@ -2368,86 +2360,79 @@
         "default": {},
         "description": "Exactly 2 groups: {label: [sample_id,...]}, variance ratio = second group / first group. 手工覆盖两组样本表(第一组=对照);留空时由 node.py 从 meta 设计(ctr_/exp_)自动推导,对照在前、实验在后——正常情况下留空。"
       },
-      "epi_drift_run": {
-        "type": "dict",
-        "nullable": true,
+      "threads": {
+        "type": "int",
         "required": false,
-        "properties": {
-          "threads": {
-            "type": "int",
-            "required": false,
-            "default": 4
-          },
-          "win": {
-            "type": "int",
-            "required": false,
-            "default": 5000
-          },
-          "min_fibers": {
-            "type": "int",
-            "required": false,
-            "default": 20
-          },
-          "subsample": {
-            "type": "int",
-            "required": false,
-            "default": 20
-          },
-          "n_windows": {
-            "type": "int",
-            "required": false,
-            "default": 600
-          },
-          "seed": {
-            "type": "int",
-            "required": false,
-            "default": 42
-          },
-          "min_chrom_len": {
-            "type": "int",
-            "required": false,
-            "default": 30000000
-          },
-          "chrom_prefix": {
-            "type": "str",
-            "required": false,
-            "default": "NC_",
-            "description": "Only sample windows on chroms starting with this prefix (NC_ for NCBI accessions; empty string = all chroms)."
-          },
-          "formats": {
-            "type": "list",
-            "required": false,
-            "default": [
-              "png"
-            ],
-            "description": "图片格式(多种同时输出);合法值: png pdf svg ps eps tif tiff jpg jpeg pgf raw rgba(matplotlib savefig 全集;R 侧 ggsave 设备集)",
-            "enum": [
-              "png",
-              "pdf",
-              "svg",
-              "ps",
-              "eps",
-              "tif",
-              "tiff",
-              "jpg",
-              "jpeg",
-              "pgf",
-              "raw",
-              "rgba"
-            ]
-          },
-          "dpi": {
-            "type": "int",
-            "required": false,
-            "default": 300
-          },
-          "force_rerun": {
-            "type": "bool",
-            "required": false,
-            "default": false,
-            "description": "Force the cached window computation to rerun even when the input fingerprint matches (stamp cache default reuses epigenetic_drift_windows.tsv + epigenetic_drift.json and only re-renders plots)."
-          }
-        }
+        "default": 4
+      },
+      "win": {
+        "type": "int",
+        "required": false,
+        "default": 5000
+      },
+      "min_fibers": {
+        "type": "int",
+        "required": false,
+        "default": 20
+      },
+      "subsample": {
+        "type": "int",
+        "required": false,
+        "default": 20
+      },
+      "n_windows": {
+        "type": "int",
+        "required": false,
+        "default": 600
+      },
+      "seed": {
+        "type": "int",
+        "required": false,
+        "default": 42
+      },
+      "min_chrom_len": {
+        "type": "int",
+        "required": false,
+        "default": 30000000
+      },
+      "chrom_prefix": {
+        "type": "str",
+        "required": false,
+        "default": "NC_",
+        "description": "Only sample windows on chroms starting with this prefix (NC_ for NCBI accessions; empty string = all chroms)."
+      },
+      "formats": {
+        "type": "list",
+        "required": false,
+        "default": [
+          "png"
+        ],
+        "description": "图片格式(多种同时输出);合法值: png pdf svg ps eps tif tiff jpg jpeg pgf raw rgba(matplotlib savefig 全集;R 侧 ggsave 设备集)",
+        "enum": [
+          "png",
+          "pdf",
+          "svg",
+          "ps",
+          "eps",
+          "tif",
+          "tiff",
+          "jpg",
+          "jpeg",
+          "pgf",
+          "raw",
+          "rgba"
+        ]
+      },
+      "dpi": {
+        "type": "int",
+        "required": false,
+        "default": 300
+      },
+      "force_rerun": {
+        "type": "bool",
+        "required": false,
+        "default": false,
+        "description": "Force the cached window computation to rerun even when the input fingerprint matches (stamp cache default reuses epigenetic_drift_windows.tsv + epigenetic_drift.json and only re-renders plots)."
       }
     }
   },

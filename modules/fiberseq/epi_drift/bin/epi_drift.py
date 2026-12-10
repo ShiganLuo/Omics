@@ -47,12 +47,21 @@ import os
 import random
 import re
 import statistics
+import sys
+from pathlib import Path
 from typing import Any, Dict, List, Optional, Tuple
 
 import matplotlib
 matplotlib.use("Agg")
 import matplotlib.pyplot as plt
 import pysam
+
+_FAMILY_BIN = Path(__file__).resolve().parent.parent.parent / "bin"
+if str(_FAMILY_BIN) not in sys.path:
+    sys.path.insert(0, str(_FAMILY_BIN))
+from _fiberlib import setup_logger  # noqa: E402
+
+logger = setup_logger("epi_drift", stream=sys.stdout)
 
 PlotFormat = str
 
@@ -325,7 +334,7 @@ def compute_windows(group_bams: Dict[str, List[str]], label_a: str, label_b: str
     fai = load_fai(args.fai)
     chroms = select_chroms(fai, args.chrom_prefix, args.min_chrom_len)
     windows = sample_windows(chroms, fai, args.win, args.n_windows, args.seed)
-    print(f"{len(windows)} candidate windows on {len(chroms)} chroms", flush=True)
+    logger.info(f"{len(windows)} candidate windows on {len(chroms)} chroms")
     return compute_drift(group_bams, label_a, label_b, windows, args)
 
 
@@ -368,6 +377,9 @@ def load_cache(cache_path: str, fingerprint: str) -> Optional[List[Row]]:
 
 def write_cache(cache_path: str, fingerprint: str, rows: List[Row]) -> None:
     """Write the window rows + fingerprint atomically."""
+    out_dir = os.path.dirname(cache_path)
+    if out_dir:
+        os.makedirs(out_dir, exist_ok=True)
     tmp = cache_path + ".tmp"
     with open(tmp, "w", encoding="utf-8") as fh:
         json.dump({"fingerprint": fingerprint, "rows": rows}, fh)
@@ -436,10 +448,10 @@ def draw_drift_plot(windows_path: str, summary_path: str, out_base: str,
     for fmt in fmts:
         out = f"{out_base}.{fmt}"
         fig.savefig(out, dpi=dpi)
-        print("saved", out)
-    print(f"n={n} {label_b}>{label_a} in {signs}/{n} windows "
-          f"(sign-test p={p:.3g}) median_var_ratio="
-          f"{statistics.median(var_ratios):.3f}")
+        logger.info(f"saved {out}")
+    logger.info(f"n={n} {label_b}>{label_a} in {signs}/{n} windows "
+                f"(sign-test p={p:.3g}) median_var_ratio="
+                f"{statistics.median(var_ratios):.3f}")
 
 
 def parse_cli() -> argparse.Namespace:
@@ -468,6 +480,7 @@ def parse_cli() -> argparse.Namespace:
     ap.add_argument("--chrom-prefix", default="",
                     help="only sample windows on chroms starting with this "
                          "(e.g. NC_ for NCBI accessions)")
+    ap.add_argument("-l", "--log", default=None, help="log file path")
     ap.add_argument("-F", "--force-rerun", action="store_true",
                     help="recompute the windows even when the cache stamp matches")
     args = ap.parse_args()
@@ -477,7 +490,12 @@ def parse_cli() -> argparse.Namespace:
 
 def main() -> None:
     """Orchestrate: parse -> cached compute -> write -> plot."""
+    global logger
     args = parse_cli()
+    if args.log:
+        logger = setup_logger("epi_drift", log_file=str(args.log),
+                              stream=sys.stdout)
+    logger.info(f"Command: {' '.join(sys.argv)}")
     bams = parse_json_map(args.bams, "bams")
     groups = parse_groups(args.groups)
     group_bams = resolve_group_bams(bams, groups)
@@ -487,17 +505,17 @@ def main() -> None:
                               ".epi_drift_stamp.json")
     rows = None if args.force_rerun else load_cache(cache_path, fingerprint)
     if rows is not None:
-        print(f"cache hit ({fingerprint[:12]}), replaying {len(rows)} windows")
+        logger.info(f"cache hit ({fingerprint[:12]}), replaying {len(rows)} windows")
     else:
         rows = compute_windows(group_bams, label_a, label_b, args)
         write_cache(cache_path, fingerprint, rows)
     write_windows_tsv(rows, label_a, label_b, args.windows_out)
     summary = summarize_drift(rows, [label_a, label_b], args)
     write_summary_json(summary, args.summary_out)
-    print(f"windows={summary['n']} signs={summary['signs']} "
-          f"p={summary['sign_test_p']:.3g} "
-          f"median_var_ratio={summary['median_var_ratio']:.3f}")
-    print(f"wrote {args.windows_out} + {args.summary_out}")
+    logger.info(f"windows={summary['n']} signs={summary['signs']} "
+                f"p={summary['sign_test_p']:.3g} "
+                f"median_var_ratio={summary['median_var_ratio']:.3f}")
+    logger.info(f"wrote {args.windows_out} + {args.summary_out}")
     draw_drift_plot(args.windows_out, args.summary_out, args.out_base,
                     args.format, args.dpi)
 

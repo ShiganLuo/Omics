@@ -457,7 +457,7 @@ fiberseq_telocen_norm_config = {
         },
     },
     "Params": {
-        "fiberseq_telocen_norm": params.get("telocen_norm", {})
+        "telocen_norm": params.get("telocen_norm", {})
     },
     "genome": {
         "telocen_bed": genome_ref.get("telocen_bed"),
@@ -468,8 +468,7 @@ module fiberseq_telocen_norm:
     snakefile: "../modules/fiberseq/telocen_norm/telocen_norm.smk"
     config: fiberseq_telocen_norm_config
 logger.debug(f"fiberseq_telocen_norm config: {fiberseq_telocen_norm_config}")
-use rule fiberseq_telocen_norm_run from fiberseq_telocen_norm as Fiberseq_telocen_norm_run
-use rule fiberseq_telocen_norm_fig from fiberseq_telocen_norm as Fiberseq_telocen_norm_fig
+use rule telocen_norm from fiberseq_telocen_norm as Fiberseq_telocen_norm
 
 fiberseq_epi_drift_config = {
     "ROOT_DIR": ROOT_DIR,

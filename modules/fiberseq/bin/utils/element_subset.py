@@ -84,13 +84,11 @@ def overlaps(spans: Sequence[Tuple[int, int]], start: int, end: int) -> bool:
     return lo < len(spans) and spans[lo][0] < end
 
 
-def subset_one(element: Path, regions_path: Path, margin: int,
-               outdir: Path) -> Path:
-    queries = merged_query_intervals(regions_path, margin)
-    n_query = sum(len(v) for v in queries.values())
-    out = outdir / f"{element.name.replace('.bed.gz', '')}.subset.bed"
-    outdir.mkdir(parents=True, exist_ok=True)
-
+def write_subset_records(element: Path, queries: Dict[str, List[Tuple[int, int]]],
+                         out: Path) -> Tuple[int, int]:
+    """Stream `zcat <element>` and write records whose span overlaps `queries`
+    to `out`, de-duplicating identical (chrom, start, end, name) keys; returns
+    the (n_in, n_out) record counts."""
     opener = (lambda: subprocess.Popen(
         ["zcat", str(element)], stdout=subprocess.PIPE, text=True))
     seen = set()
@@ -121,6 +119,16 @@ def subset_one(element: Path, regions_path: Path, margin: int,
     rc = proc.wait()
     if rc != 0:
         raise RuntimeError(f"zcat failed on {element} (rc={rc})")
+    return n_in, n_out
+
+
+def subset_one(element: Path, regions_path: Path, margin: int,
+               outdir: Path) -> Path:
+    queries = merged_query_intervals(regions_path, margin)
+    n_query = sum(len(v) for v in queries.values())
+    out = outdir / f"{element.name.replace('.bed.gz', '')}.subset.bed"
+    outdir.mkdir(parents=True, exist_ok=True)
+    n_in, n_out = write_subset_records(element, queries, out)
     logger.info(f"{element.name}: {n_out}/{n_in} records kept "
                 f"({n_query} query intervals, margin={margin}) -> {out}")
     return out

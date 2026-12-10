@@ -59,6 +59,7 @@ from _fiberlib import (  # noqa: E402
 from _fiberprofile_core import ChromBlockStream, IdMapper  # noqa: E402
 
 CATEGORIES = ("msp_footprint", "msp_no_footprint", "nucleosome")
+SITE_INCR = 100_000
 
 
 def _get_logger(log_file: Optional[Path] = None) -> logging.Logger:
@@ -196,146 +197,209 @@ def _load_sites_grouped(path: str, motif_filter: Optional[set]) -> Dict[str, Lis
     return by_chrom
 
 
-def run(args: argparse.Namespace) -> int:
-    from scipy.stats import ks_2samp
+def _skip_to_chrom(p: str, chrom: str, paths: Dict[str, str],
+                   rec_iters: Dict[str, Any], pending: Dict[str, Any],
+                   passed: Dict[str, set]) -> Any:
+    """Advance one element stream past records of other chromosomes.
 
-    t0 = time.time()
-    motif_filter = None
-    if args.motif_filter:
-        motif_filter = {k.strip() for k in args.motif_filter.split(",") if k.strip()}
-    by_chrom = _load_sites_grouped(str(args.motif_sites), motif_filter)
-    n_sites = sum(len(v) for v in by_chrom.values())
-    logger.info(f"Loaded {n_sites} motif sites")
-    if n_sites == 0:
-        logger.error("no motif sites; no outputs")
-        return 1
-    if n_sites > 1_000_000 and not motif_filter:
-        logger.warning(
-            f"{n_sites} sites and no --motif-filter: outputs will be huge; "
-            f"consider --motif-filter")
+    Params: p (element key), chrom (target chromosome), paths / rec_iters /
+    pending / passed (shared streaming state, mutated in place). Returns
+    the pending record once it sits on ``chrom`` or the stream ends.
+    Raises ValueError when ``chrom`` records were already passed.
+    """
+    item = pending[p]
+    while item is not None and item[0] != chrom:
+        passed[p].add(item[0])
+        item = next(rec_iters[p], None)
+    pending[p] = item
+    if chrom in passed[p]:
+        raise ValueError(
+            f"{paths[p]}: chromosome {chrom} records were already passed; "
+            f"site BED and element BED chromosome orders diverge "
+            f"(run `sort -k1,1` on every input)")
+    return item
 
-    flank = args.flank
-    width = 2 * flank
 
-    paths = {"m6a": str(args.m6a), "msp": str(args.msp), "nuc": str(args.nuc)}
-    rec_iters = {p: iter(ChromBlockStream(path)) for p, path in paths.items()}
-    pending = {p: next(rec_iters[p], None) for p in paths}
-    passed: Dict[str, set] = {p: set() for p in paths}
-    mappers = {"all": IdMapper()}
-    mapper_of = {"m6a": "all", "msp": "all", "nuc": "all"}
+def _clip_chrom_blocks(p: str, item: Any, size: int,
+                       mappers: Dict[str, IdMapper], mapper_of: Dict[str, str],
+                       rec_iters: Dict[str, Any], pending: Dict[str, Any]
+                       ) -> Tuple[np.ndarray, np.ndarray, np.ndarray]:
+    """Clip the pending stream record to ``size`` and advance the stream.
 
-    args.outdir.mkdir(parents=True, exist_ok=True)
-    cats_path = args.outdir / f"{args.sample}.footprint_categories.tsv"
-    cats_tmp = Path(f"{cats_path}.tmp")
-    cats_tmp.unlink(missing_ok=True)
-    cats_fh = cats_tmp.open("w", encoding="utf-8")
-    cats_fh.write("\t".join(["chrom", "start", "end", "motif", *CATEGORIES]) + "\n")
+    Params: p (element key), item (pending record, may be None), size
+    (window limit), mappers / mapper_of (fiber id mapping), rec_iters /
+    pending (shared streaming state, mutated in place). Returns the
+    (fid, start, end) block arrays, all empty when item is None.
+    """
+    if item is None:
+        return (np.empty(0, dtype=np.int64),) * 3
+    _chrom, b_fid, b_start, b_end, new_pairs = item
+    mp_key = mapper_of[p]
+    mappers[mp_key].extend(p, new_pairs)
+    fid_arr = mappers[mp_key].arr(p)[b_fid]
+    clip = np.minimum(b_end, size)
+    keep = (b_start < clip) & (b_end > b_start)
+    pending[p] = next(rec_iters[p], None)
+    return fid_arr[keep], b_start[keep], clip[keep]
 
-    agg = {c: {"cov": np.zeros(width), "m6a": np.zeros(width)} for c in CATEGORIES}
-    score_sets: Dict[str, array] = {c: array("d") for c in CATEGORIES}
 
-    SITE_INCR = 100_000
-    next_report = SITE_INCR
-    done = 0
+def _prepare_chrom_spans(chrom: str, idx_sites: List[Tuple[int, int, str]],
+                         flank: int, paths: Dict[str, str],
+                         rec_iters: Dict[str, Any], pending: Dict[str, Any],
+                         passed: Dict[str, set], mappers: Dict[str, IdMapper],
+                         mapper_of: Dict[str, str]
+                         ) -> Tuple[_SpanSet, _SpanSet, _SpanSet, _SpanSet]:
+    """Advance every element stream to ``chrom`` and build its merged spans.
 
-    for chrom, idx_sites in by_chrom.items():
-        size = 0
-        for s, e, _n in idx_sites:
-            we = ((s + e) // 2) + flank
-            if we > size:
-                size = we
+    Params: chrom (target chromosome), idx_sites (that chromosome's sites),
+    flank (profile half-window), paths / rec_iters / pending / passed /
+    mappers / mapper_of (shared streaming state, mutated in place).
+    Returns the m6a, msp, nuc and msp+nuc union ``_SpanSet``s.
+    """
+    size = 0
+    for s, e, _n in idx_sites:
+        we = ((s + e) // 2) + flank
+        if we > size:
+            size = we
 
-        raw: Dict[str, Tuple[np.ndarray, np.ndarray, np.ndarray]] = {}
-        for p in paths:
-            item = pending[p]
-            while item is not None and item[0] != chrom:
-                passed[p].add(item[0])
-                item = next(rec_iters[p], None)
-            pending[p] = item
-            if chrom in passed[p]:
-                raise ValueError(
-                    f"{paths[p]}: chromosome {chrom} records were already passed; "
-                    f"site BED and element BED chromosome orders diverge "
-                    f"(run `sort -k1,1` on every input)")
-            if item is None:
-                raw[p] = (np.empty(0, dtype=np.int64),) * 3
-                continue
-            _chrom, b_fid, b_start, b_end, new_pairs = item
-            mp_key = mapper_of[p]
-            mappers[mp_key].extend(p, new_pairs)
-            fid_arr = mappers[mp_key].arr(p)[b_fid]
-            clip = np.minimum(b_end, size)
-            keep = (b_start < clip) & (b_end > b_start)
-            raw[p] = (fid_arr[keep], b_start[keep], clip[keep])
-            pending[p] = next(rec_iters[p], None)
+    raw: Dict[str, Tuple[np.ndarray, np.ndarray, np.ndarray]] = {}
+    for p in paths:
+        item = _skip_to_chrom(p, chrom, paths, rec_iters, pending, passed)
+        raw[p] = _clip_chrom_blocks(p, item, size, mappers, mapper_of,
+                                    rec_iters, pending)
 
-        S_m6a = _SpanSet(*_merged_spans(*raw["m6a"]))
-        S_msp = _SpanSet(*_merged_spans(*raw["msp"]))
-        S_nuc = _SpanSet(*_merged_spans(*raw["nuc"]))
-        S_un = _SpanSet(*_merged_spans(
-            np.concatenate([S_msp.fid, S_nuc.fid]),
-            np.concatenate([S_msp.start, S_nuc.start]),
-            np.concatenate([S_msp.end, S_nuc.end])))
-        del raw
+    S_m6a = _SpanSet(*_merged_spans(*raw["m6a"]))
+    S_msp = _SpanSet(*_merged_spans(*raw["msp"]))
+    S_nuc = _SpanSet(*_merged_spans(*raw["nuc"]))
+    S_un = _SpanSet(*_merged_spans(
+        np.concatenate([S_msp.fid, S_nuc.fid]),
+        np.concatenate([S_msp.start, S_nuc.start]),
+        np.concatenate([S_msp.end, S_nuc.end])))
+    del raw
+    return S_m6a, S_msp, S_nuc, S_un
 
-        for s, e, name in idx_sites:
-            core_s, core_e = s, e
-            center = (s + e) // 2
-            ws, we = center - flank, center + flank
 
-            msp_fids = _overlapping_fids(S_msp, core_s, core_e)
-            nuc_fids = _overlapping_fids(S_nuc, core_s, core_e)
-            m6a_fids = _overlapping_fids(S_m6a, core_s, core_e)
+def _classify_site(s: int, e: int, S_msp: _SpanSet, S_nuc: _SpanSet,
+                   S_m6a: _SpanSet, flank: int
+                   ) -> Tuple[int, int, np.ndarray, np.ndarray, np.ndarray]:
+    """Classify a site's overlapping fibers into the three categories.
 
-            if len(msp_fids) and len(m6a_fids):
-                in_m6a = np.isin(msp_fids, m6a_fids, assume_unique=True)
-                fp_fids = msp_fids[~in_m6a]
-                nf_fids = msp_fids[in_m6a]
-            else:
-                fp_fids = msp_fids
-                nf_fids = msp_fids[:0]
-            if len(nuc_fids) and len(msp_fids):
-                nuc_cat = nuc_fids[~np.isin(nuc_fids, msp_fids, assume_unique=True)]
-            else:
-                nuc_cat = nuc_fids
+    Params: s / e (site coordinates), S_msp / S_nuc / S_m6a (element span
+    sets), flank (profile half-window). Returns (ws, we, fp_fids, nf_fids,
+    nuc_cat): the profile window and the three category fiber id arrays.
+    """
+    core_s, core_e = s, e
+    center = (s + e) // 2
+    ws, we = center - flank, center + flank
 
-            cats_fh.write(f"{chrom}\t{s}\t{e}\t{name}\t"
-                          f"{len(fp_fids)}\t{len(nf_fids)}\t{len(nuc_cat)}\n")
-            done += 1
-            if done >= next_report:
-                el = time.time() - t0
-                rate = done / el
-                logger.info(
-                    f"processed {done}/{n_sites} sites ({done / n_sites * 100:.0f}%), "
-                    f"{el:.0f}s elapsed, {rate:.0f} sites/s, "
-                    f"ETA {(n_sites - done) / rate / 60:.0f} min")
-                next_report += SITE_INCR
+    msp_fids = _overlapping_fids(S_msp, core_s, core_e)
+    nuc_fids = _overlapping_fids(S_nuc, core_s, core_e)
+    m6a_fids = _overlapping_fids(S_m6a, core_s, core_e)
 
-            for cat, keep in (("msp_footprint", fp_fids),
-                              ("msp_no_footprint", nf_fids),
-                              ("nucleosome", nuc_cat)):
-                if not keep.size:
-                    continue
-                cov = _coverage_window(S_un, keep, ws, we).astype(np.float64)
-                m6a_sig = _coverage_window(S_m6a, keep, ws, we).astype(np.float64)
-                agg[cat]["cov"] += cov
-                agg[cat]["m6a"] += m6a_sig
-                with np.errstate(divide="ignore", invalid="ignore"):
-                    frac = np.where(cov > 0, m6a_sig / np.maximum(cov, 1), 0.0)
-                score_sets[cat].append(
-                    footprint_score(frac, max(1, (e - s) // 2)))
+    if len(msp_fids) and len(m6a_fids):
+        in_m6a = np.isin(msp_fids, m6a_fids, assume_unique=True)
+        fp_fids = msp_fids[~in_m6a]
+        nf_fids = msp_fids[in_m6a]
+    else:
+        fp_fids = msp_fids
+        nf_fids = msp_fids[:0]
+    if len(nuc_fids) and len(msp_fids):
+        nuc_cat = nuc_fids[~np.isin(nuc_fids, msp_fids, assume_unique=True)]
+    else:
+        nuc_cat = nuc_fids
 
-        logger.info(f"chrom {chrom}: {len(idx_sites)} sites, "
-                    f"{len(S_un.start)} union spans, {time.time() - t0:.0f}s elapsed")
+    return ws, we, fp_fids, nf_fids, nuc_cat
 
-    cats_fh.close()
-    os.replace(cats_tmp, cats_path)
 
-    if sum(len(v) for v in score_sets.values()) == 0:
-        logger.error("no fiber classified at any site; no outputs")
-        return 1
+def _aggregate_site(ws: int, we: int, fp_fids: np.ndarray,
+                    nf_fids: np.ndarray, nuc_cat: np.ndarray,
+                    S_un: _SpanSet, S_m6a: _SpanSet,
+                    agg: Dict[str, Dict[str, np.ndarray]],
+                    score_sets: Dict[str, array], s: int, e: int) -> None:
+    """Accumulate a site's per-category window signals and footprint scores.
 
-    rel = np.arange(-flank, flank)
+    Params: ws / we (profile window), fp_fids / nf_fids / nuc_cat (the
+    category fiber ids), S_un / S_m6a (span sets), agg / score_sets
+    (accumulators), s / e (site coordinates for the motif half-width).
+    Returns None.
+    """
+    for cat, keep in (("msp_footprint", fp_fids),
+                      ("msp_no_footprint", nf_fids),
+                      ("nucleosome", nuc_cat)):
+        if not keep.size:
+            continue
+        cov = _coverage_window(S_un, keep, ws, we).astype(np.float64)
+        m6a_sig = _coverage_window(S_m6a, keep, ws, we).astype(np.float64)
+        agg[cat]["cov"] += cov
+        agg[cat]["m6a"] += m6a_sig
+        with np.errstate(divide="ignore", invalid="ignore"):
+            frac = np.where(cov > 0, m6a_sig / np.maximum(cov, 1), 0.0)
+        score_sets[cat].append(
+            footprint_score(frac, max(1, (e - s) // 2)))
+
+
+def _process_site(chrom: str, s: int, e: int, name: str,
+                  S_msp: _SpanSet, S_nuc: _SpanSet, S_m6a: _SpanSet,
+                  S_un: _SpanSet, flank: int, cats_fh: Any,
+                  agg: Dict[str, Dict[str, np.ndarray]],
+                  score_sets: Dict[str, array], t0: float,
+                  n_sites: int, done: int, next_report: int) -> Tuple[int, int]:
+    """Classify one site's fibers, write its category row and aggregate it.
+
+    Params: chrom / s / e / name (site identity), S_msp / S_nuc / S_m6a /
+    S_un (span sets), flank (profile half-window), cats_fh (category row
+    sink), agg / score_sets (accumulators), t0 / n_sites / done /
+    next_report (progress reporting). Returns the updated (done,
+    next_report) counters.
+    """
+    ws, we, fp_fids, nf_fids, nuc_cat = _classify_site(
+        s, e, S_msp, S_nuc, S_m6a, flank)
+    cats_fh.write(f"{chrom}\t{s}\t{e}\t{name}\t"
+                  f"{len(fp_fids)}\t{len(nf_fids)}\t{len(nuc_cat)}\n")
+    done += 1
+    if done >= next_report:
+        el = time.time() - t0
+        rate = done / el
+        logger.info(
+            f"processed {done}/{n_sites} sites ({done / n_sites * 100:.0f}%), "
+            f"{el:.0f}s elapsed, {rate:.0f} sites/s, "
+            f"ETA {(n_sites - done) / rate / 60:.0f} min")
+        next_report += SITE_INCR
+    _aggregate_site(ws, we, fp_fids, nf_fids, nuc_cat, S_un, S_m6a,
+                    agg, score_sets, s, e)
+    return done, next_report
+
+
+def _process_sites(chrom: str, idx_sites: List[Tuple[int, int, str]],
+                   S_msp: _SpanSet, S_nuc: _SpanSet, S_m6a: _SpanSet,
+                   S_un: _SpanSet, flank: int, cats_fh: Any,
+                   agg: Dict[str, Dict[str, np.ndarray]],
+                   score_sets: Dict[str, array], t0: float, n_sites: int,
+                   done: int, next_report: int) -> Tuple[int, int]:
+    """Classify the fibers of every site on one chromosome and aggregate them.
+
+    Writes one category-count row per site to ``cats_fh``, accumulates the
+    window coverage / m6A signals into ``agg`` and the per-site footprint
+    scores into ``score_sets``, and logs progress every SITE_INCR sites.
+    Params: chrom, idx_sites, the four span sets, flank, the output and
+    aggregation containers, t0 / n_sites / done / next_report for progress
+    reporting. Returns the updated (done, next_report) counters.
+    """
+    for s, e, name in idx_sites:
+        done, next_report = _process_site(
+            chrom, s, e, name, S_msp, S_nuc, S_m6a, S_un, flank, cats_fh,
+            agg, score_sets, t0, n_sites, done, next_report)
+    return done, next_report
+
+
+def _write_profiles(args: argparse.Namespace, rel: np.ndarray,
+                    agg: Dict[str, Dict[str, np.ndarray]], width: int) -> None:
+    """Write the per-position m6A-fraction profile table.
+
+    Params: args (CLI namespace: outdir, sample), rel (relative positions),
+    agg (per-category cov / m6a accumulators), width (profile width in bp).
+    Returns None; writes <outdir>/<sample>.footprint_profiles.tsv.
+    """
     rows = []
     for i in range(width):
         row = [int(rel[i])]
@@ -347,6 +411,15 @@ def run(args: argparse.Namespace) -> int:
     write_tsv(str(args.outdir / f"{args.sample}.footprint_profiles.tsv"),
               ["position"] + [f"m6a_frac_{c}" for c in CATEGORIES], rows)
 
+
+def _write_scores(args: argparse.Namespace, score_sets: Dict[str, array],
+                  ks_2samp: Any) -> None:
+    """Write the pairwise KS comparison of the per-site footprint scores.
+
+    Params: args (CLI namespace: outdir, sample), score_sets (per-category
+    score arrays), ks_2samp (the scipy.stats.ks_2samp callable). Returns
+    None; writes <outdir>/<sample>.footprint_scores.tsv.
+    """
     score_rows = []
     pairs = [("msp_footprint", "msp_no_footprint"),
              ("msp_footprint", "nucleosome")]
@@ -362,12 +435,136 @@ def run(args: argparse.Namespace) -> int:
     write_tsv(str(args.outdir / f"{args.sample}.footprint_scores.tsv"),
               ["group1", "group2", "n1", "n2", "ks_stat", "ks_pvalue"], score_rows)
 
+
+def _load_sites(args: argparse.Namespace
+                ) -> Tuple[Dict[str, List[Tuple[int, int, str]]], int]:
+    """Parse --motif-filter and load the motif sites grouped by chromosome.
+
+    Params: args (CLI namespace: motif_sites, motif_filter). Returns
+    (by_chrom, n_sites); logs the loaded site count and warns when a huge
+    catalog runs without --motif-filter.
+    """
+    motif_filter = None
+    if args.motif_filter:
+        motif_filter = {k.strip() for k in args.motif_filter.split(",") if k.strip()}
+    by_chrom = _load_sites_grouped(str(args.motif_sites), motif_filter)
+    n_sites = sum(len(v) for v in by_chrom.values())
+    logger.info(f"Loaded {n_sites} motif sites")
+    if n_sites > 1_000_000 and not motif_filter:
+        logger.warning(
+            f"{n_sites} sites and no --motif-filter: outputs will be huge; "
+            f"consider --motif-filter")
+    return by_chrom, n_sites
+
+
+def _build_element_streams(args: argparse.Namespace
+                           ) -> Tuple[Dict[str, str], Dict[str, Any],
+                                      Dict[str, Any], Dict[str, set],
+                                      Dict[str, IdMapper], Dict[str, str]]:
+    """Open the three element block streams and their shared bookkeeping.
+
+    Params: args (CLI namespace: m6a, msp, nuc). Returns (paths, rec_iters,
+    pending, passed, mappers, mapper_of) for the chromosome sweep.
+    """
+    paths = {"m6a": str(args.m6a), "msp": str(args.msp), "nuc": str(args.nuc)}
+    rec_iters = {p: iter(ChromBlockStream(path)) for p, path in paths.items()}
+    pending = {p: next(rec_iters[p], None) for p in paths}
+    passed: Dict[str, set] = {p: set() for p in paths}
+    mappers = {"all": IdMapper()}
+    mapper_of = {"m6a": "all", "msp": "all", "nuc": "all"}
+    return paths, rec_iters, pending, passed, mappers, mapper_of
+
+
+def _open_categories_file(args: argparse.Namespace
+                          ) -> Tuple[Any, Path, Path]:
+    """Create the output directory and open the categories TSV with a header.
+
+    Params: args (CLI namespace: outdir, sample). Returns (cats_fh,
+    cats_path, cats_tmp): the open handle, its final path and the
+    temporary path it is written to.
+    """
+    args.outdir.mkdir(parents=True, exist_ok=True)
+    cats_path = args.outdir / f"{args.sample}.footprint_categories.tsv"
+    cats_tmp = Path(f"{cats_path}.tmp")
+    cats_tmp.unlink(missing_ok=True)
+    cats_fh = cats_tmp.open("w", encoding="utf-8")
+    cats_fh.write("\t".join(["chrom", "start", "end", "motif", *CATEGORIES]) + "\n")
+    return cats_fh, cats_path, cats_tmp
+
+
+def _init_aggregators(width: int
+                      ) -> Tuple[Dict[str, Dict[str, np.ndarray]],
+                                 Dict[str, array]]:
+    """Create the per-category coverage / m6A accumulators and score sets.
+
+    Params: width (profile width in bp). Returns (agg, score_sets).
+    """
+    agg = {c: {"cov": np.zeros(width), "m6a": np.zeros(width)} for c in CATEGORIES}
+    score_sets: Dict[str, array] = {c: array("d") for c in CATEGORIES}
+    return agg, score_sets
+
+
+def _finalize_outputs(args: argparse.Namespace, cats_fh: Any,
+                      cats_path: Path, cats_tmp: Path,
+                      agg: Dict[str, Dict[str, np.ndarray]],
+                      score_sets: Dict[str, array], flank: int,
+                      width: int, ks_2samp: Any, t0: float) -> int:
+    """Close the categories TSV and write the profile tables and figure.
+
+    Params: args (CLI namespace: outdir, sample, formats, dpi), cats_fh /
+    cats_path / cats_tmp (categories file state), agg / score_sets
+    (accumulators), flank / width (profile window), ks_2samp (the scipy
+    callable), t0 (run start time). Returns 0, or 1 when no fiber was
+    classified at any site.
+    """
+    cats_fh.close()
+    os.replace(cats_tmp, cats_path)
+
+    if sum(len(v) for v in score_sets.values()) == 0:
+        logger.error("no fiber classified at any site; no outputs")
+        return 1
+
+    rel = np.arange(-flank, flank)
+    _write_profiles(args, rel, agg, width)
+    _write_scores(args, score_sets, ks_2samp)
+
     _plot(args, rel, agg,
           image_formats=args.formats if args.formats else ["pdf"],
           dpi=args.dpi)
     logger.info(f"Wrote footprint tables and plot to {args.outdir} "
                 f"(total {time.time() - t0:.0f}s)")
     return 0
+
+
+def run(args: argparse.Namespace) -> int:
+    from scipy.stats import ks_2samp
+
+    t0 = time.time()
+    by_chrom, n_sites = _load_sites(args)
+    if n_sites == 0:
+        logger.error("no motif sites; no outputs")
+        return 1
+    flank = args.flank
+    width = 2 * flank
+    paths, rec_iters, pending, passed, mappers, mapper_of = _build_element_streams(args)
+    cats_fh, cats_path, cats_tmp = _open_categories_file(args)
+    agg, score_sets = _init_aggregators(width)
+
+    next_report = SITE_INCR
+    done = 0
+
+    for chrom, idx_sites in by_chrom.items():
+        S_m6a, S_msp, S_nuc, S_un = _prepare_chrom_spans(
+            chrom, idx_sites, flank, paths, rec_iters, pending, passed,
+            mappers, mapper_of)
+        done, next_report = _process_sites(
+            chrom, idx_sites, S_msp, S_nuc, S_m6a, S_un, flank, cats_fh,
+            agg, score_sets, t0, n_sites, done, next_report)
+        logger.info(f"chrom {chrom}: {len(idx_sites)} sites, "
+                    f"{len(S_un.start)} union spans, {time.time() - t0:.0f}s elapsed")
+    return _finalize_outputs(
+        args, cats_fh, cats_path, cats_tmp, agg, score_sets, flank,
+        width, ks_2samp, t0)
 
 
 def _plot(args, rel, agg,
@@ -389,26 +586,66 @@ def _plot(args, rel, agg,
     matplotlib.use("Agg")
     import matplotlib.pyplot as plt
 
+    fig, ax = _layout_profile_figure()
+    _draw_profile_panel(ax, rel, agg)
+    _annotate_profile_axes(ax, args)
+    fig.tight_layout()
+    _save_profile_figure(fig, args, image_formats, dpi)
+    plt.close(fig)
+
+
+def _layout_profile_figure() -> Tuple[Any, Any]:
+    """Create the figure and axes of the footprint profile panel.
+
+    Returns the (fig, ax) pair of the 7 x 4.5 inch single-panel subplot.
+    """
+    import matplotlib.pyplot as plt
+    fig, ax = plt.subplots(figsize=(7, 4.5))
+    return fig, ax
+
+
+def _draw_profile_panel(ax: Any, rel: np.ndarray,
+                        agg: Dict[str, Dict[str, np.ndarray]]) -> None:
+    """Draw the per-category m6A-fraction curves and the motif-center line.
+
+    Params: ax (target axes), rel (relative positions), agg (per-category
+    cov / m6a accumulators). Returns None.
+    """
     colors = {"msp_footprint": "#c0392b", "msp_no_footprint": "#2980b9",
               "nucleosome": "#27ae60"}
-    fig, ax = plt.subplots(figsize=(7, 4.5))
     for c in CATEGORIES:
         cov = agg[c]["cov"]
         with np.errstate(divide="ignore", invalid="ignore"):
             frac = np.where(cov > 0, agg[c]["m6a"] / np.maximum(cov, 1), np.nan)
         ax.plot(rel, frac, label=c, color=colors[c])
     ax.axvline(0, ls="--", lw=0.8, color="grey")
+
+
+def _annotate_profile_axes(ax: Any, args: argparse.Namespace) -> None:
+    """Set the axis labels, title and legend on the profile axes.
+
+    Params: ax (target axes), args (CLI namespace, supplies the sample
+    name). Returns None.
+    """
     ax.set_xlabel("position relative to motif center (bp)")
     ax.set_ylabel("m6A fraction of fibers")
     ax.set_title(f"{args.sample} TF footprint")
     ax.legend(frameon=False, fontsize=8)
-    fig.tight_layout()
+
+
+def _save_profile_figure(fig: Any, args: argparse.Namespace,
+                         image_formats: List[PlotFormat], dpi: int) -> None:
+    """Save the profile figure once per requested image format.
+
+    Params: fig (figure to save), args (CLI namespace: outdir, sample),
+    image_formats (formats to write), dpi (raster dpi). Returns None;
+    logs each saved path.
+    """
     out_base = args.outdir / f"{args.sample}.footprint_profile"
     for fmt in image_formats:
         out_path = f"{out_base}.{fmt}"
         fig.savefig(out_path, dpi=dpi, bbox_inches="tight")
         logger.info(f"Saved {out_path}")
-    plt.close(fig)
 
 
 def parse_args(argv: Optional[Sequence[str]] = None) -> argparse.Namespace:

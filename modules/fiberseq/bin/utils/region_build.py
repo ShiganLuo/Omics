@@ -135,10 +135,13 @@ def build_cen(args: argparse.Namespace) -> int:
     return 0
 
 
-def build_sat(args: argparse.Namespace) -> int:
-    mapping = load_class_map(args.class_map)
+def load_sat_hits(rm_out: Path, mapping: Sequence[Tuple[str, str]],
+                  other_class: str) -> List[Tuple[str, int, int, str]]:
+    """Parse the RepeatMasker .out table rows into (chrom, start, end, class)
+    hits; `mapping` is the first-match (pattern, class) list and `other_class`
+    the fallback class for names it does not cover."""
     hits: List[Tuple[str, int, int, str]] = []
-    with open(args.rm_out) as fh:
+    with open(rm_out) as fh:
         in_table = False
         for line in fh:
             if line.lstrip().startswith("SW") and "perc" in line:
@@ -156,9 +159,14 @@ def build_sat(args: argparse.Namespace) -> int:
             if start > end:
                 start, end = end, start
             hits.append((f[4], start - 1, end,
-                         classify(f[9], mapping, args.other_class)))
-    logger.info(f"satellite hits kept: {len(hits)}")
+                         classify(f[9], mapping, other_class)))
+    return hits
 
+
+def cluster_sat_arrays(hits: Sequence[Tuple[str, int, int, str]], gap: int
+                       ) -> List[Tuple[str, int, int, str]]:
+    """Group hits by (chrom, class) and merge collinear hits separated by at
+    most `gap` bp into one satellite array row each."""
     by_key: Dict[Tuple[str, str], List[Tuple[int, int]]] = defaultdict(list)
     for chrom, start, end, cls in hits:
         by_key[(chrom, cls)].append((start, end))
@@ -168,12 +176,21 @@ def build_sat(args: argparse.Namespace) -> int:
         spans.sort()
         cs, ce = spans[0]
         for s, e in spans[1:]:
-            if s - ce <= args.gap:
+            if s - ce <= gap:
                 ce = max(ce, e)
             else:
                 rows.append((chrom, cs, ce, cls))
                 cs, ce = s, e
         rows.append((chrom, cs, ce, cls))
+    return rows
+
+
+def build_sat(args: argparse.Namespace) -> int:
+    mapping = load_class_map(args.class_map)
+    hits = load_sat_hits(args.rm_out, mapping, args.other_class)
+    logger.info(f"satellite hits kept: {len(hits)}")
+
+    rows = cluster_sat_arrays(hits, args.gap)
 
     if args.min_len > 1:
         kept = [r for r in rows if r[2] - r[1] >= args.min_len]

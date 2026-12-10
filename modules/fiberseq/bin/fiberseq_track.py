@@ -132,11 +132,15 @@ class _Stream:
         return [s[0] for s in self._states if s is not None]
 
 
-def run(args: argparse.Namespace) -> int:
-    sizes = read_chrom_sizes(str(args.chrom_sizes))
-    paths = [str(args.msp), str(args.m6a)]
-    if args.nuc:
-        paths.append(str(args.nuc))
+def write_signal_bedgraphs(sizes: Dict[str, int], paths: List[str],
+                           args: argparse.Namespace) -> Tuple[Path, Path]:
+    """Stream chromosome-grouped BEDs and write both signal bedGraphs.
+
+    Params: sizes = chromosome lengths in file order (iteration order);
+    paths = input BED paths in stream order (msp, m6a[, nuc]); args = parsed
+    CLI arguments (outdir, sample, bin).
+    Returns: accessibility and m6A density bedGraph paths.
+    """
     n_total = 0
 
     args.outdir.mkdir(parents=True, exist_ok=True)
@@ -173,7 +177,17 @@ def run(args: argparse.Namespace) -> int:
         acc_fh.close()
         dens_fh.close()
     logger.info(f"records processed={n_total} chroms={len(sizes)}")
+    return acc_bg, dens_bg
 
+
+def build_track_list(acc_bg: Path, dens_bg: Path,
+                     args: argparse.Namespace) -> List[Tuple[str, str, Path]]:
+    """Convert both bedGraphs to bigWig (when possible) and collect track entries.
+
+    Params: acc_bg = accessibility bedGraph path; dens_bg = m6A density
+    bedGraph path; args = parsed CLI arguments (outdir, sample, chrom_sizes).
+    Returns: (name, description, data file) entries for the trackDb snippet.
+    """
     tracks = []
     acc_bw = args.outdir / f"{args.sample}.accessibility.bw"
     if to_bigwig(acc_bg, args.chrom_sizes, acc_bw):
@@ -186,13 +200,33 @@ def run(args: argparse.Namespace) -> int:
         tracks.append((f"{args.sample}_m6a", "FIRE-seq m6A density", dens_bw))
     else:
         tracks.append((f"{args.sample}_m6a", "FIRE-seq m6A density", dens_bg))
+    return tracks
 
+
+def write_trackdb(tracks: List[Tuple[str, str, Path]],
+                  args: argparse.Namespace) -> None:
+    """Write the UCSC trackDb snippet listing the generated tracks.
+
+    Params: tracks = (name, description, data file) entries; args = parsed
+    CLI arguments (outdir).
+    Returns: None; writes <outdir>/trackDb.txt and logs the track count.
+    """
     def _w(fh):
         for name, desc, path in tracks:
             fh.write(f"track type=bigWig name=\"{name}\" description=\"{desc}\"\n")
             fh.write(f"bigDataUrl {path}\n\n")
     atomic_write(str(args.outdir / "trackDb.txt"), _w)
     logger.info(f"Wrote {len(tracks)} tracks and trackDb.txt to {args.outdir}")
+
+
+def run(args: argparse.Namespace) -> int:
+    sizes = read_chrom_sizes(str(args.chrom_sizes))
+    paths = [str(args.msp), str(args.m6a)]
+    if args.nuc:
+        paths.append(str(args.nuc))
+    acc_bg, dens_bg = write_signal_bedgraphs(sizes, paths, args)
+    tracks = build_track_list(acc_bg, dens_bg, args)
+    write_trackdb(tracks, args)
     return 0
 
 

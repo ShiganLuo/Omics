@@ -153,8 +153,15 @@ def _score_windows(idx: np.ndarray, scores: np.ndarray,
     return ws, min_score
 
 
-def _scan_chunk(region_chunk: List[Tuple[str, int, int, str]]) -> List[list]:
-    """Scan one chunk of regions; return rows in legacy output order."""
+def _encode_regions(
+    region_chunk: List[Tuple[str, int, int, str]],
+) -> Tuple[np.ndarray, np.ndarray, np.ndarray]:
+    """Fetch one chunk's region sequences, join them with N separators, and encode bases.
+
+    Params: region tuples of the chunk; separator length derives from the
+    longest motif in the module-global motif list.
+    Returns: LUT-encoded base indices plus segment start and end offsets.
+    """
     import pysam
 
     fasta = pysam.FastaFile(_FASTA_PATH)
@@ -179,7 +186,19 @@ def _scan_chunk(region_chunk: List[Tuple[str, int, int, str]]) -> List[list]:
     idx = _BASE_LUT[np.frombuffer(b"".join(parts), dtype=np.uint8)]
     seg_starts_a = np.asarray(seg_starts, dtype=np.int64)
     seg_ends_a = seg_starts_a + np.asarray(seg_lens, dtype=np.int64)
+    return idx, seg_starts_a, seg_ends_a
 
+
+def _collect_hits(idx: np.ndarray, seg_starts_a: np.ndarray,
+                  seg_ends_a: np.ndarray,
+                  region_chunk: List[Tuple[str, int, int, str]]) -> List[List[list]]:
+    """Scan every motif and strand over an encoded chunk and bucket hits per region.
+
+    Params: encoded pseudo-sequence indices, segment start/end offsets, and
+    the chunk's region tuples; motif matrices and threshold come from the
+    module globals.
+    Returns: per-region lists of output rows in legacy column order.
+    """
     buckets: List[List[list]] = [[] for _ in region_chunk]
     for name, ppm in _MOTIFS:
         scores = pwm_log_odds(ppm)
@@ -203,24 +222,36 @@ def _scan_chunk(region_chunk: List[Tuple[str, int, int, str]]) -> List[list]:
                     chrom, site_start, site_start + L,
                     f"{name}@{rname}", round(float(svals[k]), 3), strand,
                 ])
+    return buckets
+
+
+def _scan_chunk(region_chunk: List[Tuple[str, int, int, str]]) -> List[list]:
+    """Scan one chunk of regions; return rows in legacy output order."""
+    idx, seg_starts_a, seg_ends_a = _encode_regions(region_chunk)
+    buckets = _collect_hits(idx, seg_starts_a, seg_ends_a, region_chunk)
     rows: List[list] = []
     for b in buckets:
         rows.extend(b)
     return rows
 
 
-def run(args: argparse.Namespace) -> int:
+def load_inputs(args: argparse.Namespace) -> Optional[List]:
+    """Load motifs, regions, and FASTA for a scan and set the scan globals.
+
+    Params: parsed command-line arguments.
+    Returns: the BED regions, or None when an input failed to load.
+    """
     global _FASTA_PATH, _MOTIFS, _THRESHOLD
     try:
         import pysam
     except ImportError:
         logger.error("pysam is required for FASTA access")
-        return 1
+        return None
 
     motifs = parse_meme(str(args.motif_file))
     if not motifs:
         logger.error(f"no motifs parsed from {args.motif_file} (MEME format expected)")
-        return 1
+        return None
     logger.info(f"Loaded {len(motifs)} motifs: {list(motifs)}")
 
     regions = read_bed(str(args.regions))
@@ -229,8 +260,15 @@ def run(args: argparse.Namespace) -> int:
     _FASTA_PATH = str(args.fasta)
     _MOTIFS = list(motifs.items())
     _THRESHOLD = float(args.pwm_threshold)
+    return regions
 
-    total_bp = sum(r.end - r.start for r in regions)
+
+def build_scan_chunks(regions: List) -> List[List[Tuple[str, int, int, str]]]:
+    """Group regions into scan chunks of at least _CHUNK_BP base pairs.
+
+    Params: regions parsed from the BED file.
+    Returns: region tuples grouped into chunks, in input order.
+    """
     chunks: List[List[Tuple[str, int, int, str]]] = []
     cur: List[Tuple[str, int, int, str]] = []
     cur_bp = 0
@@ -242,15 +280,18 @@ def run(args: argparse.Namespace) -> int:
             cur, cur_bp = [], 0
     if cur:
         chunks.append(cur)
+    return chunks
 
-    n_workers = max(1, int(args.threads))
-    logger.info(
-        f"Scanning {len(regions)} regions ({total_bp / 1e6:.1f} Mbp) on {args.fasta} "
-        f"in {len(chunks)} chunk(s), {n_workers} worker(s)"
-    )
 
+def scan_chunks(chunks: List[List[Tuple[str, int, int, str]]], total_bp: int,
+                n_workers: int, t0: float) -> List[list]:
+    """Scan every region chunk sequentially or on a worker pool, logging progress.
+
+    Params: region chunks to scan, total bases for the progress percent,
+    worker process count, and the scan start timestamp for elapsed times.
+    Returns: motif hit rows in legacy output order.
+    """
     rows: List[list] = []
-    t0 = time.time()
     done_bp = 0
     if n_workers == 1 or len(chunks) <= 1:
         results = map(_scan_chunk, chunks)
@@ -274,7 +315,16 @@ def run(args: argparse.Namespace) -> int:
         if pool is not None:
             pool.close()
             pool.join()
+    return rows
 
+
+def write_motif_sites(args: argparse.Namespace, rows: List[list], t0: float) -> None:
+    """Write the motif site BED and log the run summary.
+
+    Params: parsed command-line arguments, motif hit rows, and the scan
+    start timestamp used for the total elapsed time.
+    Returns: None.
+    """
     if not rows:
         logger.warning("no motif hit above threshold; consider lowering --pwm-threshold")
     args.outdir.mkdir(parents=True, exist_ok=True)
@@ -282,6 +332,22 @@ def run(args: argparse.Namespace) -> int:
     write_tsv(str(out), ["chrom", "start", "end", "name", "score", "strand"], rows)
     logger.info(f"Wrote {len(rows)} motif sites to {out} "
                 f"(total {time.time() - t0:.1f}s)")
+
+
+def run(args: argparse.Namespace) -> int:
+    regions = load_inputs(args)
+    if regions is None:
+        return 1
+    total_bp = sum(r.end - r.start for r in regions)
+    chunks = build_scan_chunks(regions)
+    n_workers = max(1, int(args.threads))
+    logger.info(
+        f"Scanning {len(regions)} regions ({total_bp / 1e6:.1f} Mbp) on {args.fasta} "
+        f"in {len(chunks)} chunk(s), {n_workers} worker(s)"
+    )
+    t0 = time.time()
+    rows = scan_chunks(chunks, total_bp, n_workers, t0)
+    write_motif_sites(args, rows, t0)
     return 0
 
 

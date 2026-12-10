@@ -23,7 +23,7 @@ import logging
 import sys
 from collections import defaultdict
 from pathlib import Path
-from typing import Dict, List, Optional, Sequence
+from typing import Any, Dict, List, Optional, Sequence, Tuple
 
 import numpy as np
 
@@ -99,28 +99,70 @@ def read_matrix(path: str):
 
 
 def run(args: argparse.Namespace) -> int:
-    from scipy.stats import mannwhitneyu
+    """Orchestrate a differential accessibility run end to end.
 
+    params: args: parsed CLI namespace (matrix, design, annot, outdir).
+    returns: exit code 0 on success, 1 when no contrast produced results.
+    """
+    rows, samples_in_matrix, contrasts = load_inputs(args)
+    logger.info(f"Matrix: {len(rows)} regions x {len(samples_in_matrix)} samples; "
+                f"contrasts: {list(contrasts)}")
+    class_by_key: Dict[str, str] = {}
+    gene_by_key: Dict[str, str] = {}
+    if args.annot is not None:
+        class_by_key, gene_by_key = load_annotation(args)
+    out_tables = test_contrasts(args, rows, contrasts, class_by_key)
+    if not out_tables:
+        logger.error("no valid contrast produced results")
+        return 1
+    write_contrast_outputs(args, out_tables, gene_by_key)
+    return 0
+
+
+def load_inputs(args: argparse.Namespace) -> Tuple[List[dict], List[str], Dict[str, Dict[str, List[str]]]]:
+    """Read the quant matrix and resolve the contrast definitions.
+
+    params: args: parsed CLI namespace (matrix, design, group_spec).
+    returns: (matrix rows, sample columns of the matrix, contrast -> groups).
+    """
     header, rows = read_matrix(str(args.matrix))
     samples_in_matrix = header[4:]
     contrasts = (parse_group_spec(args.group_spec) if args.group_spec
                  else read_design(str(args.design)))
-    logger.info(f"Matrix: {len(rows)} regions x {len(samples_in_matrix)} samples; "
-                f"contrasts: {list(contrasts)}")
+    return rows, samples_in_matrix, contrasts
 
+
+def load_annotation(args: argparse.Namespace) -> Tuple[Dict[str, str], Dict[str, str]]:
+    """Read the annotated peaks table.
+
+    params: args: parsed CLI namespace (annot: annotated peaks TSV path).
+    returns: (region key -> region class, region key -> nearest gene).
+    """
     class_by_key: Dict[str, str] = {}
     gene_by_key: Dict[str, str] = {}
-    if args.annot is not None:
-        with open(args.annot) as fh:
-            ah = fh.readline().rstrip("\n").split("\t")
-            acol = {name: i for i, name in enumerate(ah)}
-            for line in fh:
-                f = line.rstrip("\n").split("\t")
-                key = f"{f[acol['chrom']]}:{f[acol['start']]}-{f[acol['end']]}|{f[acol['name']]}"
-                class_by_key[key] = f[acol.get("region_class", 5)]
-                if "nearest_gene" in acol:
-                    gene_by_key[key] = f[acol["nearest_gene"]]
+    with open(args.annot) as fh:
+        ah = fh.readline().rstrip("\n").split("\t")
+        acol = {name: i for i, name in enumerate(ah)}
+        for line in fh:
+            f = line.rstrip("\n").split("\t")
+            key = f"{f[acol['chrom']]}:{f[acol['start']]}-{f[acol['end']]}|{f[acol['name']]}"
+            class_by_key[key] = f[acol.get("region_class", 5)]
+            if "nearest_gene" in acol:
+                gene_by_key[key] = f[acol["nearest_gene"]]
+    return class_by_key, gene_by_key
 
+
+def test_contrasts(args: argparse.Namespace, rows: List[dict],
+                   contrasts: Dict[str, Dict[str, List[str]]],
+                   class_by_key: Dict[str, str]) -> Dict[str, List[list]]:
+    """Run the statistical test for every valid contrast in design order.
+
+    params: args: parsed CLI namespace (contrast filter, alpha).
+            rows: matrix rows as dicts.
+            contrasts: contrast -> {group -> samples}.
+            class_by_key: region key -> region class lookup.
+    returns: contrast -> result rows with q_value and significant columns.
+    """
     out_tables = {}
     for contrast, groups in contrasts.items():
         if args.contrast and contrast != args.contrast:
@@ -129,38 +171,63 @@ def run(args: argparse.Namespace) -> int:
             logger.warning(f"contrast {contrast} has {len(groups)} groups; skipping (need 2)")
             continue
         (g1, s1), (g2, s2) = sorted(groups.items())
-        res_rows = []
-        pvals = []
-        for r in rows:
-            key = f"{r['chrom']}:{r['start']}-{r['end']}|{r['name']}"
-            v1 = [float(r[s]) for s in s1 if r.get(s) not in (None, "", "NA")]
-            v2 = [float(r[s]) for s in s2 if r.get(s) not in (None, "", "NA")]
-            if len(v1) < 2 or len(v2) < 2:
-                continue
-            try:
-                _, p = mannwhitneyu(v1, v2, alternative="two-sided")
-            except ValueError:
-                p = 1.0
-            mean1, mean2 = float(np.mean(v1)), float(np.mean(v2))
-            l2fc = float(np.log2((mean1 + 1e-9) / (mean2 + 1e-9)))
-            pvals.append(p)
-            res_rows.append([
-                r["chrom"], r["start"], r["end"], r["name"],
-                class_by_key.get(key, "NA"),
-                g1, g2, round(mean1, 6), round(mean2, 6), round(l2fc, 4),
-                p,
-            ])
-        qvals = bh_fdr(pvals)
-        for row, q in zip(res_rows, qvals):
-            row.append(round(q, 6))
-            row.append("yes" if q < args.alpha else "no")
+        res_rows = compute_contrast(args, rows, g1, s1, g2, s2, class_by_key)
         out_tables[contrast] = res_rows
         logger.info(f"{contrast}: {g1}({len(s1)}) vs {g2}({len(s2)}) -> {len(res_rows)} regions tested")
+    return out_tables
 
-    if not out_tables:
-        logger.error("no valid contrast produced results")
-        return 1
 
+def compute_contrast(args: argparse.Namespace, rows: List[dict],
+                     g1: str, s1: List[str], g2: str, s2: List[str],
+                     class_by_key: Dict[str, str]) -> List[list]:
+    """Test one group pair across all regions (Mann-Whitney U + BH-FDR).
+
+    params: args: parsed CLI namespace (alpha: FDR threshold for the flag).
+            rows: matrix rows as dicts.
+            g1/s1: first group name and its samples.
+            g2/s2: second group name and its samples.
+            class_by_key: region key -> region class for the output column.
+    returns: result rows with q_value and significant columns appended.
+    """
+    from scipy.stats import mannwhitneyu
+
+    res_rows = []
+    pvals = []
+    for r in rows:
+        key = f"{r['chrom']}:{r['start']}-{r['end']}|{r['name']}"
+        v1 = [float(r[s]) for s in s1 if r.get(s) not in (None, "", "NA")]
+        v2 = [float(r[s]) for s in s2 if r.get(s) not in (None, "", "NA")]
+        if len(v1) < 2 or len(v2) < 2:
+            continue
+        try:
+            _, p = mannwhitneyu(v1, v2, alternative="two-sided")
+        except ValueError:
+            p = 1.0
+        mean1, mean2 = float(np.mean(v1)), float(np.mean(v2))
+        l2fc = float(np.log2((mean1 + 1e-9) / (mean2 + 1e-9)))
+        pvals.append(p)
+        res_rows.append([
+            r["chrom"], r["start"], r["end"], r["name"],
+            class_by_key.get(key, "NA"),
+            g1, g2, round(mean1, 6), round(mean2, 6), round(l2fc, 4),
+            p,
+        ])
+    qvals = bh_fdr(pvals)
+    for row, q in zip(res_rows, qvals):
+        row.append(round(q, 6))
+        row.append("yes" if q < args.alpha else "no")
+    return res_rows
+
+
+def write_contrast_outputs(args: argparse.Namespace, out_tables: Dict[str, List[list]],
+                           gene_by_key: Dict[str, str]) -> None:
+    """Write per-contrast tables plus gene table, volcano plot and class summary.
+
+    params: args: parsed CLI namespace (outdir, annot, formats, dpi).
+            out_tables: contrast -> result rows.
+            gene_by_key: region key -> nearest gene lookup.
+    returns: None.
+    """
     args.outdir.mkdir(parents=True, exist_ok=True)
     for contrast, res_rows in out_tables.items():
         out = args.outdir / f"diff_{contrast}.tsv"
@@ -176,7 +243,6 @@ def run(args: argparse.Namespace) -> int:
                  dpi=args.dpi)
         if args.annot is not None:
             _class_summary(args, contrast, res_rows)
-    return 0
 
 
 def _gene_table(args, contrast: str, res_rows, gene_by_key: Dict[str, str]) -> None:
@@ -227,22 +293,69 @@ def _volcano(args, contrast: str, res_rows,
     x = [r[9] for r in res_rows]
     y = [-np.log10(max(r[10], 1e-300)) for r in res_rows]
     sig = [r[12] == "yes" for r in res_rows]
+    fig, ax = _layout_volcano(plt)
+    _draw_volcano_scatter(ax, x, y, sig)
+    _annotate_volcano(ax, contrast)
+    fig.tight_layout()
+    _save_volcano(fig, args, contrast, image_formats, dpi)
+    plt.close(fig)
+
+
+def _layout_volcano(plt: Any) -> Tuple[Any, Any]:
+    """Create the volcano figure and axes.
+
+    params: plt: matplotlib.pyplot module with the Agg backend active.
+    returns: (fig, ax) matplotlib figure and its axes.
+    """
     fig, ax = plt.subplots(figsize=(5.5, 4.5))
+    return fig, ax
+
+
+def _draw_volcano_scatter(ax: Any, x: List[float], y: List[float],
+                          sig: List[bool]) -> None:
+    """Draw the non-significant and significant scatter groups.
+
+    params: ax: matplotlib axes to draw on.
+            x: per-region log2FC values.
+            y: per-region -log10(p) values.
+            sig: per-region significance flags.
+    returns: None.
+    """
     ax.scatter([xi for xi, s in zip(x, sig) if not s],
                [yi for yi, s in zip(y, sig) if not s], s=6, c="#bdc3c7", label="ns")
     ax.scatter([xi for xi, s in zip(x, sig) if s],
                [yi for yi, s in zip(y, sig) if s], s=8, c="#c0392b", label="q<alpha")
+
+
+def _annotate_volcano(ax: Any, contrast: str) -> None:
+    """Set axis labels, title and legend on the volcano axes.
+
+    params: ax: matplotlib axes to annotate.
+            contrast: contrast name used as the plot title.
+    returns: None.
+    """
     ax.set_xlabel("log2FC (group1 vs group2)")
     ax.set_ylabel("-log10(p)")
     ax.set_title(contrast)
     ax.legend(frameon=False, fontsize=8)
-    fig.tight_layout()
+
+
+def _save_volcano(fig: Any, args: argparse.Namespace, contrast: str,
+                  image_formats: List[PlotFormat], dpi: int) -> None:
+    """Save the volcano figure in every requested image format.
+
+    params: fig: matplotlib figure to save.
+            args: parsed CLI namespace (outdir: output directory).
+            contrast: contrast name used in the file stem.
+            image_formats: image formats to write.
+            dpi: figure dpi passed to savefig.
+    returns: None.
+    """
     out_base = args.outdir / f"volcano_{contrast}"
     for fmt in image_formats:
         out_path = f"{out_base}.{fmt}"
         fig.savefig(out_path, dpi=dpi, bbox_inches="tight")
         logger.info(f"Saved {out_path}")
-    plt.close(fig)
 
 
 def _class_summary(args, contrast: str, res_rows) -> None:

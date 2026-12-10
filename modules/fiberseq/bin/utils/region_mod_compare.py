@@ -28,7 +28,7 @@ import logging
 import sys
 from collections import defaultdict
 from pathlib import Path
-from typing import Dict, List, Optional, Sequence, Tuple
+from typing import Any, Dict, List, Optional, Sequence, Tuple
 
 import numpy as np
 
@@ -148,11 +148,16 @@ def wilcoxon_paired(vals1: "np.ndarray", vals2: "np.ndarray") -> float:
         return float("nan")
 
 
-def build_tables(g1: str, g2: str,
-                 samples_by_group: Dict[str, List[str]],
-                 quant: Dict[str, Dict], censat: Dict[str, Dict],
-                 outdir: Path) -> Tuple[List, List[Tuple], Dict]:
-    """Write region_diff.tsv + class_diff.tsv; return class rows for figures."""
+def collect_region_keys(quant: Dict[str, Dict], censat: Dict[str, Dict]
+                        ) -> List[Tuple]:
+    """Collect the unique region keys of all quant and censat tables.
+
+    Params:
+        quant, censat : per-sample region key to metric mapping tables.
+    Returns:
+        Region keys in first-seen order, sorted by chromosome, start, end and
+        region class.
+    """
     keys: List[Tuple] = []
     seen = set()
     for table in list(quant.values()) + list(censat.values()):
@@ -161,14 +166,44 @@ def build_tables(g1: str, g2: str,
                 seen.add(k)
                 keys.append(k)
     keys.sort(key=lambda k: (k[0], int(k[1]), int(k[2]), k[3]))
+    return keys
 
-    def group_value(tables: Dict[str, Dict], group: str, k: Tuple,
-                    metric: str) -> float:
-        vals = [tables[s][k][metric] for s in samples_by_group[group]
-                if s in tables and k in tables[s]]
-        vals = [v for v in vals if np.isfinite(v)]
-        return float(np.mean(vals)) if vals else float("nan")
 
+def group_value(tables: Dict[str, Dict], samples_by_group: Dict[str, List[str]],
+                group: str, k: Tuple, metric: str) -> float:
+    """Mean of one metric over the group samples that hold the region.
+
+    Params:
+        tables : per-sample region key to metric mapping.
+        samples_by_group : group label to sample id list.
+        group : group label.
+        k : region key.
+        metric : metric column name.
+    Returns:
+        Group mean over finite values, or NaN when no sample has the region.
+    """
+    vals = [tables[s][k][metric] for s in samples_by_group[group]
+            if s in tables and k in tables[s]]
+    vals = [v for v in vals if np.isfinite(v)]
+    return float(np.mean(vals)) if vals else float("nan")
+
+
+def compute_region_rows(keys: List[Tuple], quant: Dict[str, Dict],
+                        censat: Dict[str, Dict], g1: str, g2: str,
+                        samples_by_group: Dict[str, List[str]]
+                        ) -> Tuple[List, Dict[Tuple[str, str], Dict[str, List]]]:
+    """Aggregate per-region group values, diffs and log2fc for every metric.
+
+    Params:
+        keys : sorted region keys.
+        quant, censat : per-sample metric tables.
+        g1, g2 : group labels.
+        samples_by_group : group label to sample id list.
+    Returns:
+        (region_rows, per_class_metric): per-region row lists and the group
+        value lists per (region class, metric) used by class_diff.tsv and the
+        figures.
+    """
     region_rows = []
     per_class_metric: Dict[Tuple[str, str], Dict[str, List]] = defaultdict(
         lambda: {"g1": [], "g2": []})
@@ -178,15 +213,28 @@ def build_tables(g1: str, g2: str,
         for metric, _ in METRICS:
             fam = quant if metric in ("m6a_per_fiber", "percent_accessible",
                                       "nuc_occupancy", "fire_frac") else censat
-            v1 = group_value(fam, g1, k, metric)
-            v2 = group_value(fam, g2, k, metric)
+            v1 = group_value(fam, samples_by_group, g1, k, metric)
+            v2 = group_value(fam, samples_by_group, g2, k, metric)
             row += [v1, v2, v2 - v1,
                     float(np.log2((v2 + EPS) / (v1 + EPS)))
                     if np.isfinite(v1) and np.isfinite(v2) else float("nan")]
             per_class_metric[(cls, metric)]["g1"].append(v1)
             per_class_metric[(cls, metric)]["g2"].append(v2)
         region_rows.append(row)
+    return region_rows, per_class_metric
 
+
+def write_region_diff(region_rows: List, g1: str, g2: str,
+                      outdir: Path) -> None:
+    """Write region_diff.tsv with per-region group values, diff and log2fc.
+
+    Params:
+        region_rows : per-region row lists.
+        g1, g2 : group labels.
+        outdir : output directory.
+    Returns:
+        None.
+    """
     header = ["chrom", "start", "end", "region_class"]
     for metric, _ in METRICS:
         header += [f"{metric}_{g1}", f"{metric}_{g2}",
@@ -199,6 +247,16 @@ def build_tables(g1: str, g2: str,
                 x if isinstance(x, str) else f"{x:.6g}" for x in row) + "\n")
     logger.info(f"Wrote {out1} ({len(region_rows)} regions)")
 
+
+def compute_class_rows(keys: List[Tuple], per_class_metric: Dict) -> List:
+    """Aggregate per class x metric means, sds and paired Wilcoxon p.
+
+    Params:
+        keys : sorted region keys.
+        per_class_metric : group value lists per (region class, metric).
+    Returns:
+        class x metric row lists for class_diff.tsv.
+    """
     classes = sorted({k[3] for k in keys})
     class_rows = []
     for cls in classes:
@@ -216,6 +274,20 @@ def build_tables(g1: str, g2: str,
                 if np.isfinite(m1) and np.isfinite(m2) else float("nan"),
                 p,
             ])
+    return class_rows
+
+
+def write_class_diff(class_rows: List, g1: str, g2: str,
+                     outdir: Path) -> None:
+    """Write class_diff.tsv with per class x metric group statistics.
+
+    Params:
+        class_rows : class x metric row lists.
+        g1, g2 : group labels.
+        outdir : output directory.
+    Returns:
+        None.
+    """
     out2 = outdir / "class_diff.tsv"
     with open(out2, "w") as fh:
         fh.write("\t".join([
@@ -226,6 +298,19 @@ def build_tables(g1: str, g2: str,
             fh.write("\t".join(
                 x if isinstance(x, str) else f"{x:.6g}" for x in row) + "\n")
     logger.info(f"Wrote {out2} ({len(class_rows)} class x metric rows)")
+
+
+def build_tables(g1: str, g2: str,
+                 samples_by_group: Dict[str, List[str]],
+                 quant: Dict[str, Dict], censat: Dict[str, Dict],
+                 outdir: Path) -> Tuple[List, List[Tuple], Dict]:
+    """Write region_diff.tsv + class_diff.tsv; return class rows for figures."""
+    keys = collect_region_keys(quant, censat)
+    region_rows, per_class_metric = compute_region_rows(
+        keys, quant, censat, g1, g2, samples_by_group)
+    write_region_diff(region_rows, g1, g2, outdir)
+    class_rows = compute_class_rows(keys, per_class_metric)
+    write_class_diff(class_rows, g1, g2, outdir)
     return class_rows, keys, per_class_metric
 
 
@@ -253,37 +338,69 @@ def savefig(fig, outbase: Path,
         logger.info(f"Saved {out_path}")
 
 
-def fig_class_metrics(per_class_metric: Dict, keys: List[Tuple], g1: str,
-                      g2: str, outdir: Path,
-                      image_formats: Optional[List[PlotFormat]] = None,
-                      dpi: int = 300) -> None:
-    import matplotlib
-    matplotlib.use("Agg")
-    import matplotlib.pyplot as plt
+def layout_class_metrics(plt: Any, classes: List[str]) -> Tuple[Any, Any]:
+    """Create the 2 x 3 subplot grid for the per-class metric bars.
 
-    classes = sorted({k[3] for k in keys})
-    x = np.arange(len(classes))
+    Params:
+        plt : matplotlib pyplot module.
+        classes : ordered region class labels.
+    Returns:
+        (fig, axes) figure and its 2 x 3 axes array.
+    """
     fig, axes = plt.subplots(2, 3, figsize=(14, 8))
+    return fig, axes
+
+
+def draw_class_metric_panel(ax: Any, per_class_metric: Dict, metric: str,
+                            classes: List[str], x: np.ndarray, g1: str,
+                            g2: str) -> None:
+    """Draw one grouped bar panel with jittered per-region points.
+
+    Params:
+        ax : target axes.
+        per_class_metric : group value lists per (region class, metric).
+        metric : metric column name.
+        classes : ordered region class labels.
+        x : bar x positions.
+        g1, g2 : group labels used as bar legend labels.
+    Returns:
+        None.
+    """
+    a = [per_class_metric[(c, metric)]["g1"] for c in classes]
+    b = [per_class_metric[(c, metric)]["g2"] for c in classes]
+    m1 = [np.nanmean(v) if v else np.nan for v in a]
+    m2 = [np.nanmean(v) if v else np.nan for v in b]
+    w = 0.36
+    ax.bar(x - w / 2, m1, w, color=GROUP_COLORS["g1"],
+           edgecolor="black", linewidth=0.6, label=g1)
+    ax.bar(x + w / 2, m2, w, color=GROUP_COLORS["g2"],
+           edgecolor="black", linewidth=0.6, label=g2)
+    rng = np.random.default_rng(0)
+    for xi, vals, off in ((x - w / 2, a, -w / 2), (x + w / 2, b, w / 2)):
+        for xi_, v in zip(xi, vals):
+            arr = np.array(v, dtype=float)
+            arr = arr[np.isfinite(arr)]
+            if len(arr):
+                jitter = rng.uniform(-w / 4, w / 4, len(arr))
+                ax.plot(np.full(len(arr), xi_) + jitter, arr, ".",
+                        color="black", alpha=0.35, markersize=3,
+                        zorder=3)
+
+
+def annotate_class_metrics(fig: Any, axes: Any, classes: List[str],
+                           x: np.ndarray, g1: str, g2: str) -> None:
+    """Add tick labels, axis labels, spines, legend, title and tight layout.
+
+    Params:
+        fig : figure to annotate.
+        axes : 2 x 3 axes array.
+        classes : ordered region class labels.
+        x : bar x positions.
+        g1, g2 : group labels for the figure title.
+    Returns:
+        None.
+    """
     for ax, (metric, label) in zip(axes.flat, METRICS):
-        a = [per_class_metric[(c, metric)]["g1"] for c in classes]
-        b = [per_class_metric[(c, metric)]["g2"] for c in classes]
-        m1 = [np.nanmean(v) if v else np.nan for v in a]
-        m2 = [np.nanmean(v) if v else np.nan for v in b]
-        w = 0.36
-        ax.bar(x - w / 2, m1, w, color=GROUP_COLORS["g1"],
-               edgecolor="black", linewidth=0.6, label=g1)
-        ax.bar(x + w / 2, m2, w, color=GROUP_COLORS["g2"],
-               edgecolor="black", linewidth=0.6, label=g2)
-        rng = np.random.default_rng(0)
-        for xi, vals, off in ((x - w / 2, a, -w / 2), (x + w / 2, b, w / 2)):
-            for xi_, v in zip(xi, vals):
-                arr = np.array(v, dtype=float)
-                arr = arr[np.isfinite(arr)]
-                if len(arr):
-                    jitter = rng.uniform(-w / 4, w / 4, len(arr))
-                    ax.plot(np.full(len(arr), xi_) + jitter, arr, ".",
-                            color="black", alpha=0.35, markersize=3,
-                            zorder=3)
         ax.set_xticks(x)
         ax.set_xticklabels(classes, rotation=30, ha="right", fontsize=8)
         ax.set_ylabel(label, fontsize=9)
@@ -294,28 +411,62 @@ def fig_class_metrics(per_class_metric: Dict, keys: List[Tuple], g1: str,
     fig.suptitle("Telomere/centromere region modifications by class\n"
                  f"({g1} vs {g2})", fontsize=12, y=1.02)
     fig.tight_layout()
-    savefig(fig, outdir / "fig_class_metrics", image_formats=image_formats,
-            dpi=dpi)
-    plt.close(fig)
 
 
-def fig_region_scatter(quant: Dict, censat: Dict, samples_by_group: Dict,
-                       keys: List[Tuple], g1: str, g2: str, outdir: Path,
-                       image_formats: Optional[List[PlotFormat]] = None,
-                       dpi: int = 300) -> None:
+def fig_class_metrics(per_class_metric: Dict, keys: List[Tuple], g1: str,
+                      g2: str, outdir: Path,
+                      image_formats: Optional[List[PlotFormat]] = None,
+                      dpi: int = 300) -> None:
+    """Render the per-class metric bar figure.
+
+    Params:
+        per_class_metric : group value lists per (region class, metric).
+        keys : sorted region keys.
+        g1, g2 : group labels.
+        outdir : output directory.
+        image_formats : save formats, default png and svg.
+        dpi : figure dpi for raster formats.
+    Returns:
+        None.
+    """
     import matplotlib
     matplotlib.use("Agg")
     import matplotlib.pyplot as plt
 
     classes = sorted({k[3] for k in keys})
-    cmap = plt.get_cmap("tab10")
-    colors = {c: cmap(i % 10) for i, c in enumerate(classes)}
-    fig, axes = plt.subplots(2, 3, figsize=(13, 8.5))
-    for ax, (metric, label) in zip(axes.flat, METRICS):
+    x = np.arange(len(classes))
+    fig, axes = layout_class_metrics(plt, classes)
+    for ax, (metric, _) in zip(axes.flat, METRICS):
+        draw_class_metric_panel(ax, per_class_metric, metric, classes, x,
+                                g1, g2)
+    annotate_class_metrics(fig, axes, classes, x, g1, g2)
+    savefig(fig, outdir / "fig_class_metrics", image_formats=image_formats,
+            dpi=dpi)
+    plt.close(fig)
+
+
+def compute_scatter_points(quant: Dict, censat: Dict,
+                           samples_by_group: Dict[str, List[str]],
+                           keys: List[Tuple], classes: List[str], g1: str,
+                           g2: str
+                           ) -> Dict[Tuple[str, str], Tuple[List, List]]:
+    """Collect per class x metric g1 vs g2 point pairs for the scatter figure.
+
+    Params:
+        quant, censat : per-sample metric tables.
+        samples_by_group : group label to sample id list.
+        keys : sorted region keys.
+        classes : ordered region class labels.
+        g1, g2 : group labels.
+    Returns:
+        Mapping (metric, region class) to (g1 values, g2 values).
+    """
+    points: Dict[Tuple[str, str], Tuple[List, List]] = {}
+    for metric, _ in METRICS:
         fam = quant if metric in ("m6a_per_fiber", "percent_accessible",
                                   "nuc_occupancy", "fire_frac") else censat
 
-        def gval(k, g):
+        def gval(k: Tuple, g: str) -> float:
             vals = [fam[s][k][metric] for s in samples_by_group[g]
                     if s in fam and k in fam[s]]
             return np.nanmean(vals) if vals else np.nan
@@ -329,15 +480,64 @@ def fig_region_scatter(quant: Dict, censat: Dict, samples_by_group: Dict,
                 if np.isfinite(v1) and np.isfinite(v2):
                     xs.append(v1)
                     ys.append(v2)
-            if xs:
-                ax.plot(xs, ys, ".", color=colors[cls], label=cls, markersize=5,
-                        alpha=0.8)
-        lims = [np.nanmin(ax.get_xlim() + ax.get_ylim()),
-                np.nanmax(ax.get_xlim() + ax.get_ylim())]
-        if np.all(np.isfinite(lims)):
-            ax.plot(lims, lims, "--", color="grey", linewidth=0.8)
-            ax.set_xlim(lims)
-            ax.set_ylim(lims)
+            points[(metric, cls)] = (xs, ys)
+    return points
+
+
+def layout_region_scatter(plt: Any, classes: List[str]
+                          ) -> Tuple[Any, Any, Dict[str, Any]]:
+    """Create the 2 x 3 scatter grid and the tab10 class color mapping.
+
+    Params:
+        plt : matplotlib pyplot module.
+        classes : ordered region class labels.
+    Returns:
+        (fig, axes, colors) figure, its 2 x 3 axes array and the region class
+        to color mapping.
+    """
+    cmap = plt.get_cmap("tab10")
+    colors = {c: cmap(i % 10) for i, c in enumerate(classes)}
+    fig, axes = plt.subplots(2, 3, figsize=(13, 8.5))
+    return fig, axes, colors
+
+
+def draw_scatter_panel(ax: Any, points: Dict, metric: str,
+                       classes: List[str], colors: Dict[str, Any]) -> None:
+    """Draw one g1 vs g2 scatter panel with an equal-limits diagonal.
+
+    Params:
+        ax : target axes.
+        points : (metric, region class) to (g1 values, g2 values) mapping.
+        metric : metric column name.
+        classes : ordered region class labels.
+        colors : region class to color mapping.
+    Returns:
+        None.
+    """
+    for cls in classes:
+        xs, ys = points[(metric, cls)]
+        if xs:
+            ax.plot(xs, ys, ".", color=colors[cls], label=cls, markersize=5,
+                    alpha=0.8)
+    lims = [np.nanmin(ax.get_xlim() + ax.get_ylim()),
+            np.nanmax(ax.get_xlim() + ax.get_ylim())]
+    if np.all(np.isfinite(lims)):
+        ax.plot(lims, lims, "--", color="grey", linewidth=0.8)
+        ax.set_xlim(lims)
+        ax.set_ylim(lims)
+
+
+def annotate_region_scatter(fig: Any, axes: Any, g1: str, g2: str) -> None:
+    """Add axis labels, spines, legend, title and tight layout.
+
+    Params:
+        fig : figure to annotate.
+        axes : 2 x 3 axes array.
+        g1, g2 : group labels for axis labels and title.
+    Returns:
+        None.
+    """
+    for ax, (metric, label) in zip(axes.flat, METRICS):
         ax.set_xlabel(f"{g1}: {label}", fontsize=8)
         ax.set_ylabel(f"{g2}: {label}", fontsize=8)
         for side in ("top", "right"):
@@ -347,15 +547,156 @@ def fig_region_scatter(quant: Dict, censat: Dict, samples_by_group: Dict,
     fig.suptitle(f"Per-region {g1} vs {g2} concordance by class", fontsize=12,
                  y=1.01)
     fig.tight_layout()
+
+
+def fig_region_scatter(quant: Dict, censat: Dict, samples_by_group: Dict,
+                       keys: List[Tuple], g1: str, g2: str, outdir: Path,
+                       image_formats: Optional[List[PlotFormat]] = None,
+                       dpi: int = 300) -> None:
+    """Render the per-region g1 vs g2 concordance figure.
+
+    Params:
+        quant, censat : per-sample metric tables.
+        samples_by_group : group label to sample id list.
+        keys : sorted region keys.
+        g1, g2 : group labels.
+        outdir : output directory.
+        image_formats : save formats, default png and svg.
+        dpi : figure dpi for raster formats.
+    Returns:
+        None.
+    """
+    import matplotlib
+    matplotlib.use("Agg")
+    import matplotlib.pyplot as plt
+
+    classes = sorted({k[3] for k in keys})
+    points = compute_scatter_points(quant, censat, samples_by_group, keys,
+                                    classes, g1, g2)
+    fig, axes, colors = layout_region_scatter(plt, classes)
+    for ax, (metric, _) in zip(axes.flat, METRICS):
+        draw_scatter_panel(ax, points, metric, classes, colors)
+    annotate_region_scatter(fig, axes, g1, g2)
     savefig(fig, outdir / "fig_region_scatter", image_formats=image_formats,
             dpi=dpi)
     plt.close(fig)
+
+
+def compute_profile_curves(profiles: Dict[str, Dict],
+                           samples_by_group: Dict[str, List[str]],
+                           classes: List[str], g1: str, g2: str,
+                           metric_idx: int
+                           ) -> Dict[Tuple[str, str], Tuple[List, List]]:
+    """Average per-bin profile values per region class and group.
+
+    Params:
+        profiles : sample to class to position to (accessibility, mCpG)
+        value list mapping.
+        samples_by_group : group label to sample id list.
+        classes : ordered region class labels.
+        g1, g2 : group labels.
+        metric_idx : 0 for accessibility, 1 for mCpG.
+    Returns:
+        Mapping (region class, group) to (positions, mean values).
+    """
+    curves: Dict[Tuple[str, str], Tuple[List, List]] = {}
+    for cls in classes:
+        for g in (g1, g2):
+            agg: Dict[int, List[float]] = defaultdict(list)
+            for s in samples_by_group[g]:
+                posmap = profiles.get(s, {}).get(cls, {})
+                for pos, vals in posmap.items():
+                    v = float(np.nanmean([x[metric_idx] for x in vals]))
+                    if np.isfinite(v):
+                        agg[pos].append(v)
+            xs: List = []
+            ys: List = []
+            if agg:
+                xs = sorted(agg)
+                ys = [float(np.mean(agg[p])) for p in xs]
+            curves[(cls, g)] = (xs, ys)
+    return curves
+
+
+def layout_profile_figure(plt: Any, classes: List[str]) -> Tuple[Any, Any]:
+    """Create the profile grid sized to the number of region classes.
+
+    Params:
+        plt : matplotlib pyplot module.
+        classes : ordered region class labels.
+    Returns:
+        (fig, axes) figure and its non-squeezed 2-row axes array.
+    """
+    fig, axes = plt.subplots(2, int(np.ceil(len(classes) / 2)),
+                             figsize=(14, 7), squeeze=False)
+    return fig, axes
+
+
+def draw_profile_panel(ax: Any, curves: Dict, cls: str, g1: str,
+                       g2: str) -> None:
+    """Draw both groups' averaged profile curves for one region class.
+
+    Params:
+        ax : target axes.
+        curves : (region class, group) to (positions, mean values) mapping.
+        cls : region class label.
+        g1, g2 : group labels.
+    Returns:
+        None.
+    """
+    for g in (g1, g2):
+        xs, ys = curves[(cls, g)]
+        if xs:
+            ax.plot(xs, ys,
+                    color=GROUP_COLORS["g1" if g == g1 else "g2"],
+                    label=g)
+
+
+def annotate_profile_figure(fig: Any, axes: Any, classes: List[str],
+                            metric_name: str, g1: str, g2: str) -> None:
+    """Add reference lines, panel titles, labels, legend and figure title.
+
+    Params:
+        fig : figure to annotate.
+        axes : 2-row axes array.
+        classes : ordered region class labels.
+        metric_name : y-axis metric label.
+        g1, g2 : group labels for the figure title.
+    Returns:
+        None.
+    """
+    for ax, cls in zip(axes.flat, classes):
+        ax.axvline(0, ls="--", lw=0.7, color="grey")
+        ax.set_title(cls, fontsize=9)
+        ax.set_xlabel("position vs region center (bp)", fontsize=8)
+        ax.set_ylabel(metric_name, fontsize=8)
+        for side in ("top", "right"):
+            ax.spines[side].set_visible(False)
+    for ax in axes.flat[len(classes):]:
+        ax.axis("off")
+    axes.flat[0].legend(frameon=False, fontsize=8)
+    fig.suptitle(f"Region-class {metric_name} profiles\n({g1} vs {g2})",
+                 fontsize=12, y=1.02)
+    fig.tight_layout()
 
 
 def fig_profiles(profiles: Dict[str, Dict], samples_by_group: Dict, keys,
                  g1: str, g2: str, outdir: Path,
                  image_formats: Optional[List[PlotFormat]] = None,
                  dpi: int = 300) -> None:
+    """Render the class-averaged accessibility and mCpG profile figures.
+
+    Params:
+        profiles : sample to class to position to value list mapping.
+        samples_by_group : group label to sample id list.
+        keys : sorted region keys.
+        g1, g2 : group labels.
+        outdir : output directory.
+        image_formats : save formats, default png and svg.
+        dpi : figure dpi for raster formats.
+    Returns:
+        None.
+    """
     import matplotlib
     matplotlib.use("Agg")
     import matplotlib.pyplot as plt
@@ -365,35 +706,12 @@ def fig_profiles(profiles: Dict[str, Dict], samples_by_group: Dict, keys,
             (0, "MSP fiber coverage (unique fibers per base)",
              "fig_profiles_accessibility"),
             (1, "mCpG marks per kb", "fig_profiles_mcpg")):
-        fig, axes = plt.subplots(2, int(np.ceil(len(classes) / 2)),
-                                 figsize=(14, 7), squeeze=False)
+        curves = compute_profile_curves(profiles, samples_by_group, classes,
+                                        g1, g2, metric_idx)
+        fig, axes = layout_profile_figure(plt, classes)
         for ax, cls in zip(axes.flat, classes):
-            for g in (g1, g2):
-                agg: Dict[int, List[float]] = defaultdict(list)
-                for s in samples_by_group[g]:
-                    posmap = profiles.get(s, {}).get(cls, {})
-                    for pos, vals in posmap.items():
-                        v = float(np.nanmean([x[metric_idx] for x in vals]))
-                        if np.isfinite(v):
-                            agg[pos].append(v)
-                if agg:
-                    xs = sorted(agg)
-                    ys = [float(np.mean(agg[p])) for p in xs]
-                    ax.plot(xs, ys,
-                            color=GROUP_COLORS["g1" if g == g1 else "g2"],
-                            label=g)
-            ax.axvline(0, ls="--", lw=0.7, color="grey")
-            ax.set_title(cls, fontsize=9)
-            ax.set_xlabel("position vs region center (bp)", fontsize=8)
-            ax.set_ylabel(metric_name, fontsize=8)
-            for side in ("top", "right"):
-                ax.spines[side].set_visible(False)
-        for ax in axes.flat[len(classes):]:
-            ax.axis("off")
-        axes.flat[0].legend(frameon=False, fontsize=8)
-        fig.suptitle(f"Region-class {metric_name} profiles\n({g1} vs {g2})",
-                     fontsize=12, y=1.02)
-        fig.tight_layout()
+            draw_profile_panel(ax, curves, cls, g1, g2)
+        annotate_profile_figure(fig, axes, classes, metric_name, g1, g2)
         savefig(fig, outdir / fname, image_formats=image_formats, dpi=dpi)
         plt.close(fig)
 
@@ -424,12 +742,16 @@ def parse_args(argv: Optional[Sequence[str]] = None) -> argparse.Namespace:
     return p.parse_args(argv)
 
 
-def main(argv: Optional[Sequence[str]] = None) -> int:
-    global logger
-    args = parse_args(argv)
-    logger = _get_logger(args.log)
-    logger.info(f"Command: {' '.join(sys.argv)}")
+def prepare_sample_groups(args: argparse.Namespace
+                          ) -> Optional[Dict[str, List[str]]]:
+    """Map the quant and region table samples to their meta groups.
 
+    Params:
+        args : parsed CLI arguments.
+    Returns:
+        Group label to sample id list, or None when a group has no samples
+        (the error is logged).
+    """
     meta = load_meta(args.meta)
     samples_by_group = {args.g1: [], args.g2: []}
     for s in list(parse_pairs(args.quant)) + list(parse_pairs(args.regions_tsv)):
@@ -439,14 +761,37 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
     for g, ss in samples_by_group.items():
         if not ss:
             logger.error(f"no samples for group '{g}' in meta")
-            return 1
+            return None
     logger.info(f"groups: {samples_by_group}")
+    return samples_by_group
 
+
+def load_metric_tables(args: argparse.Namespace) -> Tuple[Dict, Dict, Dict]:
+    """Load the per-sample quant, censat region and profile tables.
+
+    Params:
+        args : parsed CLI arguments.
+    Returns:
+        (quant, censat, profiles) mappings keyed by sample id.
+    """
     quant = {s: load_quant(p) for s, p in parse_pairs(args.quant).items()}
     censat = {s: load_censat_regions(p)
               for s, p in parse_pairs(args.regions_tsv).items()}
     profiles = {s: load_profiles(p)
                 for s, p in parse_pairs(args.profile_tsv).items()}
+    return quant, censat, profiles
+
+
+def main(argv: Optional[Sequence[str]] = None) -> int:
+    global logger
+    args = parse_args(argv)
+    logger = _get_logger(args.log)
+    logger.info(f"Command: {' '.join(sys.argv)}")
+
+    samples_by_group = prepare_sample_groups(args)
+    if samples_by_group is None:
+        return 1
+    quant, censat, profiles = load_metric_tables(args)
 
     args.outdir.mkdir(parents=True, exist_ok=True)
     image_formats = args.formats if args.formats else ["png", "svg"]

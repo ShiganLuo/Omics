@@ -27,6 +27,7 @@ _BIN_DIR = Path(__file__).resolve().parent
 if str(_BIN_DIR) not in sys.path:
     sys.path.insert(0, str(_BIN_DIR))
 from _fiberlib import (  # noqa: E402
+    BedRecord,
     ChromSweep,
     RegionIndex,
     read_bed,
@@ -64,6 +65,19 @@ def fibers_overlapping(index: RegionIndex, records, chrom, start, end) -> set:
 
 def run_sample(args: argparse.Namespace) -> int:
     peaks = read_bed(str(args.peaks))
+    rows = accumulate_rows(peaks, args)
+    write_region_quant(rows, args)
+    return 0
+
+
+def accumulate_rows(peaks: List[BedRecord], args: argparse.Namespace
+                    ) -> List[Optional[list]]:
+    """Stream the element BEDs over the peaks and accumulate quant rows.
+
+    params: peaks: region records to quantify, in sweep order.
+            args: parsed CLI arguments naming the msp/nuc/m6a/fire BEDs.
+    returns: one quant row per peak (None for a peak the sweep never yielded).
+    """
     paths = [str(args.msp), str(args.nuc), str(args.m6a)]
     if args.fire:
         paths.append(str(args.fire))
@@ -72,28 +86,49 @@ def run_sample(args: argparse.Namespace) -> int:
 
     rows: List[Optional[list]] = [None] * len(peaks)
     for k, (chrom, s, e), ov in sweep.advance():
-        p = peaks[k]
-        msp_ov, nuc_ov, m6a_ov = ov[0], ov[1], ov[2]
-        fire_ov = ov[3] if args.fire else []
-        covering = {r.name for r in nuc_ov} | {r.name for r in msp_ov}
-        n_cover = len(covering)
-        acc = len({r.name for r in msp_ov})
-        occ = len({r.name for r in nuc_ov})
-        m6a_n = sum(
-            1 for r in m6a_ov
-            for blk in r.blocks
-            if blk[0] < p.end and blk[1] > p.start
-        )
-        fire_n = len({r.name for r in fire_ov}) if args.fire else 0
-        rows[k] = [
-            p.chrom, p.start, p.end, p.name,
-            n_cover, acc, occ, fire_n,
-            round(safe_div(acc, n_cover), 6),
-            round(safe_div(occ, n_cover), 6),
-            round(safe_div(m6a_n, n_cover), 6),
-            round(safe_div(fire_n, n_cover), 6) if args.fire else "NA",
-        ]
+        rows[k] = quantify_region(peaks[k], ov, args)
+    return rows
 
+
+def quantify_region(p: BedRecord, ov: List[List[BedRecord]],
+                    args: argparse.Namespace) -> list:
+    """Compute the 12-column quantification row for a single region.
+
+    params: p: peak/region record being quantified.
+            ov: overlapping records per input path (msp, nuc, m6a[, fire]).
+            args: parsed CLI arguments (fire presence switches the last column).
+    returns: chrom/start/end/name, the four counts and the four fractions.
+    """
+    msp_ov, nuc_ov, m6a_ov = ov[0], ov[1], ov[2]
+    fire_ov = ov[3] if args.fire else []
+    covering = {r.name for r in nuc_ov} | {r.name for r in msp_ov}
+    n_cover = len(covering)
+    acc = len({r.name for r in msp_ov})
+    occ = len({r.name for r in nuc_ov})
+    m6a_n = sum(
+        1 for r in m6a_ov
+        for blk in r.blocks
+        if blk[0] < p.end and blk[1] > p.start
+    )
+    fire_n = len({r.name for r in fire_ov}) if args.fire else 0
+    return [
+        p.chrom, p.start, p.end, p.name,
+        n_cover, acc, occ, fire_n,
+        round(safe_div(acc, n_cover), 6),
+        round(safe_div(occ, n_cover), 6),
+        round(safe_div(m6a_n, n_cover), 6),
+        round(safe_div(fire_n, n_cover), 6) if args.fire else "NA",
+    ]
+
+
+def write_region_quant(rows: List[Optional[list]],
+                       args: argparse.Namespace) -> None:
+    """Write the per-sample region quantification TSV.
+
+    params: rows: one quant row per peak.
+            args: parsed CLI arguments (outdir, sample).
+    returns: None.
+    """
     args.outdir.mkdir(parents=True, exist_ok=True)
     out = args.outdir / f"{args.sample}.region_quant.tsv"
     write_tsv(str(out),
@@ -102,11 +137,28 @@ def run_sample(args: argparse.Namespace) -> int:
                "m6a_per_fiber", "fire_frac"],
               [r for r in rows if r is not None])
     logger.info(f"Wrote {out} ({len(rows)} regions)")
-    return 0
 
 
 def merge_samples(args: argparse.Namespace) -> int:
     """Merge per-sample region_quant.tsv into regions x samples matrices."""
+    tables = load_quant_tables(args)
+    if not tables:
+        logger.error("no quant tables provided")
+        return 1
+    first = next(iter(tables))
+    order = list(tables[first].keys())
+    samples = list(tables.keys())
+    write_metric_matrices(tables, order, samples, args)
+    return 0
+
+
+def load_quant_tables(args: argparse.Namespace
+                      ) -> Dict[str, Dict[str, Dict[str, str]]]:
+    """Load every per-sample region_quant table named on the CLI.
+
+    params: args: parsed CLI arguments (quant: comma-separated table paths).
+    returns: sample name -> region key -> column name -> cell value.
+    """
     tables: Dict[str, Dict[str, Dict[str, str]]] = {}
     for spec in args.quant.split(","):
         spec = spec.strip()
@@ -122,14 +174,20 @@ def merge_samples(args: argparse.Namespace) -> int:
                 key = f"{f[0]}:{f[1]}-{f[2]}|{f[3]}"
                 tables[sample][key] = dict(zip(header, f))
         logger.info(f"Loaded {len(tables[sample])} regions from {path} (sample={sample})")
+    return tables
 
-    if not tables:
-        logger.error("no quant tables provided")
-        return 1
-    first = next(iter(tables))
-    order = list(tables[first].keys())
-    samples = list(tables.keys())
 
+def write_metric_matrices(tables: Dict[str, Dict[str, Dict[str, str]]],
+                          order: List[str], samples: List[str],
+                          args: argparse.Namespace) -> None:
+    """Write one regions x samples matrix TSV per metric.
+
+    params: tables: sample -> region key -> column name -> cell value.
+            order: region keys in the first sample's row order.
+            samples: sample names in table order, used as column order.
+            args: parsed CLI arguments (outdir).
+    returns: None.
+    """
     metrics = ["percent_accessible", "nuc_occupancy", "m6a_per_fiber", "fire_frac"]
     args.outdir.mkdir(parents=True, exist_ok=True)
     for metric in metrics:
@@ -145,7 +203,6 @@ def merge_samples(args: argparse.Namespace) -> int:
         out = args.outdir / f"{metric}_matrix.tsv"
         write_tsv(str(out), ["chrom", "start", "end", "name"] + samples, rows)
         logger.info(f"Wrote {out}")
-    return 0
 
 
 def parse_args(argv: Optional[Sequence[str]] = None) -> argparse.Namespace:

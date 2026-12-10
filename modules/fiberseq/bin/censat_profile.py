@@ -27,7 +27,7 @@ import logging
 import sys
 from collections import defaultdict
 from pathlib import Path
-from typing import Dict, List, Optional, Sequence, Tuple
+from typing import Dict, List, Optional, Sequence, Tuple, TYPE_CHECKING
 
 import numpy as np
 
@@ -35,6 +35,7 @@ _BIN_DIR = Path(__file__).resolve().parent
 if str(_BIN_DIR) not in sys.path:
     sys.path.insert(0, str(_BIN_DIR))
 from _fiberlib import (  # noqa: E402
+    BedRecord,
     ChromSweep,
     PlotFormat,
     VALID_FORMATS,
@@ -44,6 +45,11 @@ from _fiberlib import (  # noqa: E402
     setup_logger,
     write_tsv,
 )
+
+
+if TYPE_CHECKING:
+    from matplotlib.axes import Axes
+    from matplotlib.figure import Figure
 
 
 def _get_logger(log_file: Optional[Path] = None) -> logging.Logger:
@@ -80,6 +86,34 @@ def bedgraph_mean(track, chrom: str, start: int, end: int) -> float:
     return float(np.mean(vals)) if vals else float("nan")
 
 
+def compute_covered_fraction(spans: List[Tuple[int, int]], length: int) -> float:
+    """Fraction of *length* covered by the union of *spans*.
+
+    Parameters
+    ----------
+    spans : list of (int, int)
+        Unsorted interval spans of a single fiber; they may overlap.
+    length : int
+        Region length used as the denominator.
+
+    Returns
+    -------
+    float
+        Union-covered bases divided by *length*.
+    """
+    spans = sorted(spans)
+    cs, ce = spans[0]
+    covered = 0
+    for s, e in spans[1:]:
+        if s <= ce:
+            ce = max(ce, e)
+        else:
+            covered += ce - cs
+            cs, ce = s, e
+    covered += ce - cs
+    return covered / length
+
+
 def msp_coverage_fraction(msp_ov, chrom: str, core_s: int, core_e: int,
                           msp_min_len: int) -> Tuple[float, float]:
     """(pooled coverage fraction by long MSPs, per-fiber mean coverage fraction).
@@ -105,26 +139,33 @@ def msp_coverage_fraction(msp_ov, chrom: str, core_s: int, core_e: int,
                 cover[s - core_s:e - core_s] = True
                 fiber_spans[r.name].append((s, e))
 
-    def _covered_frac(spans: List[Tuple[int, int]]) -> float:
-        spans = sorted(spans)
-        cs, ce = spans[0]
-        covered = 0
-        for s, e in spans[1:]:
-            if s <= ce:
-                ce = max(ce, e)
-            else:
-                covered += ce - cs
-                cs, ce = s, e
-        covered += ce - cs
-        return covered / length
-
     pooled = float(np.mean(cover))
-    fiber_means = ([_covered_frac(v) for v in fiber_spans.values()]
+    fiber_means = ([compute_covered_fraction(v, length) for v in fiber_spans.values()]
                    if fiber_spans else [0.0])
     return pooled, float(np.mean(fiber_means))
 
 
-def run(args: argparse.Namespace) -> int:
+def prepare_region_stream(
+    args: argparse.Namespace,
+) -> Tuple[List[BedRecord], ChromSweep,
+          Optional["defaultdict[str, List[Tuple[int, int, float]]]"], bool]:
+    """Load the region BED and build the streaming element sweep.
+
+    Reads the region anchors, assembles the msp/nuc/(cpg) ChromSweep paths
+    and loads the optional modkit pileup track.
+
+    Parameters
+    ----------
+    args : argparse.Namespace
+        Parsed CLI arguments (regions, msp, nuc, pileup, cpg, flank).
+
+    Returns
+    -------
+    tuple
+        (regions, sweep, pileup, use_cpg): the region records, the element
+        sweep, the bedGraph pileup dict or None, and whether CpG marks
+        provide the methylation signal.
+    """
     regions = read_bed(str(args.regions))
     paths = [str(args.msp), str(args.nuc)]
     use_cpg = args.pileup is None and args.cpg is not None
@@ -138,64 +179,221 @@ def run(args: argparse.Namespace) -> int:
     pileup = iter_bedgraph(str(args.pileup)) if args.pileup else None
     logger.info(f"regions={len(regions)} (streaming msp/nuc/cpg per region) "
                 f"pileup={'yes' if pileup else 'no'} cpg={'yes' if use_cpg else 'no'}")
+    return regions, sweep, pileup, use_cpg
 
-    class_rows = []
-    prof_rows = []
-    class_acc: Dict[str, List[float]] = defaultdict(list)
-    class_mcpg: Dict[str, List[float]] = defaultdict(list)
 
-    for k, (chrom, ws, we), ov in sweep.advance():
-        r = regions[k]
-        cls = r.name
-        pooled, fiber_mean = msp_coverage_fraction(
-            ov[0], r.chrom, r.start, r.end, args.msp_min_len)
-        core_s, core_e = r.start, r.end
-        msp_cov = len({x.name for x in ov[0]
-                       if x.start < core_e and x.end > core_s})
-        nuc_cov = len({x.name for x in ov[1]
-                       if x.start < core_e and x.end > core_s})
-        if pileup is not None:
-            mcpg = bedgraph_mean(pileup, r.chrom, core_s, core_e)
-        elif use_cpg:
-            marks = 0
-            for x in ov[2]:
-                for bs, be in x.blocks:
-                    if bs < core_e and be > core_s:
-                        marks += 1
-            mcpg = safe_div(marks, max(1, core_e - core_s)) * 1000.0
-        else:
-            mcpg = float("nan")
-        class_rows.append([
-            r.chrom, core_s, core_e, cls,
-            round(pooled, 6), round(fiber_mean, 6), msp_cov, nuc_cov,
-            round(mcpg, 6) if mcpg == mcpg else "NA",
-        ])
-        class_acc[cls].append(pooled)
-        if mcpg == mcpg:
-            class_mcpg[cls].append(mcpg)
+def compute_region_class_row_values(
+    r: BedRecord, ov: List[List[BedRecord]],
+    pileup: Optional["defaultdict[str, List[Tuple[int, int, float]]]"],
+    use_cpg: bool, args: argparse.Namespace,
+) -> Tuple[List, str, int, int, float, float]:
+    """Compute the class-summary row values of one region.
 
-        ws, we = r.start - args.flank, r.end + args.flank
-        acc_sig = block_signal(ov[0], r.chrom, ws, we, uniq_fibers=True)
-        meth_sig = (block_signal(ov[2], r.chrom, ws, we, uniq_fibers=False)
-                    if use_cpg else None)
-        nbins = max(1, (we - ws) // args.bin)
-        for b in range(nbins):
-            s0, e0 = b * args.bin, min((b + 1) * args.bin, we - ws)
-            acc_bin = float(np.mean(acc_sig[s0:e0])) if e0 > s0 else float("nan")
-            pos = ws + (s0 + e0) // 2 - (core_s + core_e) // 2
-            if pileup is not None:
-                meth_bin = bedgraph_mean(pileup, r.chrom, ws + s0, ws + e0)
-            elif meth_sig is not None:
-                meth_bin = float(np.sum(meth_sig[s0:e0])) / max(1, e0 - s0) * 1000.0
-            else:
-                meth_bin = float("nan")
-            prof_rows.append([cls, core_s, core_e, pos, round(acc_bin, 6),
-                              round(meth_bin, 6) if meth_bin == meth_bin else "NA"])
+    Parameters
+    ----------
+    r : BedRecord
+        Region record; its name column is the region class.
+    ov : list of list of BedRecord
+        Sweep overlaps per path (msp, nuc, cpg).
+    pileup : defaultdict or None
+        Per-chromosome bedGraph track when --pileup was given.
+    use_cpg : bool
+        True when CpG marks (not a pileup) supply the methylation signal.
+    args : argparse.Namespace
+        Parsed CLI arguments (msp_min_len).
 
-    if not class_rows:
-        logger.error("no regions analyzed")
-        return 1
+    Returns
+    -------
+    tuple
+        (row, region class, core start, core end, pooled fraction, mCpG value).
+    """
+    cls = r.name
+    pooled, fiber_mean = msp_coverage_fraction(
+        ov[0], r.chrom, r.start, r.end, args.msp_min_len)
+    core_s, core_e = r.start, r.end
+    msp_cov = len({x.name for x in ov[0]
+                   if x.start < core_e and x.end > core_s})
+    nuc_cov = len({x.name for x in ov[1]
+                   if x.start < core_e and x.end > core_s})
+    if pileup is not None:
+        mcpg = bedgraph_mean(pileup, r.chrom, core_s, core_e)
+    elif use_cpg:
+        marks = 0
+        for x in ov[2]:
+            for bs, be in x.blocks:
+                if bs < core_e and be > core_s:
+                    marks += 1
+        mcpg = safe_div(marks, max(1, core_e - core_s)) * 1000.0
+    else:
+        mcpg = float("nan")
+    row = [
+        r.chrom, core_s, core_e, cls,
+        round(pooled, 6), round(fiber_mean, 6), msp_cov, nuc_cov,
+        round(mcpg, 6) if mcpg == mcpg else "NA",
+    ]
+    return row, cls, core_s, core_e, pooled, mcpg
 
+
+def compute_region_class_row(
+    r: BedRecord,
+    ov: List[List[BedRecord]],
+    pileup: Optional["defaultdict[str, List[Tuple[int, int, float]]]"],
+    use_cpg: bool,
+    args: argparse.Namespace,
+    class_rows: List[List],
+    class_acc: Dict[str, List[float]],
+    class_mcpg: Dict[str, List[float]],
+) -> Tuple[str, int, int]:
+    """Compute one region's class-summary row and accumulate the class means.
+
+    Parameters
+    ----------
+    r : BedRecord
+        Region record; its name column is the region class.
+    ov : list of list of BedRecord
+        Sweep overlaps per path (msp, nuc, cpg).
+    pileup : defaultdict or None
+        Per-chromosome bedGraph track when --pileup was given.
+    use_cpg : bool
+        True when CpG marks (not a pileup) supply the methylation signal.
+    args : argparse.Namespace
+        Parsed CLI arguments (msp_min_len).
+    class_rows : list
+        Region row list, appended in place.
+    class_acc, class_mcpg : dict
+        Per-class accumulator dicts, updated in place.
+
+    Returns
+    -------
+    tuple
+        (region class, core start, core end) consumed by the profile stage.
+    """
+    row, cls, core_s, core_e, pooled, mcpg = compute_region_class_row_values(
+        r, ov, pileup, use_cpg, args)
+    class_rows.append(row)
+    class_acc[cls].append(pooled)
+    if mcpg == mcpg:
+        class_mcpg[cls].append(mcpg)
+    return cls, core_s, core_e
+
+
+def compute_profile_bin_row(
+    b: int, r: BedRecord, cls: str,
+    core_s: int, core_e: int, ws: int, we: int,
+    acc_sig: np.ndarray, meth_sig: Optional[np.ndarray],
+    pileup: Optional["defaultdict[str, List[Tuple[int, int, float]]]"],
+    args: argparse.Namespace,
+) -> List:
+    """Compute the accessibility/methylation profile row of one bin.
+
+    Parameters
+    ----------
+    b : int
+        Zero-based bin index inside the flanked window.
+    r : BedRecord
+        Region record (chromosome used for the pileup lookup).
+    cls : str
+        Region class label.
+    core_s, core_e : int
+        Region core coordinates.
+    ws, we : int
+        Flanked profile window start/end.
+    acc_sig : numpy.ndarray
+        Per-base MSP accessibility signal over the window.
+    meth_sig : numpy.ndarray or None
+        Per-base CpG mark signal over the window, or None.
+    pileup : defaultdict or None
+        Per-chromosome bedGraph track when --pileup was given.
+    args : argparse.Namespace
+        Parsed CLI arguments (bin).
+
+    Returns
+    -------
+    list
+        Profile row (class, start, end, position, accessibility, mCpG).
+    """
+    s0, e0 = b * args.bin, min((b + 1) * args.bin, we - ws)
+    acc_bin = float(np.mean(acc_sig[s0:e0])) if e0 > s0 else float("nan")
+    pos = ws + (s0 + e0) // 2 - (core_s + core_e) // 2
+    if pileup is not None:
+        meth_bin = bedgraph_mean(pileup, r.chrom, ws + s0, ws + e0)
+    elif meth_sig is not None:
+        meth_bin = float(np.sum(meth_sig[s0:e0])) / max(1, e0 - s0) * 1000.0
+    else:
+        meth_bin = float("nan")
+    return [cls, core_s, core_e, pos, round(acc_bin, 6),
+            round(meth_bin, 6) if meth_bin == meth_bin else "NA"]
+
+
+def compute_region_profile_rows(
+    r: BedRecord,
+    cls: str,
+    core_s: int,
+    core_e: int,
+    ov: List[List[BedRecord]],
+    pileup: Optional["defaultdict[str, List[Tuple[int, int, float]]]"],
+    use_cpg: bool,
+    args: argparse.Namespace,
+    prof_rows: List[List],
+) -> None:
+    """Append the binned accessibility/methylation profile rows of one region.
+
+    Parameters
+    ----------
+    r : BedRecord
+        Region record; start/end define the flanked profile window.
+    cls : str
+        Region class label.
+    core_s, core_e : int
+        Region core coordinates.
+    ov : list of list of BedRecord
+        Sweep overlaps per path (msp, nuc, cpg).
+    pileup : defaultdict or None
+        Per-chromosome bedGraph track when --pileup was given.
+    use_cpg : bool
+        True when CpG marks supply the methylation signal.
+    args : argparse.Namespace
+        Parsed CLI arguments (flank, bin).
+    prof_rows : list
+        Profile row list, appended in place.
+
+    Returns
+    -------
+    None
+    """
+    ws, we = r.start - args.flank, r.end + args.flank
+    acc_sig = block_signal(ov[0], r.chrom, ws, we, uniq_fibers=True)
+    meth_sig = (block_signal(ov[2], r.chrom, ws, we, uniq_fibers=False)
+                if use_cpg else None)
+    nbins = max(1, (we - ws) // args.bin)
+    for b in range(nbins):
+        prof_rows.append(compute_profile_bin_row(
+            b, r, cls, core_s, core_e, ws, we,
+            acc_sig, meth_sig, pileup, args))
+
+
+def write_profile_tables(
+    args: argparse.Namespace,
+    class_rows: List[List],
+    class_acc: Dict[str, List[float]],
+    class_mcpg: Dict[str, List[float]],
+    prof_rows: List[List],
+) -> None:
+    """Write the region, class-summary and profile TSV tables.
+
+    Parameters
+    ----------
+    args : argparse.Namespace
+        Parsed CLI arguments (outdir, sample).
+    class_rows, prof_rows : list
+        Row lists produced by the compute stage.
+    class_acc, class_mcpg : dict
+        Per-class accumulator dicts feeding the summary table.
+
+    Returns
+    -------
+    None
+    """
     args.outdir.mkdir(parents=True, exist_ok=True)
     write_tsv(str(args.outdir / f"{args.sample}.censat_regions.tsv"),
               ["chrom", "start", "end", "region_class", "msp_pooled_frac",
@@ -217,11 +415,151 @@ def run(args: argparse.Namespace) -> int:
     write_tsv(str(args.outdir / f"{args.sample}.censat_profile.tsv"),
               ["region_class", "region_start", "region_end", "position",
                "accessibility", "mcpg"], prof_rows)
+
+
+def run(args: argparse.Namespace) -> int:
+    regions, sweep, pileup, use_cpg = prepare_region_stream(args)
+    class_rows = []
+    prof_rows = []
+    class_acc: Dict[str, List[float]] = defaultdict(list)
+    class_mcpg: Dict[str, List[float]] = defaultdict(list)
+    for k, (chrom, ws, we), ov in sweep.advance():
+        r = regions[k]
+        cls, core_s, core_e = compute_region_class_row(
+            r, ov, pileup, use_cpg, args, class_rows, class_acc, class_mcpg)
+        compute_region_profile_rows(
+            r, cls, core_s, core_e, ov, pileup, use_cpg, args, prof_rows)
+    if not class_rows:
+        logger.error("no regions analyzed")
+        return 1
+    write_profile_tables(args, class_rows, class_acc, class_mcpg, prof_rows)
     _plot(args, prof_rows,
           image_formats=args.formats if args.formats else ["pdf"],
           dpi=args.dpi)
     logger.info(f"Wrote censat tables and plot to {args.outdir}")
     return 0
+
+
+def validate_image_formats(
+    image_formats: Optional[List[PlotFormat]],
+) -> List[PlotFormat]:
+    """Validate the requested image formats, defaulting to ``["pdf"]``.
+
+    Parameters
+    ----------
+    image_formats : list of str or None
+        Requested formats; None falls back to ``["pdf"]``.
+
+    Returns
+    -------
+    list of str
+        The validated format list.
+
+    Raises
+    ------
+    ValueError
+        If a requested format is not a supported image format.
+    """
+    if image_formats is None:
+        image_formats = ["pdf"]
+    bad = [f for f in image_formats if f not in VALID_FORMATS]
+    if bad:
+        raise ValueError(
+            f"Unsupported image format(s): {', '.join(bad)}; "
+            f"valid formats: {', '.join(VALID_FORMATS)}")
+    return image_formats
+
+
+def layout_profile_figure() -> Tuple[Figure, Axes]:
+    """Import matplotlib with the Agg backend and create the profile axes.
+
+    Returns
+    -------
+    tuple
+        (figure, axes) of the single accessibility profile panel.
+    """
+    import matplotlib
+    matplotlib.use("Agg")
+    import matplotlib.pyplot as plt
+    fig, ax = plt.subplots(figsize=(7, 4.5))
+    return fig, ax
+
+
+def draw_profile_curves(ax: Axes, prof_rows: List[List]) -> None:
+    """Draw the mean accessibility curve of every region class.
+
+    Parameters
+    ----------
+    ax : matplotlib.axes.Axes
+        Target axes of the profile panel.
+    prof_rows : list
+        Precomputed profile rows (class, start, end, position, acc, mcpg).
+
+    Returns
+    -------
+    None
+    """
+    by_class: Dict[str, Dict[int, List[float]]] = defaultdict(lambda: defaultdict(list))
+    for cls, _, _, pos, acc, _ in prof_rows:
+        by_class[cls][pos].append(acc)
+    for cls, posmap in by_class.items():
+        xs = sorted(posmap)
+        ys = [float(np.nanmean(posmap[x])) for x in xs]
+        ax.plot(xs, ys, label=cls)
+
+
+def annotate_profile_axes(ax: Axes, args: argparse.Namespace) -> None:
+    """Add the region-center reference line, axis labels, title and legend.
+
+    Parameters
+    ----------
+    ax : matplotlib.axes.Axes
+        Drawn axes to annotate.
+    args : argparse.Namespace
+        Parsed CLI arguments (sample name for the title).
+
+    Returns
+    -------
+    None
+    """
+    ax.axvline(0, ls="--", lw=0.8, color="grey")
+    ax.set_xlabel("position relative to region center (bp)")
+    ax.set_ylabel("accessibility (MSP fiber fraction)")
+    ax.set_title(f"{args.sample} region-class accessibility profile")
+    ax.legend(frameon=False, fontsize=7)
+
+
+def save_profile_figure(
+    fig: Figure,
+    args: argparse.Namespace,
+    image_formats: List[PlotFormat],
+    dpi: int,
+) -> None:
+    """Tighten the layout, save the figure in every format and close it.
+
+    Parameters
+    ----------
+    fig : matplotlib.figure.Figure
+        Figure to save.
+    args : argparse.Namespace
+        Parsed CLI arguments (outdir and sample form the file basename).
+    image_formats : list of str
+        Validated output formats.
+    dpi : int
+        Resolution for raster formats.
+
+    Returns
+    -------
+    None
+    """
+    import matplotlib.pyplot as plt
+    fig.tight_layout()
+    out_base = args.outdir / f"{args.sample}.censat_profile"
+    for fmt in image_formats:
+        out_path = f"{out_base}.{fmt}"
+        fig.savefig(out_path, dpi=dpi, bbox_inches="tight")
+        logger.info(f"Saved {out_path}")
+    plt.close(fig)
 
 
 def _plot(args, prof_rows,
@@ -232,37 +570,11 @@ def _plot(args, prof_rows,
     image_formats : List[str], optional
         Save formats. Default ``["pdf"]``.
     """
-    if image_formats is None:
-        image_formats = ["pdf"]
-    bad = [f for f in image_formats if f not in VALID_FORMATS]
-    if bad:
-        raise ValueError(
-            f"Unsupported image format(s): {', '.join(bad)}; "
-            f"valid formats: {', '.join(VALID_FORMATS)}")
-    import matplotlib
-    matplotlib.use("Agg")
-    import matplotlib.pyplot as plt
-
-    by_class: Dict[str, Dict[int, List[float]]] = defaultdict(lambda: defaultdict(list))
-    for cls, _, _, pos, acc, _ in prof_rows:
-        by_class[cls][pos].append(acc)
-    fig, ax = plt.subplots(figsize=(7, 4.5))
-    for cls, posmap in by_class.items():
-        xs = sorted(posmap)
-        ys = [float(np.nanmean(posmap[x])) for x in xs]
-        ax.plot(xs, ys, label=cls)
-    ax.axvline(0, ls="--", lw=0.8, color="grey")
-    ax.set_xlabel("position relative to region center (bp)")
-    ax.set_ylabel("accessibility (MSP fiber fraction)")
-    ax.set_title(f"{args.sample} region-class accessibility profile")
-    ax.legend(frameon=False, fontsize=7)
-    fig.tight_layout()
-    out_base = args.outdir / f"{args.sample}.censat_profile"
-    for fmt in image_formats:
-        out_path = f"{out_base}.{fmt}"
-        fig.savefig(out_path, dpi=dpi, bbox_inches="tight")
-        logger.info(f"Saved {out_path}")
-    plt.close(fig)
+    image_formats = validate_image_formats(image_formats)
+    fig, ax = layout_profile_figure()
+    draw_profile_curves(ax, prof_rows)
+    annotate_profile_axes(ax, args)
+    save_profile_figure(fig, args, image_formats, dpi)
 
 
 def parse_args(argv: Optional[Sequence[str]] = None) -> argparse.Namespace:

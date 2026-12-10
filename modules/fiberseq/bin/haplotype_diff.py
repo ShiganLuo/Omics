@@ -15,7 +15,7 @@ import argparse
 import logging
 import sys
 from pathlib import Path
-from typing import Dict, List, Optional, Sequence
+from typing import Dict, List, Optional, Sequence, Tuple
 
 import numpy as np
 
@@ -58,16 +58,31 @@ def read_quant(path: Path) -> Dict[str, Dict[str, int]]:
     return out
 
 
-def run(args: argparse.Namespace) -> int:
-    from scipy.stats import fisher_exact
+def load_hap_tables(args: argparse.Namespace) -> Tuple[
+        Dict[str, Dict[str, int]], Dict[str, Dict[str, int]], List[str]]:
+    """Read both haplotype quant tables and their shared region keys.
 
+    Params: args = parsed CLI arguments (hap1, hap2 table paths).
+    Returns: (hap1 table, hap2 table, shared region keys in hap1 order).
+    """
     h1 = read_quant(args.hap1)
     h2 = read_quant(args.hap2)
     keys = [k for k in h1 if k in h2]
     logger.info(f"hap1 regions={len(h1)}, hap2 regions={len(h2)}, shared={len(keys)}")
-    if not keys:
-        logger.error("no shared regions between haplotype tables")
-        return 1
+    return h1, h2, keys
+
+
+def test_shared_regions(h1: Dict[str, Dict[str, int]],
+                        h2: Dict[str, Dict[str, int]], keys: List[str],
+                        args: argparse.Namespace) -> Tuple[List[List], List[float]]:
+    """Fisher's exact test per shared region passing the min-fiber filter.
+
+    Params: h1 = haplotype 1 region table (region key -> counts); h2 =
+    haplotype 2 region table (region key -> counts); keys = shared region
+    keys to test, in hap1 order; args = parsed CLI arguments (min_fibers).
+    Returns: (result rows, two-sided p-values) for the tested regions.
+    """
+    from scipy.stats import fisher_exact
 
     rows = []
     pvals = []
@@ -94,10 +109,19 @@ def run(args: argparse.Namespace) -> int:
             b["n_fibers"], acc2, round(frac2, 6),
             round(l2fc, 4), p,
         ])
+    return rows, pvals
 
-    if not rows:
-        logger.error(f"no region passed min_fibers={args.min_fibers}")
-        return 1
+
+def write_diff_results(rows: List[List], pvals: List[float],
+                       args: argparse.Namespace) -> None:
+    """Apply BH-FDR and write the diff and summary TSVs.
+
+    Params: rows = per-region result rows, mutated in place with q-value and
+    significance columns; pvals = p-values matching rows; args = parsed CLI
+    arguments (outdir, sample, alpha).
+    Returns: None; writes <outdir>/<sample>.haplotype_diff.tsv and
+    <outdir>/<sample>.haplotype_summary.tsv, then logs the count.
+    """
     qvals = bh_fdr(pvals)
     for row, q in zip(rows, qvals):
         row.append(round(q, 6))
@@ -115,6 +139,18 @@ def run(args: argparse.Namespace) -> int:
               ["metric", "value"],
               [["regions_tested", len(rows)], ["significant_regions", n_sig]])
     logger.info(f"Wrote {out} ({n_sig} significant regions)")
+
+
+def run(args: argparse.Namespace) -> int:
+    h1, h2, keys = load_hap_tables(args)
+    if not keys:
+        logger.error("no shared regions between haplotype tables")
+        return 1
+    rows, pvals = test_shared_regions(h1, h2, keys, args)
+    if not rows:
+        logger.error(f"no region passed min_fibers={args.min_fibers}")
+        return 1
+    write_diff_results(rows, pvals, args)
     return 0
 
 

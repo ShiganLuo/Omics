@@ -18,7 +18,7 @@ import logging
 import sys
 from collections import defaultdict
 from pathlib import Path
-from typing import Dict, List, Optional, Sequence, Tuple
+from typing import Any, Dict, List, Optional, Sequence, Tuple
 
 import numpy as np
 
@@ -102,7 +102,12 @@ def slot_offsets(nuc_ov, chrom: str, center: int, max_slots: int,
     return slots, len(per_fiber)
 
 
-def run(args: argparse.Namespace) -> int:
+def load_anchor_rows(args: argparse.Namespace) -> List[Dict[str, Any]]:
+    """Load anchor rows from the GTF or anchor BED named by *args*.
+
+    *args.gtf* takes precedence over *args.anchors*; the loaded count is
+    logged. Returns one chrom/center/name/strand dict per anchor.
+    """
     if args.gtf is not None:
         anchors = tss_anchors_from_gtf(str(args.gtf))
         anchor_rows = [
@@ -119,7 +124,21 @@ def run(args: argparse.Namespace) -> int:
                 "strand": r.strand,
             })
     logger.info(f"Loaded {len(anchor_rows)} anchors")
+    return anchor_rows
 
+
+def compute_slot_rows(
+    args: argparse.Namespace,
+    anchor_rows: List[Dict[str, Any]],
+) -> Tuple[Dict[int, List[int]], List[int], List[List[object]]]:
+    """Sweep the nucleosome BED and collect per-anchor slot offsets.
+
+    *args* supplies the slot counts, the min_fibers cutoff and the nuc BED
+    path; *anchor_rows* comes from :func:`load_anchor_rows`.
+
+    Returns (all_slots, anchor_counts, rows): slot -> offsets over the kept
+    anchors, the fiber count per kept anchor, and the per-anchor TSV rows.
+    """
     max_slots = max(args.upstream_nucs, args.downstream_nucs)
     max_reach = (max_slots + 1) * 300
     sweep = ChromSweep(
@@ -147,17 +166,15 @@ def run(args: argparse.Namespace) -> int:
                 round(float(np.mean(offsets)), 2),
                 round(float(np.std(offsets)), 2),
             ])
+    return all_slots, anchor_counts, rows
 
-    if not all_slots:
-        logger.error(f"No anchor passed min_fibers={args.min_fibers}; no outputs")
-        return 1
 
-    args.outdir.mkdir(parents=True, exist_ok=True)
-    per_anchor_tsv = args.outdir / f"{args.sample}.nuc_offset_per_anchor.tsv"
-    write_tsv(str(per_anchor_tsv),
-              ["chrom", "center", "anchor", "strand", "slot", "n_fibers",
-               "n_obs", "mean_offset", "sd_offset"], rows)
+def build_summary_rows(all_slots: Dict[int, List[int]]) -> List[List[object]]:
+    """Aggregate slot offsets into one summary row per slot.
 
+    *all_slots* maps a slot number to every offset observed for it.
+    Returns the rows (slot, n_obs, mean, median, sd) sorted by slot.
+    """
     summary_rows = []
     for slot in sorted(all_slots):
         offs = np.array(all_slots[slot], dtype=float)
@@ -165,16 +182,113 @@ def run(args: argparse.Namespace) -> int:
             slot, len(offs), round(float(np.mean(offs)), 2),
             round(float(np.median(offs)), 2), round(float(np.std(offs)), 2),
         ])
+    return summary_rows
+
+
+def write_offset_tables(
+    args: argparse.Namespace,
+    rows: List[List[object]],
+    summary_rows: List[List[object]],
+) -> Tuple[Path, Path]:
+    """Write the per-anchor and per-slot offset TSVs into *args.outdir*.
+
+    *rows* are the per-anchor rows, *summary_rows* the output of
+    :func:`build_summary_rows`. Returns (per_anchor_tsv, summary_tsv).
+    """
+    args.outdir.mkdir(parents=True, exist_ok=True)
+    per_anchor_tsv = args.outdir / f"{args.sample}.nuc_offset_per_anchor.tsv"
+    write_tsv(str(per_anchor_tsv),
+              ["chrom", "center", "anchor", "strand", "slot", "n_fibers",
+               "n_obs", "mean_offset", "sd_offset"], rows)
+
     summary_tsv = args.outdir / f"{args.sample}.nuc_offset_summary.tsv"
     write_tsv(str(summary_tsv),
               ["slot", "n_obs", "mean_offset", "median_offset", "sd_offset"],
               summary_rows)
+    return per_anchor_tsv, summary_tsv
 
+
+def run(args: argparse.Namespace) -> int:
+    anchor_rows = load_anchor_rows(args)
+    all_slots, anchor_counts, rows = compute_slot_rows(args, anchor_rows)
+    if not all_slots:
+        logger.error(f"No anchor passed min_fibers={args.min_fibers}; no outputs")
+        return 1
+    summary_rows = build_summary_rows(all_slots)
+    per_anchor_tsv, summary_tsv = write_offset_tables(args, rows, summary_rows)
     _plot(args, summary_rows,
           image_formats=args.formats if args.formats else ["pdf"],
           dpi=args.dpi)
     logger.info(f"Anchors used: {len(anchor_counts)}; wrote {per_anchor_tsv}, {summary_tsv}")
     return 0
+
+
+def _layout_figure() -> Tuple[Any, Any]:
+    """Create the Agg-backed two-panel figure layout.
+
+    Returns (fig, axes): axes[0] is the positioning panel, axes[1] the
+    phasing-decay panel.
+    """
+    import matplotlib
+    matplotlib.use("Agg")
+    import matplotlib.pyplot as plt
+    fig, axes = plt.subplots(1, 2, figsize=(11, 4.2))
+    return fig, axes
+
+
+def _draw_positioning_panel(ax: Any, summary_rows: List[List[object]],
+                            slots: List[int], meds: List[float]) -> None:
+    """Draw boxplot, median line and zero reference of the positioning panel.
+
+    *summary_rows* feeds the boxplot, *slots* the x positions, *meds* the
+    median-offset line. Returns None.
+    """
+    ax.boxplot(
+        [[r[3]] for r in summary_rows], positions=slots, widths=0.5,
+        medianprops={"color": "#c0392b"},
+    )
+    ax.plot(slots, meds, "o-", color="#2c3e50", ms=4)
+    ax.axhline(0, ls="--", lw=0.8, color="grey")
+
+
+def _annotate_positioning_panel(ax: Any, sample: str) -> None:
+    """Set axis labels and title of the positioning panel for *sample*.
+
+    Returns None.
+    """
+    ax.set_xlabel("nucleosome slot relative to anchor (0 = nearest downstream)")
+    ax.set_ylabel("median offset from anchor (bp)")
+    ax.set_title(f"{sample} nucleosome positioning")
+
+
+def _draw_decay_panel(ax: Any, slots: List[int], sds: List[float]) -> None:
+    """Draw the offset-SD decay curve of the phasing-decay panel.
+
+    *slots* gives the x positions, *sds* the per-|slot| offset standard
+    deviations. Returns None.
+    """
+    ax.plot([abs(s) for s in slots], sds, "o-", color="#8e44ad", ms=4)
+
+
+def _annotate_decay_panel(ax: Any) -> None:
+    """Set axis labels and title of the phasing-decay panel. Returns None."""
+    ax.set_xlabel("|slot| distance to anchor")
+    ax.set_ylabel("offset SD (bp)")
+    ax.set_title("phasing decay")
+
+
+def _save_figure(fig: Any, out_base: Path, image_formats: List[PlotFormat],
+                 dpi: int) -> None:
+    """Save *fig* as *out_base* in every requested format, then close it.
+
+    *dpi* applies to raster formats only. Returns None.
+    """
+    import matplotlib.pyplot as plt
+    for fmt in image_formats:
+        out_path = f"{out_base}.{fmt}"
+        fig.savefig(out_path, dpi=dpi, bbox_inches="tight")
+        logger.info(f"Saved {out_path}")
+    plt.close(fig)
 
 
 def _plot(args, summary_rows,
@@ -192,36 +306,19 @@ def _plot(args, summary_rows,
         raise ValueError(
             f"Unsupported image format(s): {', '.join(bad)}; "
             f"valid formats: {', '.join(VALID_FORMATS)}")
-    import matplotlib
-    matplotlib.use("Agg")
-    import matplotlib.pyplot as plt
 
     slots = [r[0] for r in summary_rows]
     meds = [r[3] for r in summary_rows]
     sds = [r[4] for r in summary_rows]
 
-    fig, axes = plt.subplots(1, 2, figsize=(11, 4.2))
-    axes[0].boxplot(
-        [[r[3]] for r in summary_rows], positions=slots, widths=0.5,
-        medianprops={"color": "#c0392b"},
-    )
-    axes[0].plot(slots, meds, "o-", color="#2c3e50", ms=4)
-    axes[0].axhline(0, ls="--", lw=0.8, color="grey")
-    axes[0].set_xlabel("nucleosome slot relative to anchor (0 = nearest downstream)")
-    axes[0].set_ylabel("median offset from anchor (bp)")
-    axes[0].set_title(f"{args.sample} nucleosome positioning")
-
-    axes[1].plot([abs(s) for s in slots], sds, "o-", color="#8e44ad", ms=4)
-    axes[1].set_xlabel("|slot| distance to anchor")
-    axes[1].set_ylabel("offset SD (bp)")
-    axes[1].set_title("phasing decay")
+    fig, axes = _layout_figure()
+    _draw_positioning_panel(axes[0], summary_rows, slots, meds)
+    _annotate_positioning_panel(axes[0], args.sample)
+    _draw_decay_panel(axes[1], slots, sds)
+    _annotate_decay_panel(axes[1])
     fig.tight_layout()
     out_base = args.outdir / f"{args.sample}.nucpos"
-    for fmt in image_formats:
-        out_path = f"{out_base}.{fmt}"
-        fig.savefig(out_path, dpi=dpi, bbox_inches="tight")
-        logger.info(f"Saved {out_path}")
-    plt.close(fig)
+    _save_figure(fig, out_base, image_formats, dpi)
 
 
 def parse_args(argv: Optional[Sequence[str]] = None) -> argparse.Namespace:

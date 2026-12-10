@@ -15,13 +15,59 @@ already being parsed -- no giant BedRecord pickles.
 from __future__ import annotations
 
 import multiprocessing as mp
+from multiprocessing.connection import Connection
 from typing import Dict, Iterator, List, Optional, Tuple
 
 import numpy as np
 
-from _fiberlib import stream_bed_records  # noqa: E402
+from _fiberlib import BedRecord, stream_bed_records  # noqa: E402
 
 _PARSER_ERROR = "__parser_error__"
+
+
+def _ship_chromosome(conn: Connection, cur: Optional[str], fids: List[int],
+                     starts: List[int], ends: List[int],
+                     new_pairs: List[Tuple[int, str]]) -> None:
+    """Ship one chromosome's accumulated fiber block arrays over the pipe.
+
+    Params: conn is the parser-process pipe connection; cur is the chromosome
+    to send (None sends nothing); fids/starts/ends hold one entry per block;
+    new_pairs holds the (parser id, name) fibers first seen in this
+    chromosome. Returns None; the payload tuple is (chrom, fid array, start
+    array, end array, new_pairs).
+    """
+    if cur is None:
+        return
+    conn.send((
+        cur,
+        np.array(fids, dtype=np.int64),
+        np.array(starts, dtype=np.int64),
+        np.array(ends, dtype=np.int64),
+        new_pairs,
+    ))
+
+
+def _ingest_record(names: Dict[str, int], r: BedRecord, fids: List[int],
+                   starts: List[int], ends: List[int],
+                   new_pairs: List[Tuple[int, str]]) -> None:
+    """Parse one BED record into the fiber id map and the block accumulators.
+
+    Params: names maps fiber name to parser-local id and is extended in
+    place; r is the parsed BED record; fids/starts/ends receive one entry
+    per block whose start < end; new_pairs receives (parser id, name) for
+    each newly seen fiber. Returns None; all state changes happen in the
+    passed-in containers.
+    """
+    fid = names.get(r.name, -1)
+    if fid < 0:
+        fid = len(names)
+        names[r.name] = fid
+        new_pairs.append((fid, r.name))
+    for bs, be in r.blocks:
+        if bs < be:
+            fids.append(fid)
+            starts.append(bs)
+            ends.append(be)
 
 
 def _parser_worker(path: str, conn) -> None:
@@ -34,33 +80,13 @@ def _parser_worker(path: str, conn) -> None:
         ends: List[int] = []
         new_pairs: List[Tuple[int, str]] = []
 
-        def flush():
-            if cur is None:
-                return
-            conn.send((
-                cur,
-                np.array(fids, dtype=np.int64),
-                np.array(starts, dtype=np.int64),
-                np.array(ends, dtype=np.int64),
-                new_pairs,
-            ))
-
         for r in stream_bed_records(path):
             if r.chrom != cur:
-                flush()
+                _ship_chromosome(conn, cur, fids, starts, ends, new_pairs)
                 cur = r.chrom
                 fids, starts, ends, new_pairs = [], [], [], []
-            fid = names.get(r.name, -1)
-            if fid < 0:
-                fid = len(names)
-                names[r.name] = fid
-                new_pairs.append((fid, r.name))
-            for bs, be in r.blocks:
-                if bs < be:
-                    fids.append(fid)
-                    starts.append(bs)
-                    ends.append(be)
-        flush()
+            _ingest_record(names, r, fids, starts, ends, new_pairs)
+        _ship_chromosome(conn, cur, fids, starts, ends, new_pairs)
         conn.send(None)
     except Exception as e:
         try:

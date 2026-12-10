@@ -20,9 +20,10 @@ Usage:
 from __future__ import annotations
 
 import argparse
+import logging
 import sys
 from pathlib import Path
-from typing import Dict, List, Optional, Sequence, Tuple
+from typing import Any, Dict, List, Optional, Sequence, Tuple
 
 import numpy as np
 
@@ -144,21 +145,78 @@ def type_nrl(mean_acf: np.ndarray, lags: np.ndarray, min_nrl: int,
 def run(args: argparse.Namespace, logger) -> int:
     X, names, nucs = collect_acfs(str(args.nuc), args.window, args.max_lag,
                                   args.min_nuc)
+    if not check_min_fibers(X, args, logger):
+        return 1
+    clustered = cluster_fibers(X, args, logger)
+    if clustered is None:
+        return 1
+    labels_all, kept = clustered
+    lags, rows_assign, rows_summary, profiles = build_typing_tables(
+        X, names, nucs, labels_all, kept, args)
+    write_typing_tables(args, lags, rows_assign, rows_summary, profiles,
+                        kept)
+    _plot_types(args, lags, profiles, rows_summary, logger,
+                args.format, args.dpi)
+    logger.info(f"wrote fiber typing tables + figure for {args.sample}")
+    return 0
+
+
+def check_min_fibers(X: np.ndarray, args: argparse.Namespace,
+                     logger: logging.Logger) -> bool:
+    """Check that enough fibers survived ACF collection, then log the count.
+
+    params: X: per-fiber ACF feature matrix.
+            args: parsed CLI arguments (min_nuc, min_fibers, max_lag).
+            logger: logger reporting the abort reason or the fiber count.
+    returns: True when typing may proceed, False when below min_fibers.
+    """
     if X.shape[0] < args.min_fibers:
         logger.error(
             f"only {X.shape[0]} fibers with >= {args.min_nuc} nucleosomes "
             f"passed (min_fibers={args.min_fibers}); nothing to type")
-        return 1
+        return False
     logger.info(f"fibers={X.shape[0]} max_lag={args.max_lag}")
+    return True
 
+
+def cluster_fibers(X: np.ndarray, args: argparse.Namespace,
+                   logger: logging.Logger
+                   ) -> Optional[Tuple[List[str], List[str]]]:
+    """Leiden-label the fibers and drop the low-abundance clusters.
+
+    params: X: per-fiber ACF feature matrix.
+            args: parsed CLI arguments (resolution, seed, n_neighbors,
+                  n_pcs, max_removed_frac).
+            logger: logger reporting the kept clusters or the abort reason.
+    returns: (all fiber labels, kept cluster ids), or None when every cluster
+             was removed by the low-abundance filter.
+    """
     labels_all = leiden_types(X, args.resolution, args.seed, args.n_neighbors,
                               args.n_pcs)
     labels, kept = filter_small_clusters(labels_all, args.max_removed_frac)
     if not kept:
         logger.error("all clusters removed by the low-abundance filter")
-        return 1
+        return None
     logger.info(f"types kept after filter: {kept}")
+    return labels_all, kept
 
+
+def build_typing_tables(X: np.ndarray, names: List[str], nucs: List[int],
+                        labels_all: List[str], kept: List[str],
+                        args: argparse.Namespace
+                        ) -> Tuple[np.ndarray, List[list], List[list],
+                                   Dict[str, List[float]]]:
+    """Build the fiber assignment rows, per-type profiles and summary rows.
+
+    params: X: per-fiber ACF feature matrix.
+            names: fiber names aligned with the rows of X.
+            nucs: nucleosome counts aligned with the rows of X.
+            labels_all: Leiden label per fiber.
+            kept: cluster ids that survived the low-abundance filter.
+            args: parsed CLI arguments (sample, max_lag, min_nrl, max_nrl,
+                  ir_prominence).
+    returns: (lags, assignment rows, summary rows, mean ACF profiles).
+    """
     lags = np.arange(1, args.max_lag + 1)
     keep_idx = [i for i, lab in enumerate(labels_all) if lab in set(kept)]
     rows_assign = [[args.sample, names[i], nucs[i], labels_all[i]]
@@ -170,6 +228,25 @@ def run(args: argparse.Namespace, logger) -> int:
     for lab in kept:
         profiles[lab] = Xk[lab_arr == lab].mean(axis=0).tolist()
 
+    rows_summary = summarize_types(profiles, lab_arr, labels_k, kept, lags,
+                                   args)
+    return lags, rows_assign, rows_summary, profiles
+
+
+def summarize_types(profiles: Dict[str, List[float]], lab_arr: np.ndarray,
+                    labels_k: List[str], kept: List[str], lags: np.ndarray,
+                    args: argparse.Namespace) -> List[list]:
+    """Summarize each kept type: fiber count, fraction, NRL and IR flag.
+
+    params: profiles: per-type mean ACF values keyed by type id.
+            lab_arr: kept fiber labels aligned with labels_k.
+            labels_k: kept fiber labels in fiber order.
+            kept: cluster ids in output order.
+            lags: ACF lag values searched for the NRL peak.
+            args: parsed CLI arguments (sample, min_nrl, max_nrl,
+                  ir_prominence).
+    returns: one summary row per kept fiber type.
+    """
     rows_summary = []
     for lab in kept:
         mask = lab_arr == lab
@@ -179,7 +256,23 @@ def run(args: argparse.Namespace, logger) -> int:
         rows_summary.append([args.sample, lab, int(mask.sum()),
                              round(float(mask.sum()) / len(labels_k), 6),
                              nrl, round(prom, 6), "IR" if ir else "regular"])
+    return rows_summary
 
+
+def write_typing_tables(args: argparse.Namespace, lags: np.ndarray,
+                        rows_assign: List[list], rows_summary: List[list],
+                        profiles: Dict[str, List[float]],
+                        kept: List[str]) -> None:
+    """Write the fiber assignment, type summary and profile TSV tables.
+
+    params: args: parsed CLI arguments (outdir, sample).
+            lags: ACF lag values written to the profile table.
+            rows_assign: one row per typed fiber.
+            rows_summary: one row per kept fiber type.
+            profiles: per-type mean ACF values keyed by type id.
+            kept: cluster ids in output order.
+    returns: None.
+    """
     args.outdir.mkdir(parents=True, exist_ok=True)
     write_tsv(str(args.outdir / f"{args.sample}.fiber_types.tsv"),
               ["sample", "fiber", "n_nucleosomes", "fiber_type"],
@@ -192,10 +285,6 @@ def run(args: argparse.Namespace, logger) -> int:
                  for i, lag in enumerate(lags)]
     write_tsv(str(args.outdir / f"{args.sample}.fiber_type_profiles.tsv"),
               ["lag"] + [f"type_{lab}" for lab in kept], prof_rows)
-    _plot_types(args, lags, profiles, rows_summary, logger,
-                args.format, args.dpi)
-    logger.info(f"wrote fiber typing tables + figure for {args.sample}")
-    return 0
 
 
 def _plot_types(args: argparse.Namespace, lags: np.ndarray,
@@ -220,28 +309,96 @@ def _plot_types(args: argparse.Namespace, lags: np.ndarray,
     matplotlib.use("Agg")
     import matplotlib.pyplot as plt
     labs = sorted(profiles)
+    fig, axes, colors = _layout_types_figure(plt, labs)
+    _draw_types_acf(args, axes[0], lags, profiles, rows_summary, labs, colors)
+    _draw_types_fraction(axes[1], labs, colors, rows_summary)
+    _annotate_types_axes(axes, labs)
+    fig.tight_layout()
+    _save_types_figure(fig, args, image_formats, dpi, logger)
+    plt.close(fig)
+
+
+def _layout_types_figure(plt: Any, labs: List[str]
+                         ) -> Tuple[Any, Any, np.ndarray]:
+    """Create the two-panel fiber typing figure and its tab10 colors.
+
+    params: plt: matplotlib.pyplot module with the Agg backend active.
+            labs: sorted type ids fixing the palette size.
+    returns: (fig, axes, colors) figure, its two axes and the color palette.
+    """
     fig, axes = plt.subplots(1, 2, figsize=(10, 4),
                              gridspec_kw={"width_ratios": [3, 1]})
     colors = plt.cm.tab10(np.linspace(0, 1, max(len(labs), 2)))
+    return fig, axes, colors
+
+
+def _draw_types_acf(args: argparse.Namespace, ax: Any, lags: np.ndarray,
+                    profiles: Dict[str, List[float]],
+                    rows_summary: Sequence[Sequence], labs: List[str],
+                    colors: np.ndarray) -> None:
+    """Draw the mean-ACF curve and the NRL marker of every fiber type.
+
+    params: args: parsed CLI arguments (max_lag bounds the NRL marker).
+            ax: left panel axes.
+            lags: ACF lag values on the x axis.
+            profiles: per-type mean ACF values keyed by type id.
+            rows_summary: per-type summary rows supplying the NRL estimate.
+            labs: sorted type ids to draw.
+            colors: tab10 palette aligned with labs.
+    returns: None.
+    """
     for lab, col in zip(labs, colors[:len(labs)]):
-        axes[0].plot(lags, profiles[lab], color=col, lw=1.0, label=f"type {lab}")
+        ax.plot(lags, profiles[lab], color=col, lw=1.0, label=f"type {lab}")
         nrl = next((r[4] for r in rows_summary if r[1] == lab), None)
         if nrl and 1 <= nrl <= args.max_lag:
-            axes[0].axvline(nrl, color=col, lw=0.5, alpha=0.5)
+            ax.axvline(nrl, color=col, lw=0.5, alpha=0.5)
+
+
+def _draw_types_fraction(ax: Any, labs: List[str], colors: np.ndarray,
+                         rows_summary: Sequence[Sequence]) -> None:
+    """Draw the per-type fiber fraction bars on the right panel.
+
+    params: ax: right panel axes.
+            labs: sorted type ids defining the bar positions.
+            colors: tab10 palette aligned with labs.
+            rows_summary: per-type summary rows supplying the fractions.
+    returns: None.
+    """
+    fracs = [r[3] for r in rows_summary]
+    ax.bar(range(len(labs)), fracs, color=colors[:len(labs)])
+
+
+def _annotate_types_axes(axes: Any, labs: List[str]) -> None:
+    """Set the axis labels, legend and type ticks of both panels.
+
+    params: axes: the two panel axes.
+            labs: sorted type ids used as tick labels.
+    returns: None.
+    """
     axes[0].set_xlabel("lag (bp)")
     axes[0].set_ylabel("mean autocorrelation")
     axes[0].legend(fontsize=6, frameon=False)
-    fracs = [r[3] for r in rows_summary]
-    axes[1].bar(range(len(labs)), fracs, color=colors[:len(labs)])
     axes[1].set_xticks(range(len(labs)))
     axes[1].set_xticklabels(labs, fontsize=7)
     axes[1].set_ylabel("fiber fraction")
-    fig.tight_layout()
+
+
+def _save_types_figure(fig: Any, args: argparse.Namespace,
+                       image_formats: List[PlotFormat], dpi: int,
+                       logger: logging.Logger) -> None:
+    """Save the fiber typing figure in every requested image format.
+
+    params: fig: matplotlib figure to save.
+            args: parsed CLI arguments (outdir, sample name the file stem).
+            image_formats: image formats to write.
+            dpi: figure dpi passed to savefig.
+            logger: logger reporting each written figure path.
+    returns: None.
+    """
     for fmt in image_formats:
         out = args.outdir / f"{args.sample}.fiber_types.{fmt}"
         fig.savefig(out, dpi=dpi)
         logger.info(f"wrote {out}")
-    plt.close(fig)
 
 
 def parse_args(argv: Optional[Sequence[str]] = None) -> argparse.Namespace:

@@ -19,7 +19,7 @@ from typing import Dict, Iterator, List, Optional, Tuple
 
 import numpy as np
 
-from src.common.util.FiberlibUtil import stream_bed_records  # noqa: E402
+from _fiberlib import stream_bed_records  # noqa: E402
 
 _PARSER_ERROR = "__parser_error__"
 

@@ -1,10 +1,13 @@
 #!/usr/bin/env python3
 """Self-contained shared helpers for the fiberseq family analysis engines.
 
-Verbatim copies from src/common/util/FiberlibUtil.py and
-src/common/util/LogUtil.py (modules.md rule #0: module scripts must not
-import src.common; the module directory must run when copied elsewhere),
-plus two additions:
+Verbatim copies from src/common/util/FiberlibUtil.py (BED/BED12 parsing,
+interval indexing, signal aggregation, stats and TSV IO) and
+src/common/util/LogUtil.py (setup_logger): modules.md rule #0 forbids module
+scripts from importing src.common, so the copies live here and the module
+directory runs when copied elsewhere. PlotFormat and VALID_FORMATS carry the
+multi-format figure convention (modules.md rule #9). Two additions beyond
+the copies:
 - iter_bed12_blocks(): BED12 streaming that drops fibertools sentinel blocks
   (reference implementation: modules/fibertools/bin/distributed_plot.py);
 - storey_q(): Storey q-value correction used by the Ramani-lab single-molecule
@@ -15,13 +18,18 @@ from __future__ import annotations
 import gzip
 import logging
 import os
-from bisect import bisect_left
+from bisect import bisect_left, bisect_right
 from dataclasses import dataclass, field
-from typing import Dict, Iterator, List, Optional, Sequence, TextIO, Tuple
+from typing import (Dict, Iterator, List, Literal, Optional, Sequence, TextIO,
+                    Tuple, get_args)
 
 import numpy as np
 
-# Copied from src/common/util/LogUtil.py -----------------------------------
+PlotFormat = Literal["png", "pdf", "svg", "ps", "eps", "tif", "tiff", "jpg",
+                    "jpeg", "pgf", "raw", "rgba"]
+VALID_FORMATS: Tuple[str, ...] = tuple(get_args(PlotFormat))
+
+
 def setup_logger(
     logger_name: str,
     level: int = logging.INFO,
@@ -30,30 +38,45 @@ def setup_logger(
 ) -> logging.Logger:
     """Create and configure a logger with stream/file handlers.
 
-    With no log_file, logs to the given stream only; with a log_file, writes
-    that file as well (parent directories are created at the call site).
+    Parameters
+    ----------
+    logger_name : str
+        Logger name.
+    level : int, default=logging.INFO
+        Logging level.
+    log_file : Optional[str], default=None
+        Optional log file path. If provided, file logging is enabled.
+    stream : Optional[TextIO], default=None
+        Console output stream for the stream handler. None keeps the
+        logging default (sys.stderr); pass sys.stdout to log to stdout.
+
+    Returns
+    -------
+    logging.Logger
+        Configured logger instance.
     """
     logger = logging.getLogger(logger_name)
     logger.propagate = True
     logger.setLevel(level)
     logger.handlers.clear()
+
     fmt = logging.Formatter(
-        "%(asctime)s | %(levelname)s | %(name)s | %(message)s",
-        datefmt="%Y-%m-%d %H:%M:%S",
+        "%(asctime)s | %(levelname)s | %(name)s | %(message)s", datefmt="%Y-%m-%d %H:%M:%S"
     )
     if log_file:
         file_handler = logging.FileHandler(log_file, encoding="utf-8")
         file_handler.setLevel(level)
         file_handler.setFormatter(fmt)
         logger.addHandler(file_handler)
+
     stream_handler = logging.StreamHandler(stream)
     stream_handler.setLevel(level)
     stream_handler.setFormatter(fmt)
     logger.addHandler(stream_handler)
+
     return logger
 
 
-# Copied from src/common/util/FiberlibUtil.py -------------------------------
 BED_COLUMNS = ["chrom", "start", "end", "name", "score", "strand"]
 
 
@@ -82,7 +105,19 @@ def open_maybe_gzip(path: str):
 
 
 def read_bed(path: str) -> List[BedRecord]:
-    """Parse a BED3-BED12 file (optionally gzipped) into BedRecord list."""
+    """Parse a BED3-BED12 file (optionally gzipped) into BedRecord list.
+
+    Parameters
+    ----------
+    path : str
+        Input BED path (plain or .gz). Comment/track lines are skipped.
+
+    Returns
+    -------
+    list of BedRecord
+        Each record carries absolute block intervals; BED3-BED6 rows get a
+        single block spanning the full interval.
+    """
     records: List[BedRecord] = []
     with open_maybe_gzip(path) as fh:
         for line in fh:
@@ -113,8 +148,60 @@ def read_bed(path: str) -> List[BedRecord]:
     return records
 
 
+def iter_bed_chrom(path: str) -> Iterator[Tuple[str, List[BedRecord]]]:
+    """Stream a BED file grouped per chromosome, in file order.
+
+    Each yielded chunk holds only the records of ONE chromosome, so peak
+    memory is bounded by the largest chromosome instead of the whole file
+    (the whole-file `read_bed` list OOMs on multi-GB Fiber-seq BEDs).
+    Requires chromosome-grouped input (sort -k1,1); a chromosome that
+    reappears later yields a second chunk for it.
+    """
+    chunk_chrom: Optional[str] = None
+    chunk: List[BedRecord] = []
+    with open_maybe_gzip(path) as fh:
+        for line in fh:
+            if not line.strip() or line.startswith(("#", "track", "browser")):
+                continue
+            f = line.rstrip("\n").split("\t")
+            if len(f) < 3:
+                continue
+            try:
+                start, end = int(f[1]), int(f[2])
+            except ValueError:
+                continue
+            chrom = f[0]
+            if chrom != chunk_chrom:
+                if chunk:
+                    assert chunk_chrom is not None
+                    yield chunk_chrom, chunk
+                chunk_chrom = chrom
+                chunk = []
+            name = f[3] if len(f) > 3 else "."
+            score = float(f[4]) if len(f) > 4 and f[4] not in (".", "") else 0.0
+            strand = f[5] if len(f) > 5 and f[5] else "."
+            blocks: List[Tuple[int, int]] = []
+            if len(f) >= 12:
+                n = int(f[9])
+                sizes = [int(x) for x in f[10].rstrip(",").split(",") if x != ""]
+                starts = [int(x) for x in f[11].rstrip(",").split(",") if x != ""]
+                for i in range(min(n, len(sizes), len(starts))):
+                    bs = start + starts[i]
+                    blocks.append((bs, bs + sizes[i]))
+            if not blocks:
+                blocks = [(start, end)]
+            chunk.append(BedRecord(chrom, start, end, name, score, strand, blocks))
+    if chunk:
+        assert chunk_chrom is not None
+        yield chunk_chrom, chunk
+
+
 def stream_bed_records(path: str) -> Iterator[BedRecord]:
-    """Stream a BED file record by record (O(1) memory, file order)."""
+    """Stream a BED file record by record (O(1) memory, file order).
+
+    Same parsing rules as `read_bed`; callers that only need records near
+    a few anchors should retain selectively instead of materializing lists.
+    """
     with open_maybe_gzip(path) as fh:
         for line in fh:
             if not line.strip() or line.startswith(("#", "track", "browser")):
@@ -150,7 +237,8 @@ class ChromSweep:
     must be chromosome-grouped in the same order); within a chromosome,
     anchors are evaluated in start order. Only records overlapping the
     current anchor window are retained, so memory stays proportional to
-    the anchor neighborhood, not the file.
+    the anchor neighborhood, not the file. Anchors on chromosomes absent
+    from the files yield empty per-path lists (same as zero coverage).
     """
 
     def __init__(self, paths: Sequence[str],
@@ -262,7 +350,11 @@ class ChromSweep:
 
 
 class RegionIndex:
-    """Per-chromosome interval index for overlap queries."""
+    """Per-chromosome interval index for overlap queries.
+
+    Intervals are indexed by their first block; `query` returns indices of
+    records whose indexed interval overlaps [start, end).
+    """
 
     def __init__(self, records: Sequence[BedRecord]) -> None:
         self.by_chrom: Dict[str, Tuple[List[int], List[int], List[int]]] = {}
@@ -288,6 +380,80 @@ class RegionIndex:
             if ends[i] > start:
                 out.append(idxs[i])
         return out
+
+
+def block_signal(
+    records: Sequence[BedRecord],
+    chrom: str,
+    win_start: int,
+    win_end: int,
+    uniq_fibers: bool = True,
+) -> np.ndarray:
+    """Per-base element signal inside [win_start, win_end).
+
+    With ``uniq_fibers=True`` each fiber contributes at most 1 per base
+    (fiber coverage); with False every block adds one (mark density).
+    Accumulates the difference array directly from records -- no
+    intermediate span list, so memory is O(window) regardless of input.
+    """
+    length = win_end - win_start
+    if length <= 0:
+        return np.zeros(0, dtype=np.int64)
+    diff = np.zeros(length + 1, dtype=np.int64)
+    if uniq_fibers:
+        per_fiber: Dict[str, List[Tuple[int, int]]] = {}
+        for r in records:
+            if r.chrom != chrom:
+                continue
+            for bs, be in r.blocks:
+                s = bs if bs > win_start else win_start
+                e = be if be < win_end else win_end
+                if s < e:
+                    spans = per_fiber.get(r.name)
+                    if spans is None:
+                        per_fiber[r.name] = [(s, e)]
+                    else:
+                        spans.append((s, e))
+        for spans in per_fiber.values():
+            if len(spans) == 1:
+                s, e = spans[0]
+                diff[s - win_start] += 1
+                diff[e - win_start] -= 1
+                continue
+            spans.sort()
+            cs, ce = spans[0]
+            for s, e in spans[1:]:
+                if s <= ce:
+                    if e > ce:
+                        ce = e
+                else:
+                    diff[cs - win_start] += 1
+                    diff[ce - win_start] -= 1
+                    cs, ce = s, e
+            diff[cs - win_start] += 1
+            diff[ce - win_start] -= 1
+    else:
+        for r in records:
+            if r.chrom != chrom:
+                continue
+            for bs, be in r.blocks:
+                s = bs if bs > win_start else win_start
+                e = be if be < win_end else win_end
+                if s < e:
+                    diff[s - win_start] += 1
+                    diff[e - win_start] -= 1
+    return np.cumsum(diff[:length])
+
+
+def coverage_signal(
+    records_a: Sequence[BedRecord],
+    records_b: Sequence[BedRecord],
+    chrom: str,
+    win_start: int,
+    win_end: int,
+) -> np.ndarray:
+    """Per-base union fiber coverage from two tiling element sets (e.g. nuc+msp)."""
+    return block_signal(list(records_a) + list(records_b), chrom, win_start, win_end)
 
 
 def bh_fdr(pvals: Sequence[float]) -> List[float]:
@@ -329,7 +495,6 @@ def write_tsv(path: str, header: Sequence[str], rows: Sequence[Sequence]) -> Non
 def safe_div(a: float, b: float) -> float:
     """Division that returns 0.0 when the denominator is zero."""
     return a / b if b else 0.0
-# End of FiberlibUtil copies -------------------------------------------------
 
 
 def iter_bed12_blocks(path: str) -> Iterator[BedRecord]:

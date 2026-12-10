@@ -21,16 +21,12 @@ from typing import Dict, List, Optional, Sequence, Set, Tuple
 _BIN_DIR = Path(__file__).resolve().parent
 if str(_BIN_DIR) not in sys.path:
     sys.path.insert(0, str(_BIN_DIR))
-_ROOT_DIR = _BIN_DIR.parent.parent.parent
-if str(_ROOT_DIR) not in sys.path:
-    sys.path.insert(0, str(_ROOT_DIR))
-from src.common.util.LogUtil import setup_logger  # noqa: E402
-
-from src.common.util.FiberlibUtil import (  # noqa: E402
+from _fiberlib import (  # noqa: E402
     ChromSweep,
     bh_fdr,
     read_bed,
     safe_div,
+    setup_logger,
     write_tsv,
 )
 

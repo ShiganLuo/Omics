@@ -30,6 +30,8 @@ _BIN_DIR = Path(__file__).resolve().parent
 if str(_BIN_DIR) not in sys.path:
     sys.path.insert(0, str(_BIN_DIR))
 from _fiberlib import (  # noqa: E402
+    PlotFormat,
+    VALID_FORMATS,
     iter_bed12_blocks,
     setup_logger,
     write_tsv,
@@ -190,17 +192,30 @@ def run(args: argparse.Namespace, logger) -> int:
                  for i, lag in enumerate(lags)]
     write_tsv(str(args.outdir / f"{args.sample}.fiber_type_profiles.tsv"),
               ["lag"] + [f"type_{lab}" for lab in kept], prof_rows)
-    _plot_types(args, lags, profiles, rows_summary, logger)
+    _plot_types(args, lags, profiles, rows_summary, logger,
+                args.format, args.dpi)
     logger.info(f"wrote fiber typing tables + figure for {args.sample}")
     return 0
 
 
 def _plot_types(args: argparse.Namespace, lags: np.ndarray,
                 profiles: Dict[str, List[float]],
-                rows_summary: Sequence[Sequence], logger) -> None:
-    """Mean-ACF curves per type + per-sample proportion bar."""
-    if not args.format:
+                rows_summary: Sequence[Sequence], logger,
+                image_formats: Optional[List[PlotFormat]] = None,
+                dpi: int = 300) -> None:
+    """Mean-ACF curves per type + per-sample proportion bar.
+
+    image_formats : List[str], optional
+        Save formats (repeatable --format). No figure is drawn when empty
+        or None.
+    """
+    if not image_formats:
         return
+    bad = [f for f in image_formats if f not in VALID_FORMATS]
+    if bad:
+        raise ValueError(
+            f"Unsupported image format(s): {', '.join(bad)}; "
+            f"valid formats: {', '.join(VALID_FORMATS)}")
     import matplotlib
     matplotlib.use("Agg")
     import matplotlib.pyplot as plt
@@ -222,9 +237,9 @@ def _plot_types(args: argparse.Namespace, lags: np.ndarray,
     axes[1].set_xticklabels(labs, fontsize=7)
     axes[1].set_ylabel("fiber fraction")
     fig.tight_layout()
-    for fmt in args.format:
+    for fmt in image_formats:
         out = args.outdir / f"{args.sample}.fiber_types.{fmt}"
-        fig.savefig(out, dpi=args.dpi)
+        fig.savefig(out, dpi=dpi)
         logger.info(f"wrote {out}")
     plt.close(fig)
 

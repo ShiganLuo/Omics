@@ -36,12 +36,7 @@ import numpy as np
 _BIN_DIR = Path(__file__).resolve().parent
 if str(_BIN_DIR) not in sys.path:
     sys.path.insert(0, str(_BIN_DIR))
-_ROOT_DIR = _BIN_DIR.parent.parent.parent
-if str(_ROOT_DIR) not in sys.path:
-    sys.path.insert(0, str(_ROOT_DIR))
-from src.common.util.LogUtil import setup_logger  # noqa: E402
-
-from src.common.util.FiberlibUtil import read_bed, write_tsv  # noqa: E402
+from _fiberlib import read_bed, setup_logger, write_tsv  # noqa: E402
 
 BASES = ("A", "C", "G", "T")
 COMPLEMENT = {"A": "T", "C": "G", "G": "C", "T": "A", "N": "N"}

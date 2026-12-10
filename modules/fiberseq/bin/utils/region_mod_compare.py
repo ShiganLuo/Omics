@@ -32,16 +32,11 @@ from typing import Dict, List, Optional, Sequence, Tuple
 
 import numpy as np
 
-_BIN_DIR = Path(__file__).resolve().parent
-_ROOT_DIR = _BIN_DIR.parent.parent.parent.parent
-if str(_ROOT_DIR) not in sys.path:
-    sys.path.insert(0, str(_ROOT_DIR))
-from src.common.util.LogUtil import setup_logger  # noqa: E402
+_BIN_DIR = Path(__file__).resolve().parent.parent
+if str(_BIN_DIR) not in sys.path:
+    sys.path.insert(0, str(_BIN_DIR))
+from _fiberlib import PlotFormat, VALID_FORMATS, setup_logger  # noqa: E402
 
-PlotFormat = str
-
-VALID_FORMATS = ("png", "pdf", "svg", "ps", "eps", "tif", "tiff", "jpg",
-                 "jpeg", "pgf", "raw", "rgba")
 
 METRICS = [
     ("m6a_per_fiber", "m6A per fiber"),

@@ -52,6 +52,17 @@
       "te_bed": null
     },
     "scanpy": {
+      "tissue_params": {
+        "Muscle": {
+          "scanpy_auto": {
+            "min_genes": 300,
+            "min_counts": 500,
+            "max_pct_mt": 20.0,
+            "n_pcs": 50,
+            "auto_n_pcs": false
+          }
+        }
+      },
       "scTE": {
         "scanpy_qc": {
           "min_genes": 200,

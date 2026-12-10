@@ -14,6 +14,7 @@ advanced 子命令)与 `bin/pseudobulk.py`;注释规范见模块内 `ANNOTATION.
 |---|---|
 | `indir` + 布局参数 | 形态 A 拼接:`{indir}/{sample_id}/{sample_id}_{counter}.h5ad`(scanpy 对象;`counter` 通配符标识计数通道,取值由上游文件名决定) |
 | `Params.scanpy.tissue_samples` | 组织 → 样本列表字典(node.py 注入;.smk 读 `Params.scanpy.tissue_samples`,json 示例为顶层 `tissue_samples`,以 .smk 为准) |
+| `Params.scanpy.tissue_params.<tissue>.scanpy_auto.<knob>` | 过滤/聚类参数按组织覆写(`min_genes`/`min_counts`/`max_pct_mt`/`n_pcs`/`auto_n_pcs`/`resolution`),优先于 flavor 级同名值;单核组织(Muscle)取 `300/500/20` + `n_pcs=50`、`auto_n_pcs=false`(auto 选 11 PC 会把肌纤维吸收进 Adipocyte 簇) |
 | `te_bed` / `gene_tsv` | TE BED 与基因 TSV(合并时做基因类型注释,均给才传) |
 | `species` | 物种(组织特异注释用) |
 | `Params.scanpy.<counter>.auto.marker_supplement.<tissue>` | 组织特异 marker 文件(可选) |
@@ -54,7 +55,7 @@ auto.h5ad(备份 `<auto>.bak`,重生成注释报告),只对配置了覆写 JSON 
 | `qc.scrublet` / `doublet_rate` | `-s` / `-d` | `true` / `0.06` | Scrublet 去双胞 |
 | `cluster.resolution` | `-r`(auto) | `0.8` | Leiden 分辨率 |
 | `auto.max_iterations` | `-I` | `3` | 自动注释迭代上限 |
-| `auto.min_genes` / `min_counts` / `max_pct_mt` | `-n` / `-U` / `-t` | `800` / `3000` / `20` | auto 步过滤 |
+| `auto.min_genes` / `min_counts` / `max_pct_mt` | `-n` / `-U` / `-t` | `800` / `3000` / `20` | auto 步过滤(`Params.scanpy.tissue_params.<tissue>.scanpy_auto` 可按组织覆写) |
 | `auto.n_pcs` / `n_neighbors` / `n_top_genes` | `-c` / `-k` / `-g` | `50` / `50` / `3000` | 降维/邻居/HVG |
 | `auto.batch_method` / `batch_key` | `-B` / `-K` | `harmony` / `sample_id` | 批次校正 |
 | `auto.auto_n_pcs` | `-A` | `true` | 自动选主成分数 |

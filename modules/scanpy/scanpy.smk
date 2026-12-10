@@ -16,6 +16,18 @@ tissue_samples = config.get("tissue_samples", {})
 script = os.path.join(ROOT_DIR, "modules", "scanpy", "bin", "scRNAseq.py")
 
 
+def scanpy_auto_param(wildcards, key, default):
+    """scanpy_auto.<key> for the flavor, overlaid by
+    Params.scanpy.tissue_params.<tissue>.scanpy_auto.<key> when set."""
+    base = (config.get("Params", {}).get("scanpy", {})
+            .get(wildcards.counter, {}).get("scanpy_auto", {})
+            .get(key, default))
+    over = (config.get("Params", {}).get("scanpy", {})
+            .get("tissue_params", {}).get(wildcards.tissue, {})
+            .get("scanpy_auto", {}))
+    return over.get(key, base)
+
+
 
 te_bed = config.get("te_bed", "")
 gene_tsv = config.get("gene_tsv", "")
@@ -201,17 +213,17 @@ rule scanpy_auto:
         llm_model=lambda wildcards: config.get("Params", {}).get("scanpy", {}).get(wildcards.counter, {}).get("scanpy_auto", {}).get("llm_model", ""),
         llm_api_key=lambda wildcards: config.get("Params", {}).get("scanpy", {}).get(wildcards.counter, {}).get("scanpy_auto", {}).get("llm_api_key", ""),
         llm_base_url=lambda wildcards: config.get("Params", {}).get("scanpy", {}).get(wildcards.counter, {}).get("scanpy_auto", {}).get("llm_base_url", ""),
-        resolution=lambda wildcards: config.get("Params", {}).get("scanpy", {}).get(wildcards.counter, {}).get("scanpy_auto", {}).get("resolution", 0.8),
+        resolution=lambda wildcards: scanpy_auto_param(wildcards, "resolution", 0.8),
         max_iterations=lambda wildcards: config.get("Params", {}).get("scanpy", {}).get(wildcards.counter, {}).get("scanpy_auto", {}).get("max_iterations", 3),
-        min_genes=lambda wildcards: config.get("Params", {}).get("scanpy", {}).get(wildcards.counter, {}).get("scanpy_auto", {}).get("min_genes", 800),
-        min_counts=lambda wildcards: config.get("Params", {}).get("scanpy", {}).get(wildcards.counter, {}).get("scanpy_auto", {}).get("min_counts", 3000),
-        max_pct_mt=lambda wildcards: config.get("Params", {}).get("scanpy", {}).get(wildcards.counter, {}).get("scanpy_auto", {}).get("max_pct_mt", 20),
-        n_pcs=lambda wildcards: config.get("Params", {}).get("scanpy", {}).get(wildcards.counter, {}).get("scanpy_auto", {}).get("n_pcs", 50),
+        min_genes=lambda wildcards: scanpy_auto_param(wildcards, "min_genes", 800),
+        min_counts=lambda wildcards: scanpy_auto_param(wildcards, "min_counts", 3000),
+        max_pct_mt=lambda wildcards: scanpy_auto_param(wildcards, "max_pct_mt", 20),
+        n_pcs=lambda wildcards: scanpy_auto_param(wildcards, "n_pcs", 50),
         n_neighbors=lambda wildcards: config.get("Params", {}).get("scanpy", {}).get(wildcards.counter, {}).get("scanpy_auto", {}).get("n_neighbors", 50),
         n_top_genes=lambda wildcards: config.get("Params", {}).get("scanpy", {}).get(wildcards.counter, {}).get("scanpy_auto", {}).get("n_top_genes", 3000),
         batch_method=lambda wildcards: config.get("Params", {}).get("scanpy", {}).get(wildcards.counter, {}).get("scanpy_auto", {}).get("batch_method", "harmony"),
         batch_key=lambda wildcards: config.get("Params", {}).get("scanpy", {}).get(wildcards.counter, {}).get("scanpy_auto", {}).get("batch_key", "sample_id"),
-        auto_n_pcs=lambda wildcards: config.get("Params", {}).get("scanpy", {}).get(wildcards.counter, {}).get("scanpy_auto", {}).get("auto_n_pcs", True),
+        auto_n_pcs=lambda wildcards: scanpy_auto_param(wildcards, "auto_n_pcs", True),
         skip_te=lambda wildcards: config.get("Params", {}).get("scanpy", {}).get(wildcards.counter, {}).get("scanpy_auto", {}).get("skip_te", True),
         regress_cell_cycle=lambda wildcards: config.get("Params", {}).get("scanpy", {}).get(wildcards.counter, {}).get("scanpy_auto", {}).get("regress_cell_cycle", True),
         save_iteration_h5ad=lambda wildcards: config.get("Params", {}).get("scanpy", {}).get(wildcards.counter, {}).get("scanpy_auto", {}).get("save_iteration_h5ad", False),

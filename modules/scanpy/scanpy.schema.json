@@ -63,6 +63,12 @@
                         "required": false,
                         "properties": {}
                     },
+                    "tissue_params": {
+                        "type": "dict",
+                        "nullable": true,
+                        "required": false,
+                        "properties": {}
+                    },
                     "scTE": {
                         "type": "dict",
                         "nullable": true,

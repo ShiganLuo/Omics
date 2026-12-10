@@ -744,6 +744,12 @@
       }
     },
     "scanpy": {
+      "tissue_params": {
+        "type": "dict",
+        "nullable": true,
+        "required": false,
+        "properties": {}
+      },
       "scTE": {
         "scanpy_qc": {
           "type": "dict",

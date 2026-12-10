@@ -2614,6 +2614,20 @@ def _contrasts_from_group_pairs(
     return contrasts
 
 
+def _derive_two_groups(
+        group_pairs: List[CompareGroupPair],
+) -> Dict[str, List[str]]:
+    """Single-contrast meta-derived groups: control first, experimental second.
+
+    Empty when the meta design yields zero or multiple contrasts — a two-group
+    analysis cannot pick one automatically.
+    """
+    contrasts = _contrasts_from_group_pairs(group_pairs)
+    if len(contrasts) != 1:
+        return {}
+    return next(iter(contrasts.values()))
+
+
 def runFiberseq(
         datajson: Dict[str, Any],
         samples_info_dict: Dict[str, SampleInfo],
@@ -2851,9 +2865,18 @@ def runFiberseq(
             continue
         _gr = (datajson.get("Params", {}).get(_step, {}) or {}).get("groups") or {}
         if not _gr:
+            _gr = _derive_two_groups(group_pairs)
+            if _gr:
+                datajson.setdefault("Params", {}).setdefault(_step, {})["groups"] = _gr
+                logger.info(
+                    f"Fiberseq: Params.{_step}.groups auto-derived from the meta "
+                    f"design columns (control first, experimental second): {_gr!r}")
+        if not _gr:
             logger.warning(
-                f"Fiberseq: Params.{_step}.groups is not configured; skipping "
-                f"the {_step} analysis (set groups={{label: [samples]}} to enable).")
+                f"Fiberseq: Params.{_step}.groups is not configured and the meta "
+                f"design yields no single contrast to derive from; skipping "
+                f"the {_step} analysis (set groups={{label: [samples]}} or add "
+                f"ctr_/exp_ design columns to the meta to enable).")
             _run_compare[_step] = False
         elif len(_gr) != 2 or not all(_gr.values()):
             raise ValueError(
@@ -2873,7 +2896,7 @@ def runFiberseq(
                           _tn_fmts)
     if _run_compare.get("epi_drift"):
         _ed_fmts = (datajson.get("Params", {}).get("epi_drift", {})
-                    .get("fiberseq_epi_drift_fig", {}).get("formats") or ["png"])
+                    .get("epi_drift_run", {}).get("formats") or ["png"])
         if isinstance(_ed_fmts, str):
             _ed_fmts = [_ed_fmts]
         outfiles.append(f"{outdir}/fiberseq_analysis/epi_drift/epigenetic_drift_windows.tsv")

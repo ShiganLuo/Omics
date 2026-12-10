@@ -486,7 +486,7 @@ fiberseq_epi_drift_config = {
         },
     },
     "Params": {
-        "fiberseq_epi_drift": params.get("epi_drift", {})
+        "epi_drift": params.get("epi_drift", {})
     },
     "genome": {
         "fai_index": genome_ref.get("fai_index"),
@@ -497,8 +497,7 @@ module fiberseq_epi_drift:
     snakefile: "../modules/fiberseq/epi_drift/epi_drift.smk"
     config: fiberseq_epi_drift_config
 logger.debug(f"fiberseq_epi_drift config: {fiberseq_epi_drift_config}")
-use rule fiberseq_epi_drift_run from fiberseq_epi_drift as Fiberseq_epi_drift_run
-use rule fiberseq_epi_drift_fig from fiberseq_epi_drift as Fiberseq_epi_drift_fig
+use rule epi_drift from fiberseq_epi_drift as Fiberseq_epi_drift
 
 fiberseq_track_config = {
     "ROOT_DIR": ROOT_DIR,

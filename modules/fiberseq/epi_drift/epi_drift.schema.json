@@ -54,7 +54,7 @@
     "nullable": true,
     "required": false,
     "properties": {
-      "fiberseq_epi_drift": {
+      "epi_drift": {
         "type": "dict",
         "nullable": true,
         "required": false,
@@ -69,7 +69,7 @@
             "nullable": true,
             "required": false
           },
-          "fiberseq_epi_drift_run": {
+          "epi_drift_run": {
             "type": "dict",
             "nullable": true,
             "required": false,
@@ -113,14 +113,7 @@
                 "type": "str",
                 "nullable": true,
                 "required": false
-              }
-            }
-          },
-          "fiberseq_epi_drift_fig": {
-            "type": "dict",
-            "nullable": true,
-            "required": false,
-            "properties": {
+              },
               "formats": {
                 "type": "list",
                 "nullable": true,
@@ -128,6 +121,11 @@
               },
               "dpi": {
                 "type": "int",
+                "nullable": true,
+                "required": false
+              },
+              "force_rerun": {
+                "type": "bool",
                 "nullable": true,
                 "required": false
               }

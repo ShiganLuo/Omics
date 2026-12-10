@@ -155,5 +155,6 @@ python ${SCRIPT_DIR}/run.py \
   -t 48 \
   --rerun-triggers mtime \
   --genome.default Mmul_T2T \
-  --dry-run
+  --forcerun epi_drift
+
 ##########################

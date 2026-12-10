@@ -881,22 +881,19 @@
     "epi_drift": {
       "enabled": true,
       "groups": {},
-      "fiberseq_epi_drift_run": {
-        "threads": 4,
-        "win": 5000,
-        "min_fibers": 20,
-        "subsample": 20,
-        "n_windows": 600,
-        "seed": 42,
-        "min_chrom_len": 30000000,
-        "chrom_prefix": "NC_"
-      },
-      "fiberseq_epi_drift_fig": {
-        "formats": [
-          "png"
-        ],
-        "dpi": 300
-      }
+      "threads": 4,
+      "win": 5000,
+      "min_fibers": 20,
+      "subsample": 20,
+      "n_windows": 600,
+      "seed": 42,
+      "min_chrom_len": 30000000,
+      "chrom_prefix": "NC_",
+      "formats": [
+        "png"
+      ],
+      "dpi": 300,
+      "force_rerun": false
     }
   },
   "genome": {
@@ -988,6 +985,7 @@
     "fibertools": "/data/16T/Database/env/fibertools/fibertools.sif",
     "pbmm2": "/data/16T/Database/env/pbmm2/pbmm2.sif",
     "fiberseq": "/data/16T/Database/env/fiberseq/fiberseq.sif",
+    "epi_drift": "/data/16T/Database/env/fiberseq/fiberseq.sif",
     "function": "/data/16T/Database/env/function/function.sif",
     "ldsc": "/data/16T/Database/env/ldsc/ldsc.sif",
     "deepvariant": "/data/16T/Database/env/deepvariant/deepvariant.sif",
@@ -1143,6 +1141,10 @@
         "min_mem_mb": 16000,
         "max_mem_mb": 200000
       }
+    },
+    "epi_drift": {
+      "threads": 4,
+      "mem_mb": 8000
     },
     "ft_add_nucleosomes": {
       "threads": 16,

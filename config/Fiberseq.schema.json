@@ -2300,13 +2300,13 @@
         "type": "bool",
         "required": false,
         "default": true,
-        "description": "Gate for telocen_norm (depth-normalized telomere/centromere region comparison + fig2-style plot). Default ON; skipped with a warning when Params.telocen_norm.groups is not configured."
+        "description": "Gate for telocen_norm (depth-normalized telomere/centromere region comparison + fig2-style plot). Default ON; skipped with a warning when no groups can be determined (Params.telocen_norm.groups unset and the meta design yields no single contrast)."
       },
       "groups": {
         "type": "dict",
         "required": false,
         "default": {},
-        "description": "Exactly 2 groups: {label: [sample_id,...]}, first label = baseline. Samples must have BAMs in the workflow's aligned BAM dir."
+        "description": "Exactly 2 groups: {label: [sample_id,...]}, first label = baseline. Samples must have BAMs in the workflow's aligned BAM dir. 手工覆盖两组样本表(第一组=对照);留空时由 node.py 从 meta 设计(ctr_/exp_)自动推导,对照在前、实验在后——正常情况下留空。"
       },
       "fiberseq_telocen_norm_run": {
         "type": "dict",
@@ -2360,15 +2360,15 @@
         "type": "bool",
         "required": false,
         "default": true,
-        "description": "Gate for epi_drift (per-fiber m5CpG variance drift test + fig9-style plot). Default ON; skipped with a warning when Params.epi_drift.groups is not configured."
+        "description": "Gate for epi_drift (per-fiber m5CpG variance drift test + fig9-style plot). Default ON; skipped with a warning when no groups can be determined (Params.epi_drift.groups unset and the meta design yields no single contrast)."
       },
       "groups": {
         "type": "dict",
         "required": false,
         "default": {},
-        "description": "Exactly 2 groups: {label: [sample_id,...]}, variance ratio = second group / first group."
+        "description": "Exactly 2 groups: {label: [sample_id,...]}, variance ratio = second group / first group. 手工覆盖两组样本表(第一组=对照);留空时由 node.py 从 meta 设计(ctr_/exp_)自动推导,对照在前、实验在后——正常情况下留空。"
       },
-      "fiberseq_epi_drift_run": {
+      "epi_drift_run": {
         "type": "dict",
         "nullable": true,
         "required": false,
@@ -2413,14 +2413,7 @@
             "required": false,
             "default": "NC_",
             "description": "Only sample windows on chroms starting with this prefix (NC_ for NCBI accessions; empty string = all chroms)."
-          }
-        }
-      },
-      "fiberseq_epi_drift_fig": {
-        "type": "dict",
-        "nullable": true,
-        "required": false,
-        "properties": {
+          },
           "formats": {
             "type": "list",
             "required": false,
@@ -2447,6 +2440,12 @@
             "type": "int",
             "required": false,
             "default": 300
+          },
+          "force_rerun": {
+            "type": "bool",
+            "required": false,
+            "default": false,
+            "description": "Force the cached window computation to rerun even when the input fingerprint matches (stamp cache default reuses epigenetic_drift_windows.tsv + epigenetic_drift.json and only re-renders plots)."
           }
         }
       }

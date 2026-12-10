@@ -162,6 +162,10 @@ def _pull_file_chrom_blocks(
 ) -> int:
     """Pull one file's *chrom* blocks from its stream, clipping them to *size*.
 
+    Batches of chromosomes skipped on the way to *chrom* are still
+    registered with the shared IdMapper so parser fiber ids stay
+    contiguous; only their blocks are discarded.
+
     Parameters
     ----------
     p, chrom, size : str, str, int
@@ -180,6 +184,7 @@ def _pull_file_chrom_blocks(
     item = pending[p]
     while item is not None and item[0] != chrom:
         passed[p].add(item[0])
+        mappers[mapper_of[p]].extend(p, item[4])
         item = next(rec_iters[p], None)
     pending[p] = item
     if chrom in passed[p]:

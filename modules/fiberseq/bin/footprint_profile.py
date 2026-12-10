@@ -199,17 +199,22 @@ def _load_sites_grouped(path: str, motif_filter: Optional[set]) -> Dict[str, Lis
 
 def _skip_to_chrom(p: str, chrom: str, paths: Dict[str, str],
                    rec_iters: Dict[str, Any], pending: Dict[str, Any],
-                   passed: Dict[str, set]) -> Any:
+                   passed: Dict[str, set], mappers: Dict[str, IdMapper],
+                   mapper_of: Dict[str, str]) -> Any:
     """Advance one element stream past records of other chromosomes.
 
     Params: p (element key), chrom (target chromosome), paths / rec_iters /
-    pending / passed (shared streaming state, mutated in place). Returns
-    the pending record once it sits on ``chrom`` or the stream ends.
-    Raises ValueError when ``chrom`` records were already passed.
+    pending / passed (shared streaming state, mutated in place), mappers /
+    mapper_of (fiber id mapping; skipped batches are registered with the
+    shared IdMapper so parser fiber ids stay contiguous, only their blocks
+    are discarded). Returns the pending record once it sits on ``chrom`` or
+    the stream ends. Raises ValueError when ``chrom`` records were already
+    passed.
     """
     item = pending[p]
     while item is not None and item[0] != chrom:
         passed[p].add(item[0])
+        mappers[mapper_of[p]].extend(p, item[4])
         item = next(rec_iters[p], None)
     pending[p] = item
     if chrom in passed[p]:
@@ -264,7 +269,8 @@ def _prepare_chrom_spans(chrom: str, idx_sites: List[Tuple[int, int, str]],
 
     raw: Dict[str, Tuple[np.ndarray, np.ndarray, np.ndarray]] = {}
     for p in paths:
-        item = _skip_to_chrom(p, chrom, paths, rec_iters, pending, passed)
+        item = _skip_to_chrom(p, chrom, paths, rec_iters, pending, passed,
+                              mappers, mapper_of)
         raw[p] = _clip_chrom_blocks(p, item, size, mappers, mapper_of,
                                     rec_iters, pending)
 

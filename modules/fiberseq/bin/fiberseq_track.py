@@ -152,7 +152,9 @@ def write_signal_bedgraphs(sizes: Dict[str, int], paths: List[str],
         cov_map: Dict[Tuple[str, int], float] = {}
         stream = _Stream(paths)
         for chrom in sizes:
-            msp_c, m6a_c, nuc_c = stream.advance(chrom)[:3]
+            recs = stream.advance(chrom)
+            msp_c, m6a_c = recs[0], recs[1]
+            nuc_c = recs[2] if len(recs) > 2 else []
             n_total += len(msp_c) + len(m6a_c) + len(nuc_c)
             acc_rows = binned_rows_for_chrom(msp_c, chrom, sizes[chrom],
                                              args.bin, uniq_fibers=True)

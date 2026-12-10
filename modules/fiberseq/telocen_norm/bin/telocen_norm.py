@@ -1,10 +1,5 @@
 #!/usr/bin/env python3
-"""Depth-normalized telomere/centromere region metrics + fig2-style plot.
-
-Port of conclusion_figures/compute_telocen_normalized_mp.py (data half) and
-plot_fig2_telocen_v5.py (plot half) to a single reusable module script;
-group labels come from --groups JSON instead of hardcoded youth/aged.
-
+"""Depth-normalized telomere/centromere region metrics
 Per (sample, region): aligned_bp from get_blocks clipped to the region;
 m5CpG and m6A marks from MM tags mapped to reference positions inside the
 region.  Densities per aligned Mb.  Regions classified by BED column 4

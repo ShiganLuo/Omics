@@ -4,10 +4,6 @@
 `cen_core` / `cen_flank` / `subtelomere` / `telomere_core`）上计算
 深度归一化的 m5CpG 与 m6A 密度，并做区域配对比较，输出 fig2 风格双面板图。
 
-来源：`output/luanchao_mulatta/Fiberseq/conclusion_figures/`
-的 `compute_telocen_normalized_mp.py`（数据部分）+ `plot_fig2_telocen_v5.py`
-（绘图部分）（已参数化，无硬编码路径/样本）。
-
 ## 规则
 
 | rule | 输出 |
@@ -57,3 +53,4 @@
 - `mm_positions` 按 modules.md #0 自包含在 bin 脚本内（模块不得引用其他
   模块的脚本）。
 - 空覆盖区域（aligned_bp=0）密度记 NA，不进配对统计。
+- 端粒区域和着丝例区域重复序列富集，比对困难，结果不建议作为正式图

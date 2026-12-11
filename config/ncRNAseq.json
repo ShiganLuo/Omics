@@ -254,7 +254,12 @@
         "smallrna_bed": null,
         "smallrna_star_index_dir": null,
         "fai_index": "/data/16T/Database/Reference/human/GENCODE/GRCh38/GRCh38.primary_assembly.genome.fa.fai",
-        "dict_index": "/data/16T/Database/Reference/human/GENCODE/GRCh38/GRCh38.primary_assembly.genome.dict"
+        "dict_index": "/data/16T/Database/Reference/human/GENCODE/GRCh38/GRCh38.primary_assembly.genome.dict",
+        "sex_chroms": [
+          "chrX",
+          "chrY"
+        ],
+        "chrom_alias": null
       },
       "GRCm39": {
         "fasta": "/data/16T/Database/Reference/mouse/GENCODE/GRCm39/GRCm39.primary_assembly.genome.fa",
@@ -265,7 +270,12 @@
         "smallrna_bed": null,
         "smallrna_star_index_dir": null,
         "fai_index": "/data/16T/Database/Reference/mouse/GENCODE/GRCm39/GRCm39.primary_assembly.genome.fa.fai",
-        "dict_index": "/data/16T/Database/Reference/mouse/GENCODE/GRCm39/GRCm39.primary_assembly.genome.dict"
+        "dict_index": "/data/16T/Database/Reference/mouse/GENCODE/GRCm39/GRCm39.primary_assembly.genome.dict",
+        "sex_chroms": [
+          "chrX",
+          "chrY"
+        ],
+        "chrom_alias": null
       }
     }
   },

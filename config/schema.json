@@ -183,6 +183,20 @@
       "nullable": true,
       "required": false,
       "description": "Small RNA STAR index directory (Per-reference fields, placed under genome.references.<name> entries (genome.default selects the active one))"
+    },
+    "sex_chroms": {
+      "type": "list",
+      "path": null,
+      "nullable": true,
+      "required": false,
+      "description": "Sex chromosome names of the reference, e.g. ['chrX','chrY'] or RefSeq accessions for NCBI assemblies (Per-reference fields, placed under genome.references.<name> entries (genome.default selects the active one))"
+    },
+    "chrom_alias": {
+      "type": "dict",
+      "path": null,
+      "nullable": true,
+      "required": false,
+      "description": "Chromosome name alias map of the reference: accession as used in the reference fasta/gtf/fai (e.g. RefSeq) or native name -> standard chrN name, from the NCBI assembly report (Per-reference fields, placed under genome.references.<name> entries (genome.default selects the active one))"
     }
   },
   "workflows": {

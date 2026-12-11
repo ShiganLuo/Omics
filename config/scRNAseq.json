@@ -382,7 +382,12 @@
         "cellranger_ref_dir": null,
         "star_index_dir": "/data/16T/Database/Reference/mouse/GENCODE/GRCm39/star",
         "fai_index": "/data/16T/Database/Reference/mouse/GENCODE/GRCm39/GRCm39.primary_assembly.genome.fa.fai",
-        "dict_index": "/data/16T/Database/Reference/mouse/GENCODE/GRCm39/GRCm39.primary_assembly.genome.dict"
+        "dict_index": "/data/16T/Database/Reference/mouse/GENCODE/GRCm39/GRCm39.primary_assembly.genome.dict",
+        "sex_chroms": [
+          "chrX",
+          "chrY"
+        ],
+        "chrom_alias": null
       },
       "GRCh38": {
         "fasta": "/data/16T/Database/Reference/human/GENCODE/GRCh38/GRCh38.primary_assembly.genome.fa",
@@ -393,7 +398,12 @@
         "cellranger_ref_dir": null,
         "star_index_dir": "/data/16T/Database/Reference/human/GENCODE/GRCh38/star",
         "fai_index": "/data/16T/Database/Reference/human/GENCODE/GRCh38/GRCh38.primary_assembly.genome.fa.fai",
-        "dict_index": "/data/16T/Database/Reference/human/GENCODE/GRCh38/GRCh38.primary_assembly.genome.dict"
+        "dict_index": "/data/16T/Database/Reference/human/GENCODE/GRCh38/GRCh38.primary_assembly.genome.dict",
+        "sex_chroms": [
+          "chrX",
+          "chrY"
+        ],
+        "chrom_alias": null
       },
       "Mmul_10": {
         "fasta": "/data/16T/Database/Reference/mulatta/ENSEMBL/Mmul_10/Macaca_mulatta.Mmul_10.dna.toplevel.fa",
@@ -404,7 +414,36 @@
         "cellranger_ref_dir": "/data/16T/Database/Reference/mulatta/ENSEMBL/Mmul_10/cellranger",
         "star_index_dir": "/data/16T/Database/Reference/mulatta/ENSEMBL/Mmul_10/star",
         "fai_index": "/data/16T/Database/Reference/mulatta/ENSEMBL/Mmul_10/Macaca_mulatta.Mmul_10.dna.toplevel.fa.fai",
-        "dict_index": "/data/16T/Database/Reference/mulatta/ENSEMBL/Mmul_10/Macaca_mulatta.Mmul_10.dna.toplevel.dict"
+        "dict_index": "/data/16T/Database/Reference/mulatta/ENSEMBL/Mmul_10/Macaca_mulatta.Mmul_10.dna.toplevel.dict",
+        "sex_chroms": [
+          "X",
+          "Y"
+        ],
+        "chrom_alias": {
+          "1": "chr1",
+          "2": "chr2",
+          "3": "chr3",
+          "4": "chr4",
+          "5": "chr5",
+          "6": "chr6",
+          "7": "chr7",
+          "8": "chr8",
+          "9": "chr9",
+          "10": "chr10",
+          "11": "chr11",
+          "12": "chr12",
+          "13": "chr13",
+          "14": "chr14",
+          "15": "chr15",
+          "16": "chr16",
+          "17": "chr17",
+          "18": "chr18",
+          "19": "chr19",
+          "20": "chr20",
+          "X": "chrX",
+          "Y": "chrY",
+          "MT": "chrMT"
+        }
       }
     }
   },

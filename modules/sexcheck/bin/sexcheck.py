@@ -117,8 +117,8 @@ def pick_sex_chroms(chroms: List[str], x_hint: Optional[str] = None,
                     y_hint: Optional[str] = None) -> Tuple[Optional[str], Optional[str]]:
     """Return (x_name, y_name) actually present in the idxstats chrom list.
 
-    Explicit hints (from genome.references.<g>.sex_chroms, auto-filled by
-    node.py's GENOME_SEX_CHROMS for NCBI-accession assemblies) win when
+    Explicit hints (from genome.references.<g>.sex_chroms, defined in the
+    config genome field) win when
     the hinted contig exists; otherwise the chrX/X and chrY/Y naming
     conventions are sniffed as before. A hint pointing at a missing contig
     falls through to sniffing (with the hint logged for diagnosis).

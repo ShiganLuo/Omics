@@ -52,7 +52,8 @@
         "sex_chroms": [
           "chrX",
           "chrY"
-        ]
+        ],
+        "chrom_alias": null
       }
     }
   },

@@ -34,15 +34,6 @@ GENOME_VEP_SPECIES = {
     "Mmul_10": ("macaca_mulatta", "Mmul_10"),
 }
 
-GENOME_SEX_CHROMS = {
-    "GRCh38": ("chrX", "chrY"),
-    "GRCm39": ("chrX", "chrY"),
-    "GRCm38": ("chrX", "chrY"),
-    "Mmul_10": ("X", "Y"),
-    "T2T_mhaESC_v1.5": ("CM166267.1", "CM166268.1"),
-    "Mmul_T2T": ("NC_133426.1", "NC_133427.1"),
-}
-
 GENOME_RM_SPECIES = {
     "GRCh38": "Homo sapiens",
     "GRCm39": "Mus musculus",
@@ -793,13 +784,11 @@ def _resolve_genome_ref(
         )
 
     if not ref.get("sex_chroms"):
-        mapped = GENOME_SEX_CHROMS.get(normalized)
-        if mapped:
-            ref["sex_chroms"] = list(mapped)
-            logger.info(
-                f"{workflow}: genome.references.{normalized}.sex_chroms "
-                f"auto-filled: {list(mapped)}"
-            )
+        logger.warning(
+            f"{workflow}: genome.references.{normalized}.sex_chroms is not "
+            f"defined; define it in the config genome field (field spec: "
+            f"config/schema.json genome). No code fallback is applied."
+        )
 
     genome_cfg["default"] = normalized
     datajson["genome"] = genome_cfg

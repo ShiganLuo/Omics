@@ -367,7 +367,12 @@
         "hisat2_index_prefix": "/data/16T/Database/Reference/mouse/GENCODE/GRCm39/hisat2/genome",
         "star_index_dir": "/data/16T/Database/Reference/mouse/GENCODE/GRCm39/star",
         "rRNA_fasta": null,
-        "bowtie2_index_prefix_for_rRNA": null
+        "bowtie2_index_prefix_for_rRNA": null,
+        "sex_chroms": [
+          "chrX",
+          "chrY"
+        ],
+        "chrom_alias": null
       },
       "GRCh38": {
         "fasta": "/data/16T/Database/Reference/human/GENCODE/GRCh38/GRCh38.primary_assembly.genome.fa",
@@ -381,7 +386,12 @@
         "hisat2_index_prefix": "/data/16T/Database/Reference/human/GENCODE/GRCh38/hisat2/GRCh38",
         "star_index_dir": "/data/16T/Database/Reference/human/GENCODE/GRCh38/star",
         "rRNA_fasta": null,
-        "bowtie2_index_prefix_for_rRNA": null
+        "bowtie2_index_prefix_for_rRNA": null,
+        "sex_chroms": [
+          "chrX",
+          "chrY"
+        ],
+        "chrom_alias": null
       },
       "Mmul_10": {
         "fasta": "/data/16T/Database/Reference/mulatta/ENSEMBL/Mmul_10/Macaca_mulatta.Mmul_10.dna.toplevel.fa",
@@ -394,7 +404,36 @@
         "TEind": "/data/16T/Database/Reference/mulatta/ENSEMBL/Mmul_10/rheMac10_rmsk_TE.gtf.locInd.locations",
         "hisat2_index_prefix": null,
         "rRNA_fasta": null,
-        "star_index_dir": "/data/16T/Database/Reference/mulatta/ENSEMBL/Mmul_10/star"
+        "star_index_dir": "/data/16T/Database/Reference/mulatta/ENSEMBL/Mmul_10/star",
+        "sex_chroms": [
+          "X",
+          "Y"
+        ],
+        "chrom_alias": {
+          "1": "chr1",
+          "2": "chr2",
+          "3": "chr3",
+          "4": "chr4",
+          "5": "chr5",
+          "6": "chr6",
+          "7": "chr7",
+          "8": "chr8",
+          "9": "chr9",
+          "10": "chr10",
+          "11": "chr11",
+          "12": "chr12",
+          "13": "chr13",
+          "14": "chr14",
+          "15": "chr15",
+          "16": "chr16",
+          "17": "chr17",
+          "18": "chr18",
+          "19": "chr19",
+          "20": "chr20",
+          "X": "chrX",
+          "Y": "chrY",
+          "MT": "chrMT"
+        }
       }
     }
   },

@@ -219,7 +219,7 @@ rule scanpy_auto:
         min_counts=lambda wildcards: scanpy_auto_param(wildcards, "min_counts", 3000),
         max_pct_mt=lambda wildcards: scanpy_auto_param(wildcards, "max_pct_mt", 20),
         n_pcs=lambda wildcards: scanpy_auto_param(wildcards, "n_pcs", 50),
-        n_neighbors=lambda wildcards: config.get("Params", {}).get("scanpy", {}).get(wildcards.counter, {}).get("scanpy_auto", {}).get("n_neighbors", 50),
+        n_neighbors=lambda wildcards: scanpy_auto_param(wildcards, "n_neighbors", 50),
         n_top_genes=lambda wildcards: config.get("Params", {}).get("scanpy", {}).get(wildcards.counter, {}).get("scanpy_auto", {}).get("n_top_genes", 3000),
         batch_method=lambda wildcards: config.get("Params", {}).get("scanpy", {}).get(wildcards.counter, {}).get("scanpy_auto", {}).get("batch_method", "harmony"),
         batch_key=lambda wildcards: config.get("Params", {}).get("scanpy", {}).get(wildcards.counter, {}).get("scanpy_auto", {}).get("batch_key", "sample_id"),
@@ -276,6 +276,8 @@ rule scanpy_auto:
                 cmd += ["-u", params.llm_base_url]
             if params.auto_n_pcs:
                 cmd.append("-A")
+            else:
+                cmd.append("--no-auto-n-pcs")
             if params.skip_te:
                 cmd.append("-x")
             if params.save_iteration_h5ad:

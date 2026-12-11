@@ -19,7 +19,9 @@
                         "min_counts": 500,
                         "max_pct_mt": 20.0,
                         "n_pcs": 50,
-                        "auto_n_pcs": false
+                        "auto_n_pcs": false,
+                        "n_neighbors": 30,
+                        "resolution": 0.65
                         }
                 }
             },

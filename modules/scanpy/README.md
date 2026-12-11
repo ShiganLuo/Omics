@@ -14,7 +14,7 @@ advanced 子命令)与 `bin/pseudobulk.py`;注释规范见模块内 `ANNOTATION.
 |---|---|
 | `indir` + 布局参数 | 形态 A 拼接:`{indir}/{sample_id}/{sample_id}_{counter}.h5ad`(scanpy 对象;`counter` 通配符标识计数通道,取值由上游文件名决定) |
 | `Params.scanpy.tissue_samples` | 组织 → 样本列表字典(node.py 注入;.smk 读 `Params.scanpy.tissue_samples`,json 示例为顶层 `tissue_samples`,以 .smk 为准) |
-| `Params.scanpy.tissue_params.<tissue>.scanpy_auto.<knob>` | 过滤/聚类参数按组织覆写(`min_genes`/`min_counts`/`max_pct_mt`/`n_pcs`/`auto_n_pcs`/`resolution`),优先于 flavor 级同名值;单核组织(Muscle)取 `300/500/20` + `n_pcs=50`、`auto_n_pcs=false`(auto 选 11 PC 会把肌纤维吸收进 Adipocyte 簇) |
+| `Params.scanpy.tissue_params.<tissue>.scanpy_auto.<knob>` | 过滤/聚类参数按组织覆写(`min_genes`/`min_counts`/`max_pct_mt`/`n_pcs`/`auto_n_pcs`/`resolution`),优先于 flavor 级同名值;单核组织(Muscle)取 `300/500/20` + `n_pcs=50`/`auto_n_pcs=false`/`n_neighbors=30`/`resolution=0.65`(k=50 + 合并盆地会把肌纤维吸收进小细胞群簇;注意 `--auto-n-pcs` 是 BooleanOptionalAction 默认 true,关闭须显式传 `--no-auto-n-pcs`) |
 | `te_bed` / `gene_tsv` | TE BED 与基因 TSV(合并时做基因类型注释,均给才传) |
 | `species` | 物种(组织特异注释用) |
 | `Params.scanpy.<counter>.auto.marker_supplement.<tissue>` | 组织特异 marker 文件(可选) |
@@ -116,6 +116,30 @@ python modules/scanpy/bin/pseudobulk.py \
 结果怎么读:`*_qc_metrics.tsv` 看过滤比例与双胞率;`*_auto.h5ad` 内
 leiden 分群与 cell_type 标注(报告目录含 marker 图与注释审计);
 `pseudobulk_report.html` 含每细胞类型 DEG(火山/热图/GO)。
+
+### 2.1 UMAP 坐标与 cluster 身份不一致(不连续簇)的成因与口径
+
+现象:一个 leiden cluster 的细胞在 UMAP 上分成两块,或落在其它 cluster
+的地盘里(实测案例 Muscle 2026-12:C13 Adipocyte 344 细胞 = 122 个真
+脂肪细胞小岛 + 222 个混入的肌纤维细胞)。这是图聚类的固有性质,不是
+注释错误:
+
+- **度量不同**:leiden 在 kNN 图(harmony/PCA 空间)上按模块度划分
+  社区;UMAP 只是同一张图的二维可视化,仅近似保局部邻域。图上相连的
+  两块细胞会被 UMAP 摆到相隔很远,一个社区也可横跨多个 UMAP 区域。
+- **基因桥**:共享基因程序(如脂肪细胞与氧化型肌纤维共享脂代谢基因)
+  使小群体与邻近群体的 kNN 连边远超随机期望,modularity 就把它们并成
+  同一社区;UMAP 仍按各自邻域摆放,簇身份与坐标由此脱钩。
+- **放大条件**:主成分数过低(auto_n_pcs 误选,如 11 PC)、n_neighbors
+  相对小群体过大(k=50 对 <200 细胞的小簇,邻居圈必然掺入大簇细胞)、
+  resolution 落入"合并盆地"——同一张图不同 (k, res) 下混入量可从 ~40
+  到 550,单点试参数不可靠,须扫 k×resolution 找纯度平台。
+
+判定口径:细胞身份以转录组证据(marker/模块表达)为准,UMAP 坐标仅是
+可视化;遇不连续簇先查共享基因程序与 kNN 参数,不要按图面重划标签。
+处理:① 在存档 X_pca_harmony 上重建邻居图扫 k×resolution,取纯度平台
+参数重聚;② 或保持聚类,按 kNN 多数票把混入细胞改归邻近簇,重出
+annotate_umap 与注释表并在 decision_log 记录修订。
 
 ## 3. 参考文献
 

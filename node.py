@@ -2725,7 +2725,9 @@ def runFiberseq(
         if want_quant:
             outfiles.append(f"{outdir}/fiberseq_analysis/quant/{sample_id}/{sample_id}.region_quant.tsv")
         if enable_coactuation:
-            outfiles.append(f"{outdir}/fiberseq_analysis/coactuation/{sample_id}/{sample_id}.coactuation.tsv")
+            outfiles.append(f"{outdir}/fiberseq_analysis/coactuation/{sample_id}/{sample_id}.coactuation_pairs.tsv")
+            outfiles.append(f"{outdir}/fiberseq_analysis/coactuation/{sample_id}/{sample_id}.coactuation_unit_scan.tsv")
+            outfiles.append(f"{outdir}/fiberseq_analysis/coactuation/{sample_id}/{sample_id}.coactuation_hotspots.tsv")
             outfiles.append(f"{outdir}/fiberseq_analysis/coactuation/{sample_id}/{sample_id}.coactuation_summary.tsv")
         if enable_censat:
             outfiles.append(f"{outdir}/fiberseq_analysis/censat/{sample_id}/{sample_id}.censat_regions.tsv")

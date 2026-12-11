@@ -1224,12 +1224,16 @@
             "type": "int",
             "required": false
           },
-          "max_pairs": {
+          "alpha": {
+            "type": "float",
+            "required": false
+          },
+          "merge_gap": {
             "type": "int",
             "required": false
           },
-          "alpha": {
-            "type": "float",
+          "mapq_min": {
+            "type": "int",
             "required": false
           }
         }

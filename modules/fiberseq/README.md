@@ -15,7 +15,7 @@ Cell Rep Methods 2024 [1]、Genome Res 2024 [2]、Nat Genet 2025 [3]。
 | `quant/` | fiberseq_quant_run, fiberseq_quant_hap, fiberseq_quant_merge | region_quant.tsv / matrix/ |
 | `diff/` | fiberseq_diff_run | diff_*.tsv + volcano + 基因表（供 modules/function） |
 | `mods/` | fiberseq_mods_longtable, fiberseq_mods_sigtest | {metric}_long.tsv + {contrast}/significance_test.tsv + significant_objects.{tsv,bed}（BED 可直接喂 regionplot regions） |
-| `coactuation/` | fiberseq_coactuation_run | coactuation*.tsv |
+| `coactuation/` | fiberseq_coactuation_run | coactuation_{pairs,unit_scan,hotspots,summary}.tsv + {sample}.units.bed + {sample}.{coverage,fire}.npz（单元合并 + 纤维活性分层 CMH 零模型 + MAPQ 核查的同分子共激活配对检验） |
 | `haplotype/` | fiberseq_haplotype_diff | haplotype_diff.tsv |
 | `censat/` | fiberseq_censat_run | censat_*.tsv + PDF |
 | `telocen_norm/` | telocen_norm | region_normalized.tsv / class_diff_normalized.tsv + telocen_normalized.{fmt}（两组端粒-着丝粒区域深度归一化比较，fig2） |

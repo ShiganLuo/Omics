@@ -229,8 +229,9 @@
       "fiberseq_coactuation_run": {
         "max_distance": 50000,
         "min_fibers": 10,
-        "max_pairs": 200000,
-        "alpha": 0.05
+        "alpha": 0.05,
+        "merge_gap": 1000,
+        "mapq_min": 20
       }
     },
     "pbsv": {

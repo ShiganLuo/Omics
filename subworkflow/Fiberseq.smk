@@ -383,6 +383,8 @@ fiberseq_coactuation_config = {
     "OUTDIR_ROOT": outdir,
     "env": config.get("env", {}),
     "indir": elements_dir,
+    "bam_dir": f"{pbmm2_config['outdir']}",
+    "bam_suffix": ".fiberseq.fire.sorted.bam",
     "outdir": f"{analysis_outdir}/coactuation",
     "logdir": f"{logdir}/sample",
     "samples": samples,

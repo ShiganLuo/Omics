@@ -362,6 +362,8 @@ def main(argv=None):
         raise SystemExit("--plot-dir is required with -p/--plot-module")
     if args.log:
         Path(args.log).parent.mkdir(parents=True, exist_ok=True)
+        setup_logger("ClusterIdentityAdjudication", stream=sys.stdout,
+                     log_file=args.log)
     markers = load_markers(args.markers, args.treat_as_one)
     obs = read_obs(args.input, columns=(args.cluster_col, args.label_col))
     umap = read_umap(args.input, key=args.umap_key)

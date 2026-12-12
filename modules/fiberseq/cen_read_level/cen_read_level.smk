@@ -8,13 +8,10 @@ logdir = config.get("logdir") or "log"
 ROOT_DIR = config.get("ROOT_DIR") or "."
 env = config.get("env", {})
 
-_p = config.get("Params", {}).get("cen_read_level", {})
-formats = _p.get("formats") or ["png"]
-formats = [formats] if isinstance(formats, str) else formats
-
+formats = config.get("Params", {}).get("cen_read_level", {}).get("formats") or ["png"]
 
 def _group_samples():
-    groups = _p.get("groups") or {}
+    groups = config.get("Params", {}).get("cen_read_level", {}).get("groups") or {}
     return [s for v in groups.values() for s in v]
 
 
@@ -122,8 +119,8 @@ rule cen_read_level_scan:
     params:
         script = ROOT_DIR + "/modules/fiberseq/cen_read_level/bin/alphasat_read_scan.py",
         outdir = outdir,
-        floor = _p.get("floor", 0.002),
-        force_rerun = _p.get("force_rerun", False),
+        floor = config.get("Params", {}).get("cen_read_level", {}).get("floor", 0.002),
+        force_rerun = config.get("Params", {}).get("cen_read_level", {}).get("force_rerun", False),
     run:
         log_path = str(log)
         open(log_path, "a").close()
@@ -201,10 +198,10 @@ rule cen_read_level_compare:
     params:
         script = ROOT_DIR + "/modules/fiberseq/cen_read_level/bin/compare_cen_reads.py",
         outdir = outdir,
-        groups = _p.get("groups") or {},
+        groups = config.get("Params", {}).get("cen_read_level", {}).get("groups") or {},
         formats = formats,
-        dpi = _p.get("dpi", 200),
-        density_min = _p.get("density_min", 0.05),
+        dpi = config.get("Params", {}).get("cen_read_level", {}).get("dpi", 200),
+        density_min = config.get("Params", {}).get("cen_read_level", {}).get("density_min", 0.05),
     run:
         log_path = str(log)
         open(log_path, "a").close()

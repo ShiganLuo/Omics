@@ -7,12 +7,7 @@ logdir = config.get("logdir") or "log"
 samples = config.get("samples", [])
 ROOT_DIR = config.get("ROOT_DIR") or "."
 env = config.get("env", {})
-_formats_run = config.get("Params", {}).get("fiberseq_footprint", {}).get("footprint_run", {}).get("formats") or ["pdf"]
-if isinstance(_formats_run, str):
-    _formats_run = [_formats_run]
-_formats_result = config.get("Params", {}).get("fiberseq_footprint", {}).get("footprint_result", {}).get("formats") or ["pdf"]
-if isinstance(_formats_result, str):
-    _formats_result = [_formats_result]
+formats = config.get("Params", {}).get("fiberseq_footprint", {}).get("footprint_run", {}).get("formats") or ["pdf"]
 
 MOTIF_DIR = config.get("motif_dir") or indir + "/motif"
 
@@ -28,7 +23,7 @@ rule footprint_run:
         profiles = outdir + "/{sample_id}/{sample_id}.footprint_profiles.tsv",
         scores = outdir + "/{sample_id}/{sample_id}.footprint_scores.tsv",
         plots = [outdir + "/{sample_id}/{sample_id}.footprint_profile." + fmt
-                 for fmt in _formats_run],
+                 for fmt in formats],
     log:
         logdir + "/{sample_id}/footprint_run.log"
     threads: rule_res("footprint").get("threads", 4)
@@ -44,7 +39,7 @@ rule footprint_run:
     params:
         script = ROOT_DIR + "/modules/fiberseq/bin/footprint_profile.py",
         flank = config.get("Params", {}).get("fiberseq_footprint", {}).get("footprint_run", {}).get("flank", 1000),
-        formats = _formats_run,
+        formats = formats,
         dpi = config.get("Params", {}).get("fiberseq_footprint", {}).get("footprint_run", {}).get("dpi", 300),
     run:
         log_path = str(log)
@@ -98,4 +93,4 @@ rule footprint_result:
         scores = expand(outdir + "/{sample_id}/{sample_id}.footprint_scores.tsv",
                         sample_id=samples),
         plots = expand(outdir + "/{sample_id}/{sample_id}.footprint_profile.{fmt}",
-                       sample_id=samples, fmt=_formats_result),
+                       sample_id=samples, fmt=formats),

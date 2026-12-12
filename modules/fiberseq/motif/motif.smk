@@ -8,12 +8,7 @@ samples = config.get("samples", [])
 ROOT_DIR = config.get("ROOT_DIR") or "."
 env = config.get("env", {})
 genome_cfg = config.get("genome", {})
-_formats_profile = config.get("Params", {}).get("fiberseq_motif", {}).get("motif_profile", {}).get("formats") or ["pdf"]
-if isinstance(_formats_profile, str):
-    _formats_profile = [_formats_profile]
-_formats_result = config.get("Params", {}).get("fiberseq_motif", {}).get("motif_result", {}).get("formats") or ["pdf"]
-if isinstance(_formats_result, str):
-    _formats_result = [_formats_result]
+formats = config.get("Params", {}).get("fiberseq_motif", {}).get("motif_profile", {}).get("formats") or ["pdf"]
 
 rule motif_scan:
     """Scan a MEME motif file in FIRE peak sequences (any species)."""
@@ -91,7 +86,7 @@ rule motif_profile:
         profile = outdir + "/{sample_id}/{sample_id}.motif_profile.tsv",
         scores = outdir + "/{sample_id}/{sample_id}.motif_footprint_scores.tsv",
         plots = [outdir + "/{sample_id}/{sample_id}.motif_profile." + fmt
-                 for fmt in _formats_profile],
+                 for fmt in formats],
     log:
         logdir + "/{sample_id}/motif_profile.log"
     threads: rule_res("motif").get("threads", 1)
@@ -108,7 +103,7 @@ rule motif_profile:
         script = ROOT_DIR + "/modules/fiberseq/bin/motif_profile.py",
         flank = config.get("Params", {}).get("fiberseq_motif", {}).get("motif_profile", {}).get("flank", 250),
         min_fibers = config.get("Params", {}).get("fiberseq_motif", {}).get("motif_profile", {}).get("min_fibers", 10),
-        formats = _formats_profile,
+        formats = formats,
         dpi = config.get("Params", {}).get("fiberseq_motif", {}).get("motif_profile", {}).get("dpi", 300),
     run:
         log_path = str(log)
@@ -163,4 +158,4 @@ rule motif_result:
         profile = expand(outdir + "/{sample_id}/{sample_id}.motif_profile.tsv",
                          sample_id=samples),
         plots = expand(outdir + "/{sample_id}/{sample_id}.motif_profile.{fmt}",
-                       sample_id=samples, fmt=_formats_result),
+                       sample_id=samples, fmt=formats),

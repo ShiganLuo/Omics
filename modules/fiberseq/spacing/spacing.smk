@@ -8,14 +8,11 @@ logdir_combine = config.get("logdir_combine", logdir)
 samples = config.get("samples", [])
 ROOT_DIR = config.get("ROOT_DIR") or "."
 
-_formats_typing = config.get("Params", {}).get("fiberseq_spacing", {}).get(
+formats_typing = config.get("Params", {}).get("fiberseq_spacing", {}).get(
     "spacing_typing", {}).get("formats") or ["png", "pdf"]
-if isinstance(_formats_typing, str):
-    _formats_typing = [_formats_typing]
-_formats_hom = config.get("Params", {}).get("fiberseq_spacing", {}).get(
+
+formats_hom = config.get("Params", {}).get("fiberseq_spacing", {}).get(
     "spacing_homotypy", {}).get("formats") or ["png", "pdf"]
-if isinstance(_formats_hom, str):
-    _formats_hom = [_formats_hom]
 
 
 rule spacing_typing:
@@ -28,7 +25,7 @@ rule spacing_typing:
         summary = outdir + "/{sample_id}/{sample_id}.fiber_type_summary.tsv",
         profiles = outdir + "/{sample_id}/{sample_id}.fiber_type_profiles.tsv",
         plots = [outdir + "/{sample_id}/{sample_id}.fiber_types." + fmt
-                 for fmt in _formats_typing],
+                 for fmt in formats_typing],
     log:
         logdir + "/{sample_id}/spacing_typing.log"
     threads: rule_res("spacing").get("threads", 4)
@@ -45,6 +42,7 @@ rule spacing_typing:
         script = ROOT_DIR + "/modules/fiberseq/bin/fiber_typing.py",
         p = config.get("Params", {}).get("fiberseq_spacing", {}).get(
             "spacing_typing", {}),
+        formats = formats_typing
     run:
         log_path = str(log)
         open(log_path, "a").close()
@@ -76,7 +74,7 @@ rule spacing_typing:
                 "--seed", str(params.p.get("seed", 0)),
                 "--dpi", str(params.p.get("dpi", 300)),
             ]
-            for fmt in _formats_typing:
+            for fmt in params.formats:
                 cmd += ["--format", str(fmt)]
             cmd += ["-l", log_path]
             with open(script, "w") as f:
@@ -128,7 +126,7 @@ rule spacing_homotypy:
         decay = outdir + "/homotypy/distance_decay.tsv",
         stratified = outdir + "/homotypy/stratified_tests.tsv",
         plots = [outdir + "/homotypy/homotypy." + fmt
-                 for fmt in _formats_hom],
+                 for fmt in formats_hom],
     log:
         logdir_combine + "/spacing/spacing_homotypy.log"
     threads: rule_res("spacing").get("threads", 4)
@@ -145,7 +143,7 @@ rule spacing_homotypy:
         script = ROOT_DIR + "/modules/fiberseq/spacing/bin/homotypy.py",
         p = config.get("Params", {}).get("fiberseq_spacing", {}).get(
             "spacing_homotypy", {}),
-        formats = _formats_hom,
+        formats = formats_hom,
     run:
         log_path = str(log)
         open(log_path, "a").close()

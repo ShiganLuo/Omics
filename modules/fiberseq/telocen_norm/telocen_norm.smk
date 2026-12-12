@@ -7,15 +7,11 @@ outdir = config.get("outdir") or "fiberseq_analysis/telocen_norm"
 logdir = config.get("logdir") or "log"
 ROOT_DIR = config.get("ROOT_DIR") or "."
 env = config.get("env", {})
-
-_p = config.get("Params", {}).get("telocen_norm", {})
-formats = _p.get("formats") or ["png"]
-formats = [formats] if isinstance(formats, str) else formats
-
+formats = config.get("Params", {}).get("telocen_norm", {}).get("formats") or ["png"]
 
 def _group_bam_list(wildcards):
     """BAM paths of all samples in the two comparison groups (deduped)."""
-    groups = _p.get("groups") or {}
+    groups = config.get("Params", {}).get("telocen_norm", {}).get("groups") or {}
     bams = config.get("inputs", {}).get("telocen_norm", {}).get("bam") or {}
     out = []
     for samples in groups.values():
@@ -54,11 +50,11 @@ rule telocen_norm:
     params:
         script = ROOT_DIR + "/modules/fiberseq/telocen_norm/bin/telocen_norm.py",
         outdir = outdir,
-        groups = _p.get("groups") or {},
+        groups = config.get("Params", {}).get("telocen_norm", {}).get("groups") or {},
         bams = config.get("inputs", {}).get("telocen_norm", {}).get("bam") or {},
         formats = formats,
-        dpi = _p.get("dpi", 300),
-        force_rerun = _p.get("force_rerun", False),
+        dpi = config.get("Params", {}).get("telocen_norm", {}).get("dpi", 300),
+        force_rerun = config.get("Params", {}).get("telocen_norm", {}).get("force_rerun", False),
     run:
         log_path = str(log)
         open(log_path, "a").close()

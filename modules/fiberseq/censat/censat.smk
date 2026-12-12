@@ -8,12 +8,8 @@ samples = config.get("samples", [])
 ROOT_DIR = config.get("ROOT_DIR") or "."
 env = config.get("env", {})
 genome_cfg = config.get("genome", {})
-_formats_run = config.get("Params", {}).get("fiberseq_censat", {}).get("censat_run", {}).get("formats") or ["pdf"]
-if isinstance(_formats_run, str):
-    _formats_run = [_formats_run]
-_formats_result = config.get("Params", {}).get("fiberseq_censat", {}).get("censat_result", {}).get("formats") or ["pdf"]
-if isinstance(_formats_result, str):
-    _formats_result = [_formats_result]
+formats = config.get("Params", {}).get("fiberseq_censat", {}).get("censat_run", {}).get("formats") or ["pdf"]
+
 
 rule censat_run:
     """Region-class accessibility and methylation profiles (CDR/HOR/flank)."""
@@ -27,7 +23,7 @@ rule censat_run:
         class_summary = outdir + "/{sample_id}/{sample_id}.censat_class_summary.tsv",
         profile = outdir + "/{sample_id}/{sample_id}.censat_profile.tsv",
         plots = [outdir + "/{sample_id}/{sample_id}.censat_profile." + fmt
-                 for fmt in _formats_run],
+                 for fmt in formats],
     log:
         logdir + "/{sample_id}/censat_run.log"
     threads: rule_res("censat").get("threads", 4)
@@ -46,7 +42,7 @@ rule censat_run:
         msp_min_len = config.get("Params", {}).get("fiberseq_censat", {}).get("censat_run", {}).get("msp_min_len", 50),
         flank = config.get("Params", {}).get("fiberseq_censat", {}).get("censat_run", {}).get("flank", 10000),
         bin = config.get("Params", {}).get("fiberseq_censat", {}).get("censat_run", {}).get("bin", 500),
-        formats = _formats_run,
+        formats = formats,
         dpi = config.get("Params", {}).get("fiberseq_censat", {}).get("censat_run", {}).get("dpi", 300),
     run:
         log_path = str(log)
@@ -102,4 +98,4 @@ rule censat_result:
         class_summary = expand(outdir + "/{sample_id}/{sample_id}.censat_class_summary.tsv",
                                sample_id=samples),
         plots = expand(outdir + "/{sample_id}/{sample_id}.censat_profile.{fmt}",
-                       sample_id=samples, fmt=_formats_result),
+                       sample_id=samples, fmt=formats),

@@ -7,10 +7,7 @@ logdir = config.get("logdir") or "log"
 samples = config.get("samples", [])
 ROOT_DIR = config.get("ROOT_DIR") or "."
 env = config.get("env", {})
-_formats_run = config.get("Params", {}).get("fiberseq_diff", {}).get("diff_run", {}).get("formats") or ["pdf"]
-if isinstance(_formats_run, str):
-    _formats_run = [_formats_run]
-
+formats = config.get("Params", {}).get("fiberseq_diff", {}).get("diff_run", {}).get("formats") or ["pdf"]
 QUANT_DIR = config.get("quant_dir") or indir + "/quant"
 ANNOT_DIR = config.get("annot_dir") or indir + "/annotate"
 ANNOT_SAMPLE = (config.get("Params", {}).get("fiberseq_diff", {}).get("diff_run", {}).get("annot_sample", None)
@@ -24,7 +21,7 @@ rule diff_run:
     output:
         diff = outdir + "/{contrast}/diff_{contrast}.tsv",
         plots = [outdir + "/{contrast}/volcano_{contrast}." + fmt
-                 for fmt in _formats_run],
+                 for fmt in formats],
         class_summary = outdir + "/{contrast}/class_summary_{contrast}.tsv",
         gene_table = outdir + "/{contrast}/TEcount/{contrast}.TEcount_Gene.name.tsv",
     log:
@@ -43,7 +40,7 @@ rule diff_run:
         script = ROOT_DIR + "/modules/fiberseq/bin/diff_accessibility.py",
         alpha = config.get("Params", {}).get("fiberseq_diff", {}).get("diff_run", {}).get("alpha", 0.05),
         group_spec = config.get("Params", {}).get("fiberseq_diff", {}).get("diff_run", {}).get("group_spec", "") or "",
-        formats = _formats_run,
+        formats = formats,
         dpi = config.get("Params", {}).get("fiberseq_diff", {}).get("diff_run", {}).get("dpi", 300),
     run:
         log_path = str(log)

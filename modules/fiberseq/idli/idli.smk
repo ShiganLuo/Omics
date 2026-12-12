@@ -7,10 +7,8 @@ logdir = config.get("logdir") or "log"
 samples = config.get("samples", [])
 ROOT_DIR = config.get("ROOT_DIR") or "."
 
-_formats_fig = config.get("Params", {}).get("fiberseq_idli", {}).get(
+formats = config.get("Params", {}).get("fiberseq_idli", {}).get(
     "idli_fig", {}).get("formats") or ["png", "pdf"]
-if isinstance(_formats_fig, str):
-    _formats_fig = [_formats_fig]
 
 
 def _idli_inputs(wildcards):
@@ -123,7 +121,7 @@ rule idli_fig:
         enrichment = outdir + "/{sample_id}/{sample_id}.idli_enrichment.tsv",
     output:
         plots = [outdir + "/{sample_id}/{sample_id}.idli_horizon." + fmt
-                 for fmt in _formats_fig],
+                 for fmt in formats],
     log:
         logdir + "/{sample_id}/idli_fig.log"
     threads: rule_res("idli").get("threads", 2)
@@ -138,7 +136,7 @@ rule idli_fig:
         sif("idli.yaml", "idli_fig")
     params:
         script = ROOT_DIR + "/modules/fiberseq/idli/bin/idli_fig.py",
-        formats = _formats_fig,
+        formats = formats,
         p = config.get("Params", {}).get("fiberseq_idli", {}).get(
             "idli_fig", {}),
     run:
@@ -189,4 +187,4 @@ rule idli_result:
         summary = expand(outdir + "/{sample_id}/{sample_id}.idli_type_summary.tsv",
                          sample_id=samples),
         plots = expand([outdir + "/{sample_id}/{sample_id}.idli_horizon." + fmt
-                        for fmt in _formats_fig], sample_id=samples),
+                        for fmt in formats], sample_id=samples),

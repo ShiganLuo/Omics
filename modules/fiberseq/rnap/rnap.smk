@@ -11,10 +11,8 @@ env = config.get("env", {})
 
 feature = config.get("Params", {}).get("fiberseq_rnap", {}).get(
     "rnap_coupling", {}).get("feature") or "ppp"
-_formats_coupling = config.get("Params", {}).get("fiberseq_rnap", {}).get(
+formats = config.get("Params", {}).get("fiberseq_rnap", {}).get(
     "rnap_coupling", {}).get("formats") or ["png", "pdf"]
-if isinstance(_formats_coupling, str):
-    _formats_coupling = [_formats_coupling]
 
 
 def _rnap_footprint_inputs(wildcards):
@@ -164,7 +162,7 @@ rule rnap_coupling:
         pair = outdir + "/coupling/rnap_pair_coupling." + feature + ".tsv",
         binned = outdir + "/coupling/rnap_binned_or." + feature + ".tsv",
         plots = [outdir + "/coupling/rnap_coupling." + feature + "." + fmt
-                 for fmt in _formats_coupling],
+                 for fmt in formats],
     log:
         logdir_combine + "/rnap/rnap_coupling.log"
     threads: rule_res("rnap").get("threads", 4)
@@ -181,7 +179,7 @@ rule rnap_coupling:
         script = ROOT_DIR + "/modules/fiberseq/rnap/bin/rnap_coupling.py",
         feature = config.get("Params", {}).get("fiberseq_rnap", {}).get(
             "rnap_coupling", {}).get("feature") or "ppp",
-        formats = _formats_coupling,
+        formats = formats,
         p = config.get("Params", {}).get("fiberseq_rnap", {}).get(
             "rnap_coupling", {}),
     run:
@@ -255,4 +253,4 @@ rule rnap_result:
         pair = outdir + "/coupling/rnap_pair_coupling." + feature + ".tsv",
         binned = outdir + "/coupling/rnap_binned_or." + feature + ".tsv",
         plots = [outdir + "/coupling/rnap_coupling." + feature + "." + fmt
-                 for fmt in _formats_coupling],
+                 for fmt in formats],

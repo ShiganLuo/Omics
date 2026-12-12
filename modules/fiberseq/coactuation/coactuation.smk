@@ -13,10 +13,10 @@ env = config.get("env", {})
 bam_dir = config.get("bam_dir", "")
 bam_suffix = config.get("bam_suffix", ".fiberseq.fire.sorted.bam")
 
-_formats_fig = config.get("Params", {}).get("fiberseq_coactuation", {}).get(
+formats = config.get("Params", {}).get("fiberseq_coactuation", {}).get(
     "coactuation_fig", {}).get("formats") or ["png"]
-if isinstance(_formats_fig, str):
-    _formats_fig = [_formats_fig]
+
+
 rule coactuation_run:
     """Same-fiber co-actuation of unit pairs (unit merge + CMH null + MAPQ vetting)."""
     input:
@@ -144,9 +144,9 @@ rule coactuation_fig:
         unpack(_fig_inputs),
     output:
         fig1 = [outdir + "/figures/fig1_coactuation_structure." + fmt
-                for fmt in _formats_fig],
+                for fmt in formats],
         fig2 = [outdir + "/figures/fig2_coactuation_map." + fmt
-                for fmt in _formats_fig],
+                for fmt in formats],
         counts = outdir + "/figures/fig1c_nesting_counts.tsv",
         readme = outdir + "/figures/README.md",
     log:
@@ -164,7 +164,7 @@ rule coactuation_fig:
     params:
         script = ROOT_DIR + "/modules/fiberseq/bin/coactuation_fig.py",
         groups = config.get("Params", {}).get("fiberseq_coactuation", {}).get("coactuation_fig", {}).get("groups") or {},
-        formats = _formats_fig,
+        formats = formats,
         p = config.get("Params", {}).get("fiberseq_coactuation", {}).get("coactuation_fig", {}),
     run:
         log_path = str(log)
@@ -240,7 +240,7 @@ rule coactuation_result:
         summary = expand(outdir + "/{sample_id}/{sample_id}.coactuation_summary.tsv",
                          sample_id=samples),
         fig1 = [outdir + "/figures/fig1_coactuation_structure." + fmt
-                for fmt in _formats_fig],
+                for fmt in formats],
         fig2 = [outdir + "/figures/fig2_coactuation_map." + fmt
-                for fmt in _formats_fig],
+                for fmt in formats],
         fig_counts = outdir + "/figures/fig1c_nesting_counts.tsv",

@@ -2729,6 +2729,15 @@ def runFiberseq(
             "Fiberseq: genome.references.<version>.genes_bed missing or "
             "invalid; rule genome_genes_bed will generate "
             "genes_tss.bed under the workflow genome dir.")
+    enable_spacing = _enabled(datajson, "spacing")
+    _spacing_pairs = ((datajson.get("Params", {}).get("spacing", {}) or {})
+                      .get("pairs_tsv") or "")
+    if enable_spacing and not _spacing_pairs:
+        logger.warning(
+            "Fiberseq: Params.spacing.pairs_tsv is empty (no LASSI ligation "
+            "pair table configured); skipping the spacing analysis. "
+            "Set Params.spacing.pairs_tsv to enable.")
+        enable_spacing = False
     enable_quant = _enabled(datajson, "quant")
     enable_diff = _enabled(datajson, "diff")
     enable_haplotype = _enabled(datajson, "haplotype")
@@ -2826,6 +2835,18 @@ def runFiberseq(
             outfiles += _figs(
                 f"{outdir}/fiberseq_analysis/censat/{sample_id}/{sample_id}.censat_profile",
                 _censat_fmts)
+        if enable_spacing:
+            _sp_sdir = f"{outdir}/fiberseq_analysis/spacing/{sample_id}"
+            outfiles.append(f"{_sp_sdir}/{sample_id}.fiber_types.tsv")
+            outfiles.append(f"{_sp_sdir}/{sample_id}.fiber_type_summary.tsv")
+            outfiles.append(f"{_sp_sdir}/{sample_id}.fiber_type_profiles.tsv")
+            _spacing_typing_fmts = (datajson.get("Params", {}).get("spacing", {})
+                                    .get("spacing_typing", {}).get("formats")
+                                    or ["png", "pdf"])
+            if isinstance(_spacing_typing_fmts, str):
+                _spacing_typing_fmts = [_spacing_typing_fmts]
+            outfiles += _figs(
+                f"{_sp_sdir}/{sample_id}.fiber_types", _spacing_typing_fmts)
 
         if enable_telomere:
             _TEL_METHODS = ("telogator2", "assembly_scan", "read_density", "tidk")
@@ -3016,6 +3037,18 @@ def runFiberseq(
         if isinstance(_rep_fmts, str):
             _rep_fmts = [_rep_fmts]
         outfiles += _figs(f"{_rep_out}/replicating", _rep_fmts)
+
+    if enable_spacing:
+        _sp_out = f"{outdir}/fiberseq_analysis/spacing"
+        for _sp_tsv in ("pair_or", "homotypy_score", "distance_decay",
+                        "stratified_tests"):
+            outfiles.append(f"{_sp_out}/homotypy/{_sp_tsv}.tsv")
+        _spacing_hom_fmts = (datajson.get("Params", {}).get("spacing", {})
+                             .get("spacing_homotypy", {}).get("formats")
+                             or ["png", "pdf"])
+        if isinstance(_spacing_hom_fmts, str):
+            _spacing_hom_fmts = [_spacing_hom_fmts]
+        outfiles += _figs(f"{_sp_out}/homotypy/homotypy", _spacing_hom_fmts)
 
     if enable_rnap:
         _rnap_c = (datajson.get("Params", {}).get("rnap", {})

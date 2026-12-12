@@ -568,6 +568,35 @@ if _replication_labeled:
 else:
     logger.warning("Fiberseq: replication module rules are not registered (Params.replication.labeled is empty); Fiberseq_replication_run cannot be targeted.")
 
+_spacing_pairs = (params.get("spacing", {}) or {}).get("pairs_tsv") or ""
+fiberseq_spacing_config = {
+    "ROOT_DIR": ROOT_DIR,
+    "OUTDIR_ROOT": outdir,
+    "env": config.get("env", {}),
+    "indir": elements_dir,
+    "outdir": f"{analysis_outdir}/spacing",
+    "logdir": f"{logdir}/sample",
+    "logdir_combine": f"{logdir}/group",
+    "samples": samples,
+    "Params": {
+        "fiberseq_spacing": params.get("spacing", {})
+    },
+    "resources": config.get("resources", {}),
+}
+module fiberseq_spacing:
+    snakefile: "../modules/fiberseq/spacing/spacing.smk"
+    config: fiberseq_spacing_config
+logger.debug(f"fiberseq_spacing config: {fiberseq_spacing_config}")
+if _spacing_pairs:
+    use rule spacing_typing from fiberseq_spacing as Fiberseq_spacing_typing
+    use rule spacing_homotypy from fiberseq_spacing as Fiberseq_spacing_homotypy
+    use rule spacing_result from fiberseq_spacing as Fiberseq_spacing_result
+else:
+    logger.warning(
+        "Fiberseq: spacing module rules are not registered "
+        "(Params.spacing.pairs_tsv is empty); Fiberseq_spacing_* cannot be "
+        "targeted.")
+
 _rnap_genes_cfg = genome_ref.get("genes_bed") or ""
 _rnap_gtf = genome_ref.get("gtf") or ""
 _rnap_genes_valid = bool(_rnap_genes_cfg) and os.path.isfile(_rnap_genes_cfg)

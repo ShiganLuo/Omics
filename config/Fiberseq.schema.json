@@ -2237,6 +2237,166 @@
         }
       }
     },
+    "spacing": {
+      "enabled": {
+        "type": "bool",
+        "required": false,
+        "default": true,
+        "description": "Gate for spacing (single-molecule nucleosome spacing typing + fiber homotypy, Zhang et al. bioRxiv 2026 LASSI statistical layer; typing framework from Ostrowski et al. Cell 2025 RASAM). Default ON, but skipped with a warning when Params.spacing.pairs_tsv is empty: homotypy needs the ligation molecule pair table produced outside the pipeline."
+      },
+      "pairs_tsv": {
+        "type": "str",
+        "path": "file",
+        "nullable": true,
+        "required": false,
+        "default": null,
+        "description": "LASSI 连接分子对表(必填,homotypy 用),流程外产出;必需列 m1 m2 type1 type2 chrom distance,可选列 within_tad / same_compartment / same_histone / condition(两级标签,启用分层 Wald 检验)。留空时 node.py 与 subworkflow 告警跳过、不注册 spacing 规则。"
+      },
+      "type_nrl": {
+        "type": "str",
+        "path": "file",
+        "nullable": true,
+        "required": false,
+        "default": null,
+        "description": "可选类型→NRL 映射 TSV(即 fiber_typing 的 {sample}.fiber_type_summary.tsv),用于 homotypy 热图的类型对角排序(NRL 阶梯);缺省字典序。"
+      },
+      "spacing_typing": {
+        "type": "dict",
+        "required": false,
+        "properties": {
+          "window": {
+            "type": "int",
+            "required": false,
+            "default": 1000,
+            "description": "纤维前导窗口(bp),自相关计算范围"
+          },
+          "max_lag": {
+            "type": "int",
+            "required": false,
+            "default": 300,
+            "description": "保留的最大自相关滞后(bp)"
+          },
+          "min_nuc": {
+            "type": "int",
+            "required": false,
+            "default": 6,
+            "description": "窗口内最少核小体数"
+          },
+          "min_fibers": {
+            "type": "int",
+            "required": false,
+            "default": 200,
+            "description": "最少分型纤维数"
+          },
+          "resolution": {
+            "type": "float",
+            "required": false,
+            "default": 0.4,
+            "description": "Leiden 分型分辨率(Ostrowski 论文 0.4)"
+          },
+          "n_neighbors": {
+            "type": "int",
+            "required": false,
+            "default": 15,
+            "description": "kNN 邻居数"
+          },
+          "n_pcs": {
+            "type": "int",
+            "required": false,
+            "default": 20,
+            "description": "PCA 维数"
+          },
+          "max_removed_frac": {
+            "type": "float",
+            "required": false,
+            "default": 0.1,
+            "description": "低丰度簇剔除的累计占比上限"
+          },
+          "min_nrl": {
+            "type": "int",
+            "required": false,
+            "default": 140,
+            "description": "NRL 搜索带下限(bp)"
+          },
+          "max_nrl": {
+            "type": "int",
+            "required": false,
+            "default": 240,
+            "description": "NRL 搜索带上限(bp)"
+          },
+          "ir_prominence": {
+            "type": "float",
+            "required": false,
+            "default": 0.05,
+            "description": "ACF 峰显著度低于此值判 IR(不规则)类型"
+          },
+          "seed": {
+            "type": "int",
+            "required": false,
+            "default": 0
+          },
+          "formats": {
+            "type": "list",
+            "required": false,
+            "default": ["png", "pdf"],
+            "description": "图片格式(多种同时输出);合法值: png pdf svg ps eps tif tiff jpg jpeg pgf raw rgba(matplotlib savefig 全集;R 侧 ggsave 设备集)",
+            "enum": ["png", "pdf", "svg", "ps", "eps", "tif", "tiff", "jpg", "jpeg", "pgf", "raw", "rgba"]
+          },
+          "dpi": {
+            "type": "int",
+            "required": false,
+            "default": 300
+          }
+        }
+      },
+      "spacing_homotypy": {
+        "type": "dict",
+        "required": false,
+        "properties": {
+          "n_shuffle": {
+            "type": "int",
+            "required": false,
+            "default": 100,
+            "description": "类型标签置换次数(观测/打乱 OR 的对照基线)"
+          },
+          "n_bins": {
+            "type": "int",
+            "required": false,
+            "default": 12,
+            "description": "距离衰减的 log 等距分箱数"
+          },
+          "min_pairs": {
+            "type": "int",
+            "required": false,
+            "default": 200,
+            "description": "类型配对 OR 的最少分子对数"
+          },
+          "min_pairs_bin": {
+            "type": "int",
+            "required": false,
+            "default": 50,
+            "description": "距离箱内的最少分子对数"
+          },
+          "seed": {
+            "type": "int",
+            "required": false,
+            "default": 8
+          },
+          "formats": {
+            "type": "list",
+            "required": false,
+            "default": ["png", "pdf"],
+            "description": "图片格式(多种同时输出);合法值: png pdf svg ps eps tif tiff jpg jpeg pgf raw rgba(matplotlib savefig 全集;R 侧 ggsave 设备集)",
+            "enum": ["png", "pdf", "svg", "ps", "eps", "tif", "tiff", "jpg", "jpeg", "pgf", "raw", "rgba"]
+          },
+          "dpi": {
+            "type": "int",
+            "required": false,
+            "default": 300
+          }
+        }
+      }
+    },
     "telocen_norm": {
       "enabled": {
         "type": "bool",

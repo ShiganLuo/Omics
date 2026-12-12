@@ -808,6 +808,36 @@
         "formats": ["png", "pdf"],
         "dpi": 300
       }
+    },
+    "spacing": {
+      "enabled": true,
+      "pairs_tsv": null,
+      "type_nrl": null,
+      "spacing_typing": {
+        "window": 1000,
+        "max_lag": 300,
+        "min_nuc": 6,
+        "min_fibers": 200,
+        "resolution": 0.4,
+        "n_neighbors": 15,
+        "n_pcs": 20,
+        "max_removed_frac": 0.1,
+        "min_nrl": 140,
+        "max_nrl": 240,
+        "ir_prominence": 0.05,
+        "seed": 0,
+        "formats": ["png", "pdf"],
+        "dpi": 300
+      },
+      "spacing_homotypy": {
+        "n_shuffle": 100,
+        "n_bins": 12,
+        "min_pairs": 200,
+        "min_pairs_bin": 50,
+        "seed": 8,
+        "formats": ["png", "pdf"],
+        "dpi": 300
+      }
     }
   },
   "genome": {
@@ -997,6 +1027,7 @@
     "epi_drift": "/data/16T/Database/env/fiberseq/fiberseq.sif",
     "replication": "/data/16T/Database/env/scanpy/scanpy.sif",
     "rnap": "/data/16T/Database/env/scanpy/scanpy.sif",
+    "spacing": "/data/16T/Database/env/scanpy/scanpy.sif",
     "cen_read_level_known_aligned": "/data/16T/Database/env/fiberseq/fiberseq.sif",
     "cen_read_level_scan": "/data/16T/Database/env/fiberseq/fiberseq.sif",
     "cen_read_level_compare": "/data/16T/Database/env/fiberseq/fiberseq.sif",
@@ -1318,6 +1349,14 @@
     "sigtest_run": {
       "threads": 1,
       "mem_mb": 4000
+    },
+    "spacing_homotypy": {
+      "threads": 4,
+      "mem_mb": 8000
+    },
+    "spacing_typing": {
+      "threads": 4,
+      "mem_mb": 16000
     },
     "sv_diff_analysis": {
       "mem_mb": 8000

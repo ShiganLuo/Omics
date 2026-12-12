@@ -7,7 +7,12 @@ C 形态子模块(规则 `spacing_typing`(单样本)+
 homotypy 统计层(类型配对 OR / 距离衰减 / 分层 Wald 检验)。
 分型引擎 `modules/fiberseq/bin/fiber_typing.py` 为家族共享
 (replication 子模块复用);LASSI 连接分子对(ligation pairs)由
-上游实验产生,本模块只消费成对 TSV。当前未接入 Fiberseq.smk。
+上游实验产生,本模块只消费成对 TSV。已接入 Fiberseq:subworkflow 以
+`Fiberseq_spacing_typing`(逐样本)/`Fiberseq_spacing_homotypy`(群组)/
+`Fiberseq_spacing_result` 注册;分型输入取 common/4_elements 的
+`{sample_id}.nuc.bed.gz`,分子对表由用户配置 `Params.spacing.pairs_tsv`
+(映射模块键 `Params.fiberseq_spacing.pairs_tsv`,LASSI 上游产出、流程
+之外);该键留空时 node.py 与 subworkflow 均告警跳过、不注册规则。
 
 ## 1. 模块输入输出与参数
 

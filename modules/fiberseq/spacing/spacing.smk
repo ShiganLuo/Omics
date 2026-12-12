@@ -28,11 +28,11 @@ rule spacing_typing:
                  for fmt in formats_typing],
     log:
         logdir + "/{sample_id}/spacing_typing.log"
-    threads: rule_res("spacing").get("threads", 4)
+    threads: rule_res("spacing_typing").get("threads", 4)
     benchmark: logdir + "/{sample_id}/spacing_typing.benchmark.tsv"
     resources:
         mem_mb = lambda wildcards, input, attempt: rule_res(
-            "spacing", input_size=input_size_mb(input),
+            "spacing_typing", input_size=input_size_mb(input),
             attempt=attempt).get("mem_mb", 16000),
     conda:
         "spacing.yaml"
@@ -129,11 +129,11 @@ rule spacing_homotypy:
                  for fmt in formats_hom],
     log:
         logdir_combine + "/spacing/spacing_homotypy.log"
-    threads: rule_res("spacing").get("threads", 4)
+    threads: rule_res("spacing_homotypy").get("threads", 4)
     benchmark: logdir_combine + "/spacing/spacing_homotypy.benchmark.tsv"
     resources:
         mem_mb = lambda wildcards, input, attempt: rule_res(
-            "spacing", input_size=input_size_mb(input),
+            "spacing_homotypy", input_size=input_size_mb(input),
             attempt=attempt).get("mem_mb", 8000),
     conda:
         "spacing.yaml"
@@ -202,5 +202,13 @@ rule spacing_result:
                        sample_id=samples),
         summary = expand(outdir + "/{sample_id}/{sample_id}.fiber_type_summary.tsv",
                          sample_id=samples),
+        profiles = expand(outdir + "/{sample_id}/{sample_id}.fiber_type_profiles.tsv",
+                          sample_id=samples),
+        typing_plots = expand(outdir + "/{sample_id}/{sample_id}.fiber_types.{fmt}",
+                              sample_id=samples, fmt=formats_typing),
         pair_or = outdir + "/homotypy/pair_or.tsv",
         score = outdir + "/homotypy/homotypy_score.tsv",
+        decay = outdir + "/homotypy/distance_decay.tsv",
+        stratified = outdir + "/homotypy/stratified_tests.tsv",
+        plots = [outdir + "/homotypy/homotypy." + fmt
+                 for fmt in formats_hom],

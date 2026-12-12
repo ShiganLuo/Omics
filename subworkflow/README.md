@@ -380,6 +380,7 @@ FASTQ
   - epi_drift：单纤维 m5CpG 方差表观漂移检验 + fig9 图（默认开启，groups 留空时由 meta `design` 列（ctrl_TAG / exp_TAG）自动推导两组，手工配置 `Params.epi_drift.groups` 可覆盖；推不出时告警跳过）
   - cen_read_level:无比对 alphaSat 单分子筛查与两组比较(known_aligned 灵敏度对照 → 全库流式扫描 → 分子层 MWU + 卡方 + fig1-3;默认开启,groups 留空时由 meta `design` 列自动推导两组,手工配置 `Params.cen_read_level.groups` 可覆盖;推不出时告警跳过)
   - replication:新复制染色质可及性成熟动力学(Ostrowski Cell 2025 统计层:BrdU(+) vs 未标记倍数变化、足迹尺寸、fiber 类型富集、TF motif 窗口;配置 `Params.replication.labeled`(sample → BrdU(+) 读名清单)后启用,留空告警跳过;BrdU 判定在流程之外)
+  - spacing:单分子核小体间距分型与 fiber 同型互作(Zhang bioRxiv 2026:自相关 + Leiden 分型、类型配对 OR、距离衰减、TAD/compartment/组蛋白修饰分层 Wald;配置 `Params.spacing.pairs_tsv`(LASSI 连接分子对表,流程外产出)后启用,留空告警跳过)
 - **输入**：PacBio HiFi BAM；SV 比较分析需 meta `design` 列（ctrl_TAG / exp_TAG 配对）或在 `sample_params.comparisons` 手工配置
 - **输出**：m6A 甲基化 BAM、核小体 BAM、FIRE 区域、提取结果、SV 比较分析（`{outdir}/variation/germline_sv_analysis/{ctr}_vs_{exp}/`）
 - **特点**：

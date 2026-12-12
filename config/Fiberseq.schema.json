@@ -1833,6 +1833,13 @@
         "default": null,
         "description": "Optional TF motif BED (col4 = motif class) for the motif-window permutation test and motif-centered accessibility profile."
       },
+      "groups": {
+        "type": "dict",
+        "nullable": true,
+        "required": false,
+        "default": {},
+        "description": "可选 {group: [samples]} 字典,图形标注用分组名(组内单样本直接用组名,多样本为 组名:样本名);TSV 的 sample 列仍保留样本 ID。"
+      },
       "replication_run": {
         "type": "dict",
         "required": false,

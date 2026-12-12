@@ -171,6 +171,13 @@ def run(args: argparse.Namespace, logger) -> int:
     msp = parse_kv_args(args.msp, "msp")
     nuc = parse_kv_args(args.nuc, "nuc")
     labeled = parse_kv_args(args.labeled, "labeled")
+    display: Dict[str, str] = {}
+    for group, slist in parse_kv_args(args.groups, "groups").items():
+        members = [s for s in slist.split(",") if s]
+        for s in members:
+            display[s] = group if len(members) == 1 else f"{group}:{s}"
+    if display:
+        logger.info(f"figure display names: {display}")
     missing_nuc = [s for s in msp if s not in nuc]
     if missing_nuc:
         logger.error(f"samples without --nuc channel: {missing_nuc}")
@@ -245,7 +252,7 @@ def run(args: argparse.Namespace, logger) -> int:
     write_tsv(str(args.outdir / "tf_profile.tsv"),
               ["sample", "group", "offset", "mean_accessibility", "n"],
               prof_rows)
-    _plot(args, fc_rows, prof_rows, logger)
+    _plot(args, fc_rows, prof_rows, display, logger)
     logger.info("wrote RASAM maturation tables")
     return 0
 
@@ -342,7 +349,8 @@ def _motif_stats(sample: str, windows: Dict[Tuple[str, str], float],
 
 
 def _plot(args: argparse.Namespace, fc_rows: Sequence[Sequence],
-          prof_rows: Sequence[Sequence], logger) -> None:
+          prof_rows: Sequence[Sequence], display: Dict[str, str],
+          logger) -> None:
     if not args.format or not fc_rows:
         return
     import matplotlib
@@ -356,7 +364,8 @@ def _plot(args: argparse.Namespace, fc_rows: Sequence[Sequence],
                 yerr=sds, capsize=3, color="tab:blue")
     axes[0].axhline(1.0, color="grey", lw=0.7)
     axes[0].set_xticks(range(len(samples)))
-    axes[0].set_xticklabels(samples, rotation=45, ha="right", fontsize=8)
+    axes[0].set_xticklabels([display.get(s, s) for s in samples],
+                            rotation=45, ha="right", fontsize=8)
     axes[0].set_ylabel("accessibility fold change (BrdU+ / unlabelled)")
     if prof_rows:
         import pandas as pd
@@ -364,7 +373,7 @@ def _plot(args: argparse.Namespace, fc_rows: Sequence[Sequence],
                                               "mean_accessibility", "n"])
         for (sample, group), sub in df.groupby(["sample", "group"]):
             axes[1].plot(sub["offset"], sub["mean_accessibility"],
-                         label=f"{sample} {group}", lw=1.0)
+                         label=f"{display.get(sample, sample)} {group}", lw=1.0)
         axes[1].set_xlabel("offset from motif mid (bp)")
         axes[1].set_ylabel("mean accessibility")
         axes[1].legend(fontsize=6, frameon=False)
@@ -390,6 +399,9 @@ def parse_args(argv: Optional[Sequence[str]] = None) -> argparse.Namespace:
                    help="SAMPLE=PATH read-name list of BrdU(+) molecules "
                         "(repeatable; samples without an entry are fully "
                         "unlabelled reference samples)")
+    p.add_argument("--groups", action="append", default=[],
+                   help="GROUP=SAMPLE[,SAMPLE...] display grouping for figure "
+                        "labels (repeatable)")
     p.add_argument("-M", "--motifs", type=Path, default=None,
                    help="TF motif BED (col4 = motif class)")
     p.add_argument("-o", "--outdir", type=Path, required=True)

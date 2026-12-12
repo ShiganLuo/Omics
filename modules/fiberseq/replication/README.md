@@ -13,7 +13,8 @@ motif 中心可及性剖面。
 `SAMPLE=BrdU(+)_读名清单`。已接入 Fiberseq.smk(群组规则
 `Fiberseq_replication_run`):msp/nuc 由 `common/4_elements` 派生,
 读名清单经 `Params.replication.labeled`(sample → 路径)配置,留空时
-node.py 告警跳过本分析。
+node.py 告警跳过本分析且不注册输出文件,Fiberseq.smk 同时不注册本
+模块规则(显式点名 `Fiberseq_replication_run` 会被拒)。
 
 ## 1. 模块输入输出与参数
 
@@ -23,8 +24,9 @@ node.py 告警跳过本分析。
 |---|---|
 | `inputs.replication.msp` | {sample: MSP BED12 路径} 字典 |
 | `inputs.replication.nuc` | {sample: 核小体 BED12 路径} 字典 |
-| `inputs.replication.labeled` | {sample: BrdU(+) 读名清单路径} 字典(可缺省,缺省样本全为未标记参照) |
+| `inputs.replication.labeled` | {sample: BrdU(+) 读名清单路径} 字典(流程层必填:留空时 node.py 不注册输出、Fiberseq.smk 不注册规则) |
 | `Params.fiberseq_replication.motifs_bed` | 可选,TF motif BED(col4=类) |
+| `Params.fiberseq_replication.groups` | 可选 {group: [samples]} 字典,图形标注用分组名(组内单样本直接用组名,多样本为 组名:样本名);TSV 的 sample 列仍保留样本 ID |
 
 每样本内部做 BrdU(+) vs 未标记对照(与论文一致:脉冲样本自身
 即含两群分子)。
@@ -63,7 +65,8 @@ logdir/replication/replication_run.log
 python modules/fiberseq/replication/bin/replicating.py \
   -s 10min=common/4_elements/10min/10min.msp.bed.gz \
   -n 10min=common/4_elements/10min/10min.nuc.bed.gz \
-  -b 10min=brdu_plus_10min.txt -M ctcf_motifs.bed -o out/
+  -b 10min=brdu_plus_10min.txt -M ctcf_motifs.bed -o out/ \
+  --groups youth=sA --groups aged=sB
 ```
 
 ## 2. 结果解读(怎么读)

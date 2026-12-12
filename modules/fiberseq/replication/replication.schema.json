@@ -74,6 +74,11 @@
             "nullable": true,
             "required": false
           },
+          "groups": {
+            "type": "dict",
+            "nullable": true,
+            "required": false
+          },
           "replication_run": {
             "type": "dict",
             "nullable": true,

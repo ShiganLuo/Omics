@@ -559,8 +559,11 @@ module fiberseq_replication:
     snakefile: "../modules/fiberseq/replication/replication.smk"
     config: fiberseq_replication_config
 logger.debug(f"fiberseq_replication config: {fiberseq_replication_config}")
-use rule replication_run from fiberseq_replication as Fiberseq_replication_run
-use rule replication_result from fiberseq_replication as Fiberseq_replication_result
+if _replication_labeled:
+    use rule replication_run from fiberseq_replication as Fiberseq_replication_run
+    use rule replication_result from fiberseq_replication as Fiberseq_replication_result
+else:
+    logger.warning("Fiberseq: replication module rules are not registered (Params.replication.labeled is empty); Fiberseq_replication_run cannot be targeted.")
 
 fiberseq_track_config = {
     "ROOT_DIR": ROOT_DIR,

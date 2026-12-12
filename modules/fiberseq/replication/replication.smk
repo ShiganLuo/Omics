@@ -57,6 +57,8 @@ rule replication_run:
         labeled = config.get("inputs", {}).get("replication", {}).get("labeled") or {},
         motifs_bed = config.get("Params", {}).get(
             "fiberseq_replication", {}).get("motifs_bed"),
+        groups = config.get("Params", {}).get(
+            "fiberseq_replication", {}).get("groups") or {},
         formats = formats,
         p = config.get("Params", {}).get("fiberseq_replication", {}).get(
             "replication_run", {}),
@@ -94,6 +96,10 @@ rule replication_run:
                 cmd += ["--msp", f"{sample}={path}"]
             for sample, path in params.nuc.items():
                 cmd += ["--nuc", f"{sample}={path}"]
+            for group, slist in params.groups.items():
+                if isinstance(slist, str):
+                    slist = [slist]
+                cmd += ["--groups", f"{group}={','.join(slist)}"]
             for sample, path in params.labeled.items():
                 cmd += ["--labeled", f"{sample}={path}"]
             if params.motifs_bed:

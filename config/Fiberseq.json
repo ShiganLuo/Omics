@@ -740,6 +740,10 @@
       "enabled": true,
       "labeled": {},
       "motifs_bed": null,
+      "groups": {
+        "youth": ["luanchao-21310"],
+        "aged": ["luanchao-11236"]
+      },
       "replication_run": {
         "n_draws": 100,
         "motif_flank": 750,

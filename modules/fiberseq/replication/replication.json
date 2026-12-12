@@ -15,6 +15,7 @@
   "Params": {
     "fiberseq_replication": {
       "motifs_bed": null,
+      "groups": {},
       "replication_run": {
         "n_draws": 100,
         "motif_flank": 750,

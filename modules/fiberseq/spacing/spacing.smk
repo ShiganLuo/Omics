@@ -1,6 +1,4 @@
 include: "../../common/common.smk"
-
-
 indir = config.get("indir") or "common/4_elements"
 outdir = config.get("outdir") or "fiberseq_analysis/spacing"
 logdir = config.get("logdir") or "log"

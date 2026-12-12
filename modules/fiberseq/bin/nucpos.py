@@ -185,6 +185,25 @@ def build_summary_rows(all_slots: Dict[int, List[int]]) -> List[List[object]]:
     return summary_rows
 
 
+def build_box_rows(all_slots: Dict[int, List[int]]) -> List[Dict[str, float]]:
+    """Per-slot boxplot statistics over all pooled offset observations.
+
+    Quartiles from every offset kept for the slot; whiskers reach the most
+    extreme observation within 1.5xIQR. Returns bxp-ready dicts.
+    """
+    rows = []
+    for slot in sorted(all_slots):
+        vals = np.asarray(all_slots[slot], dtype=float)
+        q1, med, q3 = (float(v) for v in np.percentile(vals, [25, 50, 75]))
+        lo, hi = q1 - 1.5 * (q3 - q1), q3 + 1.5 * (q3 - q1)
+        inl = vals[(vals >= lo) & (vals <= hi)]
+        rows.append({
+            "label": str(slot), "med": med, "q1": q1, "q3": q3,
+            "whislo": float(inl.min()), "whishi": float(inl.max()),
+        })
+    return rows
+
+
 def write_offset_tables(
     args: argparse.Namespace,
     rows: List[List[object]],
@@ -215,8 +234,9 @@ def run(args: argparse.Namespace) -> int:
         logger.error(f"No anchor passed min_fibers={args.min_fibers}; no outputs")
         return 1
     summary_rows = build_summary_rows(all_slots)
+    box_rows = build_box_rows(all_slots)
     per_anchor_tsv, summary_tsv = write_offset_tables(args, rows, summary_rows)
-    _plot(args, summary_rows,
+    _plot(args, summary_rows, box_rows,
           image_formats=args.formats if args.formats else ["pdf"],
           dpi=args.dpi)
     logger.info(f"Anchors used: {len(anchor_counts)}; wrote {per_anchor_tsv}, {summary_tsv}")
@@ -236,17 +256,16 @@ def _layout_figure() -> Tuple[Any, Any]:
     return fig, axes
 
 
-def _draw_positioning_panel(ax: Any, summary_rows: List[List[object]],
+def _draw_positioning_panel(ax: Any, box_rows: List[Dict[str, float]],
                             slots: List[int], meds: List[float]) -> None:
     """Draw boxplot, median line and zero reference of the positioning panel.
 
-    *summary_rows* feeds the boxplot, *slots* the x positions, *meds* the
-    median-offset line. Returns None.
+    *box_rows* holds precomputed per-slot box statistics (see
+    build_box_rows), *slots* the x positions, *meds* the median-offset line.
+    Returns None.
     """
-    ax.boxplot(
-        [[r[3]] for r in summary_rows], positions=slots, widths=0.5,
-        medianprops={"color": "#c0392b"},
-    )
+    ax.bxp(box_rows, positions=slots, widths=0.5, showfliers=False,
+           medianprops={"color": "#c0392b"})
     ax.plot(slots, meds, "o-", color="#2c3e50", ms=4)
     ax.axhline(0, ls="--", lw=0.8, color="grey")
 
@@ -256,18 +275,24 @@ def _annotate_positioning_panel(ax: Any, sample: str) -> None:
 
     Returns None.
     """
-    ax.set_xlabel("nucleosome slot relative to anchor (0 = nearest downstream)")
+    ax.set_xlabel("nucleosome slot relative to anchor (0 = anchor, ±1 = nearest)")
     ax.set_ylabel("median offset from anchor (bp)")
     ax.set_title(f"{sample} nucleosome positioning")
 
 
 def _draw_decay_panel(ax: Any, slots: List[int], sds: List[float]) -> None:
-    """Draw the offset-SD decay curve of the phasing-decay panel.
+    """Draw upstream/downstream offset-SD curves of the phasing-decay panel.
 
-    *slots* gives the x positions, *sds* the per-|slot| offset standard
-    deviations. Returns None.
+    *slots* gives the signed slot numbers, *sds* the matching offset
+    standard deviations. Returns None.
     """
-    ax.plot([abs(s) for s in slots], sds, "o-", color="#8e44ad", ms=4)
+    dn = [(s, sd) for s, sd in zip(slots, sds) if s > 0]
+    up = [(-s, sd) for s, sd in zip(slots, sds) if s < 0]
+    ax.plot([s for s, _ in dn], [sd for _, sd in dn], "o-",
+            color="#8e44ad", ms=4, label="downstream")
+    ax.plot([s for s, _ in up], [sd for _, sd in up], "s--",
+            color="#e67e22", ms=4, label="upstream")
+    ax.legend(frameon=False)
 
 
 def _annotate_decay_panel(ax: Any) -> None:
@@ -291,7 +316,7 @@ def _save_figure(fig: Any, out_base: Path, image_formats: List[PlotFormat],
     plt.close(fig)
 
 
-def _plot(args, summary_rows,
+def _plot(args, summary_rows, box_rows,
           image_formats: Optional[List[PlotFormat]] = None,
           dpi: int = 300) -> None:
     """Save the nucleosome positioning/phasing figure.
@@ -312,7 +337,7 @@ def _plot(args, summary_rows,
     sds = [r[4] for r in summary_rows]
 
     fig, axes = _layout_figure()
-    _draw_positioning_panel(axes[0], summary_rows, slots, meds)
+    _draw_positioning_panel(axes[0], box_rows, slots, meds)
     _annotate_positioning_panel(axes[0], args.sample)
     _draw_decay_panel(axes[1], slots, sds)
     _annotate_decay_panel(axes[1])

@@ -192,3 +192,62 @@ rule genome_index:
             rule_logger.info(f"genome_index finished at "
                              f"{time.strftime('%Y%m%d_%H%M%S', time.localtime())} "
                              f"(elapsed {elapsed:.1f}s)")
+
+def get_input_for_genes_bed(wildcards):
+    gtf = config.get("genome", {}).get("gtf")
+    if not gtf or not os.path.exists(gtf):
+        raise ValueError(f"GTF file for genes_bed not found. Please check config['genome']['gtf']: {gtf}")
+    return gtf
+
+
+rule genome_genes_bed:
+    """Generate the TSS-semantic gene BED (chrom, tss_start, tss_end, gene,
+    score, strand, tes_start, tes_end) from the genome GTF."""
+    input:
+        gtf = get_input_for_genes_bed
+    output:
+        genes_bed = outdir + "/genes_tss.bed"
+    log:
+        logdir + "/genome/genes_bed.log"
+    threads: rule_res("genome_genes_bed").get("threads", 1)
+    benchmark: logdir + "/genome/genes_bed.benchmark.tsv"
+    resources:
+        mem_mb = lambda wildcards, input, attempt: rule_res(
+            "genome_genes_bed", input_size=input_size_mb(input),
+            attempt=attempt).get("mem_mb", 4000),
+    conda:
+        "genome.yaml"
+    container:
+        sif("genome.yaml", "genome_genes_bed")
+    params:
+        script = ROOT_DIR + "/modules/genome/bin/genes_tss_bed.py"
+    run:
+        log_path = str(log)
+        open(log_path, "a").close()
+        rule_logger = setup_logger("genes_bed", log_file=log_path)
+        start_ts = time.time()
+        try:
+            current_time = time.strftime("%Y%m%d_%H%M%S", time.localtime())
+            rule_logger.info(f"Start genome_genes_bed at {current_time}")
+            os.makedirs(os.path.dirname(str(output.genes_bed)), exist_ok=True)
+            script = receipt_script(f"genes_bed_{current_time}.sh")
+            os.makedirs(os.path.dirname(script), exist_ok=True)
+            plain_script = os.path.join(os.path.dirname(output.genes_bed), "genes_bed.sh")
+            with open(script, "w") as f:
+                f.write("#!/bin/bash\nset -euo pipefail\n")
+                f.write(f"python {params.script} --gtf {input.gtf} --out {output.genes_bed} -l {log_path}\n")
+            shutil.copyfile(script, plain_script)
+            if SCRIPT_ONLY:
+                script_only_touch(output)
+            else:
+                shell(f"bash {plain_script} >> {log_path} 2>&1")
+            rule_logger.info(f"genome_genes_bed completed")
+        except Exception as e:
+            rule_logger.error(f"Error occurred during genome_genes_bed: {e}")
+            raise RuntimeError(f"Error occurred during genome_genes_bed: {e}, you can check the log file {log_path} for more details.")
+
+        finally:
+            elapsed = time.time() - start_ts
+            rule_logger.info(f"genome_genes_bed finished at "
+                             f"{time.strftime('%Y%m%d_%H%M%S', time.localtime())} "
+                             f"(elapsed {elapsed:.1f}s)")

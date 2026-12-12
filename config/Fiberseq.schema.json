@@ -1936,6 +1936,307 @@
         }
       }
     },
+    "rnap": {
+      "pro_peaks": {
+        "type": "str",
+        "path": "file",
+        "nullable": true,
+        "required": false,
+        "default": null,
+        "description": "Optional PRO-seq peak BED used for the PPP call."
+      },
+      "cage_peaks": {
+        "type": "str",
+        "path": "file",
+        "nullable": true,
+        "required": false,
+        "default": null,
+        "description": "Optional CAGE peak BED used for the PIC call."
+      },
+      "tf_peaks": {
+        "type": "str",
+        "path": "file",
+        "nullable": true,
+        "required": false,
+        "default": null,
+        "description": "Optional TF ChIP summit BED (col4 = TF name) for the TF footprint call."
+      },
+      "trna_bed": {
+        "type": "str",
+        "path": "file",
+        "nullable": true,
+        "required": false,
+        "default": null,
+        "description": "Optional tRNA/5S BED (col4 = gene name) for the Pol III footprint call."
+      },
+      "tads_bed": {
+        "type": "str",
+        "path": "file",
+        "nullable": true,
+        "required": false,
+        "default": null,
+        "description": "Optional TAD BED used to stratify the coupling test."
+      },
+      "rnap_footprint": {
+        "type": "dict",
+        "nullable": true,
+        "required": false,
+        "properties": {
+          "flank_tss": {
+            "type": "int",
+            "nullable": true,
+            "required": false,
+            "default": 400,
+            "description": "Promoter window flanking the TSS (bp)."
+          },
+          "min_fp": {
+            "type": "int",
+            "nullable": true,
+            "required": false,
+            "default": 20,
+            "description": "Minimum protected-interval length (bp)."
+          },
+          "max_fp": {
+            "type": "int",
+            "nullable": true,
+            "required": false,
+            "default": 400,
+            "description": "Maximum protected-interval length (bp)."
+          },
+          "nuc_min_len": {
+            "type": "int",
+            "nullable": true,
+            "required": false,
+            "default": 90,
+            "description": "Nucleosome footprints must exceed this length (bp)."
+          },
+          "ppp_lo": {
+            "type": "int",
+            "nullable": true,
+            "required": false,
+            "default": 40,
+            "description": "PPP footprint lower length bound (bp)."
+          },
+          "ppp_hi": {
+            "type": "int",
+            "nullable": true,
+            "required": false,
+            "default": 60,
+            "description": "PPP footprint upper length bound (bp)."
+          },
+          "ppp_pos": {
+            "type": "int",
+            "nullable": true,
+            "required": false,
+            "default": 100,
+            "description": "PRO peak must fall within TSS +0..+this many bp."
+          },
+          "pic_lo": {
+            "type": "int",
+            "nullable": true,
+            "required": false,
+            "default": 60,
+            "description": "PIC footprint lower length bound (bp)."
+          },
+          "pic_hi": {
+            "type": "int",
+            "nullable": true,
+            "required": false,
+            "default": 80,
+            "description": "PIC footprint upper length bound (bp)."
+          },
+          "cage_pos": {
+            "type": "int",
+            "nullable": true,
+            "required": false,
+            "default": 50,
+            "description": "CAGE peak must fall within TSS +/- this many bp."
+          },
+          "tf_lo": {
+            "type": "int",
+            "nullable": true,
+            "required": false,
+            "default": 20,
+            "description": "TF footprint lower length bound (bp)."
+          },
+          "tf_hi": {
+            "type": "int",
+            "nullable": true,
+            "required": false,
+            "default": 60,
+            "description": "TF footprint upper length bound (bp)."
+          },
+          "elong_lo": {
+            "type": "int",
+            "nullable": true,
+            "required": false,
+            "default": 40,
+            "description": "Elongating Pol II footprint lower length bound (bp)."
+          },
+          "elong_hi": {
+            "type": "int",
+            "nullable": true,
+            "required": false,
+            "default": 60,
+            "description": "Elongating Pol II footprint upper length bound (bp)."
+          },
+          "elong_tss_excl": {
+            "type": "int",
+            "nullable": true,
+            "required": false,
+            "default": 300,
+            "description": "Elongating Pol II footprints must be this far from any TSS (bp)."
+          },
+          "peak_mid_frac": {
+            "type": "float",
+            "nullable": true,
+            "required": false,
+            "default": 0.7,
+            "description": "Peak must cover this fraction of the footprint middle."
+          },
+          "pol3_lo": {
+            "type": "int",
+            "nullable": true,
+            "required": false,
+            "default": 30,
+            "description": "Pol III (tRNA/5S) footprint lower length bound (bp)."
+          },
+          "pol3_max": {
+            "type": "int",
+            "nullable": true,
+            "required": false,
+            "default": 140,
+            "description": "Pol III (tRNA/5S) footprint upper length bound (bp)."
+          },
+          "pol3_up_lo": {
+            "type": "int",
+            "nullable": true,
+            "required": false,
+            "default": 45,
+            "description": "tRNA upstream footprint lower length bound (bp)."
+          },
+          "pol3_up_hi": {
+            "type": "int",
+            "nullable": true,
+            "required": false,
+            "default": 55,
+            "description": "tRNA upstream footprint upper length bound (bp)."
+          },
+          "fiveS_max": {
+            "type": "int",
+            "nullable": true,
+            "required": false,
+            "default": 160,
+            "description": "Maximum 5S footprint length (bp)."
+          },
+          "promoter_acc": {
+            "type": "int",
+            "nullable": true,
+            "required": false,
+            "default": 10,
+            "description": "Minimum accessible-promoter footprint count."
+          },
+          "shifted_lo": {
+            "type": "int",
+            "nullable": true,
+            "required": false,
+            "default": 70,
+            "description": "Shifted +1 nucleosome footprint lower length bound (bp)."
+          },
+          "shifted_hi": {
+            "type": "int",
+            "nullable": true,
+            "required": false,
+            "default": 150,
+            "description": "Shifted +1 nucleosome footprint upper length bound (bp)."
+          },
+          "gmm_components": {
+            "type": "int",
+            "nullable": true,
+            "required": false,
+            "default": 2,
+            "description": "Number of components in the +1 nucleosome GMM."
+          },
+          "gmm_min_reads": {
+            "type": "int",
+            "nullable": true,
+            "required": false,
+            "default": 100,
+            "description": "Minimum reads per gene for the +1 nucleosome GMM."
+          },
+          "gmm_seeds": {
+            "type": "int",
+            "nullable": true,
+            "required": false,
+            "default": 50,
+            "description": "Number of random seeds for the +1 nucleosome GMM restarts."
+          },
+          "seed": {
+            "type": "int",
+            "nullable": true,
+            "required": false,
+            "default": 0,
+            "description": "Random seed for the footprint classification."
+          }
+        }
+      },
+      "rnap_coupling": {
+        "type": "dict",
+        "nullable": true,
+        "required": false,
+        "properties": {
+          "feature": {
+            "type": "str",
+            "nullable": true,
+            "required": false,
+            "default": "ppp",
+            "description": "Footprint class whose promoter occupancy is correlated (e.g. ppp, pic, tf)."
+          },
+          "max_distance": {
+            "type": "int",
+            "nullable": true,
+            "required": false,
+            "default": 10000,
+            "description": "Maximum TSS distance for a gene pair (bp)."
+          },
+          "n_bins": {
+            "type": "int",
+            "nullable": true,
+            "required": false,
+            "default": 8,
+            "description": "Number of distance bins for the binned odds-ratio curve."
+          },
+          "n_boot": {
+            "type": "int",
+            "nullable": true,
+            "required": false,
+            "default": 1000,
+            "description": "Bootstrap iterations for coupling confidence intervals."
+          },
+          "seed": {
+            "type": "int",
+            "nullable": true,
+            "required": false,
+            "default": 0,
+            "description": "Random seed for the coupling bootstrap."
+          },
+          "formats": {
+            "type": "list",
+            "nullable": true,
+            "required": false,
+            "default": ["png", "pdf"],
+            "description": "Image formats emitted for the coupling plot."
+          },
+          "dpi": {
+            "type": "int",
+            "nullable": true,
+            "required": false,
+            "default": 300,
+            "description": "Figure resolution (dpi)."
+          }
+        }
+      }
+    },
     "telocen_norm": {
       "enabled": {
         "type": "bool",
@@ -2102,7 +2403,20 @@
     },
     "references": {
       "type": "dict",
-      "required": true
+      "required": true,
+      "description": "Per-reference-version blocks; each version carries an optional genes_bed (str, nullable, path=file) next to its gtf.",
+      "additionalProperties": {
+        "type": "dict",
+        "properties": {
+          "genes_bed": {
+            "type": "str",
+            "path": "file",
+            "nullable": true,
+            "required": false,
+            "description": "Pre-generated TSS-semantic gene BED (chrom, tss_start, tss_end, gene, score, strand, tes_start, tes_end) for this reference version; when missing or invalid the genome_genes_bed rule generates one from the version gtf."
+          }
+        }
+      }
     }
   },
   "env": {

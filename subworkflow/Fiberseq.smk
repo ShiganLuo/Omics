@@ -33,6 +33,8 @@ genome_config = {
     "outdir": f"{outdir}/genome",
     "genome": {
         "fasta": fasta,
+        "gtf": genome_ref.get("gtf") or genome_cfg.get("gtf") or "",
+        "genes_bed": genome_ref.get("genes_bed") or "",
     },
     "Procedure": {
         "samtools": config.get("Procedure", {}).get("samtools")
@@ -42,6 +44,7 @@ module genome:
     snakefile: "../modules/genome/genome.smk"
     config: genome_config
 use rule genome_index from genome as Fiberseq_genome_index
+use rule genome_genes_bed from genome as Fiberseq_genome_genes_bed
 
 prepare_outdir = f"{outdir}/common/2_fiberseq_bam"
 
@@ -564,6 +567,42 @@ if _replication_labeled:
     use rule replication_result from fiberseq_replication as Fiberseq_replication_result
 else:
     logger.warning("Fiberseq: replication module rules are not registered (Params.replication.labeled is empty); Fiberseq_replication_run cannot be targeted.")
+
+_rnap_genes_cfg = genome_ref.get("genes_bed") or ""
+_rnap_gtf = genome_ref.get("gtf") or ""
+_rnap_genes_valid = bool(_rnap_genes_cfg) and os.path.isfile(_rnap_genes_cfg)
+_rnap_can_generate = bool(_rnap_gtf) and os.path.isfile(_rnap_gtf)
+_rnap_genes_src = _rnap_genes_cfg if _rnap_genes_valid else f"{outdir}/genome/genes_tss.bed"
+fiberseq_rnap_config = {
+    "ROOT_DIR": ROOT_DIR,
+    "OUTDIR_ROOT": outdir,
+    "env": config.get("env", {}),
+    "indir": elements_dir,
+    "outdir": f"{analysis_outdir}/rnap",
+    "logdir": f"{logdir}/sample",
+    "logdir_combine": f"{logdir}/group",
+    "samples": samples,
+    "Params": {
+        "fiberseq_rnap": {
+            **params.get("rnap", {}),
+            "genes_bed": _rnap_genes_src,
+        }
+    },
+    "resources": config.get("resources", {}),
+}
+module fiberseq_rnap:
+    snakefile: "../modules/fiberseq/rnap/rnap.smk"
+    config: fiberseq_rnap_config
+logger.debug(f"fiberseq_rnap config: {fiberseq_rnap_config}")
+if _rnap_genes_valid or _rnap_can_generate:
+    use rule rnap_footprint from fiberseq_rnap as Fiberseq_rnap_footprint
+    use rule rnap_coupling from fiberseq_rnap as Fiberseq_rnap_coupling
+    use rule rnap_result from fiberseq_rnap as Fiberseq_rnap_result
+else:
+    logger.warning(
+        "Fiberseq: rnap module rules are not registered (no valid "
+        "genome.references.<version>.genes_bed and no GTF to generate "
+        "one); Fiberseq_rnap_* cannot be targeted.")
 
 fiberseq_track_config = {
     "ROOT_DIR": ROOT_DIR,

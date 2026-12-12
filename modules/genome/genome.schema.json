@@ -70,6 +70,12 @@
         "path": "file",
         "nullable": true,
         "required": false
+      },
+      "genes_bed": {
+        "type": "str",
+        "path": "file",
+        "nullable": true,
+        "required": false
       }
     }
   }

@@ -2713,6 +2713,22 @@ def runFiberseq(
     enable_track = _enabled(datajson, "track")
     enable_coactuation = _enabled(datajson, "coactuation")
     enable_censat = _enabled(datajson, "censat")
+    enable_rnap = _enabled(datajson, "rnap")
+    _rnap_genes_bed = default_ref.get("genes_bed") or ""
+    _rnap_gtf = default_ref.get("gtf") or ""
+    _rnap_genes_valid = bool(_rnap_genes_bed) and os.path.isfile(_rnap_genes_bed)
+    _rnap_can_generate = bool(_rnap_gtf) and os.path.isfile(_rnap_gtf)
+    if enable_rnap and not _rnap_genes_valid and not _rnap_can_generate:
+        logger.warning(
+            "Fiberseq: neither a valid genome.references.<version>.genes_bed "
+            "nor an existing GTF to generate one (rule genome_genes_bed) is "
+            "available; skipping the rnap analysis.")
+        enable_rnap = False
+    elif enable_rnap and not _rnap_genes_valid:
+        logger.info(
+            "Fiberseq: genome.references.<version>.genes_bed missing or "
+            "invalid; rule genome_genes_bed will generate "
+            "genes_tss.bed under the workflow genome dir.")
     enable_quant = _enabled(datajson, "quant")
     enable_diff = _enabled(datajson, "diff")
     enable_haplotype = _enabled(datajson, "haplotype")
@@ -2786,6 +2802,12 @@ def runFiberseq(
             outfiles.append(f"{outdir}/fiberseq_analysis/track/{sample_id}/{sample_id}.accessibility.bw")
             outfiles.append(f"{outdir}/fiberseq_analysis/track/{sample_id}/{sample_id}.m6a_density.bw")
             outfiles.append(f"{outdir}/fiberseq_analysis/track/{sample_id}/trackDb.txt")
+        if enable_rnap:
+            _rnap_sdir = f"{outdir}/fiberseq_analysis/rnap/{sample_id}"
+            outfiles.append(f"{_rnap_sdir}/{sample_id}.rnap_footprints.tsv")
+            outfiles.append(f"{_rnap_sdir}/{sample_id}.rnap_gene_reads.tsv")
+            outfiles.append(f"{_rnap_sdir}/{sample_id}.rnap_nuc_gmm.tsv")
+            outfiles.append(f"{_rnap_sdir}/{sample_id}.rnap_summary.tsv")
         if want_quant:
             outfiles.append(f"{outdir}/fiberseq_analysis/quant/{sample_id}/{sample_id}.region_quant.tsv")
         if enable_coactuation:
@@ -2994,6 +3016,21 @@ def runFiberseq(
         if isinstance(_rep_fmts, str):
             _rep_fmts = [_rep_fmts]
         outfiles += _figs(f"{_rep_out}/replicating", _rep_fmts)
+
+    if enable_rnap:
+        _rnap_c = (datajson.get("Params", {}).get("rnap", {})
+                   .get("rnap_coupling", {}) or {})
+        _rnap_feature = _rnap_c.get("feature") or "ppp"
+        _rnap_fmts = _rnap_c.get("formats") or ["png", "pdf"]
+        if isinstance(_rnap_fmts, str):
+            _rnap_fmts = [_rnap_fmts]
+        _rnap_coupling_dir = f"{outdir}/fiberseq_analysis/rnap/coupling"
+        outfiles.append(
+            f"{_rnap_coupling_dir}/rnap_pair_coupling.{_rnap_feature}.tsv")
+        outfiles.append(
+            f"{_rnap_coupling_dir}/rnap_binned_or.{_rnap_feature}.tsv")
+        outfiles += _figs(
+            f"{_rnap_coupling_dir}/rnap_coupling.{_rnap_feature}", _rnap_fmts)
 
     coactuation_fig_groups = {}
     if enable_coactuation:

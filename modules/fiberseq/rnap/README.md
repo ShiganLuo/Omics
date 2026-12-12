@@ -7,8 +7,9 @@ C 形态子模块(规则 `rnap_footprint`(单样本)+
 Pol III(tRNA、5S)足迹,给出启动子可及性与 +1 移位核小体判定,
 ±1 核小体 GMM 分割,并对 TSS 距离 <10kb 的基因对做同纤维共占据
 耦联检验。足迹调用本身:论文自建 FiberHMM(hmmlearn),本模块
-消费 fibertools MSP 通道的「跨度−MSP」保护区间。当前未接入
-Fiberseq.smk。
+消费 fibertools MSP 通道的「跨度−MSP」保护区间。已接入 Fiberseq.smk
+(群组规则 `Fiberseq_rnap_footprint`/`Fiberseq_rnap_coupling`/
+`Fiberseq_rnap_result`)。
 
 ## 1. 模块输入输出与参数
 
@@ -17,12 +18,19 @@ Fiberseq.smk。
 | 输入 | 说明 |
 |---|---|
 | `{indir}/{sample_id}/{sample_id}.msp.bed.gz` | 逐纤维 MSP BED12 |
-| `Params.fiberseq_rnap.genes_bed` | 基因 BED:chrom, tss_start, tss_end, gene, score, strand[, tes_start, tes_end](col7/8 给出基因体才启用延伸 Pol II 规则) |
+| `Params.fiberseq_rnap.genes_bed` | subworkflow 注入(来源 genome.references.<版本>.genes_bed 或自动生成的 genes_tss.bed);基因 BED:chrom, tss_start, tss_end, gene, score, strand[, tes_start, tes_end](col7/8 给出基因体才启用延伸 Pol II 规则) |
 | `Params.fiberseq_rnap.pro_peaks` | 可选,PRO-seq 峰 BED(PPP 判定) |
 | `Params.fiberseq_rnap.cage_peaks` | 可选,CAGE 峰 BED(PIC 判定) |
 | `Params.fiberseq_rnap.tf_peaks` | 可选,TF ChIP summit BED(col4=TF 名) |
 | `Params.fiberseq_rnap.trna_bed` | 可选,tRNA/5S BED(col4=基因名) |
 | `Params.fiberseq_rnap.tads_bed` | 可选,TAD BED(coupling 分层) |
+
+注:项目 config 键为 `Params.rnap.*`,subworkflow 映射为模块的 `Params.fiberseq_rnap`。
+注:基因 BED 由 `genome.references.<版本>.genes_bed` 提供(subworkflow 注入模块的
+`Params.fiberseq_rnap.genes_bed`);该值无效(缺失/文件不存在)时自动生成——
+`Fiberseq_genome_genes_bed` 规则(modules/genome)从该版本 GTF 产出
+`{outdir}/genome/genes_tss.bed` 并作为输入;两者都没有时 node.py 告警跳过、
+Fiberseq.smk 不注册规则。
 
 ### 1.2 输出
 

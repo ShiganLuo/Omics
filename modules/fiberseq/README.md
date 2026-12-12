@@ -82,8 +82,9 @@ conda/SIF 分两层:
   `include: "../../common/common.smk"` 直接引入共享工具(与
   modules/openms 一致),`conda: "<自身目录名>.yaml"`。
 
-这四个子模块以及独立模块 modules/chainet、modules/aging_remodel
-均为「论文方法落地、暂未接入 Fiberseq.smk」状态(standalone 经
+idli/spacing 两个子模块以及独立模块 modules/chainet、modules/aging_remodel
+仍为「论文方法落地、暂未接入 Fiberseq.smk」状态(replication、rnap
+已接入;其余 standalone 经
 run_module.py --snakefile 可测);接入时按 subworkflow.md 的
 传参规范补 module + use rule 接线与 node.py 注册。
 

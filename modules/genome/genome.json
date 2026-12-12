@@ -22,7 +22,8 @@
   },
   "genome": {
     "fasta": "path/to/genome.fa",
-    "gtf": "path/to/gencode.annotation.gtf"
+    "gtf": "path/to/gencode.annotation.gtf",
+    "genes_bed": null
   },
   "env": {
     "genome": "/data/16T/Database/env/genome/genome.sif"

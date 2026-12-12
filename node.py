@@ -2975,6 +2975,26 @@ def runFiberseq(
         outfiles += _figs(f"{_cl_out}/fig2_accessibility", _cl_fmts)
         outfiles += _figs(f"{_cl_out}/fig3_mcpg", _cl_fmts)
 
+    enable_replication = _enabled(datajson, "replication")
+    _rep_labeled = ((datajson.get("Params", {}).get("replication", {}) or {})
+                    .get("labeled") or {})
+    if enable_replication and not _rep_labeled:
+        logger.warning(
+            "Fiberseq: Params.replication.labeled is empty (no BrdU(+) "
+            "read-name lists configured); skipping the replication analysis. "
+            "Set Params.replication.labeled = {sample_id: path} to enable.")
+        enable_replication = False
+    if enable_replication:
+        _rep_out = f"{outdir}/fiberseq_analysis/replication"
+        for _rep_tsv in ("accessibility_foldchange", "footprint_sizes",
+                         "type_enrichment", "tf_windows", "tf_profile"):
+            outfiles.append(f"{_rep_out}/{_rep_tsv}.tsv")
+        _rep_fmts = (datajson.get("Params", {}).get("replication", {})
+                     .get("replication_run", {}).get("formats") or ["png"])
+        if isinstance(_rep_fmts, str):
+            _rep_fmts = [_rep_fmts]
+        outfiles += _figs(f"{_rep_out}/replicating", _rep_fmts)
+
     coactuation_fig_groups = {}
     if enable_coactuation:
         _co_fig_cfg = ((datajson.get("Params", {}).get("coactuation", {}) or {})

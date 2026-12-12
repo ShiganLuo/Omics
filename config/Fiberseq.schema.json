@@ -1812,6 +1812,123 @@
         "properties": {}
       }
     },
+    "replication": {
+      "enabled": {
+        "type": "bool",
+        "required": false,
+        "default": true,
+        "description": "Gate for replication (newly-replicated chromatin accessibility maturation, Ostrowski et al. Cell 2025 statistical layer). Default ON, but skipped with a warning when Params.replication.labeled is empty: the analysis needs per-sample BrdU(+) read-name lists and BrdU calling itself is outside the pipeline."
+      },
+      "labeled": {
+        "type": "dict",
+        "required": false,
+        "default": {},
+        "description": "{sample_id: BrdU(+) 读名清单路径};无条目的样本按全未标记参照处理。由上游(BrdU 判定)产出;留空时 node.py 告警跳过本分析。"
+      },
+      "motifs_bed": {
+        "type": "str",
+        "path": "file",
+        "nullable": true,
+        "required": false,
+        "default": null,
+        "description": "Optional TF motif BED (col4 = motif class) for the motif-window permutation test and motif-centered accessibility profile."
+      },
+      "replication_run": {
+        "type": "dict",
+        "required": false,
+        "properties": {
+          "n_draws": {
+            "type": "int",
+            "required": false,
+            "default": 100,
+            "description": "未标记等量随机抽样次数(论文 n=100)"
+          },
+          "motif_flank": {
+            "type": "int",
+            "required": false,
+            "default": 750,
+            "description": "motif 两侧要求覆盖的最小跨度(bp)"
+          },
+          "tf_window": {
+            "type": "int",
+            "required": false,
+            "default": 150,
+            "description": "motif 中心窗口(bp,论文 150)"
+          },
+          "n_perm": {
+            "type": "int",
+            "required": false,
+            "default": 1000,
+            "description": "单侧置换检验次数(论文 1000/重复)"
+          },
+          "motif_min_reads": {
+            "type": "int",
+            "required": false,
+            "default": 10,
+            "description": "motif 窗口每组最少读数"
+          },
+          "typing_window": {
+            "type": "int",
+            "required": false,
+            "default": 1000,
+            "description": "fiber 分型窗口(bp,前 1kb)"
+          },
+          "typing_max_lag": {
+            "type": "int",
+            "required": false,
+            "default": 300,
+            "description": "分型自相关最大滞后(bp)"
+          },
+          "typing_min_nuc": {
+            "type": "int",
+            "required": false,
+            "default": 6,
+            "description": "分型每分子最少核小体数"
+          },
+          "typing_resolution": {
+            "type": "float",
+            "required": false,
+            "default": 0.4,
+            "description": "Leiden 分型分辨率(论文 0.4)"
+          },
+          "max_unlabeled": {
+            "type": "int",
+            "required": false,
+            "default": 10000,
+            "description": "分型未标记抽样上限"
+          },
+          "min_typed": {
+            "type": "int",
+            "required": false,
+            "default": 200,
+            "description": "分型最少分子数"
+          },
+          "profile_step": {
+            "type": "int",
+            "required": false,
+            "default": 10,
+            "description": "motif 剖面步长(bp)"
+          },
+          "seed": {
+            "type": "int",
+            "required": false,
+            "default": 42
+          },
+          "formats": {
+            "type": "list",
+            "required": false,
+            "default": ["png", "pdf"],
+            "description": "图片格式(多种同时输出);合法值: png pdf svg ps eps tif tiff jpg jpeg pgf raw rgba(matplotlib savefig 全集;R 侧 ggsave 设备集)",
+            "enum": ["png", "pdf", "svg", "ps", "eps", "tif", "tiff", "jpg", "jpeg", "pgf", "raw", "rgba"]
+          },
+          "dpi": {
+            "type": "int",
+            "required": false,
+            "default": 300
+          }
+        }
+      }
+    },
     "telocen_norm": {
       "enabled": {
         "type": "bool",

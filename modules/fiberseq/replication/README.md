@@ -10,7 +10,10 @@ motif 中心可及性剖面。
 **边界声明**:论文的 BrdU 判定(500bp tile CNN,tile 分 >0.85 且
 全分子 >30% 碱基超阈)在本模块之外——CNN 需 PacBio IPD 动力学训练
 数据,本模块从「已判定的读名清单」开始;接入流程时应由上游产出
-`SAMPLE=BrdU(+)_读名清单`。当前未接入 Fiberseq.smk。
+`SAMPLE=BrdU(+)_读名清单`。已接入 Fiberseq.smk(群组规则
+`Fiberseq_replication_run`):msp/nuc 由 `common/4_elements` 派生,
+读名清单经 `Params.replication.labeled`(sample → 路径)配置,留空时
+node.py 告警跳过本分析。
 
 ## 1. 模块输入输出与参数
 

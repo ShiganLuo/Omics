@@ -532,6 +532,36 @@ use rule cen_read_level_scan from fiberseq_cen_read_level as Fiberseq_cen_read_l
 use rule cen_read_level_compare from fiberseq_cen_read_level as Fiberseq_cen_read_level_compare
 use rule cen_read_level_result from fiberseq_cen_read_level as Fiberseq_cen_read_level_result
 
+_replication_labeled = (params.get("replication", {}) or {}).get("labeled") or {}
+fiberseq_replication_config = {
+    "ROOT_DIR": ROOT_DIR,
+    "OUTDIR_ROOT": outdir,
+    "env": config.get("env", {}),
+    "indir": elements_dir,
+    "outdir": f"{analysis_outdir}/replication",
+    "logdir": f"{logdir}/group",
+    "samples": samples,
+    "inputs": {
+        "replication": {
+            "msp": {s: f"{elements_dir}/{s}/{s}.msp.bed.gz"
+                    for s in samples},
+            "nuc": {s: f"{elements_dir}/{s}/{s}.nuc.bed.gz"
+                    for s in samples},
+            "labeled": _replication_labeled,
+        },
+    },
+    "Params": {
+        "fiberseq_replication": params.get("replication", {})
+    },
+    "resources": config.get("resources", {}),
+}
+module fiberseq_replication:
+    snakefile: "../modules/fiberseq/replication/replication.smk"
+    config: fiberseq_replication_config
+logger.debug(f"fiberseq_replication config: {fiberseq_replication_config}")
+use rule replication_run from fiberseq_replication as Fiberseq_replication_run
+use rule replication_result from fiberseq_replication as Fiberseq_replication_result
+
 fiberseq_track_config = {
     "ROOT_DIR": ROOT_DIR,
     "OUTDIR_ROOT": outdir,

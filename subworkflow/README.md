@@ -378,7 +378,8 @@ FASTQ
   - sv：SV 比较分析（SURVIVOR 合并 + VEP 注释 exp-specific SV、GO/KEGG 富集、circos、gene model、跨比较 diff、OncoPrint）
   - telocen_norm：端粒/着丝粒区域深度归一化两组比较 + fig2 图（默认开启，groups 留空时由 meta `design` 列（ctrl_TAG / exp_TAG）自动推导两组，手工配置 `Params.telocen_norm.groups` 可覆盖；推不出时告警跳过）
   - epi_drift：单纤维 m5CpG 方差表观漂移检验 + fig9 图（默认开启，groups 留空时由 meta `design` 列（ctrl_TAG / exp_TAG）自动推导两组，手工配置 `Params.epi_drift.groups` 可覆盖；推不出时告警跳过）
-  - cen_read_level：无比对 alphaSat 单分子筛查与两组比较（known_aligned 灵敏度对照 → 全库流式扫描 → 分子层 MWU + 卡方 + fig1-3；默认开启，groups 留空时由 meta `design` 列自动推导两组，手工配置 `Params.cen_read_level.groups` 可覆盖；推不出时告警跳过）
+  - cen_read_level:无比对 alphaSat 单分子筛查与两组比较(known_aligned 灵敏度对照 → 全库流式扫描 → 分子层 MWU + 卡方 + fig1-3;默认开启,groups 留空时由 meta `design` 列自动推导两组,手工配置 `Params.cen_read_level.groups` 可覆盖;推不出时告警跳过)
+  - replication:新复制染色质可及性成熟动力学(Ostrowski Cell 2025 统计层:BrdU(+) vs 未标记倍数变化、足迹尺寸、fiber 类型富集、TF motif 窗口;配置 `Params.replication.labeled`(sample → BrdU(+) 读名清单)后启用,留空告警跳过;BrdU 判定在流程之外)
 - **输入**：PacBio HiFi BAM；SV 比较分析需 meta `design` 列（ctrl_TAG / exp_TAG 配对）或在 `sample_params.comparisons` 手工配置
 - **输出**：m6A 甲基化 BAM、核小体 BAM、FIRE 区域、提取结果、SV 比较分析（`{outdir}/variation/germline_sv_analysis/{ctr}_vs_{exp}/`）
 - **特点**：

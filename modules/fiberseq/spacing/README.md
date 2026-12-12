@@ -109,6 +109,18 @@ python modules/fiberseq/spacing/bin/homotypy.py \
 C-Walks 三方连接分析不在本模块(前者是物理模拟,后者需三方
 ligation 数据,接口预留为 pairs 表扩展)。
 
+## 生物学意义
+
+核小体间距(NRL)由染色质装配与重塑过程设定,决定
+单条纤维的折叠几何;LASSI 研究显示间距相近的纤维倾向互相接触,
+即同型互作是染色质纤维间组织的一个原则 [1]。因此分型读数(NRL
+分布、不规则类占比)反映样本的染色质装配状态构成,homotypy OR
+与距离衰减反映同型纤维共聚集的强度。样本间对比可观察衰老/处理
+对这两类读数的影响,分层检验可观察同型互作是否随 TAD/compartment
+/组蛋白修饰边界而变化 [1];类型分析框架(NRL 命名、IR 判据)取自
+新生染色质研究 [2]。以上限于读数口径内的关联:间距与互作之间的
+因果解释以论文的物理模拟为依据,本模块不作因果推断。
+
 ## 4. 参考文献
 
 1. Zhang K, Maristany MJ, Huertas J, Collepardo-Guevara R, Ramani V.

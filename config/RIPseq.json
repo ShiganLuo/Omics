@@ -84,19 +84,22 @@
       "whatToShow": "plot, heatmap and colorbar",
       "heatmap": {
         "formats": [
-          "png"
+          "png",
+          "pdf"
         ],
         "dpi": 300
       },
       "heatmap_gene": {
         "formats": [
-          "png"
+          "png",
+          "pdf"
         ],
         "dpi": 300
       },
       "generate_report": {
         "formats": [
-          "png"
+          "png",
+          "pdf"
         ],
         "dpi": 300
       }
@@ -108,7 +111,8 @@
       "broad_cutoff": "0.1",
       "macs3_cutoff_plot": {
         "formats": [
-          "png"
+          "png",
+          "pdf"
         ],
         "dpi": 300
       }
@@ -120,13 +124,15 @@
       "combine": false,
       "peak_te_overlap_fig": {
         "formats": [
-          "png"
+          "png",
+          "pdf"
         ],
         "dpi": 300
       },
       "generate_report": {
         "formats": [
-          "png"
+          "png",
+          "pdf"
         ],
         "dpi": 300
       }
@@ -140,7 +146,8 @@
         "date": "2026-11-11",
         "top_n": 5,
         "formats": [
-          "png"
+          "png",
+          "pdf"
         ],
         "dpi": 300
       },
@@ -180,7 +187,7 @@
         "sample_order": [],
         "formats": [
           "png",
-          "svg"
+          "pdf"
         ],
         "dpi": 300
       },

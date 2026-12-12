@@ -342,38 +342,44 @@
       },
       "sv_exp_specific": {
         "formats": [
-          "png"
+          "png",
+          "pdf"
         ],
         "dpi": 300
       },
       "sv_exp_circos": {
         "formats": [
-          "png"
+          "png",
+          "pdf"
         ],
         "dpi": 300
       },
       "sv_gene_model": {
         "formats": [
-          "png"
+          "png",
+          "pdf"
         ],
         "dpi": 300,
         "genes": []
       },
       "sv_diff_analysis": {
         "formats": [
-          "png"
+          "png",
+          "pdf"
         ],
         "dpi": 300
       },
       "sv_oncoprint": {
         "formats": [
-          "png"
+          "png",
+          "pdf"
         ],
         "dpi": 300
       },
       "sv_mei": {
         "formats": [
-          "png"
+          "png",
+          "pdf"
         ],
         "dpi": 300
       }
@@ -390,7 +396,8 @@
       "qc": {
         "enabled": true,
         "formats": [
-          "png"
+          "png",
+          "pdf"
         ],
         "dpi": 300
       }
@@ -404,7 +411,8 @@
         "tidk"
       ],
       "formats": [
-        "png"
+        "png",
+        "pdf"
       ],
       "dpi": 300,
       "telogator2": {
@@ -428,7 +436,8 @@
       "repeat_id": "HTT",
       "trgt_plot": {
         "formats": [
-          "png"
+          "png",
+          "pdf"
         ],
         "dpi": 300
       }
@@ -471,7 +480,8 @@
       },
       "structure": {
         "formats": [
-          "png"
+          "png",
+          "pdf"
         ],
         "dpi": 300,
         "max_per_fig": 12,
@@ -479,13 +489,15 @@
       },
       "plot": {
         "formats": [
-          "png"
+          "png",
+          "pdf"
         ],
         "dpi": 300
       },
       "compare": {
         "formats": [
-          "png"
+          "png",
+          "pdf"
         ],
         "dpi": 300
       },
@@ -507,7 +519,8 @@
         "top": 10,
         "format": "png",
         "formats": [
-          "png"
+          "png",
+          "pdf"
         ],
         "dpi": 300
       }
@@ -521,7 +534,7 @@
       "plot_width": 12,
       "formats": [
         "png",
-        "svg"
+        "pdf"
       ],
       "dpi": 300,
       "gtf_track": true

@@ -1940,7 +1940,7 @@
         "required": false,
         "default": [
           "png",
-          "svg"
+          "pdf"
         ],
         "description": "Output image formats (pyGenomeTracks --outFileName extensions).",
         "enum": [
@@ -2409,7 +2409,8 @@
             "type": "list",
             "required": false,
             "default": [
-              "png"
+              "png",
+              "pdf"
             ],
             "description": "图片格式(多种同时输出);合法值: png pdf svg ps eps tif tiff jpg jpeg pgf raw rgba(matplotlib savefig 全集;R 侧 ggsave 设备集)",
             "enum": [
@@ -2443,7 +2444,8 @@
             "type": "list",
             "required": false,
             "default": [
-              "png"
+              "png",
+              "pdf"
             ],
             "description": "图片格式(多种同时输出);合法值: png pdf svg ps eps tif tiff jpg jpeg pgf raw rgba(matplotlib savefig 全集;R 侧 ggsave 设备集)",
             "enum": [
@@ -2481,7 +2483,8 @@
             "type": "list",
             "required": false,
             "default": [
-              "png"
+              "png",
+              "pdf"
             ],
             "description": "图片格式(多种同时输出);合法值: png pdf svg ps eps tif tiff jpg jpeg pgf raw rgba(matplotlib savefig 全集;R 侧 ggsave 设备集)",
             "enum": [
@@ -2515,7 +2518,8 @@
             "type": "list",
             "required": false,
             "default": [
-              "png"
+              "png",
+              "pdf"
             ],
             "description": "图片格式(多种同时输出);合法值: png pdf svg ps eps tif tiff jpg jpeg pgf raw rgba(matplotlib savefig 全集;R 侧 ggsave 设备集)",
             "enum": [
@@ -2549,7 +2553,8 @@
             "type": "list",
             "required": false,
             "default": [
-              "png"
+              "png",
+              "pdf"
             ],
             "description": "图片格式(多种同时输出);合法值: png pdf svg ps eps tif tiff jpg jpeg pgf raw rgba(matplotlib savefig 全集;R 侧 ggsave 设备集)",
             "enum": [
@@ -2583,7 +2588,8 @@
             "type": "list",
             "required": false,
             "default": [
-              "png"
+              "png",
+              "pdf"
             ],
             "description": "图片格式(多种同时输出);合法值: png pdf svg ps eps tif tiff jpg jpeg pgf raw rgba(matplotlib savefig 全集;R 侧 ggsave 设备集)",
             "enum": [
@@ -2644,7 +2650,8 @@
           "type": "list",
           "required": false,
           "default": [
-            "png"
+            "png",
+            "pdf"
           ],
           "description": "图片格式(多种同时输出);合法值: png pdf svg ps eps tif tiff jpg jpeg pgf raw rgba(matplotlib savefig 全集)",
           "enum": [
@@ -2715,6 +2722,10 @@
         ]
       },
       "formats": {
+        "default": [
+          "png",
+          "pdf"
+        ],
         "type": "list",
         "required": false,
         "enum": [
@@ -2817,7 +2828,8 @@
             "type": "list",
             "required": false,
             "default": [
-              "png"
+              "png",
+              "pdf"
             ],
             "description": "图片格式(多种同时输出);合法值: png pdf svg ps eps tif tiff jpg jpeg pgf raw rgba(matplotlib savefig 全集;R 侧 ggsave 设备集)",
             "enum": [
@@ -2941,6 +2953,10 @@
         "required": false,
         "properties": {
           "formats": {
+            "default": [
+              "png",
+              "pdf"
+            ],
             "type": "list",
             "required": false,
             "enum": [
@@ -2970,6 +2986,10 @@
         "required": false,
         "properties": {
           "formats": {
+            "default": [
+              "png",
+              "pdf"
+            ],
             "type": "list",
             "required": false,
             "enum": [
@@ -3009,6 +3029,10 @@
         "required": false,
         "properties": {
           "formats": {
+            "default": [
+              "png",
+              "pdf"
+            ],
             "type": "list",
             "required": false,
             "enum": [
@@ -3081,7 +3105,8 @@
               "type": "list",
               "required": false,
               "default": [
-                "png"
+                "png",
+                "pdf"
               ],
               "description": "图片格式(多种同时输出);R 侧 ggsave 设备集: png pdf svg ps eps tif tiff jpg jpeg(pgf/raw/rgba 为 matplotlib 专属,R 规则上快速失败)",
               "enum": [

@@ -218,7 +218,7 @@
         "sample_order": [],
         "formats": [
           "png",
-          "svg"
+          "pdf"
         ],
         "dpi": 300
       },
@@ -237,7 +237,8 @@
     },
     "report": {
       "formats": [
-        "png"
+        "png",
+        "pdf"
       ],
       "dpi": 300
     }

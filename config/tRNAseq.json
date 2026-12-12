@@ -35,6 +35,7 @@
       },
       "mimseq_align": {
         "formats": [
+          "png",
           "pdf"
         ],
         "dpi": 300,
@@ -51,6 +52,7 @@
       },
       "mimseq_mods": {
         "formats": [
+          "png",
           "pdf"
         ],
         "dpi": 300,
@@ -63,6 +65,7 @@
       },
       "mimseq_coverage": {
         "formats": [
+          "png",
           "pdf"
         ],
         "dpi": 300,
@@ -73,6 +76,7 @@
       },
       "mimseq_deseq": {
         "formats": [
+          "png",
           "pdf"
         ],
         "dpi": 300,

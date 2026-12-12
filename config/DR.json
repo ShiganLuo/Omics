@@ -32,7 +32,7 @@
       "font_size": 15.0,
       "heatmap_columns": "groups",
       "basename": "replication_stress_overview",
-      "formats": ["png"],
+      "formats": ["png", "pdf"],
       "dpi": 300
     },
     "trim_galore": {
@@ -84,7 +84,7 @@
       "contig_scope": "autosome",
       "top_n": 10,
       "plot": {
-        "formats": ["png"],
+        "formats": ["png", "pdf"],
         "dpi": 300
       }
     },
@@ -145,13 +145,15 @@
         "seed": 42,
         "rank": null,
         "formats": [
-          "png"
+          "png",
+          "pdf"
         ],
         "dpi": 300
       },
       "plot": {
         "formats": [
-          "png"
+          "png",
+          "pdf"
         ],
         "dpi": 300
       }
@@ -160,7 +162,8 @@
       "enabled": true,
       "plotFragmentSize": {
         "formats": [
-          "png"
+          "png",
+          "pdf"
         ],
         "dpi": 300
       }
@@ -178,7 +181,8 @@
       "enabled": true,
       "msi_plot": {
         "formats": [
-          "jpg"
+          "png",
+          "pdf"
         ],
         "dpi": 300
       }
@@ -225,7 +229,8 @@
       "enabled": true,
       "generate_report": {
         "formats": [
-          "png"
+          "png",
+          "pdf"
         ],
         "dpi": 300,
         "title": null,
@@ -298,12 +303,14 @@
       "keep_intermediates": false,
       "enabled": true,
       "formats": [
-        "png"
+        "png",
+        "pdf"
       ],
       "dpi": 300,
       "generate_report": {
         "formats": [
-          "png"
+          "png",
+          "pdf"
         ],
         "dpi": 300
       }
@@ -317,21 +324,24 @@
           "top": 10,
           "species": "human",
           "formats": [
-            "png"
+            "png",
+            "pdf"
           ],
           "dpi": 300
         },
         "function_gsea": {
           "gmt": "/data/16T/Database/Reference/geneset/8C_human.gmt",
           "formats": [
-            "jpeg"
+            "png",
+            "pdf"
           ],
           "dpi": 300
         },
         "function_gsva": {
           "gmt": "/data/16T/Database/Reference/geneset/GSI_human.gmt",
           "formats": [
-            "png"
+            "png",
+            "pdf"
           ],
           "dpi": 300,
           "species": "human"
@@ -364,21 +374,24 @@
           "top": 10,
           "species": "mouse",
           "formats": [
-            "png"
+            "png",
+            "pdf"
           ],
           "dpi": 300
         },
         "function_gsea": {
           "gmt": "/data/16T/Database/Reference/geneset/2C_mouse.gmt",
           "formats": [
-            "jpeg"
+            "png",
+            "pdf"
           ],
           "dpi": 300
         },
         "function_gsva": {
           "gmt": "/data/16T/Database/Reference/geneset/GSI_mouse.gmt",
           "formats": [
-            "png"
+            "png",
+            "pdf"
           ],
           "dpi": 300,
           "species": "mouse"
@@ -412,12 +425,14 @@
       "d": null,
       "E": 0.3,
       "formats": [
-        "png"
+        "png",
+        "pdf"
       ],
       "dpi": 300,
       "generate_report": {
         "formats": [
-          "png"
+          "png",
+          "pdf"
         ],
         "dpi": 300
       }
@@ -449,7 +464,8 @@
           "GRCh38": {}
         },
         "formats": [
-          "png"
+          "png",
+          "pdf"
         ],
         "dpi": 300
       },
@@ -463,7 +479,8 @@
           "GRCh38": {}
         },
         "formats": [
-          "png"
+          "png",
+          "pdf"
         ],
         "dpi": 300
       },
@@ -479,19 +496,22 @@
           "GRCh38": {}
         },
         "formats": [
-          "png"
+          "png",
+          "pdf"
         ],
         "dpi": 300
       },
       "DESeq2_TEcount": {
         "formats": [
-          "png"
+          "png",
+          "pdf"
         ],
         "dpi": 300
       },
       "DESeq2_TElocal": {
         "formats": [
-          "png"
+          "png",
+          "pdf"
         ],
         "dpi": 300
       }

@@ -32,7 +32,7 @@
       "species": [],
       "heatmap_columns": "groups",
       "basename": "replication_stress_overview",
-      "formats": ["png"],
+      "formats": ["png", "pdf"],
       "dpi": 300
     },
     "trim_galore": {
@@ -124,12 +124,14 @@
       "keep_intermediates": false,
       "enabled": true,
       "formats": [
-        "png"
+        "png",
+        "pdf"
       ],
       "dpi": 300,
       "generate_report": {
         "formats": [
-          "png"
+          "png",
+          "pdf"
         ],
         "dpi": 300
       }
@@ -149,12 +151,14 @@
       "d": null,
       "E": 0.3,
       "formats": [
-        "png"
+        "png",
+        "pdf"
       ],
       "dpi": 300,
       "generate_report": {
         "formats": [
-          "png"
+          "png",
+          "pdf"
         ],
         "dpi": 300
       }
@@ -169,7 +173,8 @@
           "GRCh38": {}
         },
         "formats": [
-          "png"
+          "png",
+          "pdf"
         ],
         "dpi": 300
       },
@@ -183,7 +188,8 @@
           "GRCh38": {}
         },
         "formats": [
-          "png"
+          "png",
+          "pdf"
         ],
         "dpi": 300
       },
@@ -199,19 +205,22 @@
           "GRCh38": {}
         },
         "formats": [
-          "png"
+          "png",
+          "pdf"
         ],
         "dpi": 300
       },
       "DESeq2_TEcount": {
         "formats": [
-          "png"
+          "png",
+          "pdf"
         ],
         "dpi": 300
       },
       "DESeq2_TElocal": {
         "formats": [
-          "png"
+          "png",
+          "pdf"
         ],
         "dpi": 300
       }
@@ -225,21 +234,24 @@
           "top": 10,
           "species": "human",
           "formats": [
-            "png"
+            "png",
+            "pdf"
           ],
           "dpi": 300
         },
         "function_gsea": {
           "gmt": "/data/16T/Database/Reference/geneset/8C_human.gmt",
           "formats": [
-            "jpeg"
+            "png",
+            "pdf"
           ],
           "dpi": 300
         },
         "function_gsva": {
           "gmt": "/data/16T/Database/Reference/geneset/GSI_human.gmt",
           "formats": [
-            "png"
+            "png",
+            "pdf"
           ],
           "dpi": 300,
           "species": "human"
@@ -272,21 +284,24 @@
           "top": 10,
           "species": "mouse",
           "formats": [
-            "png"
+            "png",
+            "pdf"
           ],
           "dpi": 300
         },
         "function_gsea": {
           "gmt": "/data/16T/Database/Reference/geneset/2C_mouse.gmt",
           "formats": [
-            "jpeg"
+            "png",
+            "pdf"
           ],
           "dpi": 300
         },
         "function_gsva": {
           "gmt": "/data/16T/Database/Reference/geneset/GSI_mouse.gmt",
           "formats": [
-            "png"
+            "png",
+            "pdf"
           ],
           "dpi": 300,
           "species": "mouse"
@@ -322,7 +337,8 @@
         "date": "2026-07-27",
         "lang": "zh",
         "formats": [
-          "png"
+          "png",
+          "pdf"
         ],
         "dpi": 300
       }
@@ -332,13 +348,15 @@
         "padj_cut": 0.05,
         "lfc_cut": 0.58,
         "formats": [
-          "png"
+          "png",
+          "pdf"
         ],
         "dpi": 300
       },
       "generate_report": {
         "formats": [
-          "png"
+          "png",
+          "pdf"
         ]
       }
     },

@@ -466,7 +466,7 @@
             "required": false,
             "default": [
               "png",
-              "svg"
+              "pdf"
             ],
             "description": "Output image formats (pyGenomeTracks --outFileName extensions)."
           },

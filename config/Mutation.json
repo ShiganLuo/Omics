@@ -56,7 +56,8 @@
       "enabled": true,
       "msi_plot": {
         "formats": [
-          "jpg"
+          "png",
+          "pdf"
         ],
         "dpi": 300
       }
@@ -119,13 +120,15 @@
         "seed": 42,
         "rank": null,
         "formats": [
-          "png"
+          "png",
+          "pdf"
         ],
         "dpi": 300
       },
       "plot": {
         "formats": [
-          "png"
+          "png",
+          "pdf"
         ],
         "dpi": 300
       }
@@ -140,7 +143,8 @@
     "fragment_size": {
       "enabled": true,
       "formats": [
-        "png"
+        "png",
+        "pdf"
       ],
       "dpi": 300
     },
@@ -150,7 +154,8 @@
       "pipeline": null,
       "genome": null,
       "formats": [
-        "png"
+        "png",
+        "pdf"
       ],
       "dpi": 300
     },

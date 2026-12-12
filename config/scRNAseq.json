@@ -75,13 +75,15 @@
           "scrublet": true,
           "doublet_rate": 0.06,
           "formats": [
-            "png"
+            "png",
+            "pdf"
           ],
           "dpi": 300
         },
         "scanpy_merge": {
           "formats": [
-            "png"
+            "png",
+            "pdf"
           ],
           "dpi": 300
         },
@@ -108,7 +110,8 @@
           "exclude_genes": "",
           "exclude_from_deg": false,
           "formats": [
-            "png"
+            "png",
+            "pdf"
           ],
           "dpi": 300,
           "save_iteration_h5ad": false
@@ -117,7 +120,8 @@
           "cluster_annotations": null,
           "marker_supplement": null,
           "formats": [
-            "png"
+            "png",
+            "pdf"
           ],
           "dpi": 300
         },
@@ -132,7 +136,8 @@
           "cnv_reference": "",
           "cluster_annotations": null,
           "formats": [
-            "png"
+            "png",
+            "pdf"
           ],
           "dpi": 300
         },
@@ -151,7 +156,8 @@
           ],
           "cluster_annotations": null,
           "formats": [
-            "png"
+            "png",
+            "pdf"
           ],
           "dpi": 300
         }
@@ -166,13 +172,15 @@
           "scrublet": true,
           "doublet_rate": 0.06,
           "formats": [
-            "png"
+            "png",
+            "pdf"
           ],
           "dpi": 300
         },
         "scanpy_merge": {
           "formats": [
-            "png"
+            "png",
+            "pdf"
           ],
           "dpi": 300
         },
@@ -199,7 +207,8 @@
           "exclude_genes": "",
           "exclude_from_deg": false,
           "formats": [
-            "png"
+            "png",
+            "pdf"
           ],
           "dpi": 300,
           "save_iteration_h5ad": false
@@ -208,7 +217,8 @@
           "cluster_annotations": null,
           "marker_supplement": null,
           "formats": [
-            "png"
+            "png",
+            "pdf"
           ],
           "dpi": 300
         },
@@ -223,7 +233,8 @@
           "cnv_reference": "",
           "cluster_annotations": null,
           "formats": [
-            "png"
+            "png",
+            "pdf"
           ],
           "dpi": 300
         },
@@ -241,7 +252,8 @@
           ],
           "cluster_annotations": null,
           "formats": [
-            "png"
+            "png",
+            "pdf"
           ],
           "dpi": 300
         }
@@ -257,7 +269,8 @@
           "num_samples": 2000,
           "num_warmup": 500,
           "formats": [
-            "png"
+            "png",
+            "pdf"
           ],
           "dpi": 300
         }
@@ -271,7 +284,8 @@
           "num_samples": 2000,
           "num_warmup": 500,
           "formats": [
-            "png"
+            "png",
+            "pdf"
           ],
           "dpi": 300
         }
@@ -289,7 +303,8 @@
           "p_cut": 0.05,
           "top": 10,
           "formats": [
-            "png"
+            "png",
+            "pdf"
           ],
           "dpi": 300,
           "gsets": ["/data/16T/luosg/output/luanchao_mulatta/scRNAseq/function/bak20261207_sig_human.gmt"],
@@ -300,7 +315,8 @@
           "min_size": 15,
           "max_size": 500,
           "formats": [
-            "png"
+            "png",
+            "pdf"
           ],
           "dpi": 300
         },
@@ -314,7 +330,8 @@
           "chain": true,
           "chain_max_labels": 14,
           "formats": [
-            "png"
+            "png",
+            "pdf"
           ],
           "dpi": 300
         }
@@ -335,7 +352,8 @@
       "seed": 0,
       "dpi": 300,
       "formats": [
-        "png"
+        "png",
+        "pdf"
       ],
       "use_cache": false
     },
@@ -359,7 +377,8 @@
       "eps": 0.1,
       "top_edges": 14,
       "formats": [
-        "png"
+        "png",
+        "pdf"
       ],
       "dpi": 300,
       "judge": {

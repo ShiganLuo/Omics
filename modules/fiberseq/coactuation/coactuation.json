@@ -9,8 +9,21 @@
       "fiberseq_coactuation_run": {
         "max_distance": 50000,
         "min_fibers": 10,
-        "max_pairs": 200000,
-        "alpha": 0.05
+        "alpha": 0.05,
+        "merge_gap": 1000,
+        "mapq_min": 20
+      },
+      "fiberseq_coactuation_fig": {
+        "groups": {},
+        "formats": ["png"],
+        "alpha": 0.05,
+        "dpi": 300,
+        "max_scatter": 40000,
+        "seed": 0,
+        "gene_labels": null,
+        "label_flank": 10000,
+        "chrom_alias": null,
+        "genome_label": ""
       }
     }
   },

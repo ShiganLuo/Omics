@@ -251,13 +251,77 @@
                 "nullable": true,
                 "required": false
               },
-              "max_pairs": {
+              "alpha": {
+                "type": "float",
+                "nullable": true,
+                "required": false
+              },
+              "merge_gap": {
                 "type": "int",
+                "nullable": true,
+                "required": false
+              },
+              "mapq_min": {
+                "type": "int",
+                "nullable": true,
+                "required": false
+              }
+            }
+          },
+          "fiberseq_coactuation_fig": {
+            "type": "dict",
+            "nullable": true,
+            "required": false,
+            "properties": {
+              "groups": {
+                "type": "dict",
+                "nullable": true,
+                "required": false
+              },
+              "formats": {
+                "type": "list",
                 "nullable": true,
                 "required": false
               },
               "alpha": {
                 "type": "float",
+                "nullable": true,
+                "required": false
+              },
+              "dpi": {
+                "type": "int",
+                "nullable": true,
+                "required": false
+              },
+              "max_scatter": {
+                "type": "int",
+                "nullable": true,
+                "required": false
+              },
+              "seed": {
+                "type": "int",
+                "nullable": true,
+                "required": false
+              },
+              "gene_labels": {
+                "type": "str",
+                "nullable": true,
+                "required": false,
+                "path": "file"
+              },
+              "label_flank": {
+                "type": "int",
+                "nullable": true,
+                "required": false
+              },
+              "chrom_alias": {
+                "type": "str",
+                "nullable": true,
+                "required": false,
+                "path": "file"
+              },
+              "genome_label": {
+                "type": "str",
                 "nullable": true,
                 "required": false
               }

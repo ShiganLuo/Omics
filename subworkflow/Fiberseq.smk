@@ -387,11 +387,15 @@ fiberseq_coactuation_config = {
     "bam_suffix": ".fiberseq.fire.sorted.bam",
     "outdir": f"{analysis_outdir}/coactuation",
     "logdir": f"{logdir}/sample",
+    "logdir_combine": f"{logdir}/group",
     "samples": samples,
     "Params": {
         "fiberseq_coactuation": params.get("coactuation", {})
     },
-    "genome": {},
+    "genome": {
+        "fai_index": genome_ref.get("fai_index"),
+        "gtf": genome_ref.get("gtf"),
+    },
     "resources": config.get("resources", {}),
 }
 module fiberseq_coactuation:
@@ -399,6 +403,7 @@ module fiberseq_coactuation:
     config: fiberseq_coactuation_config
 logger.debug(f"fiberseq_coactuation config: {fiberseq_coactuation_config}")
 use rule fiberseq_coactuation_run from fiberseq_coactuation as Fiberseq_coactuation_run
+use rule fiberseq_coactuation_fig from fiberseq_coactuation as Fiberseq_coactuation_fig
 
 fiberseq_haplotype_config = {
     "ROOT_DIR": ROOT_DIR,

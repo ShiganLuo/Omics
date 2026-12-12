@@ -37,6 +37,19 @@ BAM 来自 pbmm2 比对(`bam_dir` + `bam_suffix` 拼接):
 logdir/{sample_id}/fiberseq_coactuation_run.log              # 运行日志
 ```
 
+跨组比较图(`fiberseq_coactuation_fig`,见 §2.4;依赖
+`Params.fiberseq_coactuation.fiberseq_coactuation_fig.groups` 两组配置,
+为空时由 meta 设计单对比自动派生、无法派生则跳过该图):
+
+```
+{outdir}/figures/fig1_coactuation_structure.{fmt}  # 组内共点火散点 + 显著对点火集合结构
+{outdir}/figures/fig2_coactuation_map.{fmt}        # 全基因组共激活图(-log10 q_CMH)
+{outdir}/figures/fig1c_nesting_counts.tsv          # 结构分类计数表(图上数字来源)
+{outdir}/figures/README.md                         # 图件口径文档(随图自动生成)
+{outdir}/figures/fiberseq_coactuation_fig.sh       # 回执(无时间戳,覆盖式)
+logdir_combine/fiberseq_coactuation/fiberseq_coactuation_fig.log  # 运行日志
+```
+
 明细表列:`chrom unit1 start1 end1 unit2 start2 end2 n_covering n_fire_u1
 n_fire_u2 n_both actual expected diff p_ind p_mh q_ind q_mh firing_pattern
 mapq_median mapq_verdict`。`mapq_median`/`mapq_verdict` 仅对显著对填写
@@ -70,9 +83,21 @@ mapq_median mapq_verdict`。`mapq_median`/`mapq_verdict` 仅对显著对填写
 | `Params.fiberseq_coactuation.fiberseq_coactuation_run.alpha` | `-a` | 0.05 | FDR 显著性阈值 |
 | `Params.fiberseq_coactuation.fiberseq_coactuation_run.merge_gap` | `-g` | 1000 | peak 间距 ≤ 此值合并为一个单元(bp) |
 | `Params.fiberseq_coactuation.fiberseq_coactuation_run.mapq_min` | `-q` | 20 | 显著对跨单元 reads MAPQ 中位数低于此值剔除 |
+| `Params.fiberseq_coactuation.fiberseq_coactuation_fig.groups` | `-g` | {} | 两组 `{label: [samples]}`(对照组在前);为空时 node.py 从 meta 单对比派生 |
+| `Params.fiberseq_coactuation.fiberseq_coactuation_fig.formats` | `-f` | ["png"] | 图格式列表,可多值(png/pdf) |
+| `Params.fiberseq_coactuation.fiberseq_coactuation_fig.alpha` | `-a` | 0.05 | 图上显著阈值(对 q_CMH) |
+| `Params.fiberseq_coactuation.fiberseq_coactuation_fig.dpi` | `-d` | 300 | 图分辨率 |
+| `Params.fiberseq_coactuation.fiberseq_coactuation_fig.max_scatter` | `-m` | 40000 | 散点背景抽样上限 |
+| `Params.fiberseq_coactuation.fiberseq_coactuation_fig.seed` | `-s` | 0 | 背景抽样随机种子 |
+| `Params.fiberseq_coactuation.fiberseq_coactuation_fig.gene_labels` | `-e` | null | 手动基因标注表 TSV(chrom/pos/label);设置后覆盖自动标注 |
+| `Params.fiberseq_coactuation.fiberseq_coactuation_fig.label_flank` | `-F` | 10000 | 标注基因到热点簇 / 标注锚点到显著对的最大距离(bp) |
+| `Params.fiberseq_coactuation.fiberseq_coactuation_fig.chrom_alias` | `-c` | null | 可选 contig 别名表 TSV(如 NC_133406.1→chr1) |
+| `Params.fiberseq_coactuation.fiberseq_coactuation_fig.genome_label` | `-G` | "" | 图 2 x 轴括号内组装名(如 Mmul_T2T) |
 | `samples` | — | [] | 样本列表(result 锚点 expand) |
-| `indir` / `outdir` / `logdir` | — | `common/4_elements` / `fiberseq_analysis/coactuation` / `log` | 目录基路径 |
+| `indir` / `outdir` / `logdir` / `logdir_combine` | — | `common/4_elements` / `fiberseq_analysis/coactuation` / `log` / 同 logdir | 目录基路径(跨组图日志走 logdir_combine) |
 | `bam_dir` / `bam_suffix` | — | pbmm2 输出目录 / `.fiberseq.fire.sorted.bam` | MAPQ 核查 BAM 路径 |
+| `genome.fai_index` | — | — | 参考 fai(图 2 拼接坐标用;必填,仅图规则消费) |
+| `genome.gtf` | `-t` | — | 参考 GTF(自动标注源;存在即启用自动标注,缺失则图上无标注) |
 | `ROOT_DIR` | — | `.` | 仓库根(拼 bin/ 脚本路径) |
 
 引擎自有开关(不进 config,直接调用时可调):`-w/--bg-windows`(背景
@@ -85,6 +110,11 @@ MAPQ 基线随机窗口数,默认 200)、`-m/--matrix-dir`(复用已建矩阵跳
 python modules/fiberseq/bin/coactuation.py \
   -p s.fire_peaks.bed -f s.fire.bed.gz -s s.msp.bed.gz -u s.nuc.bed.gz \
   -b s.fiberseq.fire.sorted.bam -o out/ -S s1 -d 50000 -i 10 -a 0.05 -g 1000 -q 20
+
+# 比较图(读取 coactuation 输出表,不重算统计):
+python modules/fiberseq/bin/coactuation_fig.py \
+  -b out/ -g '{"youth": ["s1"], "aged": ["s2"]}' \
+  -r ref.fa.fai -o out/figures -f png -c chrom_alias.tsv -G Mmul_T2T
 ```
 
 ## 2. 算法原理与生物学意义
@@ -95,14 +125,12 @@ python modules/fiberseq/bin/coactuation.py \
    配对。相邻 peak 对是同一开放域被 peak caller 拆分,不是元件耦合——
    不合并时显著对列表被 <1 kb 相邻对淹没(实测旧口径 11 对显著里 8 对
    属此类)。
-2. **覆盖/点火定义**(与旧实现逐字节一致,104/104 回归验证):纤维覆盖
-   某单元 = 其 msp 或 nuc 元件与单元区间重叠;纤维点火某单元 = 其 FIRE
-   记录与单元区间重叠(FIRE 记录可长达数百 bp、跨多单元时每个重叠单元
-   都计点火)。`both_cov` = 同时覆盖两单元的纤维集,
-   `|both_cov| < min_fibers` 的对跳过。
+2. **覆盖/点火定义**:纤维覆盖某单元 = 其 msp 或 nuc 元件与单元区间重
+   叠;纤维点火某单元 = 其 FIRE记录与单元区间重叠(FIRE 记录可长达数百
+   bp、跨多单元时每个重叠单元都计点火)。`both_cov` = 同时覆盖两单元的
+   纤维集,`|both_cov| < min_fibers` 的对跳过。
 3. **配对枚举**:同染色体全部单元对、间隔 ≤ `max_distance` 全量枚举
-   (窗口扫描),无数量上限——旧实现的 max_pairs 截断按文件顺序停止,
-   只测到前几条染色体(实测仅 17.5% peak 参与过配对),已移除。
+   (窗口扫描),无数量上限。
 4. **双零模型**:
    - `p_ind`(对照口径):`both_cov` 内 f1/f2 点火集合的 2×2 表单侧
      Fisher 精确检验(独立性零假设)。开放染色质中共点火率饱和
@@ -154,6 +182,29 @@ Fiber-seq 用 m6A 甲基化足迹在同一条 DNA 分子上同时读出核小体
   调控方向或区分直接互作与共同上游因子。
 - **功效下限**:min_fibers=10 时 2×2 表小,仅明显偏离可检出;
   不显著 ≠ 相互独立。
+
+## 2.4 比较图口径(fig1/fig2)
+
+图只呈现 MAPQ 核查通过的显著对(`q_mh < alpha` 且 `mapq_verdict != exclude`);
+不显著与被剔对不入图不入结论,仅作背景对照展示(空心灰圈)。图旁自动生成
+`README.md` 口径文档(含实际组别/计数/参数回显)。
+
+- **fig1_coactuation_structure**:(a)(b) 每组散点,x = 独立性预期共点火
+  比例(n_fire_u1 × n_fire_u2 / n_covering²),y = 实际共点火比例
+  (n_both / n_covering),灰点 = 全部被测配对(按 `max_scatter` 抽样显示),
+  红点 = 显著对,空心 = 被剔对;对角虚线 = 独立。(c) 显著对的点火集合
+  结构计数(all_or_none / nested / partial,取明细表 `firing_pattern` 列),
+  数字来源 `fig1c_nesting_counts.tsv`。
+- **fig2_coactuation_map**:全基因组共激活图,x = 按 fai 顺序拼接的基因组
+  坐标(相邻 contig 间隔 5 Mb;刻度显示 contig 名或 `chrom_alias` 表别名),
+  y = −log10(q_CMH);虚线 = alpha。显著对按组着色,被剔对空心灰圈。
+- **基因标注(自动)**:配置了 `genome.gtf` 即自动标注——每个热点簇取
+  `label_flank`(±10 kb)内最近的蛋白编码基因,标注画在簇内最显著的
+  MAPQ 通过显著对位置;按显著性(q 升序)优先放置,拥挤放不下的不标注
+  (弃者数量写进图旁 README)。`gene_labels` 手动表(chrom/pos/label)存在
+  时覆盖自动结果,用于钉死个别标注。两源皆无则图上无标注。
+- **图面自检**:绘图引擎内置逐元素墨迹重叠断言(两文本元素共享像素或触
+  画布边即失败),规则失败即产物不落盘,避免交付版面事故。
 
 ## 3. 参考文献
 

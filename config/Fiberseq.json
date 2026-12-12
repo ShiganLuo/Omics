@@ -232,6 +232,18 @@
         "alpha": 0.05,
         "merge_gap": 1000,
         "mapq_min": 20
+      },
+      "fiberseq_coactuation_fig": {
+        "groups": {},
+        "formats": ["png"],
+        "alpha": 0.05,
+        "dpi": 300,
+        "max_scatter": 40000,
+        "seed": 0,
+        "gene_labels": null,
+        "label_flank": 10000,
+        "chrom_alias": "/data/16T/Database/Reference/mulatta/NCBI/Mmul_T2T/Mmul_T2T.chrom_alias.tsv",
+        "genome_label": "Mmul_T2T"
       }
     },
     "pbsv": {

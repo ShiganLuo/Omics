@@ -2911,6 +2911,51 @@ def runFiberseq(
         outfiles += _figs(f"{_cl_out}/fig2_accessibility", _cl_fmts)
         outfiles += _figs(f"{_cl_out}/fig3_mcpg", _cl_fmts)
 
+    coactuation_fig_groups = {}
+    if enable_coactuation:
+        _co_fig_cfg = ((datajson.get("Params", {}).get("coactuation", {}) or {})
+                       .get("fiberseq_coactuation_fig", {}) or {})
+        coactuation_fig_groups = _co_fig_cfg.get("groups") or {}
+        if not coactuation_fig_groups:
+            coactuation_fig_groups = _derive_two_groups(group_pairs)
+            if coactuation_fig_groups:
+                datajson.setdefault("Params", {}).setdefault(
+                    "coactuation", {}).setdefault(
+                    "fiberseq_coactuation_fig", {})["groups"] = \
+                    coactuation_fig_groups
+                logger.info(
+                    "Fiberseq: Params.coactuation.fiberseq_coactuation_fig."
+                    "groups auto-derived from the meta design columns "
+                    f"(control first, experimental second): "
+                    f"{coactuation_fig_groups!r}")
+        if not coactuation_fig_groups:
+            logger.warning(
+                "Fiberseq: coactuation comparison figures skipped — "
+                "Params.coactuation.fiberseq_coactuation_fig.groups is not "
+                "configured and the meta design yields no single contrast to "
+                "derive from (per-sample coactuation outputs are unaffected; "
+                "set groups={label: [samples]} or add ctr_/exp_ design columns "
+                "to the meta to enable).")
+        elif len(coactuation_fig_groups) != 2 \
+                or not all(coactuation_fig_groups.values()):
+            raise ValueError(
+                "Fiberseq: Params.coactuation.fiberseq_coactuation_fig.groups "
+                "must define exactly 2 non-empty groups (label -> [samples]); "
+                f"got: {coactuation_fig_groups!r}.")
+    if enable_coactuation and coactuation_fig_groups:
+        _co_fig_fmts = ((datajson.get("Params", {}).get("coactuation", {}) or {})
+                        .get("fiberseq_coactuation_fig", {}).get("formats")
+                        or ["png"])
+        if isinstance(_co_fig_fmts, str):
+            _co_fig_fmts = [_co_fig_fmts]
+        _co_fig_dir = f"{outdir}/fiberseq_analysis/coactuation/figures"
+        outfiles += _figs(f"{_co_fig_dir}/fig1_coactuation_structure",
+                          _co_fig_fmts)
+        outfiles += _figs(f"{_co_fig_dir}/fig2_coactuation_map",
+                          _co_fig_fmts)
+        outfiles.append(f"{_co_fig_dir}/fig1c_nesting_counts.tsv")
+        outfiles.append(f"{_co_fig_dir}/README.md")
+
     if len(genome_versions) != 1:
         raise ValueError(f"meta don't support multiple organsim temporarily, please check your meta file, found: {genome_versions}")
     genome_version = next(iter(genome_versions))

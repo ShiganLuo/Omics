@@ -8,7 +8,8 @@
     "star_index_dir": null
   },
   "env": {
-    "env_dir": null
+    "env_dir": null,
+    "star": "/data/16T/Database/env/star/star.sif"
   },
   "Procedure": {
     "STAR": null,
@@ -17,7 +18,7 @@
   "Params": {
     "star": {
       "keep_intermediates": true,
-      "KARRseq_star_align": {
+      "star_chimeric_align": {
         "outFilterMultimapNmax": 100,
         "outSAMattributes": "All",
         "alignIntronMin": 1,

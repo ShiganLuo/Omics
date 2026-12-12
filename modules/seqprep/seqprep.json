@@ -1,10 +1,13 @@
 {
-    "indir": "input",
-    "outdir": "output",
-    "logdir": "log",
-    "samples": [],
-    "Procedure": {
-        "SeqPrep": null,
-        "seqkit": "seqkit"
-    }
+  "indir": "input",
+  "outdir": "output",
+  "logdir": "log",
+  "samples": [],
+  "Procedure": {
+    "SeqPrep": null,
+    "seqkit": "seqkit"
+  },
+  "env": {
+    "seqprep": "/data/16T/Database/env/seqprep/seqprep.sif"
+  }
 }

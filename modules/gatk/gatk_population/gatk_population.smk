@@ -2,8 +2,8 @@
 include: "../../common/common.smk"
 
 
-outdir = config.get("outdir", "output")
-logdir = config.get("logdir", "logs")
+outdir = config.get("outdir") or "output"
+logdir = config.get("logdir") or "logs"
 samples = config.get("samples", [])
 sample_bams = config.get("sample_bams", {})
 fasta = config.get("genome", {}).get("fasta")
@@ -12,16 +12,19 @@ dict_index = config.get("genome", {}).get("dict_index") or config.get("genome", 
 interval = config.get("genome", {}).get("interval")
 gatk = config.get("Procedure", {}).get("gatk") or "gatk"
 
-if not samples or not sample_bams or not fasta or not fai or not dict_index:
-    raise ValueError("gatk_population requires samples, sample_bams, genome.fasta, genome.fai_index, and genome.dict_index")
+
+def gatk_population_refs(wildcards):
+    """Shared genome references; fail fast at DAG build when config incomplete."""
+    if not samples or not sample_bams or not fasta or not fai or not dict_index:
+        raise ValueError("gatk_population requires samples, sample_bams, genome.fasta, genome.fai_index, and genome.dict_index")
+    return {"fasta": fasta, "fai": fai, "dict": dict_index}
+
 
 rule gatk_population_haplotype_caller:
     input:
+        unpack(gatk_population_refs),
         bam=lambda wc: sample_bams[wc.sample],
         bai=lambda wc: sample_bams[wc.sample] + ".bai",
-        fasta=fasta,
-        fai=fai,
-        dict=dict_index
     output:
         vcf=maybe_temp(outdir + "/variants/gvcf/{sample}.g.vcf.gz", "gatk_population"),
         tbi=maybe_temp(outdir + "/variants/gvcf/{sample}.g.vcf.gz.tbi", "gatk_population")
@@ -79,11 +82,9 @@ rule gatk_population_haplotype_caller:
                              f"(elapsed {elapsed:.1f}s)")
 rule gatk_population_joint_genotyping:
     input:
+        unpack(gatk_population_refs),
         gvcfs=expand(outdir + "/variants/gvcf/{sample}.g.vcf.gz", sample=samples),
         indexes=expand(outdir + "/variants/gvcf/{sample}.g.vcf.gz.tbi", sample=samples),
-        fasta=fasta,
-        fai=fai,
-        dict=dict_index
     output:
         vcf=maybe_temp(outdir + "/variants/joint/joint.vcf.gz", "gatk_population"),
         tbi=maybe_temp(outdir + "/variants/joint/joint.vcf.gz.tbi", "gatk_population")

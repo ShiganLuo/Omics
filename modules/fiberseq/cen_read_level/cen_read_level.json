@@ -9,9 +9,7 @@
       "floor": 0.002,
       "density_min": 0.05,
       "threads": 2,
-      "formats": [
-        "png"
-      ],
+      "formats": ["png"],
       "dpi": 200,
       "force_rerun": false
     }
@@ -20,5 +18,8 @@
     "sat_arrays_bed": null,
     "alphasat_panel": null
   },
-  "outfiles": []
+  "outfiles": [],
+  "env": {
+    "fiberseq": "/data/16T/Database/env/fiberseq/fiberseq.sif"
+  }
 }

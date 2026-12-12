@@ -26,5 +26,8 @@
   "genome": {
     "fasta": "path/to/genome.fa",
     "fai": "path/to/genome.fa.fai"
+  },
+  "env": {
+    "trgt": "/data/16T/Database/env/trgt/trgt.sif"
   }
 }

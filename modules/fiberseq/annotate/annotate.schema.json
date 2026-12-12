@@ -35,7 +35,7 @@
         "nullable": true,
         "required": false,
         "properties": {
-          "fiberseq_annotate_run": {
+          "annotate_run": {
             "type": "dict",
             "nullable": true,
             "required": false,
@@ -77,6 +77,13 @@
     "type": "dict",
     "nullable": true,
     "required": false,
-    "properties": {}
+    "properties": {
+      "env_dir": {
+        "type": "str",
+        "path": "dir",
+        "nullable": true,
+        "required": false
+      }
+    }
   }
 }

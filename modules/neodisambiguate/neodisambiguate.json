@@ -1,8 +1,11 @@
 {
-    "Procedure": {
-        "neodisambiguate": "path/to/neodisambiguate"
-    },
-    "indir": "output/raw_fastq",
-    "outdir": "output",
-    "logdir": "logs"
+  "Procedure": {
+    "neodisambiguate": "path/to/neodisambiguate"
+  },
+  "indir": "output/raw_fastq",
+  "outdir": "output",
+  "logdir": "logs",
+  "env": {
+    "neodisambiguate": "/data/16T/Database/env/neodisambiguate/neodisambiguate.sif"
+  }
 }

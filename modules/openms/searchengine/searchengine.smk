@@ -3,8 +3,8 @@ comet = config.get("Procedure", {}).get("comet") or "CometAdapter"
 msgf = config.get("Procedure", {}).get("msgf") or "MSGFPlusAdapter"
 sage = config.get("Procedure", {}).get("sage") or "SageAdapter"
 
-outdir = config.get("outdir", "output")
-logdir = config.get("logdir", "logs")
+outdir = config.get("outdir") or "output"
+logdir = config.get("logdir") or "logs"
 samples = config.get("samples", [])
 mzML_dir = config.get("mzML_dir", "data/mzml")
 decoy_dir = config.get("decoy_dir", "data/decoy_database")

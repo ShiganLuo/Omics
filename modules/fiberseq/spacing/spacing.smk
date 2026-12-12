@@ -1,24 +1,24 @@
 include: "../../common/common.smk"
 
 
-indir = config.get("indir", "common/4_elements")
-outdir = config.get("outdir", "fiberseq_analysis/spacing")
-logdir = config.get("logdir", "log")
+indir = config.get("indir") or "common/4_elements"
+outdir = config.get("outdir") or "fiberseq_analysis/spacing"
+logdir = config.get("logdir") or "log"
 logdir_combine = config.get("logdir_combine", logdir)
 samples = config.get("samples", [])
-ROOT_DIR = config.get("ROOT_DIR", ".")
+ROOT_DIR = config.get("ROOT_DIR") or "."
 
 _formats_typing = config.get("Params", {}).get("fiberseq_spacing", {}).get(
-    "fiberseq_spacing_typing", {}).get("formats") or ["png", "pdf"]
+    "spacing_typing", {}).get("formats") or ["png", "pdf"]
 if isinstance(_formats_typing, str):
     _formats_typing = [_formats_typing]
 _formats_hom = config.get("Params", {}).get("fiberseq_spacing", {}).get(
-    "fiberseq_spacing_homotypy", {}).get("formats") or ["png", "pdf"]
+    "spacing_homotypy", {}).get("formats") or ["png", "pdf"]
 if isinstance(_formats_hom, str):
     _formats_hom = [_formats_hom]
 
 
-rule fiberseq_spacing_typing:
+rule spacing_typing:
     """Per-fibre nucleosome autocorrelogram + Leiden typing (Zhang 2026 /
     Ostrowski 2025), family engine fiber_typing.py."""
     input:
@@ -30,33 +30,33 @@ rule fiberseq_spacing_typing:
         plots = [outdir + "/{sample_id}/{sample_id}.fiber_types." + fmt
                  for fmt in _formats_typing],
     log:
-        logdir + "/{sample_id}/fiberseq_spacing_typing.log"
-    threads: rule_res("fiberseq_spacing").get("threads", 4)
-    benchmark: logdir + "/{sample_id}/fiberseq_spacing_typing.benchmark.tsv"
+        logdir + "/{sample_id}/spacing_typing.log"
+    threads: rule_res("spacing").get("threads", 4)
+    benchmark: logdir + "/{sample_id}/spacing_typing.benchmark.tsv"
     resources:
         mem_mb = lambda wildcards, input, attempt: rule_res(
-            "fiberseq_spacing", input_size=input_size_mb(input),
+            "spacing", input_size=input_size_mb(input),
             attempt=attempt).get("mem_mb", 16000),
     conda:
         "spacing.yaml"
     container:
-        sif("spacing.yaml", "fiberseq_spacing_typing")
+        sif("spacing.yaml", "spacing_typing")
     params:
         script = ROOT_DIR + "/modules/fiberseq/bin/fiber_typing.py",
         p = config.get("Params", {}).get("fiberseq_spacing", {}).get(
-            "fiberseq_spacing_typing", {}),
+            "spacing_typing", {}),
     run:
         log_path = str(log)
         open(log_path, "a").close()
-        rule_logger = setup_logger("fiberseq_spacing_typing", log_file=log_path)
+        rule_logger = setup_logger("spacing_typing", log_file=log_path)
         start_ts = time.time()
         try:
             current_time = time.strftime("%Y%m%d_%H%M%S", time.localtime())
             rule_logger.info(f"Start fiber typing for sample {wildcards.sample_id} at {current_time}")
             sample_outdir = os.path.dirname(str(output.types))
             os.makedirs(sample_outdir, exist_ok=True)
-            script = receipt_script(f"fiberseq_spacing_typing_{wildcards.sample_id}_{current_time}.sh")
-            plain_script = os.path.join(sample_outdir, f"fiberseq_spacing_typing_{wildcards.sample_id}.sh")
+            script = receipt_script(f"spacing_typing_{wildcards.sample_id}_{current_time}.sh")
+            plain_script = os.path.join(sample_outdir, f"spacing_typing_{wildcards.sample_id}.sh")
             cmd = [
                 "python", params.script,
                 "-n", str(input.nuc),
@@ -94,8 +94,8 @@ rule fiberseq_spacing_typing:
             else:
                 shell(f"bash {plain_script} >> {log_path} 2>&1")
         except Exception as e:
-            rule_logger.error(f"Error occurred during fiberseq_spacing_typing for {wildcards.sample_id}: {e}\n")
-            raise RuntimeError(f"Error occurred during fiberseq_spacing_typing for {wildcards.sample_id}: {e}, you can check the log file {log_path} for more details.\n")
+            rule_logger.error(f"Error occurred during spacing_typing for {wildcards.sample_id}: {e}\n")
+            raise RuntimeError(f"Error occurred during spacing_typing for {wildcards.sample_id}: {e}, you can check the log file {log_path} for more details.\n")
 
 
         finally:
@@ -118,7 +118,7 @@ def _homotypy_inputs(wildcards):
     return files
 
 
-rule fiberseq_spacing_homotypy:
+rule spacing_homotypy:
     """Fibre homotypy statistics over ligation molecule pairs (Zhang 2026)."""
     input:
         unpack(_homotypy_inputs),
@@ -130,34 +130,34 @@ rule fiberseq_spacing_homotypy:
         plots = [outdir + "/homotypy/homotypy." + fmt
                  for fmt in _formats_hom],
     log:
-        logdir_combine + "/spacing/fiberseq_spacing_homotypy.log"
-    threads: rule_res("fiberseq_spacing").get("threads", 4)
-    benchmark: logdir_combine + "/spacing/fiberseq_spacing_homotypy.benchmark.tsv"
+        logdir_combine + "/spacing/spacing_homotypy.log"
+    threads: rule_res("spacing").get("threads", 4)
+    benchmark: logdir_combine + "/spacing/spacing_homotypy.benchmark.tsv"
     resources:
         mem_mb = lambda wildcards, input, attempt: rule_res(
-            "fiberseq_spacing", input_size=input_size_mb(input),
+            "spacing", input_size=input_size_mb(input),
             attempt=attempt).get("mem_mb", 8000),
     conda:
         "spacing.yaml"
     container:
-        sif("spacing.yaml", "fiberseq_spacing_homotypy")
+        sif("spacing.yaml", "spacing_homotypy")
     params:
         script = ROOT_DIR + "/modules/fiberseq/spacing/bin/homotypy.py",
         p = config.get("Params", {}).get("fiberseq_spacing", {}).get(
-            "fiberseq_spacing_homotypy", {}),
+            "spacing_homotypy", {}),
         formats = _formats_hom,
     run:
         log_path = str(log)
         open(log_path, "a").close()
-        rule_logger = setup_logger("fiberseq_spacing_homotypy", log_file=log_path)
+        rule_logger = setup_logger("spacing_homotypy", log_file=log_path)
         start_ts = time.time()
         try:
             current_time = time.strftime("%Y%m%d_%H%M%S", time.localtime())
             rule_logger.info(f"Start homotypy analysis at {current_time}")
             hom_outdir = os.path.dirname(str(output.pair_or))
             os.makedirs(hom_outdir, exist_ok=True)
-            script = receipt_script(f"fiberseq_spacing_homotypy_{current_time}.sh")
-            plain_script = os.path.join(hom_outdir, "fiberseq_spacing_homotypy.sh")
+            script = receipt_script(f"spacing_homotypy_{current_time}.sh")
+            plain_script = os.path.join(hom_outdir, "spacing_homotypy.sh")
             cmd = [
                 "python", params.script,
                 "-p", str(input.pairs),
@@ -189,8 +189,8 @@ rule fiberseq_spacing_homotypy:
             else:
                 shell(f"bash {plain_script} >> {log_path} 2>&1")
         except Exception as e:
-            rule_logger.error(f"Error occurred during fiberseq_spacing_homotypy: {e}\n")
-            raise RuntimeError(f"Error occurred during fiberseq_spacing_homotypy: {e}, you can check the log file {log_path} for more details.\n")
+            rule_logger.error(f"Error occurred during spacing_homotypy: {e}\n")
+            raise RuntimeError(f"Error occurred during spacing_homotypy: {e}, you can check the log file {log_path} for more details.\n")
 
 
         finally:
@@ -198,7 +198,7 @@ rule fiberseq_spacing_homotypy:
             rule_logger.info(f"homotypy analysis finished at "
                              f"{time.strftime('%Y%m%d_%H%M%S', time.localtime())} "
                              f"(elapsed {elapsed:.1f}s)")
-rule fiberseq_spacing_result:
+rule spacing_result:
     input:
         types = expand(outdir + "/{sample_id}/{sample_id}.fiber_types.tsv",
                        sample_id=samples),

@@ -14,7 +14,7 @@
       "tf_peaks": null,
       "trna_bed": null,
       "tads_bed": null,
-      "fiberseq_rnap_footprint": {
+      "rnap_footprint": {
         "flank_tss": 400,
         "min_fp": 20,
         "max_fp": 400,
@@ -44,16 +44,13 @@
         "gmm_seeds": 50,
         "seed": 0
       },
-      "fiberseq_rnap_coupling": {
+      "rnap_coupling": {
         "feature": "ppp",
         "max_distance": 10000,
         "n_bins": 8,
         "n_boot": 1000,
         "seed": 0,
-        "formats": [
-          "png",
-          "pdf"
-        ],
+        "formats": ["png", "pdf"],
         "dpi": 300
       }
     }

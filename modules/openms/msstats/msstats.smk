@@ -1,9 +1,9 @@
 include: "../../common/common.smk"
 msstats_converter = config.get("Procedure", {}).get("msstats") or "MSstatsConverter"
 
-indir = config.get("indir", "data/quantification")
-outdir = config.get("outdir", "output")
-logdir = config.get("logdir", "logs")
+indir = config.get("indir") or "data/quantification"
+outdir = config.get("outdir") or "output"
+logdir = config.get("logdir") or "logs"
 samples = config.get("samples", [])
 quantification_method = (config.get("Params", {}).get("workflow", {}).get("quantification_method") or "lfq").lower()
 

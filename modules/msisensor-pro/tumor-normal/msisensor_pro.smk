@@ -10,7 +10,7 @@ samples = pd.read_table(f"{config['sample_path']}", index_col=0)
 msisensor_pro = config["msisensor-pro"]
 genome_version = config["genome_version"]
 genome_reference = {config["genome_version"]: config["reference"]}
-ROOT_DIR = config.get("ROOT_DIR", ".")
+ROOT_DIR = config.get("ROOT_DIR") or "."
 
 
 rule scan:

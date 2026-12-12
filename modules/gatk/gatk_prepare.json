@@ -20,5 +20,8 @@
     "fai_index": "path/to/human_genome.fa.fai",
     "dict_index": "path/to/human_genome.dict",
     "targets": "path/to/capture_targets.bed"
+  },
+  "env": {
+    "gatk": "/data/16T/Database/env/gatk/gatk4.sif"
   }
 }

@@ -21,7 +21,7 @@
           }
         }
       },
-      "KARRseq_star_align": {
+      "star_chimeric_align": {
         "type": "dict",
         "required": false,
         "properties": {
@@ -175,7 +175,7 @@
         "type": "bool",
         "required": false
       },
-      "KARRseq_star_align": {
+      "star_chimeric_align": {
         "outFilterMultimapNmax": {
           "type": "int",
           "required": true

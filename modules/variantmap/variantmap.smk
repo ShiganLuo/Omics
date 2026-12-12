@@ -3,7 +3,7 @@ include: "../common/common.smk"
 indir = config.get("indir") or "input"
 outdir = config.get("outdir") or "output"
 logdir = config.get("logdir") or "log"
-ROOT_DIR = config.get("ROOT_DIR", ".")
+ROOT_DIR = config.get("ROOT_DIR") or "."
 
 Procedure = config.get("Procedure", {})
 

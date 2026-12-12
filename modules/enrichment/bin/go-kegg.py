@@ -1,3 +1,6 @@
+import argparse
+import logging
+
 import gseapy as gp
 import pandas as pd
 import matplotlib.pyplot as plt
@@ -106,12 +109,46 @@ def plot_enrichment_bar(df: pd.DataFrame, out_base: str, top_n=10, kind='GO',
         print(f"Saved {out_path}")
     plt.close()
 
+def main() -> None:
+    """CLI entry: ORA enrichment (GO/KEGG) + top-N bar plots for one gene table."""
+    p = argparse.ArgumentParser(description="GO/KEGG over-representation analysis + top-N bar plots")
+    p.add_argument("--genes", required=True,
+                   help="TSV with a gene_name column (deduplicated, NA dropped)")
+    p.add_argument("--outdir", required=True, help="output directory")
+    p.add_argument("--organism", default="human", choices=["human", "mouse"],
+                   help="KEGG library: KEGG_2021_Human (human) / KEGG_2019_Mouse (mouse)")
+    p.add_argument("--format", dest="formats", action="append", default=None,
+                   help="image format, repeatable (matplotlib set); default png")
+    p.add_argument("--top-n", type=int, default=10, help="bars per library")
+    p.add_argument("--dpi", type=int, default=300, help="raster resolution")
+    p.add_argument("--log", default=None, help="log file path")
+    args = p.parse_args()
+
+    logging.basicConfig(
+        level=logging.INFO,
+        format="%(asctime)s | %(levelname)s | %(name)s | %(message)s",
+        handlers=[logging.FileHandler(args.log, mode="a")] if args.log
+        else [logging.StreamHandler()],
+    )
+    logger = logging.getLogger("go_kegg")
+
+    df = pd.read_csv(args.genes, sep="\t")
+    if "gene_name" not in df.columns:
+        raise ValueError(f"{args.genes} must contain a gene_name column; got {list(df.columns)}")
+    gene_list = df["gene_name"].dropna().astype(str).unique().tolist()
+    if not gene_list:
+        raise ValueError(f"{args.genes} contains no gene symbols")
+    logger.info(f"loaded {len(gene_list)} genes from {args.genes}")
+
+    formats = args.formats or ["png"]
+    results = enrich_go_kegg_analysis(gene_list, organism=args.organism, outdir=args.outdir)
+    for key, table in results.items():
+        kind = "KEGG" if key == "KEGG" else "GO"
+        plot_enrichment_bar(table, os.path.join(args.outdir, f"{key}_top10"),
+                            top_n=args.top_n, kind=kind, title=None,
+                            image_formats=formats, dpi=args.dpi)
+    logger.info(f"enrichment finished: {len(results)} libraries -> {args.outdir}")
+
+
 if __name__ == "__main__":
-    df = pd.read_csv("/data/pub/zhousha/20260411_MERIPseq/output/exomePeak/con_sig_diff_peak_name.xls", sep="\t")
-    gene_list = df["gene_name"].dropna().unique().tolist()
-    outdir = "/data/pub/zhousha/20260411_MERIPseq/output/exomePeak/plot/py"
-    results = enrich_go_kegg_analysis(gene_list, outdir=outdir, organism="mouse")
-    for key, df in results.items():
-        kind = 'KEGG' if key == 'KEGG' else 'GO'
-        plot_enrichment_bar(df, os.path.join(outdir, f'{key}_top10'), top_n=10,
-                            kind=kind, title=None, image_formats=["png"])
+    main()

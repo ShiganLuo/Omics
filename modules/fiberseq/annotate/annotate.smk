@@ -1,16 +1,16 @@
 include: "../../common/common.smk"
 
 
-indir = config.get("indir", "common/4_elements")
-outdir = config.get("outdir", "fiberseq_analysis/annotate")
-logdir = config.get("logdir", "log")
+indir = config.get("indir") or "common/4_elements"
+outdir = config.get("outdir") or "fiberseq_analysis/annotate"
+logdir = config.get("logdir") or "log"
 samples = config.get("samples", [])
-ROOT_DIR = config.get("ROOT_DIR", ".")
+ROOT_DIR = config.get("ROOT_DIR") or "."
 env = config.get("env", {})
 genome_cfg = config.get("genome", {})
 
-def get_input_for_fiberseq_annotate_run(wildcards):
-    """Get input files for fiberseq_annotate_run rule."""
+def get_input_for_annotate_run(wildcards):
+    """Get input files for annotate_run rule."""
     peaks = indir + f"/{wildcards.sample_id}/{wildcards.sample_id}.fire_peaks.bed"
     gtf = genome_cfg.get("gtf")
     if not gtf:
@@ -24,42 +24,42 @@ def get_input_for_fiberseq_annotate_run(wildcards):
         out["repeat_bed"] = repeat_bed
     return out
 
-rule fiberseq_annotate_run:
+rule annotate_run:
     """Annotate FIRE peaks with gene context and repeat overlap."""
     input:
-        unpack(get_input_for_fiberseq_annotate_run)
+        unpack(get_input_for_annotate_run)
     output:
         annotated = outdir + "/{sample_id}/{sample_id}.peaks_annotated.tsv",
         summary = outdir + "/{sample_id}/{sample_id}.peaks_summary.tsv",
     log:
-        logdir + "/{sample_id}/fiberseq_annotate_run.log"
-    threads: rule_res("fiberseq_annotate").get("threads", 4)
-    benchmark: logdir + "/{sample_id}/fiberseq_annotate_run.benchmark.tsv",
+        logdir + "/{sample_id}/annotate_run.log"
+    threads: rule_res("annotate").get("threads", 4)
+    benchmark: logdir + "/{sample_id}/annotate_run.benchmark.tsv",
     resources:
         mem_mb = lambda wildcards, input, attempt: rule_res(
-            "fiberseq_annotate", input_size=input_size_mb(input),
+            "annotate", input_size=input_size_mb(input),
             attempt=attempt).get("mem_mb", 8000),
     conda:
         "../fiberseq.yaml"
     container:
-        sif("../fiberseq.yaml", "fiberseq_annotate_run")
+        sif("../fiberseq.yaml", "annotate_run")
     params:
         script = ROOT_DIR + "/modules/fiberseq/bin/fire_annotate.py",
-        tss_flank = config.get("Params", {}).get("fiberseq_annotate", {}).get("fiberseq_annotate_run", {}).get("tss_flank", 1000),
-        repeat_frac = config.get("Params", {}).get("fiberseq_annotate", {}).get("fiberseq_annotate_run", {}).get("repeat_frac", 0.25),
+        tss_flank = config.get("Params", {}).get("fiberseq_annotate", {}).get("annotate_run", {}).get("tss_flank", 1000),
+        repeat_frac = config.get("Params", {}).get("fiberseq_annotate", {}).get("annotate_run", {}).get("repeat_frac", 0.25),
     run:
         log_path = str(log)
         open(log_path, "a").close()
-        rule_logger = setup_logger("fiberseq_annotate_run", log_file=log_path)
+        rule_logger = setup_logger("annotate_run", log_file=log_path)
         start_ts = time.time()
         try:
             current_time = time.strftime("%Y%m%d_%H%M%S", time.localtime())
             rule_logger.info(f"Start annotate for sample {wildcards.sample_id} at {current_time}")
             sample_outdir = os.path.dirname(str(output.annotated))
             os.makedirs(sample_outdir, exist_ok=True)
-            script = receipt_script(f"fiberseq_annotate_run_{wildcards.sample_id}_{current_time}.sh")
+            script = receipt_script(f"annotate_run_{wildcards.sample_id}_{current_time}.sh")
             os.makedirs(os.path.dirname(script), exist_ok=True)
-            plain_script = os.path.join(sample_outdir, f"fiberseq_annotate_run_{wildcards.sample_id}.sh")
+            plain_script = os.path.join(sample_outdir, f"annotate_run_{wildcards.sample_id}.sh")
             cmd = [
                 "python", params.script,
                 "-p", str(input.peaks),
@@ -82,15 +82,15 @@ rule fiberseq_annotate_run:
             else:
                 shell(f"bash {plain_script} >> {log_path} 2>&1")
         except Exception as e:
-            rule_logger.error(f"Error occurred during fiberseq_annotate_run for {wildcards.sample_id}: {e}\n")
-            raise RuntimeError(f"Error occurred during fiberseq_annotate_run for {wildcards.sample_id}: {e}\n")
+            rule_logger.error(f"Error occurred during annotate_run for {wildcards.sample_id}: {e}\n")
+            raise RuntimeError(f"Error occurred during annotate_run for {wildcards.sample_id}: {e}\n")
 
         finally:
             elapsed = time.time() - start_ts
             rule_logger.info(f"annotate for sample {wildcards.sample_id} finished at "
                              f"{time.strftime('%Y%m%d_%H%M%S', time.localtime())} "
                              f"(elapsed {elapsed:.1f}s)")
-rule fiberseq_annotate_result:
+rule annotate_result:
     input:
         annotated = expand(outdir + "/{sample_id}/{sample_id}.peaks_annotated.tsv",
                            sample_id=samples),

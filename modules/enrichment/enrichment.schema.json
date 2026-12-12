@@ -45,5 +45,44 @@
     "nullable": true,
     "required": false,
     "properties": {}
+  },
+  "env": {
+    "type": "dict",
+    "nullable": true,
+    "required": false,
+    "properties": {
+      "env_dir": {
+        "type": "str",
+        "path": "dir",
+        "nullable": true,
+        "required": false
+      },
+      "enrichment": {
+        "type": "str",
+        "nullable": true,
+        "required": false,
+        "path": "file"
+      }
+    }
+  },
+  "inputs": {
+    "type": "dict",
+    "nullable": true,
+    "required": false,
+    "properties": {
+      "enrichment": {
+        "type": "dict",
+        "nullable": true,
+        "required": false,
+        "properties": {
+          "gene_table": {
+            "type": "str",
+            "nullable": true,
+            "required": false,
+            "path": "file"
+          }
+        }
+      }
+    }
   }
 }

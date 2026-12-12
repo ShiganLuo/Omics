@@ -1,22 +1,25 @@
 {
-    "Params": {
-        "mimseq": {
-            "mimseq_deseq": {
-                "formats": [
-                    "pdf"
-                ],
-                "control_cond": "",
-                "p_adj": 0.05
-            }
-        }
-    },
-    "ROOT_DIR": ".",
-    "genome": {
-        "trnas": "",
-        "trnaout": "",
-        "mito_trnas": "",
-        "plastid_trnas": ""
-    },
-    "logdir": "log",
-    "outdir": "output"
+  "Params": {
+    "mimseq": {
+      "mimseq_deseq": {
+        "formats": [
+          "pdf"
+        ],
+        "control_cond": "",
+        "p_adj": 0.05
+      }
+    }
+  },
+  "ROOT_DIR": ".",
+  "genome": {
+    "trnas": "",
+    "trnaout": "",
+    "mito_trnas": "",
+    "plastid_trnas": ""
+  },
+  "logdir": "log",
+  "outdir": "output",
+  "env": {
+    "mimseq": "/data/16T/Database/env/mimseq/mimseq.sif"
+  }
 }

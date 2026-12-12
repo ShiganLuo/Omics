@@ -12,5 +12,7 @@
       "skip_dotplot": false
     }
   },
-  "env": {}
+  "env": {
+    "tedominant": "/data/16T/Database/env/scanpy/scanpy.sif"
+  }
 }

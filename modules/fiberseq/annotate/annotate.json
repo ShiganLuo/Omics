@@ -6,7 +6,7 @@
   "Procedure": {},
   "Params": {
     "fiberseq_annotate": {
-      "fiberseq_annotate_run": {
+      "annotate_run": {
         "tss_flank": 1000,
         "repeat_frac": 0.25
       }
@@ -16,5 +16,7 @@
     "gtf": null,
     "repeat_bed": null
   },
-  "env": {}
+  "env": {
+    "fiberseq": "/data/16T/Database/env/fiberseq/fiberseq.sif"
+  }
 }

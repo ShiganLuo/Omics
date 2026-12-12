@@ -3,7 +3,7 @@ include: "../common/common.smk"
 outdir = config.get("outdir") or "output"
 logdir = config.get("logdir") or "log"
 logdir_combine = config.get("logdir_combine") or logdir
-ROOT_DIR = config.get("ROOT_DIR", ".")
+ROOT_DIR = config.get("ROOT_DIR") or "."
 
 sample_snv_vcf_dict = config.get("sample_snv_vcf_dict") or {}
 sample_sv_vcf_dict = config.get("sample_sv_vcf_dict") or {}

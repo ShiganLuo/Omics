@@ -35,7 +35,7 @@
         "nullable": true,
         "required": false,
         "properties": {
-          "fiberseq_footprint_run": {
+          "footprint_run": {
             "type": "dict",
             "nullable": true,
             "required": false,
@@ -61,6 +61,13 @@
     "type": "dict",
     "nullable": true,
     "required": false,
-    "properties": {}
+    "properties": {
+      "env_dir": {
+        "type": "str",
+        "path": "dir",
+        "nullable": true,
+        "required": false
+      }
+    }
   }
 }

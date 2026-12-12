@@ -35,7 +35,7 @@
         "nullable": true,
         "required": false,
         "properties": {
-          "fiberseq_coactuation_run": {
+          "coactuation_run": {
             "type": "dict",
             "nullable": true,
             "required": false,
@@ -67,7 +67,7 @@
               }
             }
           },
-          "fiberseq_coactuation_fig": {
+          "coactuation_fig": {
             "type": "dict",
             "nullable": true,
             "required": false,
@@ -140,6 +140,13 @@
     "type": "dict",
     "nullable": true,
     "required": false,
-    "properties": {}
+    "properties": {
+      "env_dir": {
+        "type": "str",
+        "path": "dir",
+        "nullable": true,
+        "required": false
+      }
+    }
   }
 }

@@ -11,5 +11,8 @@
         "png"
       ]
     }
+  },
+  "env": {
+    "qc_summary": "/data/16T/Database/env/report/report.sif"
   }
 }

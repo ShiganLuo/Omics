@@ -1,10 +1,10 @@
 
 include: "../common/common.smk"
 
-ROOT_DIR = config.get("ROOT_DIR", ".")
-indir = config.get("indir", "input")
-outdir = config.get("outdir", "output")
-logdir = config.get("logdir", "logs")
+ROOT_DIR = config.get("ROOT_DIR") or "."
+indir = config.get("indir") or "input"
+outdir = config.get("outdir") or "output"
+logdir = config.get("logdir") or "logs"
 outdir_combine = config.get("outdir_combine", outdir)
 outdir_pseudobulk = config.get("outdir_pseudobulk", outdir_combine)
 logdir_combine = config.get("logdir_combine", logdir)

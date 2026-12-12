@@ -1,14 +1,17 @@
 {
-    "indir": "input",
-    "outdir": "output",
-    "logdir": "logs",
-    "paired_samples": {},
-    "single_samples": {},
-    "Procedure": {
-        "demultiplexer": null
-    },
-    "Params": {
-        "demultiplexer": {}
-    },
-    "ROOT_DIR": null
+  "indir": "input",
+  "outdir": "output",
+  "logdir": "logs",
+  "paired_samples": {},
+  "single_samples": {},
+  "Procedure": {
+    "demultiplexer": null
+  },
+  "Params": {
+    "demultiplexer": {}
+  },
+  "ROOT_DIR": null,
+  "env": {
+    "demultiplexer": "/data/16T/Database/env/demultiplexer/demultiplexer.sif"
+  }
 }

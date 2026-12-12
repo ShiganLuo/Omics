@@ -17,5 +17,8 @@
   "mode": null,
   "indir": "output/raw_fastq",
   "outdir": "output",
-  "logdir": "logs"
+  "logdir": "logs",
+  "env": {
+    "trim-galore": "/data/16T/Database/env/trim-galore/trim-galore.sif"
+  }
 }

@@ -75,7 +75,7 @@
             "nullable": true,
             "required": false
           },
-          "fiberseq_rnap_footprint": {
+          "rnap_footprint": {
             "type": "dict",
             "nullable": true,
             "required": false,
@@ -222,7 +222,7 @@
               }
             }
           },
-          "fiberseq_rnap_coupling": {
+          "rnap_coupling": {
             "type": "dict",
             "nullable": true,
             "required": false,

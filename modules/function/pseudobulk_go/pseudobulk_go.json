@@ -15,13 +15,10 @@
         "counters": ["scTE"],
         "include_subclusters": false,
         "go_kegg": {
-          "species": "macaque",
           "lfc_cut": 1,
           "p_cut": 0.05,
           "top": 10,
-          "formats": [
-            "png"
-          ],
+          "formats": ["png"],
           "dpi": 300,
           "gsets": null,
           "gsets_mode": "override"
@@ -30,29 +27,19 @@
           "value_col": "stat",
           "min_size": 15,
           "max_size": 500,
-          "formats": [
-            "png"
-          ],
+          "formats": ["png"],
           "dpi": 300
         },
         "set_focus": {
-          "figures": [
-            "ora_vs_gsea",
-            "single_panel",
-            "rank_aligned"
-          ],
+          "figures": ["ora_vs_gsea", "single_panel", "rank_aligned"],
           "legend": "Gene-set",
           "chain": true,
           "chain_max_labels": 14,
-          "formats": [
-            "png"
-          ],
+          "formats": ["png"],
           "dpi": 300
         },
         "cross_cell": {
-          "formats": [
-            "png"
-          ],
+          "formats": ["png"],
           "dpi": 300,
           "row_gate": "ora_sig",
           "sig": 0.05

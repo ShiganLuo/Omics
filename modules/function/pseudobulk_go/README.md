@@ -88,12 +88,12 @@ checkpoint 里产出。单对比 comparison 不产链图(rank_aligned 单图已�
 
 | 键 | 说明 | 默认 |
 |---|---|---|
-| `species` | human / mouse / macaque(必填,不猜;node.py 生成期校验) | macaque |
+| `species` | human / mouse / macaque。workflow 运行由 node.py 按 `genome.default` 推导自动补齐;显式配置与推导不一致时生成期直接报错(不静默替换);run_module 单独运行不经 node.py,需显式给出 | 由 `genome.default` 推导 |
 | `lfc_cut` / `p_cut` | 上下调基因阈值 | 1 / 0.05 |
 | `top` | 图中每方向条目数 | 10 |
 | `formats` | 双向条形图格式,多种同时输出(合法值 png pdf svg ps eps tif tiff jpg jpeg;go-kegg.r 为 R 脚本,ggsave 设备集,pgf/raw/rgba 传入即报错) | `["png"]` |
 | `dpi` | 位图 DPI | 300 |
-| `gsets` | 自定义基因集 GMT 路径列表(可多个,与 GO/KEGG 的关系由 `gsets_mode` 决定):每个 GMT 经 `enricher()`(TERM2GENE=集→成员 SYMBOL,TERM2NAME=集名)对 up/down 基因各跑一次,产出 `gset_up.csv`/`gset_down.csv`(与 go/kegg 四表同 schema);term ID 口径=GMT 第二列非空用它、否则用集名本身;成员按 SYMBOL 硬匹配不做物种映射;自定义集并入 `go_kegg_sets.gmt`(并入范围随 `gsets_mode`),名称进碰撞普查(叠加模式查全注释 GO+KEGG+自定义、覆盖模式只查自定义集内部;描述被 ≥2 个 ID 共享则加碰撞后缀:GO/KEGG 为 " (ID)",自定义集为固定标记 " (gset)"、同名自定义集按注册序递增 " (gset:2)"…;自定义集不用 " (ID)" 形,因其 term ID 可为 URL,`norm_set` 的封闭词表剥不掉)。集合成员(基因内容)不因后缀改变;" (gset)" 系命名为保留字,自定义集名请勿自带。GMT 需要同源映射时用独立脚本 `modules/function/bin/map_gmt_orthologs.py` 预处理(不接线) | `null` |
+| `gsets` | 自定义基因集 GMT 路径列表(可多个,与 GO/KEGG 的关系由 `gsets_mode` 决定):每个 GMT 经 `enricher()`(TERM2GENE=集→成员 SYMBOL,TERM2NAME=集名)对 up/down 基因各跑一次,产出 `gset_up.csv`/`gset_down.csv`(与 go/kegg 四表同 schema);term ID 口径=GMT 第二列非空用它、否则用集名本身;成员按 SYMBOL 硬匹配不做物种映射;自定义集并入 `go_kegg_sets.gmt`(并入范围随 `gsets_mode`),名称进碰撞普查(叠加模式查全注释 GO+KEGG+自定义、覆盖模式只查自定义集内部;描述被 ≥2 个 ID 共享则加碰撞后缀:GO/KEGG 为 " (ID)",自定义集为固定标记 " (gset)"、同名自定义集按注册序递增 " (gset:2)"…;自定义集不用 " (ID)" 形,因其 term ID 可为 URL,`norm_set` 的封闭词表剥不掉)。集合成员(基因内容)不因后缀改变;" (gset)" 系命名为保留字,自定义集名请勿自带。GMT 需要同源映射时用独立脚本 `modules/function/bin/map_gmt_orthologs.py` 预处理(不接线);node.py 生成期对 GMT 成符 SYMBOL 大小写口径做启发式物种检查,疑似跨物种只警告不拦截 | `null` |
 | `gsets_mode` | gsets 与 GO/KEGG 的关系:`override`(默认)=覆盖,只执行自定义基因集——GO/KEGG 四表出空表(同 schema,消费端按"未检验"padj=1 补齐)、不产 go/kegg back-to-back 图、`go_kegg_sets.gmt` 只含自定义集(GSEA 只测自定义集);`additive`=叠加,GO/KEGG 四表照旧 + gset 表、全库合并进 gmt。gsets 为空时本参数无效,始终跑 GO/KEGG | `"override"` |
 
 `gsea`(function_pseudobulk_gsea,fgsea;基因集数据驱动=该单元

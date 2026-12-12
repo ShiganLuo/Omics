@@ -18,5 +18,8 @@
     "genome2": {
       "fasta": "path/to/genome2.fa"
     }
+  },
+  "env": {
+    "manta": "/data/16T/Database/env/manta/manta.sif"
   }
 }

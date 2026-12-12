@@ -1,14 +1,14 @@
 include: "../../common/common.smk"
 
 
-indir = config.get("indir", "common/4_elements")
-outdir = config.get("outdir", "fiberseq_analysis/idli")
-logdir = config.get("logdir", "log")
+indir = config.get("indir") or "common/4_elements"
+outdir = config.get("outdir") or "fiberseq_analysis/idli"
+logdir = config.get("logdir") or "log"
 samples = config.get("samples", [])
-ROOT_DIR = config.get("ROOT_DIR", ".")
+ROOT_DIR = config.get("ROOT_DIR") or "."
 
 _formats_fig = config.get("Params", {}).get("fiberseq_idli", {}).get(
-    "fiberseq_idli_fig", {}).get("formats") or ["png", "pdf"]
+    "idli_fig", {}).get("formats") or ["png", "pdf"]
 if isinstance(_formats_fig, str):
     _formats_fig = [_formats_fig]
 
@@ -27,7 +27,7 @@ def _idli_inputs(wildcards):
     }
 
 
-rule fiberseq_idli_run:
+rule idli_run:
     """IDLI nucleosome distortion typing per sample (Yang et al. 2026)."""
     input:
         unpack(_idli_inputs),
@@ -39,33 +39,33 @@ rule fiberseq_idli_run:
         triplets = outdir + "/{sample_id}/{sample_id}.idli_triplets.tsv",
         qc = outdir + "/{sample_id}/{sample_id}.idli_qc.tsv",
     log:
-        logdir + "/{sample_id}/fiberseq_idli_run.log"
-    threads: rule_res("fiberseq_idli").get("threads", 4)
-    benchmark: logdir + "/{sample_id}/fiberseq_idli_run.benchmark.tsv"
+        logdir + "/{sample_id}/idli_run.log"
+    threads: rule_res("idli").get("threads", 4)
+    benchmark: logdir + "/{sample_id}/idli_run.benchmark.tsv"
     resources:
         mem_mb = lambda wildcards, input, attempt: rule_res(
-            "fiberseq_idli", input_size=input_size_mb(input),
+            "idli", input_size=input_size_mb(input),
             attempt=attempt).get("mem_mb", 16000),
     conda:
         "idli.yaml"
     container:
-        sif("idli.yaml", "fiberseq_idli_run")
+        sif("idli.yaml", "idli_run")
     params:
         script = ROOT_DIR + "/modules/fiberseq/idli/bin/idli_run.py",
         p = config.get("Params", {}).get("fiberseq_idli", {}).get(
-            "fiberseq_idli_run", {}),
+            "idli_run", {}),
     run:
         log_path = str(log)
         open(log_path, "a").close()
-        rule_logger = setup_logger("fiberseq_idli_run", log_file=log_path)
+        rule_logger = setup_logger("idli_run", log_file=log_path)
         start_ts = time.time()
         try:
             current_time = time.strftime("%Y%m%d_%H%M%S", time.localtime())
             rule_logger.info(f"Start IDLI for sample {wildcards.sample_id} at {current_time}")
             sample_outdir = os.path.dirname(str(output.footprints))
             os.makedirs(sample_outdir, exist_ok=True)
-            script = receipt_script(f"fiberseq_idli_run_{wildcards.sample_id}_{current_time}.sh")
-            plain_script = os.path.join(sample_outdir, f"fiberseq_idli_run_{wildcards.sample_id}.sh")
+            script = receipt_script(f"idli_run_{wildcards.sample_id}_{current_time}.sh")
+            plain_script = os.path.join(sample_outdir, f"idli_run_{wildcards.sample_id}.sh")
             cmd = [
                 "python", params.script,
                 "-s", str(input.msp),
@@ -105,8 +105,8 @@ rule fiberseq_idli_run:
             else:
                 shell(f"bash {plain_script} >> {log_path} 2>&1")
         except Exception as e:
-            rule_logger.error(f"Error occurred during fiberseq_idli_run for {wildcards.sample_id}: {e}\n")
-            raise RuntimeError(f"Error occurred during fiberseq_idli_run for {wildcards.sample_id}: {e}, you can check the log file {log_path} for more details.\n")
+            rule_logger.error(f"Error occurred during idli_run for {wildcards.sample_id}: {e}\n")
+            raise RuntimeError(f"Error occurred during idli_run for {wildcards.sample_id}: {e}, you can check the log file {log_path} for more details.\n")
 
 
         finally:
@@ -114,7 +114,7 @@ rule fiberseq_idli_run:
             rule_logger.info(f"IDLI for sample {wildcards.sample_id} finished at "
                              f"{time.strftime('%Y%m%d_%H%M%S', time.localtime())} "
                              f"(elapsed {elapsed:.1f}s)")
-rule fiberseq_idli_fig:
+rule idli_fig:
     """Horizon / UMAP / enrichment figures from the IDLI tables."""
     input:
         horizon = outdir + "/{sample_id}/{sample_id}.idli_horizon.tsv",
@@ -125,33 +125,33 @@ rule fiberseq_idli_fig:
         plots = [outdir + "/{sample_id}/{sample_id}.idli_horizon." + fmt
                  for fmt in _formats_fig],
     log:
-        logdir + "/{sample_id}/fiberseq_idli_fig.log"
-    threads: rule_res("fiberseq_idli").get("threads", 2)
-    benchmark: logdir + "/{sample_id}/fiberseq_idli_fig.benchmark.tsv"
+        logdir + "/{sample_id}/idli_fig.log"
+    threads: rule_res("idli").get("threads", 2)
+    benchmark: logdir + "/{sample_id}/idli_fig.benchmark.tsv"
     resources:
         mem_mb = lambda wildcards, input, attempt: rule_res(
-            "fiberseq_idli", input_size=input_size_mb(input),
+            "idli", input_size=input_size_mb(input),
             attempt=attempt).get("mem_mb", 4000),
     conda:
         "idli.yaml"
     container:
-        sif("idli.yaml", "fiberseq_idli_fig")
+        sif("idli.yaml", "idli_fig")
     params:
         script = ROOT_DIR + "/modules/fiberseq/idli/bin/idli_fig.py",
         formats = _formats_fig,
         p = config.get("Params", {}).get("fiberseq_idli", {}).get(
-            "fiberseq_idli_fig", {}),
+            "idli_fig", {}),
     run:
         log_path = str(log)
         open(log_path, "a").close()
-        rule_logger = setup_logger("fiberseq_idli_fig", log_file=log_path)
+        rule_logger = setup_logger("idli_fig", log_file=log_path)
         start_ts = time.time()
         try:
             current_time = time.strftime("%Y%m%d_%H%M%S", time.localtime())
             rule_logger.info(f"Start IDLI fig for sample {wildcards.sample_id} at {current_time}")
             sample_outdir = os.path.dirname(str(input.horizon))
-            script = receipt_script(f"fiberseq_idli_fig_{wildcards.sample_id}_{current_time}.sh")
-            plain_script = os.path.join(sample_outdir, f"fiberseq_idli_fig_{wildcards.sample_id}.sh")
+            script = receipt_script(f"idli_fig_{wildcards.sample_id}_{current_time}.sh")
+            plain_script = os.path.join(sample_outdir, f"idli_fig_{wildcards.sample_id}.sh")
             cmd = [
                 "python", params.script,
                 "-o", sample_outdir,
@@ -173,8 +173,8 @@ rule fiberseq_idli_fig:
             else:
                 shell(f"bash {plain_script} >> {log_path} 2>&1")
         except Exception as e:
-            rule_logger.error(f"Error occurred during fiberseq_idli_fig for {wildcards.sample_id}: {e}\n")
-            raise RuntimeError(f"Error occurred during fiberseq_idli_fig for {wildcards.sample_id}: {e}, you can check the log file {log_path} for more details.\n")
+            rule_logger.error(f"Error occurred during idli_fig for {wildcards.sample_id}: {e}\n")
+            raise RuntimeError(f"Error occurred during idli_fig for {wildcards.sample_id}: {e}, you can check the log file {log_path} for more details.\n")
 
 
         finally:
@@ -182,7 +182,7 @@ rule fiberseq_idli_fig:
             rule_logger.info(f"IDLI fig for sample {wildcards.sample_id} finished at "
                              f"{time.strftime('%Y%m%d_%H%M%S', time.localtime())} "
                              f"(elapsed {elapsed:.1f}s)")
-rule fiberseq_idli_result:
+rule idli_result:
     input:
         footprints = expand(outdir + "/{sample_id}/{sample_id}.idli_footprints.tsv",
                             sample_id=samples),

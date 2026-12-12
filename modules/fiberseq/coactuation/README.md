@@ -1,6 +1,6 @@
 # fiberseq/coactuation — 同纤维共激活(co-actuation)分析子模块
 
-C 形态子模块(单规则 `fiberseq_coactuation_run` + result 锚点):对 FIRE
+C 形态子模块(单规则 `coactuation_run` + result 锚点):对 FIRE
 元件单元对做"同一 DNA 分子上共同激活"检验。流水线:peak 合并为单元 →
 逐纤维 fire/msp/nuc 流式构建 纤维×单元 矩阵 → 全量配对检验(独立性
 Fisher + 纤维活性分层 CMH 双零模型)→ 点火集合结构分类 → unit 级热点
@@ -33,12 +33,12 @@ BAM 来自 pbmm2 比对(`bam_dir` + `bam_suffix` 拼接):
 {outdir}/{sample_id}/{sample_id}.coverage.npz                # 纤维×单元覆盖矩阵(CSR,下游复用)
 {outdir}/{sample_id}/{sample_id}.fire.npz                    # 纤维×单元点火矩阵(CSR)
 {outdir}/{sample_id}/{sample_id}.units.bed                   # 合并单元坐标(unit<id> 命名)
-{outdir}/{sample_id}/fiberseq_coactuation_run_{sample_id}.sh # 回执(无时间戳,覆盖式)
-logdir/{sample_id}/fiberseq_coactuation_run.log              # 运行日志
+{outdir}/{sample_id}/coactuation_run_{sample_id}.sh # 回执(无时间戳,覆盖式)
+logdir/{sample_id}/coactuation_run.log              # 运行日志
 ```
 
-跨组比较图(`fiberseq_coactuation_fig`,见 §2.4;依赖
-`Params.fiberseq_coactuation.fiberseq_coactuation_fig.groups` 两组配置,
+跨组比较图(`coactuation_fig`,见 §2.4;依赖
+`Params.fiberseq_coactuation.coactuation_fig.groups` 两组配置,
 为空时由 meta 设计单对比自动派生、无法派生则跳过该图):
 
 ```
@@ -46,8 +46,8 @@ logdir/{sample_id}/fiberseq_coactuation_run.log              # 运行日志
 {outdir}/figures/fig2_coactuation_map.{fmt}        # 全基因组共激活图(-log10 q_CMH)
 {outdir}/figures/fig1c_nesting_counts.tsv          # 结构分类计数表(图上数字来源)
 {outdir}/figures/README.md                         # 图件口径文档(随图自动生成)
-{outdir}/figures/fiberseq_coactuation_fig.sh       # 回执(无时间戳,覆盖式)
-logdir_combine/fiberseq_coactuation/fiberseq_coactuation_fig.log  # 运行日志
+{outdir}/figures/coactuation_fig.sh       # 回执(无时间戳,覆盖式)
+logdir_combine/fiberseq_coactuation/coactuation_fig.log  # 运行日志
 ```
 
 明细表列:`chrom unit1 start1 end1 unit2 start2 end2 n_covering n_fire_u1
@@ -78,21 +78,21 @@ mapq_median mapq_verdict`。`mapq_median`/`mapq_verdict` 仅对显著对填写
 
 | 参数 | CLI | 默认 | 说明 |
 |---|---|---|---|
-| `Params.fiberseq_coactuation.fiberseq_coactuation_run.max_distance` | `-d` | 50000 | 单元对最大间隔(gap,bp) |
-| `Params.fiberseq_coactuation.fiberseq_coactuation_run.min_fibers` | `-i` | 10 | 单元对最少共同覆盖纤维数 |
-| `Params.fiberseq_coactuation.fiberseq_coactuation_run.alpha` | `-a` | 0.05 | FDR 显著性阈值 |
-| `Params.fiberseq_coactuation.fiberseq_coactuation_run.merge_gap` | `-g` | 1000 | peak 间距 ≤ 此值合并为一个单元(bp) |
-| `Params.fiberseq_coactuation.fiberseq_coactuation_run.mapq_min` | `-q` | 20 | 显著对跨单元 reads MAPQ 中位数低于此值剔除 |
-| `Params.fiberseq_coactuation.fiberseq_coactuation_fig.groups` | `-g` | {} | 两组 `{label: [samples]}`(对照组在前);为空时 node.py 从 meta 单对比派生 |
-| `Params.fiberseq_coactuation.fiberseq_coactuation_fig.formats` | `-f` | ["png"] | 图格式列表,可多值(png/pdf) |
-| `Params.fiberseq_coactuation.fiberseq_coactuation_fig.alpha` | `-a` | 0.05 | 图上显著阈值(对 q_CMH) |
-| `Params.fiberseq_coactuation.fiberseq_coactuation_fig.dpi` | `-d` | 300 | 图分辨率 |
-| `Params.fiberseq_coactuation.fiberseq_coactuation_fig.max_scatter` | `-m` | 40000 | 散点背景抽样上限 |
-| `Params.fiberseq_coactuation.fiberseq_coactuation_fig.seed` | `-s` | 0 | 背景抽样随机种子 |
-| `Params.fiberseq_coactuation.fiberseq_coactuation_fig.gene_labels` | `-e` | null | 手动基因标注表 TSV(chrom/pos/label);设置后覆盖自动标注 |
-| `Params.fiberseq_coactuation.fiberseq_coactuation_fig.label_flank` | `-F` | 10000 | 标注基因到热点簇 / 标注锚点到显著对的最大距离(bp) |
-| `Params.fiberseq_coactuation.fiberseq_coactuation_fig.chrom_alias` | `-c` | null | 可选 contig 别名表 TSV(如 NC_133406.1→chr1) |
-| `Params.fiberseq_coactuation.fiberseq_coactuation_fig.genome_label` | `-G` | "" | 图 2 x 轴括号内组装名(如 Mmul_T2T) |
+| `Params.fiberseq_coactuation.coactuation_run.max_distance` | `-d` | 50000 | 单元对最大间隔(gap,bp) |
+| `Params.fiberseq_coactuation.coactuation_run.min_fibers` | `-i` | 10 | 单元对最少共同覆盖纤维数 |
+| `Params.fiberseq_coactuation.coactuation_run.alpha` | `-a` | 0.05 | FDR 显著性阈值 |
+| `Params.fiberseq_coactuation.coactuation_run.merge_gap` | `-g` | 1000 | peak 间距 ≤ 此值合并为一个单元(bp) |
+| `Params.fiberseq_coactuation.coactuation_run.mapq_min` | `-q` | 20 | 显著对跨单元 reads MAPQ 中位数低于此值剔除 |
+| `Params.fiberseq_coactuation.coactuation_fig.groups` | `-g` | {} | 两组 `{label: [samples]}`(对照组在前);为空时 node.py 从 meta 单对比派生 |
+| `Params.fiberseq_coactuation.coactuation_fig.formats` | `-f` | ["png"] | 图格式列表,可多值(png/pdf) |
+| `Params.fiberseq_coactuation.coactuation_fig.alpha` | `-a` | 0.05 | 图上显著阈值(对 q_CMH) |
+| `Params.fiberseq_coactuation.coactuation_fig.dpi` | `-d` | 300 | 图分辨率 |
+| `Params.fiberseq_coactuation.coactuation_fig.max_scatter` | `-m` | 40000 | 散点背景抽样上限 |
+| `Params.fiberseq_coactuation.coactuation_fig.seed` | `-s` | 0 | 背景抽样随机种子 |
+| `Params.fiberseq_coactuation.coactuation_fig.gene_labels` | `-e` | null | 手动基因标注表 TSV(chrom/pos/label);设置后覆盖自动标注 |
+| `Params.fiberseq_coactuation.coactuation_fig.label_flank` | `-F` | 10000 | 标注基因到热点簇 / 标注锚点到显著对的最大距离(bp) |
+| `Params.fiberseq_coactuation.coactuation_fig.chrom_alias` | `-c` | null | 可选 contig 别名表 TSV(如 NC_133406.1→chr1) |
+| `Params.fiberseq_coactuation.coactuation_fig.genome_label` | `-G` | "" | 图 2 x 轴括号内组装名(如 Mmul_T2T) |
 | `samples` | — | [] | 样本列表(result 锚点 expand) |
 | `indir` / `outdir` / `logdir` / `logdir_combine` | — | `common/4_elements` / `fiberseq_analysis/coactuation` / `log` / 同 logdir | 目录基路径(跨组图日志走 logdir_combine) |
 | `bam_dir` / `bam_suffix` | — | pbmm2 输出目录 / `.fiberseq.fire.sorted.bam` | MAPQ 核查 BAM 路径 |

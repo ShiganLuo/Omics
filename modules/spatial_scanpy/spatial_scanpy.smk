@@ -2,9 +2,9 @@
 include: "../common/common.smk"
 
 
-ROOT_DIR = config.get("ROOT_DIR", ".")
-outdir = config.get("outdir", "output")
-logdir = config.get("logdir", "logs")
+ROOT_DIR = config.get("ROOT_DIR") or "."
+outdir = config.get("outdir") or "output"
+logdir = config.get("logdir") or "logs"
 input_h5ad = config.get("input_h5ad", "")
 visium_h5 = config.get("visium_h5", "")
 spatial_dir = config.get("spatial_dir", "")

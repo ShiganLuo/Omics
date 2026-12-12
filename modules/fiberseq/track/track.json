@@ -6,7 +6,7 @@
   "Procedure": {},
   "Params": {
     "fiberseq_track": {
-      "fiberseq_track_run": {
+      "track_run": {
         "bin": 10
       }
     }
@@ -14,5 +14,7 @@
   "genome": {
     "fai": null
   },
-  "env": {}
+  "env": {
+    "fiberseq": "/data/16T/Database/env/fiberseq/fiberseq.sif"
+  }
 }

@@ -1,8 +1,28 @@
 {
-    "indir": "input",
-    "outdir": "output",
-    "logdir": "logs",
-    "ROOT_DIR": null,
-    "Params": {},
-    "Procedure": {}
+  "indir": "input",
+  "outdir": "output",
+  "logdir": "logs",
+  "ROOT_DIR": null,
+  "Params": {
+    "hlahd": {
+      "hlahd_call": {
+        "cutting_rate": null,
+        "min_tag": null,
+        "mismatch": null,
+        "ambiguous_size": null
+      },
+      "fq1_suffix": "_1.fq.gz",
+      "fq2_suffix": "_2.fq.gz"
+    }
+  },
+  "Procedure": {},
+  "env": {
+    "env_dir": null,
+    "hlahd": "/data/16T/Database/env/hlahd/hlahd.sif"
+  },
+  "genome": {
+    "hla_gene_split": "/opt/conda/envs/hlahd/HLA_gene.split.txt",
+    "hla_div_fasta": "/opt/conda/envs/hlahd/dictionary"
+  },
+  "samples": []
 }

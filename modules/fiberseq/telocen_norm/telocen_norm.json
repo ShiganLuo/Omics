@@ -15,9 +15,7 @@
       "enabled": true,
       "groups": {},
       "threads": 16,
-      "formats": [
-        "png"
-      ],
+      "formats": ["png"],
       "dpi": 300,
       "force_rerun": false
     }
@@ -25,5 +23,7 @@
   "genome": {
     "telocen_bed": "path/to/telocen_regions.bed"
   },
-  "env": {}
+  "env": {
+    "fiberseq": "/data/16T/Database/env/fiberseq/fiberseq.sif"
+  }
 }

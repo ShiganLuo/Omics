@@ -36,8 +36,24 @@ description: 撰写subworkflow时需要遵循此套规范
 
 # 命名约定
 
-- 子工作流中导入规则统一加前缀，避免重名：
+- 子工作流中导入规则统一加前缀，避免重名。**别名 = `流程名_原始规则名`
+  （强制）**：
   - 例：`use rule star_align from star as RNAseq_star_align`
+  - 通配导入同理：`use rule * from <module> as <流程名>_*`——不在别名里
+    插入模块名（`Fiberseq_centromere_*` 是错的，会得到
+    `Fiberseq_centromere_centromere_extract` 这类叠名）；同一模块多实例
+    导入（如 gatk_prepare 的 fusion/SNP 两份）规则名必然重复，保留实例
+    限定前缀（`RNAseq_fusion_*` / `RNAseq_SNP_*`），这类别名同样不参与
+    自动前缀重跑
+  - 同一规则名从多个模块实例引入时（`fastqc`、`star_align`），别名追加
+    模块实例限定避免撞名（`DR_DNA_fastqc_raw`、
+    `RNAseq_star_align_for_featureCounts`）；这类别名不满足自动前缀
+    公式，重跑须传完整别名
+  - run.py 的 `--forcerun` / `--forcerun-downstream` 接收模块的直接规则名
+    （如 `censat_run`），自动补 `<流程名>_` 前缀去匹配工作流内别名；别名
+    一旦偏离 `流程名_原始规则名`，该机制失效，用户无法按模块规则名重跑
+    对应产物。模块规则名本身不带流程前缀（见 modules.md 命名约定），
+    否则前缀叠加成 `Fiberseq_fiberseq_*`
 - 配置对象统一 `_config` 后缀：`star_config_for_TEtranscripts`
 - `Procedure` / `Params` 使用 `config.get(...)` 读取，保证容错
 

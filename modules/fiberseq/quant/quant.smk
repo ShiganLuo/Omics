@@ -1,18 +1,18 @@
 include: "../../common/common.smk"
 
 
-indir = config.get("indir", "common/4_elements")
-outdir = config.get("outdir", "fiberseq_analysis/quant")
+indir = config.get("indir") or "common/4_elements"
+outdir = config.get("outdir") or "fiberseq_analysis/quant"
 hap_dir = config.get("hap_dir") or indir
-logdir = config.get("logdir", "log")
+logdir = config.get("logdir") or "log"
 samples = config.get("samples", [])
-ROOT_DIR = config.get("ROOT_DIR", ".")
+ROOT_DIR = config.get("ROOT_DIR") or "."
 env = config.get("env", {})
 
 wildcard_constraints:
     hap = "hap[12]",
 
-rule fiberseq_quant_run:
+rule quant_run:
     """Per-region percent accessibility / occupancy / m6A / FIRE fraction."""
     input:
         peaks = indir + "/{sample_id}/{sample_id}.fire_peaks.bed",
@@ -23,32 +23,32 @@ rule fiberseq_quant_run:
     output:
         quant = outdir + "/{sample_id}/{sample_id}.region_quant.tsv",
     log:
-        logdir + "/{sample_id}/fiberseq_quant_run.log"
-    threads: rule_res("fiberseq_quant").get("threads", 4)
-    benchmark: logdir + "/{sample_id}/fiberseq_quant_run.benchmark.tsv",
+        logdir + "/{sample_id}/quant_run.log"
+    threads: rule_res("quant").get("threads", 4)
+    benchmark: logdir + "/{sample_id}/quant_run.benchmark.tsv",
     resources:
         mem_mb = lambda wildcards, input, attempt: rule_res(
-            "fiberseq_quant", input_size=input_size_mb(input),
+            "quant", input_size=input_size_mb(input),
             attempt=attempt).get("mem_mb", 12000),
     conda:
         "../fiberseq.yaml"
     container:
-        sif("../fiberseq.yaml", "fiberseq_quant_run")
+        sif("../fiberseq.yaml", "quant_run")
     params:
         script = ROOT_DIR + "/modules/fiberseq/bin/quant_matrix.py",
     run:
         log_path = str(log)
         open(log_path, "a").close()
-        rule_logger = setup_logger("fiberseq_quant_run", log_file=log_path)
+        rule_logger = setup_logger("quant_run", log_file=log_path)
         start_ts = time.time()
         try:
             current_time = time.strftime("%Y%m%d_%H%M%S", time.localtime())
             rule_logger.info(f"Start quantification for sample {wildcards.sample_id} at {current_time}")
             sample_outdir = os.path.dirname(str(output.quant))
             os.makedirs(sample_outdir, exist_ok=True)
-            script = receipt_script(f"fiberseq_quant_run_{wildcards.sample_id}_{current_time}.sh")
+            script = receipt_script(f"quant_run_{wildcards.sample_id}_{current_time}.sh")
             os.makedirs(os.path.dirname(script), exist_ok=True)
-            plain_script = os.path.join(sample_outdir, f"fiberseq_quant_run_{wildcards.sample_id}.sh")
+            plain_script = os.path.join(sample_outdir, f"quant_run_{wildcards.sample_id}.sh")
             cmd = [
                 "python", params.script, "run",
                 "-p", str(input.peaks),
@@ -70,15 +70,15 @@ rule fiberseq_quant_run:
             else:
                 shell(f"bash {plain_script} >> {log_path} 2>&1")
         except Exception as e:
-            rule_logger.error(f"Error occurred during fiberseq_quant_run for {wildcards.sample_id}: {e}\n")
-            raise RuntimeError(f"Error occurred during fiberseq_quant_run for {wildcards.sample_id}: {e}\n")
+            rule_logger.error(f"Error occurred during quant_run for {wildcards.sample_id}: {e}\n")
+            raise RuntimeError(f"Error occurred during quant_run for {wildcards.sample_id}: {e}\n")
 
         finally:
             elapsed = time.time() - start_ts
             rule_logger.info(f"quantification for sample {wildcards.sample_id} finished at "
                              f"{time.strftime('%Y%m%d_%H%M%S', time.localtime())} "
                              f"(elapsed {elapsed:.1f}s)")
-rule fiberseq_quant_hap:
+rule quant_hap:
     """Per-region quantification on a haplotype-split element set."""
     input:
         peaks = indir + "/{sample_id}/{sample_id}.fire_peaks.bed",
@@ -88,32 +88,32 @@ rule fiberseq_quant_hap:
     output:
         quant = outdir + "/{sample_id}/{sample_id}.{hap}.region_quant.tsv",
     log:
-        logdir + "/{sample_id}/fiberseq_quant_hap_{hap}.log"
-    threads: rule_res("fiberseq_quant_hap").get("threads", 1)
-    benchmark: logdir + "/{sample_id}/fiberseq_quant_hap_{hap}.benchmark.tsv",
+        logdir + "/{sample_id}/quant_hap_{hap}.log"
+    threads: rule_res("quant_hap").get("threads", 1)
+    benchmark: logdir + "/{sample_id}/quant_hap_{hap}.benchmark.tsv",
     resources:
         mem_mb = lambda wildcards, input, attempt: rule_res(
-            "fiberseq_quant_hap", input_size=input_size_mb(input),
+            "quant_hap", input_size=input_size_mb(input),
             attempt=attempt).get("mem_mb", 8000),
     conda:
         "../fiberseq.yaml"
     container:
-        sif("../fiberseq.yaml", "fiberseq_quant_hap")
+        sif("../fiberseq.yaml", "quant_hap")
     params:
         script = ROOT_DIR + "/modules/fiberseq/bin/quant_matrix.py",
     run:
         log_path = str(log)
         open(log_path, "a").close()
-        rule_logger = setup_logger(f"fiberseq_quant_hap_{wildcards.hap}", log_file=log_path)
+        rule_logger = setup_logger(f"quant_hap_{wildcards.hap}", log_file=log_path)
         start_ts = time.time()
         try:
             current_time = time.strftime("%Y%m%d_%H%M%S", time.localtime())
             rule_logger.info(f"Start hap quantification for sample {wildcards.sample_id} at {current_time}")
             sample_outdir = os.path.dirname(str(output.quant))
             os.makedirs(sample_outdir, exist_ok=True)
-            script = receipt_script(f"fiberseq_quant_hap_{wildcards.hap}_{wildcards.sample_id}_{current_time}.sh")
+            script = receipt_script(f"quant_hap_{wildcards.hap}_{wildcards.sample_id}_{current_time}.sh")
             os.makedirs(os.path.dirname(script), exist_ok=True)
-            plain_script = os.path.join(sample_outdir, f"fiberseq_quant_hap_{wildcards.hap}_{wildcards.sample_id}.sh")
+            plain_script = os.path.join(sample_outdir, f"quant_hap_{wildcards.hap}_{wildcards.sample_id}.sh")
             cmd = [
                 "python", params.script, "run",
                 "-p", str(input.peaks),
@@ -134,15 +134,15 @@ rule fiberseq_quant_hap:
             else:
                 shell(f"bash {plain_script} >> {log_path} 2>&1")
         except Exception as e:
-            rule_logger.error(f"Error occurred during fiberseq_quant_hap for {wildcards.sample_id}: {e}\n")
-            raise RuntimeError(f"Error occurred during fiberseq_quant_hap for {wildcards.sample_id}: {e}\n")
+            rule_logger.error(f"Error occurred during quant_hap for {wildcards.sample_id}: {e}\n")
+            raise RuntimeError(f"Error occurred during quant_hap for {wildcards.sample_id}: {e}\n")
 
         finally:
             elapsed = time.time() - start_ts
             rule_logger.info(f"hap quantification for sample {wildcards.sample_id} finished at "
                              f"{time.strftime('%Y%m%d_%H%M%S', time.localtime())} "
                              f"(elapsed {elapsed:.1f}s)")
-rule fiberseq_quant_merge:
+rule quant_merge:
     """Merge per-sample quant tables into regions x samples matrices."""
     input:
         quants = expand(outdir + "/{sample_id}/{sample_id}.region_quant.tsv",
@@ -153,32 +153,32 @@ rule fiberseq_quant_merge:
         m6a = outdir + "/matrix/m6a_per_fiber_matrix.tsv",
         fire = outdir + "/matrix/fire_frac_matrix.tsv",
     log:
-        logdir + "/group/fiberseq_quant_merge.log"
-    threads: rule_res("fiberseq_quant_merge").get("threads", 1)
-    benchmark: logdir + "/group/fiberseq_quant_merge.benchmark.tsv",
+        logdir + "/group/quant_merge.log"
+    threads: rule_res("quant_merge").get("threads", 1)
+    benchmark: logdir + "/group/quant_merge.benchmark.tsv",
     resources:
         mem_mb = lambda wildcards, input, attempt: rule_res(
-            "fiberseq_quant_merge", input_size=input_size_mb(input),
+            "quant_merge", input_size=input_size_mb(input),
             attempt=attempt).get("mem_mb", 8000),
     conda:
         "../fiberseq.yaml"
     container:
-        sif("../fiberseq.yaml", "fiberseq_quant_merge")
+        sif("../fiberseq.yaml", "quant_merge")
     params:
         script = ROOT_DIR + "/modules/fiberseq/bin/quant_matrix.py",
     run:
         log_path = str(log)
         open(log_path, "a").close()
-        rule_logger = setup_logger("fiberseq_quant_merge", log_file=log_path)
+        rule_logger = setup_logger("quant_merge", log_file=log_path)
         start_ts = time.time()
         try:
             current_time = time.strftime("%Y%m%d_%H%M%S", time.localtime())
             rule_logger.info(f"Start quant merge at {current_time}")
             group_outdir = outdir + "/matrix"
             os.makedirs(group_outdir, exist_ok=True)
-            script = receipt_script(f"fiberseq_quant_merge_{current_time}.sh")
+            script = receipt_script(f"quant_merge_{current_time}.sh")
             os.makedirs(os.path.dirname(script), exist_ok=True)
-            plain_script = os.path.join(group_outdir, "fiberseq_quant_merge.sh")
+            plain_script = os.path.join(group_outdir, "quant_merge.sh")
             cmd = [
                 "python", params.script, "merge",
                 "-q", ",".join(str(x) for x in input.quants),
@@ -195,15 +195,15 @@ rule fiberseq_quant_merge:
             else:
                 shell(f"bash {plain_script} >> {log_path} 2>&1")
         except Exception as e:
-            rule_logger.error(f"Error occurred during fiberseq_quant_merge: {e}\n")
-            raise RuntimeError(f"Error occurred during fiberseq_quant_merge: {e}\n")
+            rule_logger.error(f"Error occurred during quant_merge: {e}\n")
+            raise RuntimeError(f"Error occurred during quant_merge: {e}\n")
 
         finally:
             elapsed = time.time() - start_ts
             rule_logger.info(f"quant merge finished at "
                              f"{time.strftime('%Y%m%d_%H%M%S', time.localtime())} "
                              f"(elapsed {elapsed:.1f}s)")
-rule fiberseq_quant_result:
+rule quant_result:
     input:
         quants = expand(outdir + "/{sample_id}/{sample_id}.region_quant.tsv",
                         sample_id=samples),

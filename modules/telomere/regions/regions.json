@@ -11,5 +11,8 @@
         "scan_tsv": "/data/16T/luosg/workflow/Omics/assests/test/data/telomere/scan.tsv"
       }
     }
+  },
+  "env": {
+    "telomere": "/data/16T/Database/env/telomere/telomere.sif"
   }
 }

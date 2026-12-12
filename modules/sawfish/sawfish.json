@@ -24,5 +24,8 @@
   "genome": {
     "fasta": "path/to/genome.fa",
     "fai_index": "path/to/genome.fa.fai"
+  },
+  "env": {
+    "sawfish": "/data/16T/Database/env/sawfish/sawfish.sif"
   }
 }

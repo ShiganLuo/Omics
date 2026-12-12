@@ -21,7 +21,9 @@
       "use_cache": false
     }
   },
-  "env": {},
+  "env": {
+    "teprofile": "/data/16T/Database/env/scanpy/scanpy.sif"
+  },
   "design": {
     "UNKNOWN": {
       "groups": {

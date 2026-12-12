@@ -5,9 +5,9 @@ isobaric_analyzer = config.get("Procedure", {}).get("isobaric_analyzer") or "Iso
 id_mapper = config.get("Procedure", {}).get("id_mapper") or "IDMapper"
 file_merger = config.get("Procedure", {}).get("file_merger") or "FileMerger"
 
-indir = config.get("indir", "data/protein_inference")
-outdir = config.get("outdir", "output")
-logdir = config.get("logdir", "logs")
+indir = config.get("indir") or "data/protein_inference"
+outdir = config.get("outdir") or "output"
+logdir = config.get("logdir") or "logs"
 samples = config.get("samples", [])
 quantification_method = (config.get("Params", {}).get("workflow", {}).get("quantification_method") or "lfq").lower()
 mzml_dir = config.get("mzml_dir", "")

@@ -1,13 +1,16 @@
 {
-    "indir": "input",
-    "outdir": "output",
-    "logdir": "log",
-    "Procedure": {
-        "samtools": "/path/to/samtools"
-    },
-    "Params": {
-        "samtools": {
-            "onlykeep_properpair": false
-        }
+  "indir": "input",
+  "outdir": "output",
+  "logdir": "log",
+  "Procedure": {
+    "samtools": "/path/to/samtools"
+  },
+  "Params": {
+    "samtools": {
+      "onlykeep_properpair": false
     }
+  },
+  "env": {
+    "samtools": "/data/16T/Database/env/samtools/samtools.sif"
+  }
 }

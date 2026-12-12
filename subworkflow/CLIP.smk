@@ -1,9 +1,9 @@
 shell.prefix("set -x; set -e;")
 from snakemake.logging import logger
-indir = config.get("Params", {}).get("workflow", {}).get("indir", "data/fastq")
-outdir = config.get("Params", {}).get("workflow", {}).get("outdir", "output")
-logdir = config.get("Params", {}).get("workflow", {}).get("logdir", "logs")
-ROOT_DIR = config.get("ROOT_DIR","")
+indir = config.get("Params", {}).get("workflow", {}).get("indir") or "data/fastq"
+outdir = config.get("Params", {}).get("workflow", {}).get("outdir") or "output"
+logdir = config.get("Params", {}).get("workflow", {}).get("logdir") or "logs"
+ROOT_DIR = config.get("ROOT_DIR") or ""
 outfiles = config.get("outfiles", [])
 paired_samples = config.get("sample_params", {}).get("paired_samples", [])
 single_samples = config.get("sample_params", {}).get("single_samples", [])
@@ -338,7 +338,7 @@ module bedtools:
     snakefile: "../modules/bedtools/bedtools.smk"
     config: bedtools_config
 logger.info(f"bedtools_config: {bedtools_config}")
-use rule iCLIP_bedtools from bedtools as CLIP_bedtools
+use rule iCLIP_bedtools from bedtools as CLIP_iCLIP_bedtools
 
 regionplot_params = config.get("Params", {}).get("regionplot", {})
 regionplot_config = {
@@ -404,5 +404,5 @@ logger.info(f"track_config: {track_config}")
 use rule igv_track_iclip from track as CLIP_igv_track_iclip
 use rule ucsc_track_iclip from track as CLIP_ucsc_track_iclip
 use rule ucsc_track_bedtools from track as CLIP_ucsc_track_bedtools
-use rule igv_track_bedtools from track as CLIP_igv_track_bed
+use rule igv_track_bedtools from track as CLIP_igv_track_bedtools
 

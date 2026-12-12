@@ -1,10 +1,10 @@
 include: "../../common/common.smk"
 
-indir = config.get("indir", "output/diff_expression")
+indir = config.get("indir") or "output/diff_expression"
 counts_dir = config.get("counts_dir", "output/counts")
-outdir = config.get("outdir", "output/function")
-logdir = config.get("logdir", "logs")
-ROOT_DIR = config.get("ROOT_DIR", ".")
+outdir = config.get("outdir") or "output/function"
+logdir = config.get("logdir") or "logs"
+ROOT_DIR = config.get("ROOT_DIR") or "."
 comparisons = config.get("comparisons", {})
 genome = config.get("genome", {})
 

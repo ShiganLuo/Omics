@@ -3,8 +3,8 @@
 include: "../../common/common.smk"
 
 
-outdir = config.get("outdir", "output")
-logdir = config.get("logdir", "log")
+outdir = config.get("outdir") or "output"
+logdir = config.get("logdir") or "log"
 final_bam_dir = config.get("final_bam_dir", "")
 STAR = config.get("Procedure", {}).get("STAR") or "STAR"
 SAMTOOLS = config.get("Procedure", {}).get("samtools") or "samtools"

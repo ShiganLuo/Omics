@@ -1,9 +1,9 @@
 include: "../common/common.smk"
 
-outdir = config.get("outdir", "output")
-logdir = config.get("logdir", "log")
-ROOT_DIR = config.get("ROOT_DIR", ".")
-indir = config.get("indir", "")
+outdir = config.get("outdir") or "output"
+logdir = config.get("logdir") or "log"
+ROOT_DIR = config.get("ROOT_DIR") or "."
+indir = config.get("indir") or ""
 tissues = config.get("tissues", [])
 
 tedom_params = config.get("Params", {}).get("tedominant", {})

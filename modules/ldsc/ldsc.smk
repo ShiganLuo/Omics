@@ -1,9 +1,9 @@
 include: "../common/common.smk"
 
 
-outdir = config.get("outdir", "results/ldsc")
-logdir = config.get("logdir", "log")
-ROOT_DIR = config.get("ROOT_DIR", ".")
+outdir = config.get("outdir") or "results/ldsc"
+logdir = config.get("logdir") or "log"
+ROOT_DIR = config.get("ROOT_DIR") or "."
 env = config.get("env", {})
 
 gwas = config.get("Params", {}).get("ldsc", {}).get("gwas", {}) or {}

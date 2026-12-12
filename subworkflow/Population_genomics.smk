@@ -2,7 +2,7 @@
 
 from itertools import combinations
 
-ROOT_DIR = config.get("ROOT_DIR", ".")
+ROOT_DIR = config.get("ROOT_DIR") or "."
 _wf = config.get("Params", {}).get("workflow", {})
 _sp = config.get("sample_params", {})
 indir = _wf.get("indir") or "input"
@@ -60,39 +60,40 @@ metadata_config = {
     "outdir": outdir,
     "logdir": logdir,
     "populations": populations,
+    "env": config.get("env", {}),
 }
 module population_metadata:
     snakefile: "../modules/population_metadata/population_metadata.smk"
     config: metadata_config
-use rule population_metadata from population_metadata as Population_metadata
+use rule population_metadata from population_metadata as Population_genomics_population_metadata
 
 gatk_population_config = dict(base_config)
 module gatk_population:
     snakefile: "../modules/gatk/gatk_population/gatk_population.smk"
     config: gatk_population_config
-use rule gatk_population_haplotype_caller from gatk_population as Population_gatk_haplotype_caller
-use rule gatk_population_joint_genotyping from gatk_population as Population_gatk_joint_genotyping
+use rule gatk_population_haplotype_caller from gatk_population as Population_genomics_gatk_population_haplotype_caller
+use rule gatk_population_joint_genotyping from gatk_population as Population_genomics_gatk_population_joint_genotyping
 
 bcftools_population_config = dict(base_config)
 bcftools_population_config["input_vcf"] = f"{outdir}/variants/joint/joint.vcf.gz"
 module bcftools_population:
     snakefile: "../modules/bcftools/bcftools_population/bcftools_population.smk"
     config: bcftools_population_config
-use rule bcftools_population_filter from bcftools_population as Population_bcftools_filter
+use rule bcftools_population_filter from bcftools_population as Population_genomics_bcftools_population_filter
 
 plink2_population_config = dict(base_config)
 plink2_population_config["input_vcf"] = filtered_vcf
 module plink2_population:
     snakefile: "../modules/plink2/plink2_population.smk"
     config: plink2_population_config
-use rule * from plink2_population as Population_plink2_*
+use rule * from plink2_population as Population_genomics_*
 
 vcftools_population_config = dict(base_config)
 vcftools_population_config["input_vcf"] = filtered_vcf
 module vcftools_population:
     snakefile: "../modules/vcftools/vcftools_population.smk"
     config: vcftools_population_config
-use rule * from vcftools_population as Population_vcftools_*
+use rule * from vcftools_population as Population_genomics_*
 
 if analysis.get("structure", True):
     admixture_config = dict(base_config)

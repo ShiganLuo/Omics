@@ -1,9 +1,9 @@
 include: "../common/common.smk"
 
-indir = config.get("indir","data/fastq")
-outdir = config.get("outdir","output")
-logdir = config.get("logdir","logs")
-ROOT_DIR = config.get("ROOT_DIR", ".")
+indir = config.get("indir") or "data/fastq"
+outdir = config.get("outdir") or "output"
+logdir = config.get("logdir") or "logs"
+ROOT_DIR = config.get("ROOT_DIR") or "."
 samples = config.get("samples",[])
 bam_substring = config.get("bam_substring") or ""
 _formats = config.get("Params", {}).get("arriba", {}).get("formats") or ["png"]

@@ -1,5 +1,5 @@
 from snakemake.logging import logger
-ROOT_DIR = config.get("ROOT_DIR", ".")
+ROOT_DIR = config.get("ROOT_DIR") or "."
 outfiles = config.get("outfiles") or []
 indir = config.get("Params", {}).get("workflow", {}).get("indir") or "input"
 outdir = config.get("Params", {}).get("workflow", {}).get("outdir") or "output"

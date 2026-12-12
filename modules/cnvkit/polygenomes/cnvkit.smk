@@ -1,12 +1,12 @@
 include: "../../common/common.smk"
 
 
-outdir = config.get("outdir", "output")
-logdir = config.get("logdir", "log")
-indir = config.get("indir", "input")
+outdir = config.get("outdir") or "output"
+logdir = config.get("logdir") or "log"
+indir = config.get("indir") or "input"
 samples = config.get("samples", [])
 control_samples = config.get("control_samples", [])
-ROOT_DIR = config.get("ROOT_DIR", ".")
+ROOT_DIR = config.get("ROOT_DIR") or "."
 
 def get_cnvkit_bams(wildcards):
     """Get BAM files for CNVkit batch analysis."""

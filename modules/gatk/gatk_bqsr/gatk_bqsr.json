@@ -4,5 +4,8 @@
   "logdir": "logs",
   "Procedure": {
     "gatk": "path/to/gatk"
+  },
+  "env": {
+    "gatk": "/data/16T/Database/env/gatk/gatk4.sif"
   }
 }

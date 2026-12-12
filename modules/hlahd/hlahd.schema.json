@@ -24,12 +24,98 @@
     "type": "dict",
     "nullable": true,
     "required": false,
-    "properties": {}
+    "properties": {
+      "hlahd": {
+        "type": "dict",
+        "nullable": true,
+        "required": false,
+        "properties": {
+          "hlahd_call": {
+            "type": "dict",
+            "nullable": true,
+            "required": false,
+            "properties": {
+              "min_tag": {
+                "type": "int",
+                "nullable": true,
+                "required": false
+              },
+              "mismatch": {
+                "type": "int",
+                "nullable": true,
+                "required": false
+              },
+              "ambiguous_size": {
+                "type": "int",
+                "nullable": true,
+                "required": false
+              },
+              "cutting_rate": {
+                "type": "float",
+                "nullable": true,
+                "required": false
+              }
+            }
+          },
+          "fq1_suffix": {
+            "type": "str",
+            "nullable": true,
+            "required": false
+          },
+          "fq2_suffix": {
+            "type": "str",
+            "nullable": true,
+            "required": false
+          }
+        }
+      }
+    }
   },
   "Procedure": {
     "type": "dict",
     "nullable": true,
     "required": false,
     "properties": {}
+  },
+  "env": {
+    "type": "dict",
+    "nullable": true,
+    "required": false,
+    "properties": {
+      "env_dir": {
+        "type": "str",
+        "path": "dir",
+        "nullable": true,
+        "required": false
+      },
+      "hlahd": {
+        "type": "str",
+        "nullable": true,
+        "required": false,
+        "path": "file"
+      }
+    }
+  },
+  "genome": {
+    "type": "dict",
+    "nullable": true,
+    "required": false,
+    "properties": {
+      "hla_gene_split": {
+        "type": "str",
+        "nullable": true,
+        "required": false
+      },
+      "hla_div_fasta": {
+        "type": "str",
+        "nullable": true,
+        "required": false
+      }
+    }
+  },
+  "samples": {
+    "type": "list",
+    "nullable": true,
+    "required": false
   }
 }

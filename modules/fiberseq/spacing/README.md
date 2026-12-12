@@ -1,7 +1,7 @@
 # fiberseq/spacing — 单分子核小体间距分型与 fiber 同型互作子模块
 
-C 形态子模块(规则 `fiberseq_spacing_typing`(单样本)+
-`fiberseq_spacing_homotypy`(群组)+ `fiberseq_spacing_result`)。
+C 形态子模块(规则 `spacing_typing`(单样本)+
+`spacing_homotypy`(群组)+ `spacing_result`)。
 实现 Zhang et al., bioRxiv 2026(LASSI)与 Ostrowski et al., Cell
 2025(RASAM)的 fiber 类型分析(自相关图 + Leiden)与 fiber
 homotypy 统计层(类型配对 OR / 距离衰减 / 分层 Wald 检验)。
@@ -35,13 +35,13 @@ pairs_tsv 必需列:`m1 m2 type1 type2 chrom distance`;可选列
 {outdir}/homotypy/distance_decay.tsv        # 距离分箱的同型分数衰减
 {outdir}/homotypy/stratified_tests.tsv      # 分层 Wald 检验
 {outdir}/homotypy/homotypy.<fmt>            # 热图+衰减曲线
-logdir/{sample_id}/fiberseq_spacing_typing.log
-logdir_combine/spacing/fiberseq_spacing_homotypy.log
+logdir/{sample_id}/spacing_typing.log
+logdir_combine/spacing/spacing_homotypy.log
 ```
 
 ### 1.3 参数(`Params.fiberseq_spacing.*`)
 
-`fiberseq_spacing_typing` 子段:
+`spacing_typing` 子段:
 
 | 参数 | CLI | 默认 | 说明 |
 |---|---|---|---|
@@ -56,7 +56,7 @@ logdir_combine/spacing/fiberseq_spacing_homotypy.log
 | `ir_prominence` | `--ir-prominence` | 0.05 | ACF 峰显著度低于此判 IR |
 | `seed` / `formats` / `dpi` | `--seed/-f/--dpi` | 0 / [png,pdf] / 300 | |
 
-`fiberseq_spacing_homotypy` 子段:`n_shuffle` 100、`n_bins` 12、
+`spacing_homotypy` 子段:`n_shuffle` 100、`n_bins` 12、
 `min_pairs` 200、`min_pairs_bin` 50、`seed` 8、`formats`、`dpi`。
 
 直接调用示例:

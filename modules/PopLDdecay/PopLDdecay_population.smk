@@ -2,8 +2,8 @@
 include: "../common/common.smk"
 
 
-outdir = config.get("outdir", "output")
-logdir = config.get("logdir", "logs")
+outdir = config.get("outdir") or "output"
+logdir = config.get("logdir") or "logs"
 tool = config.get("Procedure", {}).get("PopLDdecay") or "PopLDdecay"
 vcf = config.get("input_vcf") or outdir + "/variants/filtered/population_snps.vcf.gz"
 populations = sorted(config.get("populations", {}))

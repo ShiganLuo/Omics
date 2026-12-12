@@ -45,9 +45,9 @@ i 个核小体」分槽,统计每槽偏移(中位数/均值/离散度),出表 + 
 | `mean_offset` / `median_offset` / `sd_offset` | 该槽全部偏移观测的均值/中位数/标准差(bp) |
 | `n_full` / `sd_full` | 完整纤维侧观测数与偏移标准差(右图曲线取数;同侧各槽恒定,口径见 §3) |
 
-回执:`{outdir}/{sample_id}/fiberseq_nucpos_run_{sample_id}.sh`(另有
+回执:`{outdir}/{sample_id}/nucpos_run_{sample_id}.sh`(另有
 `{logdir}/cmd/...` 时间戳历史,见父 README);日志
-`{logdir}/{sample_id}/fiberseq_nucpos_run.log`。`fiberseq_nucpos_result`
+`{logdir}/{sample_id}/nucpos_run.log`。`nucpos_result`
 聚合全部样本 summary。
 
 ### 1.3 参数
@@ -63,7 +63,7 @@ config 位于 `Params.fiberseq_nucpos` 下:
 | `Params.fiberseq_nucpos.downstream_nucs` | `-3` | 5 | 下游核小体槽数 |
 | `Params.fiberseq_nucpos.min_fibers` | `-i` | 10 | 每锚点最少纤维数,不足剔除 |
 | `Params.fiberseq_nucpos.formats` | `-f/--format`(可重复) | ["pdf"] | 相位图输出格式(多种同时输出),合法值 png pdf svg ps eps tif tiff jpg jpeg pgf raw rgba |
-| (threads) | — | 4 | `rule_res("fiberseq_nucpos")` 可覆盖 |
+| (threads) | — | 4 | `rule_res("nucpos")` 可覆盖 |
 | (mem_mb) | — | 6000 | 资源声明 |
 
 直接调用示例(引擎命令,与规则生成的回执一致):
@@ -73,7 +73,7 @@ python modules/fiberseq/bin/nucpos.py \
     -g genes.gtf --anchor tss \
     -u common/4_elements/s1/s1.nuc.bed.gz \
     -o fiberseq_analysis/nucpos/s1 --sample s1 \
-    -5 5 -3 5 -i 10 -l log/s1/fiberseq_nucpos_run.log
+    -5 5 -3 5 -i 10 -l log/s1/nucpos_run.log
 ```
 
 ## 2. 图像结构与元件含义(怎么读图)

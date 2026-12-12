@@ -1,0 +1,39 @@
+# Auto-generated Apptainer definition file for decontamination conda environment
+# Source YAML: decontamination.yaml
+# Build: apptainer build decontamination.sif decontamination.def
+# Or:   apptainer build <output.sif> <def_file>
+# Backend: micromamba
+# Install mode: explicit spec decontamination.spec.txt
+
+Bootstrap: docker
+From: docker.1ms.run/mambaorg/micromamba:latest
+
+%files
+    decontamination.spec.txt /opt/conda/decontamination.spec.txt
+
+%post
+    /bin/bash << 'ENDOFSCRIPT'
+    set -euo pipefail
+    export MAMBA_ROOT_PREFIX="/opt/conda"
+    micromamba create -y -p /opt/conda/envs/decontamination -f /opt/conda/decontamination.spec.txt < /dev/null
+    micromamba clean -afy
+    rm /opt/conda/decontamination.spec.txt
+
+    echo 'export PATH="/opt/conda/envs/decontamination/bin:$PATH"' >> /etc/profile.d/conda_decontamination.sh
+    echo 'export CONDA_DEFAULT_ENV=decontamination' >> /etc/profile.d/conda_decontamination.sh
+ENDOFSCRIPT
+
+%environment
+    export PATH="/opt/conda/envs/decontamination/bin:$PATH"
+    export CONDA_DEFAULT_ENV=decontamination
+
+%runscript
+    exec "$@"
+
+%labels
+    Author genomestability
+    EnvName decontamination
+
+%help
+    Apptainer image for conda environment 'decontamination'.
+    Generated from decontamination.yaml.

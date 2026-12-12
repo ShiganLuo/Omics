@@ -1,6 +1,6 @@
 
 """Orchestrate atomic spatial transcriptomics modules."""
-ROOT_DIR = config.get("ROOT_DIR", ".")
+ROOT_DIR = config.get("ROOT_DIR") or "."
 _wf = config.get("Params", {}).get("workflow", {})
 outdir = _wf.get("outdir") or "output"
 logdir = _wf.get("logdir") or "logs"
@@ -31,8 +31,8 @@ spatial_config.update({
 module spatial_scanpy:
     snakefile: "../modules/spatial_scanpy/spatial_scanpy.smk"
     config: spatial_config
-use rule spatial_scanpy_qc from spatial_scanpy as spatial_transcriptomics_qc
-use rule spatial_scanpy_cluster from spatial_scanpy as spatial_transcriptomics_cluster
+use rule spatial_scanpy_qc from spatial_scanpy as spatial_transcriptomics_spatial_scanpy_qc
+use rule spatial_scanpy_cluster from spatial_scanpy as spatial_transcriptomics_spatial_scanpy_cluster
 if advanced_enabled:
     use rule spatial_scanpy_advanced from spatial_scanpy as spatial_transcriptomics_advanced
 rule all:

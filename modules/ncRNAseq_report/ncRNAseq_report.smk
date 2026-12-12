@@ -1,8 +1,8 @@
 include: "../common/common.smk"
 
 import json as _json
-outdir = config.get("outdir", "output")
-logdir = config.get("logdir", "log")
+outdir = config.get("outdir") or "output"
+logdir = config.get("logdir") or "log"
 samples = config.get("samples", [])
 paired_samples = config.get("paired_samples", [])
 single_samples = config.get("single_samples", [])

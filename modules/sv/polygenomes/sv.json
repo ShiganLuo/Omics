@@ -70,5 +70,8 @@
       "gtf": "path/to/genome2.gtf",
       "fai": "path/to/genome2.fa.fai"
     }
+  },
+  "env": {
+    "sv": "/data/16T/Database/env/sv/sv.sif"
   }
 }

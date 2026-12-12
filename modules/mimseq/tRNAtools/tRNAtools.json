@@ -1,31 +1,34 @@
 {
-    "Params": {
-        "mimseq": {
-            "mimseq_tRNAtools": {
-                "data_dir": "",
-                "species": "",
-                "name": "tRNAseq",
-                "cluster_id": 0.97,
-                "double_cca": false,
-                "posttrans_mod_off": false,
-                "pretRNAs": false,
-                "local_modomics": false,
-                "snp_tolerance": true,
-                "cluster": true
-            }
-        }
-    },
-    "Procedure": {
-        "mimseq": null
-    },
-    "ROOT_DIR": ".",
-    "genome": {
-        "trnas": "",
-        "trnaout": "",
-        "mito_trnas": "",
-        "plastid_trnas": ""
-    },
-    "indir": "input",
-    "logdir": "log",
-    "outdir": "output"
+  "Params": {
+    "mimseq": {
+      "mimseq_tRNAtools": {
+        "data_dir": "",
+        "species": "",
+        "name": "tRNAseq",
+        "cluster_id": 0.97,
+        "double_cca": false,
+        "posttrans_mod_off": false,
+        "pretRNAs": false,
+        "local_modomics": false,
+        "snp_tolerance": true,
+        "cluster": true
+      }
+    }
+  },
+  "Procedure": {
+    "mimseq": null
+  },
+  "ROOT_DIR": ".",
+  "genome": {
+    "trnas": "",
+    "trnaout": "",
+    "mito_trnas": "",
+    "plastid_trnas": ""
+  },
+  "indir": "input",
+  "logdir": "log",
+  "outdir": "output",
+  "env": {
+    "mimseq": "/data/16T/Database/env/mimseq/mimseq.sif"
+  }
 }

@@ -1,50 +1,53 @@
 {
-    "mzML_dir": "data/mzml",
-    "decoy_dir": "data/decoy_database",
-    "outdir": "output",
-    "logdir": "logs",
-    "samples": [],
-    "mzml_files": [],
-    "search_engines": "comet",
-    "Procedure": {
-        "comet": null,
-        "msgf": null,
-        "sage": null
-    },
-    "Params": {
-        "search_engine": {
-            "search_engine_comet": {
-                "engine": "comet"
-            },
-            "search_engine_msgf": {
-                "engine": "msgf"
-            },
-            "search_engine_sage": {
-                "engine": "sage"
-            },
-            "comet": {
-                "search_engine_comet": {
-                    "precursor_mass_tolerance": 20,
-                    "fragment_mass_tolerance": 0.02,
-                    "fragment_bin_offset": 0
-                }
-            },
-            "msgf": {
-                "search_engine_msgf": {
-                    "precursor_mass_tolerance": 20,
-                    "fragment_mass_tolerance": 0.02,
-                    "isotope_error_range": "0,1"
-                }
-            },
-            "sage": {
-                "search_engine_sage": {
-                    "precursor_mass_tolerance": 20,
-                    "fragment_mass_tolerance": 0.02
-                }
-            }
+  "mzML_dir": "data/mzml",
+  "decoy_dir": "data/decoy_database",
+  "outdir": "output",
+  "logdir": "logs",
+  "samples": [],
+  "mzml_files": [],
+  "search_engines": "comet",
+  "Procedure": {
+    "comet": null,
+    "msgf": null,
+    "sage": null
+  },
+  "Params": {
+    "search_engine": {
+      "search_engine_comet": {
+        "engine": "comet"
+      },
+      "search_engine_msgf": {
+        "engine": "msgf"
+      },
+      "search_engine_sage": {
+        "engine": "sage"
+      },
+      "comet": {
+        "search_engine_comet": {
+          "precursor_mass_tolerance": 20,
+          "fragment_mass_tolerance": 0.02,
+          "fragment_bin_offset": 0
         }
-    },
-    "genome": {
-        "decoy_fasta": null
+      },
+      "msgf": {
+        "search_engine_msgf": {
+          "precursor_mass_tolerance": 20,
+          "fragment_mass_tolerance": 0.02,
+          "isotope_error_range": "0,1"
+        }
+      },
+      "sage": {
+        "search_engine_sage": {
+          "precursor_mass_tolerance": 20,
+          "fragment_mass_tolerance": 0.02
+        }
+      }
     }
+  },
+  "genome": {
+    "decoy_fasta": null
+  },
+  "env": {
+    "openms": "/data/16T/Database/env/openms/openms.sif"
+  }
 }

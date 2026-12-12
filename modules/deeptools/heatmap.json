@@ -46,5 +46,8 @@
         ]
       }
     }
+  },
+  "env": {
+    "deeptools": "/data/16T/Database/env/deeptools/deeptools.sif"
   }
 }

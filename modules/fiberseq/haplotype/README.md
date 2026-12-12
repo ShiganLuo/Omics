@@ -24,7 +24,7 @@
 `haplotype_diff.tsv` 列:`chrom start end name hap1_n_fibers
 hap1_n_accessible hap1_frac hap2_n_fibers hap2_n_accessible hap2_frac
 log2FC_hap1_vs_hap2 p_value q_value significant`。收尾规则
-`fiberseq_haplotype_result` 聚合全部样本 diff 表。
+`haplotype_result` 聚合全部样本 diff 表。
 
 ### 1.3 参数
 
@@ -38,7 +38,7 @@ config 位于 `Params.fiberseq_haplotype` 下,与 `haplotype_diff.py` CLI 对应
 | — | `-o` / `--sample` | — | 输出目录 / 样本名前缀 |
 | — | `-l` | — | 日志文件 |
 | — | `-n/--dry-run` | off | 只打印计划不产出 |
-| threads / mem_mb | — | 4 / 8000 | `rule_res("fiberseq_haplotype_diff")` 配置 |
+| threads / mem_mb | — | 4 / 8000 | `rule_res("haplotype_diff")` 配置 |
 
 直接调用示例(脱离流程):
 

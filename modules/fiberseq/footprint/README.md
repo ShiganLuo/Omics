@@ -25,7 +25,7 @@ m6A 比例轮廓,并对位点足迹得分做 Kolmogorov-Smirnov 检验。C 形�
 {outdir}/{sample_id}/{sample_id}.footprint_profile.<fmt>   # 轮廓图(formats 多格式,默认 pdf)
 ```
 
-日志:`{logdir}/{sample_id}/fiberseq_footprint_run.log`。
+日志:`{logdir}/{sample_id}/footprint_run.log`。
 规则注释:回执脚本在 log/cmd 留带时间戳副本,outdir 下另有无时间戳副本
 (记录当前命令)。
 

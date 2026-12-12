@@ -1,5 +1,5 @@
 shell.prefix("set -x; set -e;")
-config.setdefault("OUTDIR_ROOT", config.get("Params", {}).get("workflow", {}).get("outdir", "output"))
+config.setdefault("OUTDIR_ROOT", config.get("Params", {}).get("workflow", {}).get("outdir") or "output")
 include: "../modules/common/common.smk"
 comparisons_view = design_comparisons(
     config.get("sample_params", {}).get("design") or {},
@@ -7,7 +7,7 @@ comparisons_view = design_comparisons(
 comparisons_flat = {n: c for _oc in comparisons_view.values() for n, c in _oc.items()}
 from snakemake.logging import logger
 
-ROOT_DIR = config.get("ROOT_DIR", ".")
+ROOT_DIR = config.get("ROOT_DIR") or "."
 outfiles = config.get("outfiles") or []
 indir = config.get("Params",{}).get("workflow",{}).get("indir") or "input"
 outdir = config.get("Params",{}).get("workflow",{}).get("outdir") or "output"
@@ -214,7 +214,7 @@ module fiberseq_annotate:
     snakefile: "../modules/fiberseq/annotate/annotate.smk"
     config: fiberseq_annotate_config
 logger.debug(f"fiberseq_annotate config: {fiberseq_annotate_config}")
-use rule fiberseq_annotate_run from fiberseq_annotate as Fiberseq_annotate_run
+use rule annotate_run from fiberseq_annotate as Fiberseq_annotate_run
 
 fiberseq_motif_config = {
     "ROOT_DIR": ROOT_DIR,
@@ -237,8 +237,8 @@ module fiberseq_motif:
     snakefile: "../modules/fiberseq/motif/motif.smk"
     config: fiberseq_motif_config
 logger.debug(f"fiberseq_motif config: {fiberseq_motif_config}")
-use rule fiberseq_motif_scan from fiberseq_motif as Fiberseq_motif_scan
-use rule fiberseq_motif_profile from fiberseq_motif as Fiberseq_motif_profile
+use rule motif_scan from fiberseq_motif as Fiberseq_motif_scan
+use rule motif_profile from fiberseq_motif as Fiberseq_motif_profile
 
 fiberseq_footprint_config = {
     "ROOT_DIR": ROOT_DIR,
@@ -259,7 +259,7 @@ module fiberseq_footprint:
     snakefile: "../modules/fiberseq/footprint/footprint.smk"
     config: fiberseq_footprint_config
 logger.debug(f"fiberseq_footprint config: {fiberseq_footprint_config}")
-use rule fiberseq_footprint_run from fiberseq_footprint as Fiberseq_footprint_run
+use rule footprint_run from fiberseq_footprint as Fiberseq_footprint_run
 
 fiberseq_nucpos_config = {
     "ROOT_DIR": ROOT_DIR,
@@ -281,7 +281,7 @@ module fiberseq_nucpos:
     snakefile: "../modules/fiberseq/nucpos/nucpos.smk"
     config: fiberseq_nucpos_config
 logger.debug(f"fiberseq_nucpos config: {fiberseq_nucpos_config}")
-use rule fiberseq_nucpos_run from fiberseq_nucpos as Fiberseq_nucpos_run
+use rule nucpos_run from fiberseq_nucpos as Fiberseq_nucpos_run
 
 fiberseq_quant_config = {
     "ROOT_DIR": ROOT_DIR,
@@ -302,9 +302,9 @@ module fiberseq_quant:
     snakefile: "../modules/fiberseq/quant/quant.smk"
     config: fiberseq_quant_config
 logger.debug(f"fiberseq_quant config: {fiberseq_quant_config}")
-use rule fiberseq_quant_run from fiberseq_quant as Fiberseq_quant_run
-use rule fiberseq_quant_hap from fiberseq_quant as Fiberseq_quant_hap
-use rule fiberseq_quant_merge from fiberseq_quant as Fiberseq_quant_merge
+use rule quant_run from fiberseq_quant as Fiberseq_quant_run
+use rule quant_hap from fiberseq_quant as Fiberseq_quant_hap
+use rule quant_merge from fiberseq_quant as Fiberseq_quant_merge
 
 sigtest_dir = f"{analysis_outdir}/sigtest"
 
@@ -330,9 +330,9 @@ module fiberseq_mods:
     snakefile: "../modules/fiberseq/mods/mods.smk"
     config: fiberseq_mods_config
 logger.debug(f"fiberseq_mods config: {fiberseq_mods_config}")
-use rule fiberseq_mods_longtable from fiberseq_mods as Fiberseq_mods_longtable
-use rule fiberseq_mods_split from fiberseq_mods as Fiberseq_mods_split
-use rule fiberseq_mods_top_loci from fiberseq_mods as Fiberseq_mods_top_loci
+use rule mods_longtable from fiberseq_mods as Fiberseq_mods_longtable
+use rule mods_split from fiberseq_mods as Fiberseq_mods_split
+use rule mods_top_loci from fiberseq_mods as Fiberseq_mods_top_loci
 
 fiberseq_sigtest_config = {
     "ROOT_DIR": ROOT_DIR,
@@ -376,7 +376,7 @@ module fiberseq_diff:
     snakefile: "../modules/fiberseq/diff/diff.smk"
     config: fiberseq_diff_config
 logger.debug(f"fiberseq_diff config: {fiberseq_diff_config}")
-use rule fiberseq_diff_run from fiberseq_diff as Fiberseq_diff_run
+use rule diff_run from fiberseq_diff as Fiberseq_diff_run
 
 fiberseq_coactuation_config = {
     "ROOT_DIR": ROOT_DIR,
@@ -402,8 +402,8 @@ module fiberseq_coactuation:
     snakefile: "../modules/fiberseq/coactuation/coactuation.smk"
     config: fiberseq_coactuation_config
 logger.debug(f"fiberseq_coactuation config: {fiberseq_coactuation_config}")
-use rule fiberseq_coactuation_run from fiberseq_coactuation as Fiberseq_coactuation_run
-use rule fiberseq_coactuation_fig from fiberseq_coactuation as Fiberseq_coactuation_fig
+use rule coactuation_run from fiberseq_coactuation as Fiberseq_coactuation_run
+use rule coactuation_fig from fiberseq_coactuation as Fiberseq_coactuation_fig
 
 fiberseq_haplotype_config = {
     "ROOT_DIR": ROOT_DIR,
@@ -424,7 +424,7 @@ module fiberseq_haplotype:
     snakefile: "../modules/fiberseq/haplotype/haplotype.smk"
     config: fiberseq_haplotype_config
 logger.debug(f"fiberseq_haplotype config: {fiberseq_haplotype_config}")
-use rule fiberseq_haplotype_diff from fiberseq_haplotype as Fiberseq_haplotype_diff
+use rule haplotype_diff from fiberseq_haplotype as Fiberseq_haplotype_diff
 
 fiberseq_censat_config = {
     "ROOT_DIR": ROOT_DIR,
@@ -447,7 +447,7 @@ module fiberseq_censat:
     snakefile: "../modules/fiberseq/censat/censat.smk"
     config: fiberseq_censat_config
 logger.debug(f"fiberseq_censat config: {fiberseq_censat_config}")
-use rule fiberseq_censat_run from fiberseq_censat as Fiberseq_censat_run
+use rule censat_run from fiberseq_censat as Fiberseq_censat_run
 
 fiberseq_telocen_norm_config = {
     "ROOT_DIR": ROOT_DIR,
@@ -553,7 +553,7 @@ module fiberseq_track:
     snakefile: "../modules/fiberseq/track/track.smk"
     config: fiberseq_track_config
 logger.debug(f"fiberseq_track config: {fiberseq_track_config}")
-use rule fiberseq_track_run from fiberseq_track as Fiberseq_track_run
+use rule track_run from fiberseq_track as Fiberseq_track_run
 
 assembly_outdir = f"{outdir}/assembly"
 hifiasm_config = {
@@ -606,7 +606,7 @@ module centromere:
     snakefile: "../modules/centromere/centromere.smk"
     config: centromere_config
 logger.debug(f"centromere_config: {centromere_config}")
-use rule * from centromere as Fiberseq_centromere_*
+use rule * from centromere as Fiberseq_*
 
 telomere_config = {
     "resources": config.get("resources", {}),

@@ -1,20 +1,23 @@
 {
-    "Params": {
-        "mimseq": {
-            "mimseq_mods": {
-                "formats": [
-                    "pdf"
-                ],
-                "name": "tRNAseq",
-                "min_cov": 0.0005,
-                "misinc_thresh": 0.1,
-                "no_cca": false,
-                "remap": true,
-                "crosstalks": false
-            }
-        }
-    },
-    "ROOT_DIR": ".",
-    "logdir": "log",
-    "outdir": "output"
+  "Params": {
+    "mimseq": {
+      "mimseq_mods": {
+        "formats": [
+          "pdf"
+        ],
+        "name": "tRNAseq",
+        "min_cov": 0.0005,
+        "misinc_thresh": 0.1,
+        "no_cca": false,
+        "remap": true,
+        "crosstalks": false
+      }
+    }
+  },
+  "ROOT_DIR": ".",
+  "logdir": "log",
+  "outdir": "output",
+  "env": {
+    "mimseq": "/data/16T/Database/env/mimseq/mimseq.sif"
+  }
 }

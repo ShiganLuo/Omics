@@ -1,10 +1,10 @@
 shell.prefix("set -x; set -e;")
 from snakemake.logging import logger
 
-ROOT_DIR = config.get("ROOT_DIR", ".")
-indir = config.get("Params", {}).get("workflow", {}).get("indir", "data/fastq")
-outdir = config.get("Params", {}).get("workflow", {}).get("outdir", "output")
-logdir = config.get("Params", {}).get("workflow", {}).get("logdir", "logs")
+ROOT_DIR = config.get("ROOT_DIR") or "."
+indir = config.get("Params", {}).get("workflow", {}).get("indir") or "data/fastq"
+outdir = config.get("Params", {}).get("workflow", {}).get("outdir") or "output"
+logdir = config.get("Params", {}).get("workflow", {}).get("logdir") or "logs"
 outfiles = config.get("outfiles", [])
 samples = config.get("sample_params", {}).get("samples", [])
 skip_quant = config.get("Params", {}).get("skip_quant", False)
@@ -122,9 +122,9 @@ module longread:
     snakefile: "../modules/StringTie/longread/longread.smk"
     config: longread_config
 logger.info(f"longread_config: {longread_config}")
-use rule stringtie_lr_assemble from longread as LRtranscriptome_stringtie_assemble
-use rule stringtie_lr_merge from longread as LRtranscriptome_stringtie_merge
-use rule stringtie_lr_result from longread as LRtranscriptome_stringtie_result
+use rule stringtie_lr_assemble from longread as LRtranscriptome_stringtie_lr_assemble
+use rule stringtie_lr_merge from longread as LRtranscriptome_stringtie_lr_merge
+use rule stringtie_lr_result from longread as LRtranscriptome_stringtie_lr_result
 
 if not skip_quant:
     longread_quant_config = {

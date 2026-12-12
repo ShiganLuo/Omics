@@ -121,7 +121,7 @@ def load_pairs(base: Path, sample: str) -> pd.DataFrame:
     path = base / sample / f"{sample}.coactuation_pairs.tsv"
     if not path.is_file():
         raise ValueError(f"missing pairs table {path} — run the "
-                         f"fiberseq_coactuation_run rule first")
+                         f"coactuation_run rule first")
     df = pd.read_csv(path, sep="\t")
     missing = [c for c in REQUIRED_PAIR_COLS if c not in df.columns]
     if missing:
@@ -261,7 +261,7 @@ def derive_cluster_labels(base: Path, groups_data: List[dict],
             hs_path = base / sample / f"{sample}.coactuation_hotspots.tsv"
             if not hs_path.is_file():
                 raise ValueError(f"missing hotspots table {hs_path} — run the "
-                                 f"fiberseq_coactuation_run rule first")
+                                 f"coactuation_run rule first")
             hs = pd.read_csv(hs_path, sep="\t")
             vetted = ps["vetted"]
             for _, h in hs.iterrows():

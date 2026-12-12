@@ -37,7 +37,7 @@ split/top_loci 输入,经 `sigtest_dir` 接线)。
 {logdir}/mods/*.log
 ```
 
-收尾规则 `fiberseq_mods_result` 聚合 longtable + 各 contrast 的
+收尾规则 `mods_result` 聚合 longtable + 各 contrast 的
 significant_objects.tsv(fire_peaks 轴含 BED;TE 轴含 top_loci.bed)。
 
 ### 1.3 参数

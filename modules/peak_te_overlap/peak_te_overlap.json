@@ -18,5 +18,8 @@
   },
   "genome": {
     "te_gtf": null
+  },
+  "env": {
+    "peak_te_overlap": "/data/16T/Database/env/peak_te_overlap/peak_te_overlap.sif"
   }
 }

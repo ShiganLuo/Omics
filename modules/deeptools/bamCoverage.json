@@ -4,7 +4,9 @@
   "logdir": "log",
   "samples": [],
   "ROOT_DIR": ".",
-  "env": {},
+  "env": {
+    "deeptools": "/data/16T/Database/env/deeptools/deeptools.sif"
+  },
   "bam_substring": "sorted_markdup",
   "bw_suffix": ".coverage.bw",
   "Procedure": {

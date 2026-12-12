@@ -1,13 +1,16 @@
 {
-    "indir": "input",
-    "outdir": "output",
-    "logdir": "logs",
-    "genome": {
-        "GRCm39": {
-            "gtf": "path/to/annotation.gtf"
-        },
-        "GRCh38": {
-            "gtf": "path/to/annotation.gtf"
-        }
+  "indir": "input",
+  "outdir": "output",
+  "logdir": "logs",
+  "genome": {
+    "GRCm39": {
+      "gtf": "path/to/annotation.gtf"
+    },
+    "GRCh38": {
+      "gtf": "path/to/annotation.gtf"
     }
+  },
+  "env": {
+    "tailer": "/data/16T/Database/env/tailer/tailer.sif"
+  }
 }

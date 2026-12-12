@@ -2,7 +2,7 @@
 include: "../common/common.smk"
 
 from itertools import combinations
-outdir=config.get("outdir","output"); logdir=config.get("logdir","logs")
+outdir=config.get("outdir") or "output"; logdir=config.get("logdir") or "logs"
 vcftools=config.get("Procedure",{}).get("vcftools") or "vcftools"; vcf=config.get("input_vcf") or outdir+"/variants/filtered/population_snps.vcf.gz"
 populations=config.get("populations",{}); pops=sorted(populations); analysis=config.get("Params",{}).get("analysis",{})
 if analysis.get("diversity",True):

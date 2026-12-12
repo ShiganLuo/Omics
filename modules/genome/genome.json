@@ -1,18 +1,30 @@
 {
-    "indir": "output/raw_fastq",
-    "outdir": "output",
-    "logdir": "logs",
-    "Procedure": {
-        "samtools": "samtools",
-        "bedtools": "bedtools",
-        "STAR": "STAR"
-    },
-    "Params": {
-        "smallrna_types": ["miRNA", "snRNA", "snoRNA", "rRNA", "misc_RNA", "scRNA", "scaRNA", "vaultRNA"],
-        "smallrna_flank": 50
-    },
-    "genome": {
-        "fasta": "path/to/genome.fa",
-        "gtf": "path/to/gencode.annotation.gtf"
-    }
+  "indir": "output/raw_fastq",
+  "outdir": "output",
+  "logdir": "logs",
+  "Procedure": {
+    "samtools": "samtools",
+    "bedtools": "bedtools",
+    "STAR": "STAR"
+  },
+  "Params": {
+    "smallrna_types": [
+      "miRNA",
+      "snRNA",
+      "snoRNA",
+      "rRNA",
+      "misc_RNA",
+      "scRNA",
+      "scaRNA",
+      "vaultRNA"
+    ],
+    "smallrna_flank": 50
+  },
+  "genome": {
+    "fasta": "path/to/genome.fa",
+    "gtf": "path/to/gencode.annotation.gtf"
+  },
+  "env": {
+    "genome": "/data/16T/Database/env/genome/genome.sif"
+  }
 }

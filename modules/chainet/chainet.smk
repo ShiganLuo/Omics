@@ -1,10 +1,10 @@
 include: "../common/common.smk"
 
 
-outdir = config.get("outdir", "chainet_analysis")
-logdir = config.get("logdir", "log")
+outdir = config.get("outdir") or "chainet_analysis"
+logdir = config.get("logdir") or "log"
 samples = config.get("samples", [])
-ROOT_DIR = config.get("ROOT_DIR", ".")
+ROOT_DIR = config.get("ROOT_DIR") or "."
 env = config.get("env", {})
 _inputs = config.get("inputs", {}).get("chainet", {})
 _msp = _inputs.get("msp") or {}

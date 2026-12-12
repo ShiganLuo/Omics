@@ -1,22 +1,22 @@
 include: "../../common/common.smk"
 
 
-indir = config.get("indir", "common/4_elements")
-outdir = config.get("outdir", "fiberseq_analysis/diff")
-logdir = config.get("logdir", "log")
+indir = config.get("indir") or "common/4_elements"
+outdir = config.get("outdir") or "fiberseq_analysis/diff"
+logdir = config.get("logdir") or "log"
 samples = config.get("samples", [])
-ROOT_DIR = config.get("ROOT_DIR", ".")
+ROOT_DIR = config.get("ROOT_DIR") or "."
 env = config.get("env", {})
-_formats_run = config.get("Params", {}).get("fiberseq_diff", {}).get("fiberseq_diff_run", {}).get("formats") or ["pdf"]
+_formats_run = config.get("Params", {}).get("fiberseq_diff", {}).get("diff_run", {}).get("formats") or ["pdf"]
 if isinstance(_formats_run, str):
     _formats_run = [_formats_run]
 
 QUANT_DIR = config.get("quant_dir") or indir + "/quant"
 ANNOT_DIR = config.get("annot_dir") or indir + "/annotate"
-ANNOT_SAMPLE = (config.get("Params", {}).get("fiberseq_diff", {}).get("fiberseq_diff_run", {}).get("annot_sample", None)
+ANNOT_SAMPLE = (config.get("Params", {}).get("fiberseq_diff", {}).get("diff_run", {}).get("annot_sample", None)
                 or (samples[0] if samples else ""))
 
-rule fiberseq_diff_run:
+rule diff_run:
     """Per-region differential accessibility for one contrast."""
     input:
         matrix = QUANT_DIR + "/matrix/percent_accessible_matrix.tsv",
@@ -28,36 +28,36 @@ rule fiberseq_diff_run:
         class_summary = outdir + "/{contrast}/class_summary_{contrast}.tsv",
         gene_table = outdir + "/{contrast}/TEcount/{contrast}.TEcount_Gene.name.tsv",
     log:
-        logdir + "/group/fiberseq_diff_run_{contrast}.log"
-    threads: rule_res("fiberseq_diff_run").get("threads", 4)
-    benchmark: logdir + "/group/fiberseq_diff_run_{contrast}.benchmark.tsv",
+        logdir + "/group/diff_run_{contrast}.log"
+    threads: rule_res("diff_run").get("threads", 4)
+    benchmark: logdir + "/group/diff_run_{contrast}.benchmark.tsv",
     resources:
         mem_mb = lambda wildcards, input, attempt: rule_res(
-            "fiberseq_diff_run", input_size=input_size_mb(input),
+            "diff_run", input_size=input_size_mb(input),
             attempt=attempt).get("mem_mb", 8000),
     conda:
         "../fiberseq.yaml"
     container:
-        sif("../fiberseq.yaml", "fiberseq_diff_run")
+        sif("../fiberseq.yaml", "diff_run")
     params:
         script = ROOT_DIR + "/modules/fiberseq/bin/diff_accessibility.py",
-        alpha = config.get("Params", {}).get("fiberseq_diff", {}).get("fiberseq_diff_run", {}).get("alpha", 0.05),
-        group_spec = config.get("Params", {}).get("fiberseq_diff", {}).get("fiberseq_diff_run", {}).get("group_spec", "") or "",
+        alpha = config.get("Params", {}).get("fiberseq_diff", {}).get("diff_run", {}).get("alpha", 0.05),
+        group_spec = config.get("Params", {}).get("fiberseq_diff", {}).get("diff_run", {}).get("group_spec", "") or "",
         formats = _formats_run,
-        dpi = config.get("Params", {}).get("fiberseq_diff", {}).get("fiberseq_diff_run", {}).get("dpi", 300),
+        dpi = config.get("Params", {}).get("fiberseq_diff", {}).get("diff_run", {}).get("dpi", 300),
     run:
         log_path = str(log)
         open(log_path, "a").close()
-        rule_logger = setup_logger("fiberseq_diff_run", log_file=log_path)
+        rule_logger = setup_logger("diff_run", log_file=log_path)
         start_ts = time.time()
         try:
             current_time = time.strftime("%Y%m%d_%H%M%S", time.localtime())
             rule_logger.info(f"Start diff analysis for {wildcards.contrast} at {current_time}")
             contrast_outdir = os.path.dirname(str(output.diff))
             os.makedirs(contrast_outdir, exist_ok=True)
-            script = receipt_script(f"fiberseq_diff_run_{wildcards.contrast}_{current_time}.sh")
+            script = receipt_script(f"diff_run_{wildcards.contrast}_{current_time}.sh")
             os.makedirs(os.path.dirname(script), exist_ok=True)
-            plain_script = os.path.join(contrast_outdir, f"fiberseq_diff_run_{wildcards.contrast}.sh")
+            plain_script = os.path.join(contrast_outdir, f"diff_run_{wildcards.contrast}.sh")
             cmd = [
                 "python", params.script,
                 "-m", str(input.matrix),
@@ -81,14 +81,14 @@ rule fiberseq_diff_run:
             else:
                 shell(f"bash {plain_script} >> {log_path} 2>&1")
         except Exception as e:
-            rule_logger.error(f"Error occurred during fiberseq_diff_run for {wildcards.contrast}: {e}\n")
-            raise RuntimeError(f"Error occurred during fiberseq_diff_run for {wildcards.contrast}: {e}\n")
+            rule_logger.error(f"Error occurred during diff_run for {wildcards.contrast}: {e}\n")
+            raise RuntimeError(f"Error occurred during diff_run for {wildcards.contrast}: {e}\n")
 
         finally:
             elapsed = time.time() - start_ts
             rule_logger.info(f"diff analysis for {wildcards.contrast} finished at "
                              f"{time.strftime('%Y%m%d_%H%M%S', time.localtime())} "
                              f"(elapsed {elapsed:.1f}s)")
-rule fiberseq_diff_result:
+rule diff_result:
     input:
         matrix = QUANT_DIR + "/matrix/percent_accessible_matrix.tsv",

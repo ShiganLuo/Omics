@@ -1,21 +1,24 @@
 {
-    "ROOT_DIR": null,
-    "indir": "input",
-    "outdir": "output/raw2mzml",
-    "logdir": "logs",
-    "samples": [],
-    "raw_files": [],
-    "Procedure": {
-        "msconvert": null
-    },
-    "Params": {
-        "raw_to_mzml": {
-            "raw2mzml": {
-                "mode": "thermorawfileparser",
-                "converter": "ThermoRawFileParser",
-                "args": "",
-                "peak_picking": true
-            }
-        }
+  "ROOT_DIR": null,
+  "indir": "input",
+  "outdir": "output/raw2mzml",
+  "logdir": "logs",
+  "samples": [],
+  "raw_files": [],
+  "Procedure": {
+    "msconvert": null
+  },
+  "Params": {
+    "raw_to_mzml": {
+      "raw2mzml": {
+        "mode": "thermorawfileparser",
+        "converter": "ThermoRawFileParser",
+        "args": "",
+        "peak_picking": true
+      }
     }
+  },
+  "env": {
+    "openms": "/data/16T/Database/env/openms/openms.sif"
+  }
 }

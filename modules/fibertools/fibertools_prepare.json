@@ -15,5 +15,8 @@
   },
   "genome": {
     "fasta": null
+  },
+  "env": {
+    "fibertools": "/data/16T/Database/env/fibertools/fibertools.sif"
   }
 }

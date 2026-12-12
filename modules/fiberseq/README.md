@@ -8,24 +8,24 @@ Cell Rep Methods 2024 [1]、Genome Res 2024 [2]、Nat Genet 2025 [3]。
 
 | 子模块 | 规则 | 输出（`fiberseq_analysis/<子模块>/{sample_id|contrast}/`） |
 |---|---|---|
-| `annotate/` | fiberseq_annotate_run | peaks_annotated.tsv / peaks_summary.tsv |
-| `motif/` | fiberseq_motif_scan, fiberseq_motif_profile | motif_sites.bed / motif_profile.tsv / 谱图 |
-| `footprint/` | fiberseq_footprint_run | footprint_{categories,profiles,scores}.tsv + PDF |
-| `nucpos/` | fiberseq_nucpos_run | nuc_offset_{per_anchor,summary}.tsv + PDF |
-| `quant/` | fiberseq_quant_run, fiberseq_quant_hap, fiberseq_quant_merge | region_quant.tsv / matrix/ |
-| `diff/` | fiberseq_diff_run | diff_*.tsv + volcano + 基因表（供 modules/function） |
-| `mods/` | fiberseq_mods_longtable, fiberseq_mods_sigtest | {metric}_long.tsv + {contrast}/significance_test.tsv + significant_objects.{tsv,bed}（BED 可直接喂 regionplot regions） |
-| `coactuation/` | fiberseq_coactuation_run, fiberseq_coactuation_fig | coactuation_{pairs,unit_scan,hotspots,summary}.tsv + {sample}.units.bed + {sample}.{coverage,fire}.npz（单元合并 + 纤维活性分层 CMH 零模型 + MAPQ 核查的同分子共激活配对检验）+ figures/ 跨组比较图（fig1 结构 / fig2 全基因组图，仅 MAPQ 通过显著对） |
-| `haplotype/` | fiberseq_haplotype_diff | haplotype_diff.tsv |
-| `censat/` | fiberseq_censat_run | censat_*.tsv + PDF |
+| `annotate/` | annotate_run | peaks_annotated.tsv / peaks_summary.tsv |
+| `motif/` | motif_scan, motif_profile | motif_sites.bed / motif_profile.tsv / 谱图 |
+| `footprint/` | footprint_run | footprint_{categories,profiles,scores}.tsv + PDF |
+| `nucpos/` | nucpos_run | nuc_offset_{per_anchor,summary}.tsv + PDF |
+| `quant/` | quant_run, quant_hap, quant_merge | region_quant.tsv / matrix/ |
+| `diff/` | diff_run | diff_*.tsv + volcano + 基因表（供 modules/function） |
+| `mods/` | mods_longtable, fiberseq_mods_sigtest | {metric}_long.tsv + {contrast}/significance_test.tsv + significant_objects.{tsv,bed}（BED 可直接喂 regionplot regions） |
+| `coactuation/` | coactuation_run, coactuation_fig | coactuation_{pairs,unit_scan,hotspots,summary}.tsv + {sample}.units.bed + {sample}.{coverage,fire}.npz（单元合并 + 纤维活性分层 CMH 零模型 + MAPQ 核查的同分子共激活配对检验）+ figures/ 跨组比较图（fig1 结构 / fig2 全基因组图，仅 MAPQ 通过显著对） |
+| `haplotype/` | haplotype_diff | haplotype_diff.tsv |
+| `censat/` | censat_run | censat_*.tsv + PDF |
 | `telocen_norm/` | telocen_norm | region_normalized.tsv / class_diff_normalized.tsv + telocen_normalized.{fmt}（两组端粒-着丝粒区域深度归一化比较，fig2） |
 | `epi_drift/` | epi_drift | epigenetic_drift_windows.tsv / epigenetic_drift.json + epigenetic_drift.{fmt}（两组单纤维 m5CpG 方差漂移检验，fig9） |
 | `cen_read_level/` | cen_read_level_known_aligned, cen_read_level_scan, cen_read_level_compare | {sample_id}_known_aligned_names.txt / {sample_id}_alphasat_reads.tsv / {sample_id}_scan_summary.json / cen_read_level_stats.tsv + fig1-3（无比对 alphaSat 单分子筛查与两组比较） |
-| `track/` | fiberseq_track_run | *.bw + trackDb.txt |
-| `idli/` | fiberseq_idli_run, fiberseq_idli_fig | idli_{footprints,type_summary,horizon,enrichment,triplets,qc}.tsv + idli_{horizon,umap,enrichment}.{fmt}（IDLI 核小体形变分型，Yang 2026） |
-| `spacing/` | fiberseq_spacing_typing, fiberseq_spacing_homotypy | fiber_type{s,_summary,_profiles}.tsv + homotypy/{pair_or,homotypy_score,distance_decay,stratified_tests}.tsv + 图（单分子 NRL 分型 + fiber 同型互作，Zhang 2026 / Ostrowski 2025） |
-| `rnap/` | fiberseq_rnap_footprint, fiberseq_rnap_coupling | rnap_{footprints,gene_reads,nuc_gmm,summary}.tsv + coupling/rnap_pair_coupling.*.tsv（RNAP 足迹分类与转录耦联，Tullius 2024） |
-| `replication/` | fiberseq_replication_run | accessibility_foldchange / footprint_sizes / type_enrichment / tf_windows / tf_profile .tsv + replicating.{fmt}（新复制染色质成熟动力学，Ostrowski 2025） |
+| `track/` | track_run | *.bw + trackDb.txt |
+| `idli/` | idli_run, idli_fig | idli_{footprints,type_summary,horizon,enrichment,triplets,qc}.tsv + idli_{horizon,umap,enrichment}.{fmt}（IDLI 核小体形变分型，Yang 2026） |
+| `spacing/` | spacing_typing, spacing_homotypy | fiber_type{s,_summary,_profiles}.tsv + homotypy/{pair_or,homotypy_score,distance_decay,stratified_tests}.tsv + 图（单分子 NRL 分型 + fiber 同型互作，Zhang 2026 / Ostrowski 2025） |
+| `rnap/` | rnap_footprint, rnap_coupling | rnap_{footprints,gene_reads,nuc_gmm,summary}.tsv + coupling/rnap_pair_coupling.*.tsv（RNAP 足迹分类与转录耦联，Tullius 2024） |
+| `replication/` | replication_run | accessibility_foldchange / footprint_sizes / type_enrichment / tf_windows / tf_profile .tsv + replicating.{fmt}（新复制染色质成熟动力学，Ostrowski 2025） |
 
 共享脚本在 `bin/`，共享库 `src/common/util/FiberlibUtil.py`。
 

@@ -1,37 +1,44 @@
 {
-    "indir": "input",
-    "outdir": "output",
-    "logdir": "log",
-    "ROOT_DIR": ".",
-    "sample_somatic_vcf_dict": {
-        "sample1": "path/to/sample1.vcf.gz"
+  "indir": "input",
+  "outdir": "output",
+  "logdir": "log",
+  "ROOT_DIR": ".",
+  "sample_somatic_vcf_dict": {
+    "sample1": "path/to/sample1.vcf.gz"
+  },
+  "sample_group_dict": {
+    "sample1": "group1"
+  },
+  "genome": {
+    "genome1": {
+      "fasta": "path/to/genome1.fa",
+      "signature_matrix": ""
     },
-    "sample_group_dict": {
-        "sample1": "group1"
-    },
-    "genome": {
-        "genome1": {
-            "fasta": "path/to/genome1.fa",
-            "signature_matrix": ""
-        },
-        "genome2": {
-            "fasta": "path/to/genome2.fa",
-            "signature_matrix": ""
-        }
-    },
-    "plot": {
-        "formats": ["png"]
-    },
-    "signature": {
-        "enabled": true,
-        "mode": "both",
-        "min_mutations": 200,
-        "min_exposure_frac": 0.02,
-        "family_map": null,
-        "max_rank": 8,
-        "restarts": 20,
-        "seed": 42,
-        "rank": null,
-        "formats": ["png"]
+    "genome2": {
+      "fasta": "path/to/genome2.fa",
+      "signature_matrix": ""
     }
+  },
+  "plot": {
+    "formats": [
+      "png"
+    ]
+  },
+  "signature": {
+    "enabled": true,
+    "mode": "both",
+    "min_mutations": 200,
+    "min_exposure_frac": 0.02,
+    "family_map": null,
+    "max_rank": 8,
+    "restarts": 20,
+    "seed": 42,
+    "rank": null,
+    "formats": [
+      "png"
+    ]
+  },
+  "env": {
+    "spectrum": "/data/16T/Database/env/spectrum/spectrum.sif"
+  }
 }

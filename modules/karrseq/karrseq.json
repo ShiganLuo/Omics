@@ -17,5 +17,8 @@
         "mapq": 1
       }
     }
+  },
+  "env": {
+    "karrseq": "/data/16T/Database/env/karrseq/karrseq.sif"
   }
 }

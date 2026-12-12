@@ -4,9 +4,9 @@ percolator = config.get("Procedure", {}).get("percolator") or "PercolatorAdapter
 shell.prefix("set -x; set -e;")
 
 
-indir = config.get("indir", "data/search_engine")
-outdir = config.get("outdir", "output")
-logdir = config.get("logdir", "logs")
+indir = config.get("indir") or "data/search_engine"
+outdir = config.get("outdir") or "output"
+logdir = config.get("logdir") or "logs"
 samples = config.get("samples", [])
 
 

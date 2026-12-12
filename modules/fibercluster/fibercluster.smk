@@ -1,9 +1,9 @@
 include: "../common/common.smk"
 
-outdir = config.get("outdir", "output")
-logdir = config.get("logdir", "log")
-ROOT_DIR = config.get("ROOT_DIR", ".")
-indir = config.get("indir", "common/4_elements")
+outdir = config.get("outdir") or "output"
+logdir = config.get("logdir") or "log"
+ROOT_DIR = config.get("ROOT_DIR") or "."
+indir = config.get("indir") or "common/4_elements"
 samples = config.get("samples", [])
 
 fibercluster_params = config.get("Params", {}).get("fibercluster", {})

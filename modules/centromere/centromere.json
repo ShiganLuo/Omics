@@ -1,21 +1,24 @@
 {
-    "outdir": "output",
-    "logdir": "logs",
-    "samples": [],
-    "Params": {
-        "RepeatMasker": {
-            "species": "mouse",
-            "dfam_h5": null,
-            "repeatmasker_init": {
-                "species": null
-            },
-            "repeatmasker_run": {
-                "species": null
-            }
-        }
-    },
-    "Procedure": {
-        "RepeatMasker": "RepeatMasker",
-        "python": "python"
+  "outdir": "output",
+  "logdir": "logs",
+  "samples": [],
+  "Params": {
+    "RepeatMasker": {
+      "species": "mouse",
+      "dfam_h5": null,
+      "repeatmasker_init": {
+        "species": null
+      },
+      "repeatmasker_run": {
+        "species": null
+      }
     }
+  },
+  "Procedure": {
+    "RepeatMasker": "RepeatMasker",
+    "python": "python"
+  },
+  "env": {
+    "centromere": "/data/16T/Database/env/centromere/centromere.sif"
+  }
 }

@@ -1,9 +1,9 @@
 include: "../common/common.smk"
 
-outdir = config.get("outdir", "output")
-logdir = config.get("logdir", "log")
-indir= config.get("indir", "output/raw_fastq")
-ROOT_DIR = config.get("ROOT_DIR", "./")
+outdir = config.get("outdir") or "output"
+logdir = config.get("logdir") or "log"
+indir= config.get("indir") or "output/raw_fastq"
+ROOT_DIR = config.get("ROOT_DIR") or "./"
 samples = config.get("samples", [])
 
 rule TEcount:

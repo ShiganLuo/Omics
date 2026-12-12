@@ -2,8 +2,8 @@
 include: "../../../common/common.smk"
 
 
-outdir = config.get("outdir", "output")
-logdir = config.get("logdir", "logs")
+outdir = config.get("outdir") or "output"
+logdir = config.get("logdir") or "logs"
 samples = config.get("samples", [])
 sample_bams = config.get("sample_bams", {})
 gatk = config.get("Procedure", {}).get("gatk") or "gatk"

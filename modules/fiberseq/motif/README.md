@@ -1,6 +1,6 @@
 # fiberseq/motif — FIRE peak 内基序扫描与基序中心谱图子模块
 
-C 形态子模块(两规则:`fiberseq_motif_scan` → `fiberseq_motif_profile`,
+C 形态子模块(两规则:`motif_scan` → `motif_profile`,
 加 result 锚点):在 FIRE peak 序列里扫描 MEME 基序,再围绕基序位点汇总
 m6A/可及性/核小体谱并计算 footprint 分数。共享父目录环境
 `../fiberseq.yaml`,引擎脚本 `modules/fiberseq/bin/motif_scan.py` 与
@@ -28,8 +28,8 @@ m6A/可及性/核小体谱并计算 footprint 分数。共享父目录环境
 {outdir}/{sample_id}/{sample_id}.motif_profile.tsv              # 基序中心平均谱
 {outdir}/{sample_id}/{sample_id}.motif_footprint_scores.tsv     # 逐位点 footprint 分数
 {outdir}/{sample_id}/{sample_id}.motif_profile.<fmt>           # 谱图(formats 多格式,默认 pdf)
-{outdir}/{sample_id}/fiberseq_motif_scan_{sample_id}.sh         # 回执(profile 同目录)
-logdir/{sample_id}/fiberseq_motif_scan.log                      # 运行日志(profile.log 同目录)
+{outdir}/{sample_id}/motif_scan_{sample_id}.sh         # 回执(profile 同目录)
+logdir/{sample_id}/motif_scan.log                      # 运行日志(profile.log 同目录)
 ```
 
 `motif_sites.bed` 列:`chrom start end name score strand`,name 形如
@@ -52,7 +52,7 @@ mean_m6a_frac`。
 | `indir` / `outdir` / `logdir` | — | `common/4_elements` / `fiberseq_analysis/motif` / `log` | 目录基路径 |
 | `ROOT_DIR` | — | `.` | 仓库根(拼 bin/ 脚本路径) |
 
-线程/内存经 `rule_res("fiberseq_motif")` 配置:scan threads 默认 4
+线程/内存经 `rule_res("motif")` 配置:scan threads 默认 4
 (chunk 并行 `--threads`),mem 4000;profile threads 1,mem 8000。
 
 直接调用示例(引擎脚本):

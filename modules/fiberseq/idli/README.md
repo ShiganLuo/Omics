@@ -1,7 +1,7 @@
 # fiberseq/idli — IDLI 核小体形变分型子模块
 
-C 形态子模块(单样本两规则 `fiberseq_idli_run` + `fiberseq_idli_fig` +
-`fiberseq_idli_result` 锚点)。实现 Yang et al., Nature 2026 的 IDLI
+C 形态子模块(单样本两规则 `idli_run` + `idli_fig` +
+`idli_result` 锚点)。实现 Yang et al., Nature 2026 的 IDLI
 (Iteratively Defined Lengths of Inaccessibility)计算层,输入为
 fibertools 元件通道而非论文的 SAMOSA NN-HMM:足迹图谱取「纤维跨度
 减去 MSP 可及段」的保护区间,核小体内可及性特征取 m6A 标记密度。
@@ -31,7 +31,7 @@ domains/repeats/TF motif 集合);链方向列用于非回文 motif 的取向
 {outdir}/{sample_id}/{sample_id}.idli_enrichment.tsv   # 类型×锚点类别 OR
 {outdir}/{sample_id}/{sample_id}.idli_triplets.tsv     # 三连足迹共现
 {outdir}/{sample_id}/{sample_id}.idli_qc.tsv           # MDR 等 QC
-{outdir}/{sample_id}/fiberseq_idli_run_{sample_id}.sh  # 回执(无时间戳,覆盖式)
+{outdir}/{sample_id}/idli_run_{sample_id}.sh  # 回执(无时间戳,覆盖式)
 {outdir}/{sample_id}/{sample_id}.idli_{horizon,umap,enrichment}.<fmt>  # 图
 logdir/{sample_id}/fiberseq_idli_{run,fig}.log
 ```
@@ -40,7 +40,7 @@ logdir/{sample_id}/fiberseq_idli_{run,fig}.log
 pos_vs_anchor_mid footprint_type umap1 umap2`;`idli_triplets.tsv` 列:
 `type_up type_mid type_down observed expected log2_oe p_value q_bh`。
 
-### 1.3 参数(`Params.fiberseq_idli.fiberseq_idli_run.*`)
+### 1.3 参数(`Params.fiberseq_idli.idli_run.*`)
 
 | 参数 | CLI | 默认 | 说明 |
 |---|---|---|---|
@@ -60,7 +60,7 @@ pos_vs_anchor_mid footprint_type umap1 umap2`;`idli_triplets.tsv` 列:
 | `seed` | `--seed` | 0 | 随机种子 |
 | `anchor_bed` | `-a` | 必填 | 锚点 BED(config 键传入) |
 
-`fiberseq_idli_fig` 规则:`formats`(默认 png,pdf)、`dpi` 300、
+`idli_fig` 规则:`formats`(默认 png,pdf)、`dpi` 300、
 `ncols` 4(horizon 每行面板数)、`q_grey` 0.1(Storey q 超过此值灰显)。
 
 直接调用示例(模块外独立可用):

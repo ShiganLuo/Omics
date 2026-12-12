@@ -1,24 +1,34 @@
 {
-    "indir": "output/disambiguate",
-    "outdir": "output",
-    "logdir": "logs",
-    "ROOT_DIR": "/path/to/workflow/directory",
-    "Procedure": {
-        "TElocal": "path/to/TElocal",
-        "TEcount": "path/to/TEcount"
+  "indir": "output/disambiguate",
+  "outdir": "output",
+  "logdir": "logs",
+  "ROOT_DIR": "/path/to/workflow/directory",
+  "Procedure": {
+    "TElocal": "path/to/TElocal",
+    "TEcount": "path/to/TEcount"
+  },
+  "genome": {
+    "genome1": {
+      "gtf": "/path/to/genome/gtf",
+      "TE_gtf": "/path/to/genome/TE_gtf",
+      "TEind": "/path/to/genome/TEind"
     },
-     "genome": {
-               "genome1": {
-                    "gtf": "/path/to/genome/gtf",
-                    "TE_gtf": "/path/to/genome/TE_gtf",
-                    "TEind": "/path/to/genome/TEind"
-               },
-               "genome2": {
-                    "gtf": "/path/to/genome/gtf",
-                    "TE_gtf": "/path/to/genome/TE_gtf",
-                    "TEind": "/path/to/genome/TEind"
-               }
-     },
-    "samples": ["sample1", "sample2", "sample3"],
-    "genome_pairs": ["genome1", "genome2"]
+    "genome2": {
+      "gtf": "/path/to/genome/gtf",
+      "TE_gtf": "/path/to/genome/TE_gtf",
+      "TEind": "/path/to/genome/TEind"
+    }
+  },
+  "samples": [
+    "sample1",
+    "sample2",
+    "sample3"
+  ],
+  "genome_pairs": [
+    "genome1",
+    "genome2"
+  ],
+  "env": {
+    "TEtranscripts": "/data/16T/Database/env/TEtranscripts/TEtranscripts.sif"
+  }
 }

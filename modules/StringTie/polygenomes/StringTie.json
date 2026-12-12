@@ -19,7 +19,12 @@
   "logdir_combine": "logs",
   "Params": {
     "StringTie": {
-      "formats": ["png"]
+      "formats": [
+        "png"
+      ]
     }
+  },
+  "env": {
+    "StringTie": "/data/16T/Database/env/StringTie/StringTie.sif"
   }
 }

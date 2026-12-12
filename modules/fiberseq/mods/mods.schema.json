@@ -39,7 +39,7 @@
             "nullable": true,
             "required": false
           },
-          "fiberseq_mods_longtable": {
+          "mods_longtable": {
             "type": "dict",
             "nullable": true,
             "required": false,
@@ -48,10 +48,7 @@
                 "type": "str",
                 "nullable": true,
                 "required": false,
-                "enum": [
-                  "m6a",
-                  "cpg"
-                ]
+                "enum": ["m6a", "cpg"]
               },
               "region_axis": {
                 "type": "dict",
@@ -87,7 +84,7 @@
               }
             }
           },
-          "fiberseq_mods_split": {
+          "mods_split": {
             "type": "dict",
             "nullable": true,
             "required": false,
@@ -121,7 +118,7 @@
               }
             }
           },
-          "fiberseq_mods_top_loci": {
+          "mods_top_loci": {
             "type": "dict",
             "nullable": true,
             "required": false,
@@ -130,10 +127,7 @@
                 "type": "str",
                 "nullable": true,
                 "required": false,
-                "enum": [
-                  "m6a",
-                  "cpg"
-                ]
+                "enum": ["m6a", "cpg"]
               },
               "region_axis": {
                 "type": "dict",
@@ -174,7 +168,7 @@
               }
             }
           },
-          "fiberseq_mods_result": {
+          "mods_result": {
             "type": "dict",
             "nullable": true,
             "required": false,
@@ -183,10 +177,7 @@
                 "type": "str",
                 "nullable": true,
                 "required": false,
-                "enum": [
-                  "m6a",
-                  "cpg"
-                ]
+                "enum": ["m6a", "cpg"]
               },
               "region_axis": {
                 "type": "dict",
@@ -218,6 +209,19 @@
             }
           }
         }
+      }
+    }
+  },
+  "env": {
+    "type": "dict",
+    "nullable": true,
+    "required": false,
+    "properties": {
+      "env_dir": {
+        "type": "str",
+        "path": "dir",
+        "nullable": true,
+        "required": false
       }
     }
   }

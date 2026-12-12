@@ -1,18 +1,21 @@
 {
-    "indir": "/path/to/input/fastq",
-    "outdir": "/path/to/output/trimmed_fastq",
-    "logdir": "/path/to/logs",
-    "Params": {
-        "trimmomatic": {
-            "trimmomatic_Paired": {
-                "adapter_pe": "/path/to/adapter_pe/fasta"
-            },
-            "trimmomatic_Single": {
-                "adapter_se": "/path/to/adapter_se/fasta"
-            }
-        }
-    },
-    "Procedure": {
-        "trimmomatic": "/path/to/trimmomatic.jar"
+  "indir": "/path/to/input/fastq",
+  "outdir": "/path/to/output/trimmed_fastq",
+  "logdir": "/path/to/logs",
+  "Params": {
+    "trimmomatic": {
+      "trimmomatic_Paired": {
+        "adapter_pe": "/path/to/adapter_pe/fasta"
+      },
+      "trimmomatic_Single": {
+        "adapter_se": "/path/to/adapter_se/fasta"
+      }
     }
+  },
+  "Procedure": {
+    "trimmomatic": "/path/to/trimmomatic.jar"
+  },
+  "env": {
+    "trimmomatic": "/data/16T/Database/env/trimmomatic/trimmomatic.sif"
+  }
 }

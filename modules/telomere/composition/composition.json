@@ -10,5 +10,8 @@
         "max_reads": 2000000
       }
     }
+  },
+  "env": {
+    "telomere": "/data/16T/Database/env/telomere/telomere.sif"
   }
 }

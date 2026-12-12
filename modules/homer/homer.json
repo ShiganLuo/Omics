@@ -1,13 +1,16 @@
 {
-    "indir": "input",
-    "outdir": "output",
-    "logdir": "logs",
-    "samples": [],
-    "Procedure": {
-        "annotatePeaks": "annotatePeaks.pl"
-    },
-    "genome": {
-        "fasta": null,
-        "gtf": null
-    }
+  "indir": "input",
+  "outdir": "output",
+  "logdir": "logs",
+  "samples": [],
+  "Procedure": {
+    "annotatePeaks": "annotatePeaks.pl"
+  },
+  "genome": {
+    "fasta": null,
+    "gtf": null
+  },
+  "env": {
+    "homer": "/data/16T/Database/env/homer/homer.sif"
+  }
 }

@@ -45,7 +45,7 @@
             "nullable": true,
             "required": true
           },
-          "fiberseq_idli_run": {
+          "idli_run": {
             "type": "dict",
             "nullable": true,
             "required": false,
@@ -127,7 +127,7 @@
               }
             }
           },
-          "fiberseq_idli_fig": {
+          "idli_fig": {
             "type": "dict",
             "nullable": true,
             "required": false,

@@ -8,5 +8,7 @@
     "fiberseq_quant": {}
   },
   "genome": {},
-  "env": {}
+  "env": {
+    "fiberseq": "/data/16T/Database/env/fiberseq/fiberseq.sif"
+  }
 }

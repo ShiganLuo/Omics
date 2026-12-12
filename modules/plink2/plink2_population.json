@@ -10,5 +10,8 @@
       "phenotype": null,
       "covariates": []
     }
+  },
+  "env": {
+    "plink2_population": "/data/16T/Database/env/plink2/plink2_population.sif"
   }
 }

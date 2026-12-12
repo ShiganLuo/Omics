@@ -15,7 +15,12 @@
   "logdir_combine": "logs",
   "Params": {
     "arriba": {
-      "formats": ["png"]
+      "formats": [
+        "png"
+      ]
     }
+  },
+  "env": {
+    "arriba": "/data/16T/Database/env/arriba/arriba.sif"
   }
 }

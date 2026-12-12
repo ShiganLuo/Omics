@@ -10,8 +10,8 @@ GO 与 KEGG 过表达富集分析 + 柱状图(gseapy/Enrichr)。注意:`enrichme
 
 | 输入 | 说明 |
 |---|---|
-| 基因列表(gene symbols) | `enrich_go_kegg_analysis(gene_list, ...)`,来自差异基因/差异峰关联基因表(如 `gene_name` 列去重) |
-| `organism` | `'human'` / `'mouse'`(函数参数,默认 human) |
+| `inputs.enrichment.gene_table` | TSV,须含 `gene_name` 列(去重、去 NA 后作为基因 symbol 列表);来自差异基因/差异峰关联基因表 |
+| `organism` | `'human'` / `'mouse'`(参数,默认 human) |
 
 config 骨架(`enrichment.json`)有 `indir`/`outdir`/`logdir`/`ROOT_DIR`
 与 `Params.enrichment.formats`(预留:规则实现后按 `formats` 逐个展开
@@ -40,16 +40,11 @@ config 骨架(`enrichment.json`)有 `indir`/`outdir`/`logdir`/`ROOT_DIR`
 | `Params.enrichment.formats`(config) | `["png"]` | 同上,规则实现后经 `--format` 逐个转发 |
 | 富集显著性截断 | 0.05 | `gseapy.enrichr(cutoff=0.05)` |
 
-直接调用示例(`bin/go-kegg.py`;当前 `__main__` 为硬编码示例路径,无 CLI
-参数解析——直接运行会读写脚本内写死的路径,建议 import 函数调用):
+直接调用示例(`bin/go-kegg.py`,已有 CLI):
 
-```python
-from go_kegg import enrich_go_kegg_analysis, plot_enrichment_bar  # bin/go-kegg.py
-results = enrich_go_kegg_analysis(gene_list, organism="mouse", outdir="out")
-for key, df in results.items():
-    plot_enrichment_bar(df, f"out/{key}_top10", top_n=10,
-                        kind="KEGG" if key == "KEGG" else "GO",
-                        image_formats=["png"])  # out_base 不带扩展名
+```bash
+python modules/enrichment/bin/go-kegg.py \
+  --genes diff_genes.tsv --outdir out/ --organism mouse --format png
 ```
 
 ## 2. 算法原理与生物学意义

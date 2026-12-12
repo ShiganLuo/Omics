@@ -1,10 +1,10 @@
 shell.prefix("set -x; set -e;")
 from snakemake.logging import logger
 
-indir = config.get("Params", {}).get("workflow", {}).get("indir", "data/fastq")
-outdir = config.get("Params", {}).get("workflow", {}).get("outdir", "output")
-logdir = config.get("Params", {}).get("workflow", {}).get("logdir", "logs")
-ROOT_DIR = config.get("ROOT_DIR", ".")
+indir = config.get("Params", {}).get("workflow", {}).get("indir") or "data/fastq"
+outdir = config.get("Params", {}).get("workflow", {}).get("outdir") or "output"
+logdir = config.get("Params", {}).get("workflow", {}).get("logdir") or "logs"
+ROOT_DIR = config.get("ROOT_DIR") or "."
 outfiles = config.get("outfiles", [])
 paired_samples = config.get("sample_params", {}).get("paired_samples", [])
 single_samples = config.get("sample_params", {}).get("single_samples", [])
@@ -169,8 +169,8 @@ module igv:
     snakefile: "../modules/igv/igv.smk"
     config: igv_config
 logger.debug(f"igv_config: {igv_config}")
-use rule samtools_dedup from igv as RIPseq_dedup
-use rule wig from igv as RIPseq_bigwig
+use rule samtools_dedup from igv as RIPseq_samtools_dedup
+use rule wig from igv as RIPseq_wig
 
 regionplot_params = config.get("Params", {}).get("regionplot", {})
 regionplot_config = {
@@ -291,8 +291,8 @@ module deeptools:
     snakefile: "../modules/deeptools/heatmap.smk"
     config: deeptools_config
 logger.debug(f"deeptools_config: {deeptools_config}")
-use rule bigwig_ratio from deeptools as RIPseq_bigwig_ratio
-use rule bigwig_ratio_result from deeptools as RIPseq_bigwig_ratio_result
+use rule bigwig_ratio from deeptools as RIPseq_wig_ratio
+use rule bigwig_ratio_result from deeptools as RIPseq_wig_ratio_result
 use rule heatmap from deeptools as RIPseq_heatmap
 use rule heatmap_gene from deeptools as RIPseq_heatmap_gene
 

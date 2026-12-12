@@ -1,12 +1,12 @@
 shell.prefix("set -x; set -e;")
 from snakemake.logging import logger
 
-indir = config.get("Params", {}).get("workflow", {}).get("indir", "data/fastq")
-outdir = config.get("Params", {}).get("workflow", {}).get("outdir", "output")
-logdir = config.get("Params", {}).get("workflow", {}).get("logdir", "log")
+indir = config.get("Params", {}).get("workflow", {}).get("indir") or "data/fastq"
+outdir = config.get("Params", {}).get("workflow", {}).get("outdir") or "output"
+logdir = config.get("Params", {}).get("workflow", {}).get("logdir") or "log"
 outfiles = config.get("outfiles", [])
 samples = config.get("sample_params", {}).get("samples", [])
-ROOT_DIR = config.get("ROOT_DIR", ".")
+ROOT_DIR = config.get("ROOT_DIR") or "."
 
 sample_data = config.get("sample_params", {}).get("sample_data", "")
 trimmer = config.get('Params', {}).get('workflow', {}).get('trimmer') or "trim_galore"
@@ -121,7 +121,7 @@ module mimseq:
     snakefile: "../modules/mimseq/mimseq.smk"
     config: mimseq_config
 
-use rule mimseq_all from mimseq as tRNAseq_mimseq_run
+use rule mimseq_all from mimseq as tRNAseq_mimseq_all
 use rule mimseq_result from mimseq as tRNAseq_mimseq_result
 use rule mimseq_prepare_sample_data from mimseq as tRNAseq_mimseq_prepare_sample_data
 use rule mimseq_tRNAtools from mimseq as tRNAseq_mimseq_tRNAtools

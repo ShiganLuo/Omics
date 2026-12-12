@@ -1,8 +1,11 @@
 {
-    "outdir": "output",
-    "msisensor-pro": "msisensor-pro",
-    "genome_version": "GRCh38",
-    "reference": null,
-    "samples4test": "samples4test.tsv",
-    "samples4baseline": "samples4baseline.tsv"
+  "outdir": "output",
+  "msisensor-pro": "msisensor-pro",
+  "genome_version": "GRCh38",
+  "reference": null,
+  "samples4test": "samples4test.tsv",
+  "samples4baseline": "samples4baseline.tsv",
+  "env": {
+    "msisensor-pro": "/data/16T/Database/env/msisensor-pro/msisensor-pro.sif"
+  }
 }

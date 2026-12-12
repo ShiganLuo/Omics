@@ -1,9 +1,9 @@
 
 include: "../../common/common.smk"
 
-indir = config.get("indir", "input")
-outdir = config.get("outdir", "output")
-logdir = config.get("logdir", "log")
+indir = config.get("indir") or "input"
+outdir = config.get("outdir") or "output"
+logdir = config.get("logdir") or "log"
 samples = config.get("samples", [])
 bam_substring = config.get("bam_substring") or ""
 

@@ -1,16 +1,19 @@
 {
-    "indir": "input",
-    "outdir": "output",
-    "logdir": "logs",
-    "samples": [],
-    "quantification_method": "lfq",
-    "Procedure": {
-        "msstats": null
-    },
-    "Params": {
-        "msstats": {
-            "reference_condition": "",
-            "reference_samples": []
-        }
+  "indir": "input",
+  "outdir": "output",
+  "logdir": "logs",
+  "samples": [],
+  "quantification_method": "lfq",
+  "Procedure": {
+    "msstats": null
+  },
+  "Params": {
+    "msstats": {
+      "reference_condition": "",
+      "reference_samples": []
     }
+  },
+  "env": {
+    "openms": "/data/16T/Database/env/openms/openms.sif"
+  }
 }

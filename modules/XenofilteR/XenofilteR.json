@@ -1,14 +1,16 @@
 {
-    "indir": "output/raw_fastq",
-    "outdir": "output",
-    "logdir": "logs",
-    "Procedure": {
-        "Rscript": "/usr/bin/Rscript"
-    },
-    "Parameters": {
-        "XenofilteR": {
-            "MM": 8
-        }
+  "indir": "output/raw_fastq",
+  "outdir": "output",
+  "logdir": "logs",
+  "Procedure": {
+    "Rscript": "/usr/bin/Rscript"
+  },
+  "Parameters": {
+    "XenofilteR": {
+      "MM": 8
     }
-
+  },
+  "env": {
+    "XenofilteR": "/data/16T/Database/env/XenofilteR/XenofilteR.sif"
+  }
 }

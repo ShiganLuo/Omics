@@ -31,5 +31,8 @@
       "fasta": "path/to/genome2.fa"
     }
   },
-  "logdir_combine": "logs"
+  "logdir_combine": "logs",
+  "env": {
+    "gatk": "/data/16T/Database/env/gatk/gatk4.sif"
+  }
 }

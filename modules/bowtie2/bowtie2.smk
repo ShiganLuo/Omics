@@ -1,9 +1,9 @@
 include: "../common/common.smk"
 
-outdir = config.get("outdir", "output")
-logdir = config.get("logdir", "log")
-indir= config.get("indir", "input")
-logdir_combine = config.get("logdir_combine", "log/combine")
+outdir = config.get("outdir") or "output"
+logdir = config.get("logdir") or "log"
+indir= config.get("indir") or "input"
+logdir_combine = config.get("logdir_combine") or "log/combine"
 paired_samples = config.get("paired_samples", [])
 single_samples = config.get("single_samples", [])
 

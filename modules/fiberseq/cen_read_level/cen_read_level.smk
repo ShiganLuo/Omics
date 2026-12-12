@@ -3,9 +3,9 @@ include: "../../common/common.smk"
 import json  # noqa: E402  (not in common.smk; groups -> engine CLI JSON)
 
 
-outdir = config.get("outdir", "fiberseq_analysis/cen_read_level")
-logdir = config.get("logdir", "log")
-ROOT_DIR = config.get("ROOT_DIR", ".")
+outdir = config.get("outdir") or "fiberseq_analysis/cen_read_level"
+logdir = config.get("logdir") or "log"
+ROOT_DIR = config.get("ROOT_DIR") or "."
 env = config.get("env", {})
 
 _p = config.get("Params", {}).get("cen_read_level", {})
@@ -98,7 +98,7 @@ rule cen_read_level_scan:
     """无比对单分子筛查:原始 fire BAM 全库流式扫描,k-mer 面板命中密度 +
     6mA/mCpG 计数,逐 read 表 + 全库统计(带指纹重放缓存)。"""
     input:
-        bam = lambda wildcards: config.get("indir", ".") +
+        bam = lambda wildcards: config.get("indir") or "." +
             f"/{wildcards.sample_id}/{wildcards.sample_id}.fiberseq.fire.bam",
         panel = lambda wildcards: _require(
             config.get("genome", {}).get("alphasat_panel"),

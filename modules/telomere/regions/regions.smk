@@ -1,7 +1,7 @@
 include: "../../common/common.smk"
 
-outdir = config.get("outdir", "output")
-logdir = config.get("logdir", "log")
+outdir = config.get("outdir") or "output"
+logdir = config.get("logdir") or "log"
 samples = config.get("samples", [])
 _inputs = config.get("inputs", {}) or {}
 _tel = config.get("Params", {}).get("telomere", {})

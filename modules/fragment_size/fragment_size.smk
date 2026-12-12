@@ -1,12 +1,12 @@
 include: "../common/common.smk"
 
-outdir = config.get("outdir", "output")
-logdir = config.get("logdir", "log")
-logdir_combine = config.get("logdir_combine", "log")
-indir = config.get("indir", "input")
+outdir = config.get("outdir") or "output"
+logdir = config.get("logdir") or "log"
+logdir_combine = config.get("logdir_combine") or "log"
+indir = config.get("indir") or "input"
 bam_suffix = config.get("bam_suffix", "")
 samples = config.get("samples", [])
-ROOT_DIR = config.get("ROOT_DIR", ".")
+ROOT_DIR = config.get("ROOT_DIR") or "."
 
 _formats_plotFragmentSize = config.get("Params", {}).get("fragment_size", {}).get("plotFragmentSize", {}).get("formats") or ["png"]
 if isinstance(_formats_plotFragmentSize, str):

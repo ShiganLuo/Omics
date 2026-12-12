@@ -1,7 +1,7 @@
 # fiberseq/rnap — RNA 聚合酶足迹分类与转录耦联子模块
 
-C 形态子模块(规则 `fiberseq_rnap_footprint`(单样本)+
-`fiberseq_rnap_coupling`(群组)+ `fiberseq_rnap_result`)。
+C 形态子模块(规则 `rnap_footprint`(单样本)+
+`rnap_coupling`(群组)+ `rnap_result`)。
 实现 Tullius et al., Mol Cell 2024 的计算层:按尺寸+位置规则把
 保护区间分类为核小体 / PPP(暂停 Pol II)/ PIC / TF / 延伸 Pol II /
 Pol III(tRNA、5S)足迹,给出启动子可及性与 +1 移位核小体判定,
@@ -44,7 +44,7 @@ p_value q_bh significantly_coordinated`。
 
 ### 1.3 参数(`Params.fiberseq_rnap.*`)
 
-`fiberseq_rnap_footprint` 子段(全部对应论文 STAR Methods 阈值):
+`rnap_footprint` 子段(全部对应论文 STAR Methods 阈值):
 
 | 参数 | CLI | 默认 | 论文值 |
 |---|---|---|---|
@@ -65,7 +65,7 @@ p_value q_bh significantly_coordinated`。
 | `gmm_components`/`gmm_min_reads`/`gmm_seeds` | `--gmm-*` | 2/100/50 | GMM 状态数/门槛/平衡抽样次数 |
 | `flank_tss` | `--flank-tss` | 400 | 扫窗 |
 
-`fiberseq_rnap_coupling` 子段:`feature`(ppp/pic/pol3/
+`rnap_coupling` 子段:`feature`(ppp/pic/pol3/
 shifted_plus1/accessible)、`max_distance` 10000、`n_bins` 8、
 `n_boot` 1000、`seed` 0、`formats`、`dpi`。
 
@@ -117,6 +117,12 @@ python modules/fiberseq/rnap/bin/rnap_coupling.py \
 与论文的偏差:论文的 FiberHMM 由 fibertools MSP 通道替代;±11bp
 移位增强等属于 ChAI-Net(见 chainet 模块);论文的 50 seeds 平衡
 抽样在 GMM 池化累计中体现;无多重校正(与论文一致)。
+
+生物学意义:RNA 聚合酶的启动子占据与染色质组织直接相连——暂停
+Pol II 重塑下游 +1 核小体,启动子可及性反映转录起始状态;同纤维
+耦联检验读出相邻基因的转录机器是否在单条染色质纤维上协同占据,
+是 cis 层面转录协调的直接读数。样本间对比可观察处理/衰老对聚合酶
+占据格局与染色质结构的影响。
 
 ## 4. 参考文献
 

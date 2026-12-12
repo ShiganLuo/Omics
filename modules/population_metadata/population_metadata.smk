@@ -2,8 +2,8 @@
 include: "../common/common.smk"
 from pathlib import Path
 
-outdir = config.get("outdir", "output")
-logdir = config.get("logdir", "logs")
+outdir = config.get("outdir") or "output"
+logdir = config.get("logdir") or "logs"
 populations = config.get("populations", {})
 pop_names = sorted(populations)
 
@@ -18,6 +18,10 @@ rule population_metadata:
         mem_mb = lambda wildcards, input, attempt: rule_res(
             "population_metadata", input_size=input_size_mb(input),
             attempt=attempt).get("mem_mb", 8000),
+    conda:
+        "population_metadata.yaml"
+    container:
+        sif("population_metadata.yaml", "population_metadata")
     run:
         log_path = str(log)
         open(log_path, "a").close()

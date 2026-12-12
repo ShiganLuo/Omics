@@ -1,9 +1,9 @@
 include: "../../common/common.smk"
 
-indir = config.get("indir", "output/diff_expression")
-outdir = config.get("outdir", "output/overlap")
-logdir = config.get("logdir", "logs")
-ROOT_DIR = config.get("ROOT_DIR", ".")
+indir = config.get("indir") or "output/diff_expression"
+outdir = config.get("outdir") or "output/overlap"
+logdir = config.get("logdir") or "logs"
+ROOT_DIR = config.get("ROOT_DIR") or "."
 comparisons = config.get("comparisons", {})
 
 # 参数精确到 rule:参数挂在消费它的 rule 名下 (Params.overlap.overlap_run.<key>)。

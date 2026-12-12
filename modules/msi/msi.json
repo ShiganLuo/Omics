@@ -19,5 +19,8 @@
   "genome": {
     "fasta": null,
     "fai": null
+  },
+  "env": {
+    "msi": "/data/16T/Database/env/msi/msi.sif"
   }
 }

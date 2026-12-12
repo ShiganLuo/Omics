@@ -133,12 +133,7 @@
                     "type": "str",
                     "required": false,
                     "nullable": true,
-                    "enum": [
-                      "consecutive",
-                      "vs_ref",
-                      "all_pairs",
-                      "helmert"
-                    ],
+                    "enum": ["consecutive", "vs_ref", "all_pairs", "helmert"],
                     "default": "consecutive",
                     "description": "对比编码:consecutive=相邻两两(前者参照)/vs_ref=其余每组对 ref/all_pairs=全两两(顺序前当参照)/helmert=第 k 组对此前 k-1 组均值(参照名 prev_mean)"
                   }
@@ -151,11 +146,7 @@
               "nullable": true,
               "items": {
                 "type": "str",
-                "enum": [
-                  "pairwise",
-                  "omnibus",
-                  "trend"
-                ]
+                "enum": ["pairwise", "omnibus", "trend"]
               },
               "description": "检验种类声明;当前仅 pairwise 消费(pseudobulk 两两 DE + sccoda 对基线),omnibus/trend 保留声明、未消费不传参"
             }
@@ -199,25 +190,9 @@
       "formats": {
         "type": "list",
         "required": false,
-        "default": [
-          "png",
-          "pdf"
-        ],
+        "default": ["png", "pdf"],
         "description": "Output image formats (pyGenomeTracks --outFileName extensions).",
-        "enum": [
-          "png",
-          "pdf",
-          "svg",
-          "ps",
-          "eps",
-          "tif",
-          "tiff",
-          "jpg",
-          "jpeg",
-          "pgf",
-          "raw",
-          "rgba"
-        ]
+        "enum": ["png", "pdf", "svg", "ps", "eps", "tif", "tiff", "jpg", "jpeg", "pgf", "raw", "rgba"]
       },
       "dpi": {
         "type": "int",
@@ -271,15 +246,9 @@
       "variants": {
         "type": "list",
         "required": false,
-        "default": [
-          "plain",
-          "zoom"
-        ],
+        "default": ["plain", "zoom"],
         "description": "Figure variants per locus: 'plain' (<name>.<fmt>) and/or 'zoom' (<name>_zoom.<fmt>, representative-fiber light-blue box + key-region shadow + 150 bp zoom row).",
-        "enum": [
-          "plain",
-          "zoom"
-        ]
+        "enum": ["plain", "zoom"]
       },
       "max_fibers": {
         "type": "int",
@@ -296,25 +265,9 @@
       "formats": {
         "type": "list",
         "required": false,
-        "default": [
-          "png",
-          "pdf"
-        ],
+        "default": ["png", "pdf"],
         "description": "Output image formats (matplotlib savefig set).",
-        "enum": [
-          "png",
-          "pdf",
-          "svg",
-          "ps",
-          "eps",
-          "tif",
-          "tiff",
-          "jpg",
-          "jpeg",
-          "pgf",
-          "raw",
-          "rgba"
-        ]
+        "enum": ["png", "pdf", "svg", "ps", "eps", "tif", "tiff", "jpg", "jpeg", "pgf", "raw", "rgba"]
       },
       "dpi": {
         "type": "int",
@@ -352,10 +305,7 @@
           "call_peaks_mode": {
             "type": "str",
             "required": false,
-            "enum": [
-              "fdr",
-              "fire_frac"
-            ]
+            "enum": ["fdr", "fire_frac"]
           },
           "max_fdr": {
             "type": "float",
@@ -421,7 +371,7 @@
         "type": "bool",
         "required": false
       },
-      "fiberseq_annotate_run": {
+      "annotate_run": {
         "type": "dict",
         "nullable": true,
         "required": false,
@@ -442,7 +392,7 @@
         "type": "bool",
         "required": false
       },
-      "fiberseq_motif_profile": {
+      "motif_profile": {
         "type": "dict",
         "nullable": true,
         "required": false,
@@ -450,25 +400,9 @@
           "formats": {
             "type": "list",
             "required": false,
-            "default": [
-              "png",
-              "pdf"
-            ],
+            "default": ["png", "pdf"],
             "description": "图片格式(多种同时输出);合法值: png pdf svg ps eps tif tiff jpg jpeg pgf raw rgba(matplotlib savefig 全集;R 侧 ggsave 设备集)",
-            "enum": [
-              "png",
-              "pdf",
-              "svg",
-              "ps",
-              "eps",
-              "tif",
-              "tiff",
-              "jpg",
-              "jpeg",
-              "pgf",
-              "raw",
-              "rgba"
-            ]
+            "enum": ["png", "pdf", "svg", "ps", "eps", "tif", "tiff", "jpg", "jpeg", "pgf", "raw", "rgba"]
           },
           "dpi": {
             "type": "int",
@@ -485,7 +419,7 @@
           }
         }
       },
-      "fiberseq_motif_result": {
+      "motif_result": {
         "type": "dict",
         "nullable": true,
         "required": false,
@@ -493,25 +427,9 @@
           "formats": {
             "type": "list",
             "required": false,
-            "default": [
-              "png",
-              "pdf"
-            ],
+            "default": ["png", "pdf"],
             "description": "图片格式(多种同时输出);合法值: png pdf svg ps eps tif tiff jpg jpeg pgf raw rgba(matplotlib savefig 全集;R 侧 ggsave 设备集)",
-            "enum": [
-              "png",
-              "pdf",
-              "svg",
-              "ps",
-              "eps",
-              "tif",
-              "tiff",
-              "jpg",
-              "jpeg",
-              "pgf",
-              "raw",
-              "rgba"
-            ]
+            "enum": ["png", "pdf", "svg", "ps", "eps", "tif", "tiff", "jpg", "jpeg", "pgf", "raw", "rgba"]
           },
           "dpi": {
             "type": "int",
@@ -520,7 +438,7 @@
           }
         }
       },
-      "fiberseq_motif_scan": {
+      "motif_scan": {
         "type": "dict",
         "nullable": true,
         "required": false,
@@ -537,7 +455,7 @@
         "type": "bool",
         "required": false
       },
-      "fiberseq_footprint_run": {
+      "footprint_run": {
         "type": "dict",
         "nullable": true,
         "required": false,
@@ -545,25 +463,9 @@
           "formats": {
             "type": "list",
             "required": false,
-            "default": [
-              "png",
-              "pdf"
-            ],
+            "default": ["png", "pdf"],
             "description": "图片格式(多种同时输出);合法值: png pdf svg ps eps tif tiff jpg jpeg pgf raw rgba(matplotlib savefig 全集;R 侧 ggsave 设备集)",
-            "enum": [
-              "png",
-              "pdf",
-              "svg",
-              "ps",
-              "eps",
-              "tif",
-              "tiff",
-              "jpg",
-              "jpeg",
-              "pgf",
-              "raw",
-              "rgba"
-            ]
+            "enum": ["png", "pdf", "svg", "ps", "eps", "tif", "tiff", "jpg", "jpeg", "pgf", "raw", "rgba"]
           },
           "dpi": {
             "type": "int",
@@ -576,7 +478,7 @@
           }
         }
       },
-      "fiberseq_footprint_result": {
+      "footprint_result": {
         "type": "dict",
         "nullable": true,
         "required": false,
@@ -584,25 +486,9 @@
           "formats": {
             "type": "list",
             "required": false,
-            "default": [
-              "png",
-              "pdf"
-            ],
+            "default": ["png", "pdf"],
             "description": "图片格式(多种同时输出);合法值: png pdf svg ps eps tif tiff jpg jpeg pgf raw rgba(matplotlib savefig 全集;R 侧 ggsave 设备集)",
-            "enum": [
-              "png",
-              "pdf",
-              "svg",
-              "ps",
-              "eps",
-              "tif",
-              "tiff",
-              "jpg",
-              "jpeg",
-              "pgf",
-              "raw",
-              "rgba"
-            ]
+            "enum": ["png", "pdf", "svg", "ps", "eps", "tif", "tiff", "jpg", "jpeg", "pgf", "raw", "rgba"]
           },
           "dpi": {
             "type": "int",
@@ -617,7 +503,7 @@
         "type": "bool",
         "required": false
       },
-      "fiberseq_nucpos_run": {
+      "nucpos_run": {
         "type": "dict",
         "nullable": true,
         "required": false,
@@ -625,25 +511,9 @@
           "formats": {
             "type": "list",
             "required": false,
-            "default": [
-              "png",
-              "pdf"
-            ],
+            "default": ["png", "pdf"],
             "description": "图片格式(多种同时输出);合法值: png pdf svg ps eps tif tiff jpg jpeg pgf raw rgba(matplotlib savefig 全集;R 侧 ggsave 设备集)",
-            "enum": [
-              "png",
-              "pdf",
-              "svg",
-              "ps",
-              "eps",
-              "tif",
-              "tiff",
-              "jpg",
-              "jpeg",
-              "pgf",
-              "raw",
-              "rgba"
-            ]
+            "enum": ["png", "pdf", "svg", "ps", "eps", "tif", "tiff", "jpg", "jpeg", "pgf", "raw", "rgba"]
           },
           "dpi": {
             "type": "int",
@@ -664,7 +534,7 @@
           }
         }
       },
-      "fiberseq_nucpos_result": {
+      "nucpos_result": {
         "type": "dict",
         "nullable": true,
         "required": false,
@@ -672,25 +542,9 @@
           "formats": {
             "type": "list",
             "required": false,
-            "default": [
-              "png",
-              "pdf"
-            ],
+            "default": ["png", "pdf"],
             "description": "图片格式(多种同时输出);合法值: png pdf svg ps eps tif tiff jpg jpeg pgf raw rgba(matplotlib savefig 全集;R 侧 ggsave 设备集)",
-            "enum": [
-              "png",
-              "pdf",
-              "svg",
-              "ps",
-              "eps",
-              "tif",
-              "tiff",
-              "jpg",
-              "jpeg",
-              "pgf",
-              "raw",
-              "rgba"
-            ]
+            "enum": ["png", "pdf", "svg", "ps", "eps", "tif", "tiff", "jpg", "jpeg", "pgf", "raw", "rgba"]
           },
           "dpi": {
             "type": "int",
@@ -705,7 +559,7 @@
         "type": "bool",
         "required": false
       },
-      "fiberseq_track_run": {
+      "track_run": {
         "type": "dict",
         "nullable": true,
         "required": false,
@@ -728,7 +582,7 @@
         "type": "bool",
         "required": false
       },
-      "fiberseq_diff_run": {
+      "diff_run": {
         "type": "dict",
         "nullable": true,
         "required": false,
@@ -736,25 +590,9 @@
           "formats": {
             "type": "list",
             "required": false,
-            "default": [
-              "png",
-              "pdf"
-            ],
+            "default": ["png", "pdf"],
             "description": "图片格式(多种同时输出);合法值: png pdf svg ps eps tif tiff jpg jpeg pgf raw rgba(matplotlib savefig 全集;R 侧 ggsave 设备集)",
-            "enum": [
-              "png",
-              "pdf",
-              "svg",
-              "ps",
-              "eps",
-              "tif",
-              "tiff",
-              "jpg",
-              "jpeg",
-              "pgf",
-              "raw",
-              "rgba"
-            ]
+            "enum": ["png", "pdf", "svg", "ps", "eps", "tif", "tiff", "jpg", "jpeg", "pgf", "raw", "rgba"]
           },
           "dpi": {
             "type": "int",
@@ -790,10 +628,7 @@
         "nullable": true,
         "required": false,
         "description": "修饰信号类型: cpg=5mC(读 cpg.bed.gz) / m6a=6mA(读 m6a.bed.gz);决定输入文件与输出文件名",
-        "enum": [
-          "m6a",
-          "cpg"
-        ]
+        "enum": ["m6a", "cpg"]
       },
       "region_axis": {
         "type": "dict",
@@ -804,10 +639,7 @@
           "type": "str",
           "required": true,
           "description": "当前生效的轴: te=RepeatMasker TE locus(检验 subfamily/family 层级) / fire_peaks=各样本 FIRE peak(检验 peak)",
-          "enum": [
-            "te",
-            "fire_peaks"
-          ]
+          "enum": ["te", "fire_peaks"]
         },
         "options": {
           "type": "dict",
@@ -847,7 +679,7 @@
           }
         }
       },
-      "fiberseq_mods_longtable": {
+      "mods_longtable": {
         "type": "dict",
         "nullable": true,
         "required": false,
@@ -857,10 +689,7 @@
             "nullable": true,
             "required": false,
             "description": "修饰信号类型: cpg=5mC(读 cpg.bed.gz) / m6a=6mA(读 m6a.bed.gz);决定输入文件与输出文件名",
-            "enum": [
-              "m6a",
-              "cpg"
-            ]
+            "enum": ["m6a", "cpg"]
           },
           "region_axis": {
             "type": "dict",
@@ -871,10 +700,7 @@
               "type": "str",
               "required": true,
               "description": "当前生效的轴: te=RepeatMasker TE locus(检验 subfamily/family 层级) / fire_peaks=各样本 FIRE peak(检验 peak)",
-              "enum": [
-                "te",
-                "fire_peaks"
-              ]
+              "enum": ["te", "fire_peaks"]
             },
             "options": {
               "type": "dict",
@@ -916,7 +742,7 @@
           }
         }
       },
-      "fiberseq_mods_split": {
+      "mods_split": {
         "type": "dict",
         "nullable": true,
         "required": false,
@@ -930,10 +756,7 @@
               "type": "str",
               "required": true,
               "description": "当前生效的轴: te=RepeatMasker TE locus(检验 subfamily/family 层级) / fire_peaks=各样本 FIRE peak(检验 peak)",
-              "enum": [
-                "te",
-                "fire_peaks"
-              ]
+              "enum": ["te", "fire_peaks"]
             },
             "options": {
               "type": "dict",
@@ -975,7 +798,7 @@
           }
         }
       },
-      "fiberseq_mods_top_loci": {
+      "mods_top_loci": {
         "type": "dict",
         "nullable": true,
         "required": false,
@@ -985,10 +808,7 @@
             "nullable": true,
             "required": false,
             "description": "修饰信号类型: cpg=5mC(读 cpg.bed.gz) / m6a=6mA(读 m6a.bed.gz);决定输入文件与输出文件名",
-            "enum": [
-              "m6a",
-              "cpg"
-            ]
+            "enum": ["m6a", "cpg"]
           },
           "region_axis": {
             "type": "dict",
@@ -999,10 +819,7 @@
               "type": "str",
               "required": true,
               "description": "当前生效的轴: te=RepeatMasker TE locus(检验 subfamily/family 层级) / fire_peaks=各样本 FIRE peak(检验 peak)",
-              "enum": [
-                "te",
-                "fire_peaks"
-              ]
+              "enum": ["te", "fire_peaks"]
             },
             "options": {
               "type": "dict",
@@ -1050,7 +867,7 @@
           }
         }
       },
-      "fiberseq_mods_result": {
+      "mods_result": {
         "type": "dict",
         "nullable": true,
         "required": false,
@@ -1060,10 +877,7 @@
             "nullable": true,
             "required": false,
             "description": "修饰信号类型: cpg=5mC(读 cpg.bed.gz) / m6a=6mA(读 m6a.bed.gz);决定输入文件与输出文件名",
-            "enum": [
-              "m6a",
-              "cpg"
-            ]
+            "enum": ["m6a", "cpg"]
           },
           "region_axis": {
             "type": "dict",
@@ -1074,10 +888,7 @@
               "type": "str",
               "required": true,
               "description": "当前生效的轴: te=RepeatMasker TE locus(检验 subfamily/family 层级) / fire_peaks=各样本 FIRE peak(检验 peak)",
-              "enum": [
-                "te",
-                "fire_peaks"
-              ]
+              "enum": ["te", "fire_peaks"]
             },
             "options": {
               "type": "dict",
@@ -1126,26 +937,14 @@
         "nullable": true,
         "required": false,
         "description": "检验方法: auto=按数据自动选(正态+方差齐→t检验,否则 Mann-Whitney;loci 数大时几乎总落 MW) / t-test / welch / mannwhitney / wilcoxon(配对) / chi2 / fisher(计数)",
-        "enum": [
-          "auto",
-          "t-test",
-          "welch",
-          "mannwhitney",
-          "wilcoxon",
-          "chi2",
-          "fisher"
-        ]
+        "enum": ["auto", "t-test", "welch", "mannwhitney", "wilcoxon", "chi2", "fisher"]
       },
       "correction": {
         "type": "str",
         "nullable": true,
         "required": false,
         "description": "多重检验校正: bh=Benjamini-Hochberg FDR(成百上千 feature 同时检验时的正确选择) / none=不校正",
-        "enum": [
-          "none",
-          "bh",
-          "bonferroni"
-        ]
+        "enum": ["none", "bh", "bonferroni"]
       },
       "alpha": {
         "type": "float",
@@ -1170,10 +969,7 @@
         "nullable": true,
         "required": false,
         "description": "TE 轴检验层级: node.py 把每个组对×每层级展开成带后缀 contrast(youth_vs_aged.subfamily 等),结果并存;只要一个层级就删掉另一个",
-        "enum": [
-          "subfamily",
-          "family"
-        ]
+        "enum": ["subfamily", "family"]
       },
       "plot": {
         "type": "dict",
@@ -1182,27 +978,11 @@
         "description": "柱状图输出控制",
         "properties": {
           "formats": {
-            "default": [
-              "png",
-              "pdf"
-            ],
+            "default": ["png", "pdf"],
             "type": "list",
             "nullable": true,
             "description": "图片格式列表(多种同时输出): png pdf svg ps eps tif tiff jpg jpeg pgf raw rgba;空列表 []=不出图(吸收旧 no_plot)",
-            "enum": [
-              "png",
-              "pdf",
-              "svg",
-              "ps",
-              "eps",
-              "tif",
-              "tiff",
-              "jpg",
-              "jpeg",
-              "pgf",
-              "raw",
-              "rgba"
-            ]
+            "enum": ["png", "pdf", "svg", "ps", "eps", "tif", "tiff", "jpg", "jpeg", "pgf", "raw", "rgba"]
           },
           "dpi": {
             "type": "int",
@@ -1222,7 +1002,7 @@
         "type": "bool",
         "required": false
       },
-      "fiberseq_coactuation_run": {
+      "coactuation_run": {
         "type": "dict",
         "nullable": true,
         "required": false,
@@ -1255,7 +1035,7 @@
         "type": "bool",
         "required": false
       },
-      "fiberseq_haplotype_diff": {
+      "haplotype_diff": {
         "type": "dict",
         "nullable": true,
         "required": false,
@@ -1361,52 +1141,36 @@
             "description": "Bucket name considered for full-length candidacy (L1 by default; e.g. an ERVK bucket for other clades)."
           },
           "te_buckets": {
-            "type": [
-              "list",
-              "dict"
-            ],
+            "type": ["list", "dict"],
             "required": false,
             "default": {
               "GRCh38": [
                 {
                   "name": "Alu",
-                  "family": [
-                    "Alu"
-                  ],
+                  "family": ["Alu"],
                   "retro_fingerprint": true
                 },
                 {
                   "name": "L1",
-                  "family": [
-                    "L1",
-                    "LINE"
-                  ],
+                  "family": ["L1", "LINE"],
                   "retro_fingerprint": true
                 },
                 {
                   "name": "SVA",
-                  "family": [
-                    "SVA"
-                  ],
+                  "family": ["SVA"],
                   "retro_fingerprint": true
                 },
                 {
                   "name": "LTR",
-                  "class": [
-                    "LTR"
-                  ]
+                  "class": ["LTR"]
                 },
                 {
                   "name": "DNA",
-                  "class": [
-                    "DNA"
-                  ]
+                  "class": ["DNA"]
                 },
                 {
                   "name": "microsatellite",
-                  "class": [
-                    "Simple_repeat"
-                  ]
+                  "class": ["Simple_repeat"]
                 },
                 {
                   "name": "other",
@@ -1420,51 +1184,35 @@
               "GRCm39": [
                 {
                   "name": "IAP/ETn",
-                  "family": [
-                    "ERVK"
-                  ],
+                  "family": ["ERVK"],
                   "retro_fingerprint": true
                 },
                 {
                   "name": "B1",
-                  "family": [
-                    "Alu"
-                  ],
+                  "family": ["Alu"],
                   "retro_fingerprint": true
                 },
                 {
                   "name": "B2/ID",
-                  "family": [
-                    "tRNA",
-                    "B2"
-                  ],
+                  "family": ["tRNA", "B2"],
                   "retro_fingerprint": true
                 },
                 {
                   "name": "L1",
-                  "family": [
-                    "L1",
-                    "LINE"
-                  ],
+                  "family": ["L1", "LINE"],
                   "retro_fingerprint": true
                 },
                 {
                   "name": "LTR",
-                  "class": [
-                    "LTR"
-                  ]
+                  "class": ["LTR"]
                 },
                 {
                   "name": "DNA",
-                  "class": [
-                    "DNA"
-                  ]
+                  "class": ["DNA"]
                 },
                 {
                   "name": "microsatellite",
-                  "class": [
-                    "Simple_repeat"
-                  ]
+                  "class": ["Simple_repeat"]
                 },
                 {
                   "name": "other",
@@ -1478,51 +1226,35 @@
               "T2T_mhaESC_v1.5": [
                 {
                   "name": "IAP/ETn",
-                  "family": [
-                    "ERVK"
-                  ],
+                  "family": ["ERVK"],
                   "retro_fingerprint": true
                 },
                 {
                   "name": "B1",
-                  "family": [
-                    "Alu"
-                  ],
+                  "family": ["Alu"],
                   "retro_fingerprint": true
                 },
                 {
                   "name": "B2/ID",
-                  "family": [
-                    "tRNA",
-                    "B2"
-                  ],
+                  "family": ["tRNA", "B2"],
                   "retro_fingerprint": true
                 },
                 {
                   "name": "L1",
-                  "family": [
-                    "L1",
-                    "LINE"
-                  ],
+                  "family": ["L1", "LINE"],
                   "retro_fingerprint": true
                 },
                 {
                   "name": "LTR",
-                  "class": [
-                    "LTR"
-                  ]
+                  "class": ["LTR"]
                 },
                 {
                   "name": "DNA",
-                  "class": [
-                    "DNA"
-                  ]
+                  "class": ["DNA"]
                 },
                 {
                   "name": "microsatellite",
-                  "class": [
-                    "Simple_repeat"
-                  ]
+                  "class": ["Simple_repeat"]
                 },
                 {
                   "name": "other",
@@ -1536,43 +1268,30 @@
               "Mmul_10": [
                 {
                   "name": "Alu",
-                  "family": [
-                    "Alu"
-                  ],
+                  "family": ["Alu"],
                   "retro_fingerprint": true
                 },
                 {
                   "name": "L1",
-                  "family": [
-                    "L1",
-                    "LINE"
-                  ],
+                  "family": ["L1", "LINE"],
                   "retro_fingerprint": true
                 },
                 {
                   "name": "SVA",
-                  "family": [
-                    "SVA"
-                  ],
+                  "family": ["SVA"],
                   "retro_fingerprint": true
                 },
                 {
                   "name": "LTR",
-                  "class": [
-                    "LTR"
-                  ]
+                  "class": ["LTR"]
                 },
                 {
                   "name": "DNA",
-                  "class": [
-                    "DNA"
-                  ]
+                  "class": ["DNA"]
                 },
                 {
                   "name": "microsatellite",
-                  "class": [
-                    "Simple_repeat"
-                  ]
+                  "class": ["Simple_repeat"]
                 },
                 {
                   "name": "other",
@@ -1586,43 +1305,30 @@
               "Mmul_T2T": [
                 {
                   "name": "Alu",
-                  "family": [
-                    "Alu"
-                  ],
+                  "family": ["Alu"],
                   "retro_fingerprint": true
                 },
                 {
                   "name": "L1",
-                  "family": [
-                    "L1",
-                    "LINE"
-                  ],
+                  "family": ["L1", "LINE"],
                   "retro_fingerprint": true
                 },
                 {
                   "name": "SVA",
-                  "family": [
-                    "SVA"
-                  ],
+                  "family": ["SVA"],
                   "retro_fingerprint": true
                 },
                 {
                   "name": "LTR",
-                  "class": [
-                    "LTR"
-                  ]
+                  "class": ["LTR"]
                 },
                 {
                   "name": "DNA",
-                  "class": [
-                    "DNA"
-                  ]
+                  "class": ["DNA"]
                 },
                 {
                   "name": "microsatellite",
-                  "class": [
-                    "Simple_repeat"
-                  ]
+                  "class": ["Simple_repeat"]
                 },
                 {
                   "name": "other",
@@ -1660,10 +1366,7 @@
                 "catch_all": {
                   "type": "str",
                   "required": false,
-                  "enum": [
-                    "classified",
-                    "unclassified"
-                  ],
+                  "enum": ["classified", "unclassified"],
                   "description": "classified: RM hit but no bucket matched; unclassified: no RM hit at all."
                 },
                 "retro_fingerprint": {
@@ -1691,25 +1394,9 @@
           "formats": {
             "type": "list",
             "required": false,
-            "default": [
-              "png",
-              "pdf"
-            ],
+            "default": ["png", "pdf"],
             "description": "图片格式(多种同时输出);合法值: png pdf svg ps eps tif tiff jpg jpeg pgf raw rgba(matplotlib savefig 全集;R 侧 ggsave 设备集)",
-            "enum": [
-              "png",
-              "pdf",
-              "svg",
-              "ps",
-              "eps",
-              "tif",
-              "tiff",
-              "jpg",
-              "jpeg",
-              "pgf",
-              "raw",
-              "rgba"
-            ]
+            "enum": ["png", "pdf", "svg", "ps", "eps", "tif", "tiff", "jpg", "jpeg", "pgf", "raw", "rgba"]
           },
           "dpi": {
             "type": "int",
@@ -1726,25 +1413,9 @@
           "formats": {
             "type": "list",
             "required": false,
-            "default": [
-              "png",
-              "pdf"
-            ],
+            "default": ["png", "pdf"],
             "description": "图片格式(多种同时输出);合法值: png pdf svg ps eps tif tiff jpg jpeg pgf raw rgba(matplotlib savefig 全集;R 侧 ggsave 设备集)",
-            "enum": [
-              "png",
-              "pdf",
-              "svg",
-              "ps",
-              "eps",
-              "tif",
-              "tiff",
-              "jpg",
-              "jpeg",
-              "pgf",
-              "raw",
-              "rgba"
-            ]
+            "enum": ["png", "pdf", "svg", "ps", "eps", "tif", "tiff", "jpg", "jpeg", "pgf", "raw", "rgba"]
           },
           "dpi": {
             "type": "int",
@@ -1765,25 +1436,9 @@
           "formats": {
             "type": "list",
             "required": false,
-            "default": [
-              "png",
-              "pdf"
-            ],
+            "default": ["png", "pdf"],
             "description": "图片格式(多种同时输出);合法值: png pdf svg ps eps tif tiff jpg jpeg pgf raw rgba(matplotlib savefig 全集;R 侧 ggsave 设备集)",
-            "enum": [
-              "png",
-              "pdf",
-              "svg",
-              "ps",
-              "eps",
-              "tif",
-              "tiff",
-              "jpg",
-              "jpeg",
-              "pgf",
-              "raw",
-              "rgba"
-            ]
+            "enum": ["png", "pdf", "svg", "ps", "eps", "tif", "tiff", "jpg", "jpeg", "pgf", "raw", "rgba"]
           },
           "dpi": {
             "type": "int",
@@ -1800,25 +1455,9 @@
           "formats": {
             "type": "list",
             "required": false,
-            "default": [
-              "png",
-              "pdf"
-            ],
+            "default": ["png", "pdf"],
             "description": "图片格式(多种同时输出);合法值: png pdf svg ps eps tif tiff jpg jpeg pgf raw rgba(matplotlib savefig 全集;R 侧 ggsave 设备集)",
-            "enum": [
-              "png",
-              "pdf",
-              "svg",
-              "ps",
-              "eps",
-              "tif",
-              "tiff",
-              "jpg",
-              "jpeg",
-              "pgf",
-              "raw",
-              "rgba"
-            ]
+            "enum": ["png", "pdf", "svg", "ps", "eps", "tif", "tiff", "jpg", "jpeg", "pgf", "raw", "rgba"]
           },
           "dpi": {
             "type": "int",
@@ -1835,25 +1474,9 @@
           "formats": {
             "type": "list",
             "required": false,
-            "default": [
-              "png",
-              "pdf"
-            ],
+            "default": ["png", "pdf"],
             "description": "图片格式(多种同时输出);合法值: png pdf svg ps eps tif tiff jpg jpeg pgf raw rgba(matplotlib savefig 全集;R 侧 ggsave 设备集)",
-            "enum": [
-              "png",
-              "pdf",
-              "svg",
-              "ps",
-              "eps",
-              "tif",
-              "tiff",
-              "jpg",
-              "jpeg",
-              "pgf",
-              "raw",
-              "rgba"
-            ]
+            "enum": ["png", "pdf", "svg", "ps", "eps", "tif", "tiff", "jpg", "jpeg", "pgf", "raw", "rgba"]
           },
           "dpi": {
             "type": "int",
@@ -1870,25 +1493,9 @@
           "formats": {
             "type": "list",
             "required": false,
-            "default": [
-              "png",
-              "pdf"
-            ],
+            "default": ["png", "pdf"],
             "description": "图片格式(多种同时输出);合法值: png pdf svg ps eps tif tiff jpg jpeg pgf raw rgba(matplotlib savefig 全集;R 侧 ggsave 设备集)",
-            "enum": [
-              "png",
-              "pdf",
-              "svg",
-              "ps",
-              "eps",
-              "tif",
-              "tiff",
-              "jpg",
-              "jpeg",
-              "pgf",
-              "raw",
-              "rgba"
-            ]
+            "enum": ["png", "pdf", "svg", "ps", "eps", "tif", "tiff", "jpg", "jpeg", "pgf", "raw", "rgba"]
           },
           "dpi": {
             "type": "int",
@@ -1903,7 +1510,7 @@
         "type": "bool",
         "required": false
       },
-      "fiberseq_censat_run": {
+      "censat_run": {
         "type": "dict",
         "nullable": true,
         "required": false,
@@ -1911,25 +1518,9 @@
           "formats": {
             "type": "list",
             "required": false,
-            "default": [
-              "png",
-              "pdf"
-            ],
+            "default": ["png", "pdf"],
             "description": "图片格式(多种同时输出);合法值: png pdf svg ps eps tif tiff jpg jpeg pgf raw rgba(matplotlib savefig 全集;R 侧 ggsave 设备集)",
-            "enum": [
-              "png",
-              "pdf",
-              "svg",
-              "ps",
-              "eps",
-              "tif",
-              "tiff",
-              "jpg",
-              "jpeg",
-              "pgf",
-              "raw",
-              "rgba"
-            ]
+            "enum": ["png", "pdf", "svg", "ps", "eps", "tif", "tiff", "jpg", "jpeg", "pgf", "raw", "rgba"]
           },
           "dpi": {
             "type": "int",
@@ -1950,7 +1541,7 @@
           }
         }
       },
-      "fiberseq_censat_result": {
+      "censat_result": {
         "type": "dict",
         "nullable": true,
         "required": false,
@@ -1958,25 +1549,9 @@
           "formats": {
             "type": "list",
             "required": false,
-            "default": [
-              "png",
-              "pdf"
-            ],
+            "default": ["png", "pdf"],
             "description": "图片格式(多种同时输出);合法值: png pdf svg ps eps tif tiff jpg jpeg pgf raw rgba(matplotlib savefig 全集;R 侧 ggsave 设备集)",
-            "enum": [
-              "png",
-              "pdf",
-              "svg",
-              "ps",
-              "eps",
-              "tif",
-              "tiff",
-              "jpg",
-              "jpeg",
-              "pgf",
-              "raw",
-              "rgba"
-            ]
+            "enum": ["png", "pdf", "svg", "ps", "eps", "tif", "tiff", "jpg", "jpeg", "pgf", "raw", "rgba"]
           },
           "dpi": {
             "type": "int",
@@ -1994,11 +1569,7 @@
       "species": {
         "type": "str",
         "required": false,
-        "enum": [
-          "human",
-          "mouse",
-          "macaque"
-        ]
+        "enum": ["human", "mouse", "macaque"]
       },
       "gmt": {
         "type": "str",
@@ -2025,25 +1596,9 @@
           "formats": {
             "type": "list",
             "required": false,
-            "default": [
-              "png",
-              "pdf"
-            ],
+            "default": ["png", "pdf"],
             "description": "图片格式(多种同时输出);合法值: png pdf svg ps eps tif tiff jpg jpeg pgf raw rgba(matplotlib savefig 全集;R 侧 ggsave 设备集)",
-            "enum": [
-              "png",
-              "pdf",
-              "svg",
-              "ps",
-              "eps",
-              "tif",
-              "tiff",
-              "jpg",
-              "jpeg",
-              "pgf",
-              "raw",
-              "rgba"
-            ]
+            "enum": ["png", "pdf", "svg", "ps", "eps", "tif", "tiff", "jpg", "jpeg", "pgf", "raw", "rgba"]
           },
           "dpi": {
             "type": "int",
@@ -2060,25 +1615,9 @@
           "formats": {
             "type": "list",
             "required": false,
-            "default": [
-              "png",
-              "pdf"
-            ],
+            "default": ["png", "pdf"],
             "description": "图片格式(多种同时输出);R 侧 ggsave 设备集: png pdf svg ps eps tif tiff jpg jpeg(pgf/raw/rgba 为 matplotlib 专属,R 规则上快速失败)",
-            "enum": [
-              "png",
-              "pdf",
-              "svg",
-              "ps",
-              "eps",
-              "tif",
-              "tiff",
-              "jpg",
-              "jpeg",
-              "pgf",
-              "raw",
-              "rgba"
-            ]
+            "enum": ["png", "pdf", "svg", "ps", "eps", "tif", "tiff", "jpg", "jpeg", "pgf", "raw", "rgba"]
           },
           "dpi": {
             "type": "int",
@@ -2095,25 +1634,9 @@
           "formats": {
             "type": "list",
             "required": false,
-            "default": [
-              "png",
-              "pdf"
-            ],
+            "default": ["png", "pdf"],
             "description": "图片格式(多种同时输出);R 侧 ggsave 设备集: png pdf svg ps eps tif tiff jpg jpeg(pgf/raw/rgba 为 matplotlib 专属,R 规则上快速失败)",
-            "enum": [
-              "png",
-              "pdf",
-              "svg",
-              "ps",
-              "eps",
-              "tif",
-              "tiff",
-              "jpg",
-              "jpeg",
-              "pgf",
-              "raw",
-              "rgba"
-            ]
+            "enum": ["png", "pdf", "svg", "ps", "eps", "tif", "tiff", "jpg", "jpeg", "pgf", "raw", "rgba"]
           },
           "dpi": {
             "type": "int",
@@ -2193,25 +1716,9 @@
         "formats": {
           "type": "list",
           "required": false,
-          "default": [
-            "png",
-            "pdf"
-          ],
+          "default": ["png", "pdf"],
           "description": "图片格式(多种同时输出);合法值: png pdf svg ps eps tif tiff jpg jpeg pgf raw rgba(matplotlib savefig 全集)",
-          "enum": [
-            "png",
-            "pdf",
-            "svg",
-            "ps",
-            "eps",
-            "tif",
-            "tiff",
-            "jpg",
-            "jpeg",
-            "pgf",
-            "raw",
-            "rgba"
-          ]
+          "enum": ["png", "pdf", "svg", "ps", "eps", "tif", "tiff", "jpg", "jpeg", "pgf", "raw", "rgba"]
         },
         "dpi": {
           "type": "int",
@@ -2264,34 +1771,13 @@
       "method": {
         "type": "list",
         "required": false,
-        "enum": [
-          "telogator2",
-          "assembly_scan",
-          "read_density",
-          "tidk"
-        ]
+        "enum": ["telogator2", "assembly_scan", "read_density", "tidk"]
       },
       "formats": {
-        "default": [
-          "png",
-          "pdf"
-        ],
+        "default": ["png", "pdf"],
         "type": "list",
         "required": false,
-        "enum": [
-          "png",
-          "pdf",
-          "svg",
-          "ps",
-          "eps",
-          "tif",
-          "tiff",
-          "jpg",
-          "jpeg",
-          "pgf",
-          "raw",
-          "rgba"
-        ]
+        "enum": ["png", "pdf", "svg", "ps", "eps", "tif", "tiff", "jpg", "jpeg", "pgf", "raw", "rgba"]
       },
       "dpi": {
         "type": "int",
@@ -2347,25 +1833,9 @@
       "formats": {
         "type": "list",
         "required": false,
-        "default": [
-          "png",
-          "pdf"
-        ],
+        "default": ["png", "pdf"],
         "description": "图片格式(多种同时输出);合法值: png pdf svg ps eps tif tiff jpg jpeg pgf raw rgba(matplotlib savefig 全集;R 侧 ggsave 设备集)",
-        "enum": [
-          "png",
-          "pdf",
-          "svg",
-          "ps",
-          "eps",
-          "tif",
-          "tiff",
-          "jpg",
-          "jpeg",
-          "pgf",
-          "raw",
-          "rgba"
-        ]
+        "enum": ["png", "pdf", "svg", "ps", "eps", "tif", "tiff", "jpg", "jpeg", "pgf", "raw", "rgba"]
       },
       "dpi": {
         "type": "int",
@@ -2436,25 +1906,9 @@
       "formats": {
         "type": "list",
         "required": false,
-        "default": [
-          "png",
-          "pdf"
-        ],
+        "default": ["png", "pdf"],
         "description": "图片格式(多种同时输出);合法值: png pdf svg ps eps tif tiff jpg jpeg pgf raw rgba(matplotlib savefig 全集;R 侧 ggsave 设备集)",
-        "enum": [
-          "png",
-          "pdf",
-          "svg",
-          "ps",
-          "eps",
-          "tif",
-          "tiff",
-          "jpg",
-          "jpeg",
-          "pgf",
-          "raw",
-          "rgba"
-        ]
+        "enum": ["png", "pdf", "svg", "ps", "eps", "tif", "tiff", "jpg", "jpeg", "pgf", "raw", "rgba"]
       },
       "dpi": {
         "type": "int",
@@ -2498,10 +1952,7 @@
             "required": false
           },
           "formats": {
-            "default": [
-              "png",
-              "pdf"
-            ],
+            "default": ["png", "pdf"],
             "type": "list",
             "nullable": true,
             "required": false
@@ -2682,7 +2133,7 @@
           }
         }
       },
-      "fiberseq_annotate": {
+      "annotate": {
         "type": "dict",
         "required": false,
         "properties": {
@@ -2696,7 +2147,7 @@
           }
         }
       },
-      "fiberseq_censat": {
+      "censat": {
         "type": "dict",
         "required": false,
         "properties": {
@@ -2710,7 +2161,7 @@
           }
         }
       },
-      "fiberseq_coactuation": {
+      "coactuation": {
         "type": "dict",
         "required": false,
         "properties": {
@@ -2724,7 +2175,7 @@
           }
         }
       },
-      "fiberseq_diff_run": {
+      "diff_run": {
         "type": "dict",
         "required": false,
         "properties": {
@@ -2738,7 +2189,7 @@
           }
         }
       },
-      "fiberseq_footprint": {
+      "footprint": {
         "type": "dict",
         "required": false,
         "properties": {
@@ -2752,7 +2203,7 @@
           }
         }
       },
-      "fiberseq_haplotype_diff": {
+      "haplotype_diff": {
         "type": "dict",
         "required": false,
         "properties": {
@@ -2766,7 +2217,7 @@
           }
         }
       },
-      "fiberseq_mods_split": {
+      "mods_split": {
         "type": "dict",
         "required": false,
         "properties": {
@@ -2780,7 +2231,7 @@
           }
         }
       },
-      "fiberseq_mods_top_loci": {
+      "mods_top_loci": {
         "type": "dict",
         "required": false,
         "properties": {
@@ -2794,7 +2245,7 @@
           }
         }
       },
-      "fiberseq_motif": {
+      "motif": {
         "type": "dict",
         "required": false,
         "properties": {
@@ -2808,7 +2259,7 @@
           }
         }
       },
-      "fiberseq_nucpos": {
+      "nucpos": {
         "type": "dict",
         "required": false,
         "properties": {
@@ -2822,7 +2273,7 @@
           }
         }
       },
-      "fiberseq_quant": {
+      "quant": {
         "type": "dict",
         "required": false,
         "properties": {
@@ -2836,7 +2287,7 @@
           }
         }
       },
-      "fiberseq_quant_hap": {
+      "quant_hap": {
         "type": "dict",
         "required": false,
         "properties": {
@@ -2850,7 +2301,7 @@
           }
         }
       },
-      "fiberseq_quant_merge": {
+      "quant_merge": {
         "type": "dict",
         "required": false,
         "properties": {
@@ -2864,7 +2315,7 @@
           }
         }
       },
-      "fiberseq_track": {
+      "track": {
         "type": "dict",
         "required": false,
         "properties": {
@@ -3203,9 +2654,7 @@
         "settings": {
           "type": "list",
           "required": false,
-          "default": [
-            "fire_k2"
-          ],
+          "default": ["fire_k2"],
           "description": "Setting labels = the module's {setting} wildcard values (one engine run each, the sigtest contrasts shape); every label needs a fiber_cluster.channel_by_setting and k_by_setting entry."
         },
         "fiber_cluster": {
@@ -3247,10 +2696,7 @@
               "required": false,
               "default": "any",
               "description": "bin open rule: any|frac (-B)",
-              "enum": [
-                "any",
-                "frac"
-              ]
+              "enum": ["any", "frac"]
             },
             "min_msp_bp": {
               "type": "int",
@@ -3279,10 +2725,7 @@
               "required": false,
               "default": "hierarchical",
               "description": "clustering method hierarchical|kmeans (-e)",
-              "enum": [
-                "hierarchical",
-                "kmeans"
-              ]
+              "enum": ["hierarchical", "kmeans"]
             },
             "min_fibers": {
               "type": "int",

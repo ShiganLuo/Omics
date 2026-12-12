@@ -55,7 +55,7 @@
             "nullable": true,
             "required": false
           },
-          "fiberseq_spacing_typing": {
+          "spacing_typing": {
             "type": "dict",
             "nullable": true,
             "required": false,
@@ -132,7 +132,7 @@
               }
             }
           },
-          "fiberseq_spacing_homotypy": {
+          "spacing_homotypy": {
             "type": "dict",
             "nullable": true,
             "required": false,

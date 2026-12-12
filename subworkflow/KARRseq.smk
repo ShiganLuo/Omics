@@ -1,10 +1,10 @@
 from snakemake.logging import logger
 import os
 shell.prefix("set -x; set -e;")
-config.setdefault("OUTDIR_ROOT", config.get("Params", {}).get("workflow", {}).get("outdir", "output"))
-indir = config.get("Params", {}).get("workflow", {}).get("indir", "data/fastq")
-outdir = config.get("Params", {}).get("workflow", {}).get("outdir", "output")
-logdir = config.get("Params", {}).get("workflow", {}).get("logdir", "log")
+config.setdefault("OUTDIR_ROOT", config.get("Params", {}).get("workflow", {}).get("outdir") or "output")
+indir = config.get("Params", {}).get("workflow", {}).get("indir") or "data/fastq"
+outdir = config.get("Params", {}).get("workflow", {}).get("outdir") or "output"
+logdir = config.get("Params", {}).get("workflow", {}).get("logdir") or "log"
 outfiles = config.get("outfiles", [])
 paired_samples = config.get("sample_params", {}).get("paired_samples", [])
 single_samples = config.get("sample_params", {}).get("single_samples", [])
@@ -71,7 +71,7 @@ module star_chimeric:
     snakefile: "../modules/star/star_chimeric/star_chimeric.smk"
     config: star_chimeric_config
 logger.info(f"star_chimeric_config: {star_chimeric_config}")
-use rule KARRseq_star_align from star_chimeric as KARRseq_star_align
+use rule star_chimeric_align from star_chimeric as KARRseq_star_chimeric_align
 
 sexcheck_config = {
     "ROOT_DIR": ROOT_DIR,
@@ -151,6 +151,6 @@ module karrseq:
     snakefile: "../modules/karrseq/karrseq.smk"
     config: karrseq_config
 logger.info(f"karrseq_config: {karrseq_config}")
-use rule karrseq_chimeric_to_pairs from karrseq as KARRseq_chimeric_to_pairs
-use rule karrseq_remove_duplicates from karrseq as KARRseq_remove_duplicates
-use rule karrseq_ligation from karrseq as KARRseq_ligation
+use rule karrseq_chimeric_to_pairs from karrseq as KARRseq_karrseq_chimeric_to_pairs
+use rule karrseq_remove_duplicates from karrseq as KARRseq_karrseq_remove_duplicates
+use rule karrseq_ligation from karrseq as KARRseq_karrseq_ligation

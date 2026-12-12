@@ -1,9 +1,9 @@
 include: "../../common/common.smk"
 openms = config.get("Procedure", {}).get("openms") or "FalseDiscoveryRate"
 
-indir = config.get("indir", "data/psm_rescoring")
-outdir = config.get("outdir", "output")
-logdir = config.get("logdir", "logs")
+indir = config.get("indir") or "data/psm_rescoring"
+outdir = config.get("outdir") or "output"
+logdir = config.get("logdir") or "logs"
 samples = config.get("samples", [])
 
 

@@ -17,5 +17,8 @@
   },
   "genome": {
     "gtf": null
+  },
+  "env": {
+    "tailer": "/data/16T/Database/env/tailer/tailer.sif"
   }
 }

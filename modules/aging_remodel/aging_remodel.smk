@@ -1,10 +1,10 @@
 include: "../common/common.smk"
 
 
-outdir = config.get("outdir", "aging_remodel_analysis")
-logdir = config.get("logdir", "log")
+outdir = config.get("outdir") or "aging_remodel_analysis"
+logdir = config.get("logdir") or "log"
 samples = config.get("samples", [])
-ROOT_DIR = config.get("ROOT_DIR", ".")
+ROOT_DIR = config.get("ROOT_DIR") or "."
 env = config.get("env", {})
 _inputs = config.get("inputs", {}).get("aging_remodel", {})
 _contacts = _inputs.get("contacts") or {}

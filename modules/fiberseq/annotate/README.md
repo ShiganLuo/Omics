@@ -27,7 +27,7 @@
 `peaks_annotated.tsv` 列:`chrom start end name score region_class
 nearest_gene repeat_flag repeat_frac repeat_names`;
 `peaks_summary.tsv` 列:`category key count`(region_class / repeat_flag /
-total)。收尾规则 `fiberseq_annotate_result` 聚合全部样本两表。
+total)。收尾规则 `annotate_result` 聚合全部样本两表。
 
 ### 1.3 参数
 
@@ -43,7 +43,7 @@ config 位于 `Params.fiberseq_annotate` 下,与 `fire_annotate.py` CLI 对应:
 | — | `-o` / `--sample` | — | 输出目录 / 样本名前缀 |
 | — | `-l` | — | 日志文件 |
 | — | `-n/--dry-run` | off | 只打印计划不产出 |
-| threads / mem_mb | — | 4 / 8000 | `rule_res("fiberseq_annotate")` 配置 |
+| threads / mem_mb | — | 4 / 8000 | `rule_res("annotate")` 配置 |
 
 直接调用示例(脱离流程):
 

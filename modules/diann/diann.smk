@@ -1,11 +1,11 @@
 include: "../common/common.smk"
 
 
-indir = config.get("indir", "common/2_raw2mzml")
-outdir = config.get("outdir", "common/3_diann")
-logdir = config.get("logdir", "log")
+indir = config.get("indir") or "common/2_raw2mzml"
+outdir = config.get("outdir") or "common/3_diann"
+logdir = config.get("logdir") or "log"
 samples = config.get("samples", [])
-ROOT_DIR = config.get("ROOT_DIR", ".")
+ROOT_DIR = config.get("ROOT_DIR") or "."
 env = config.get("env", {})
 genome_cfg = config.get("genome", {})
 

@@ -1,8 +1,8 @@
 include: "../../common/common.smk"
 
-indir = config.get("indir", "data")
-outdir = config.get("outdir", "output")
-logdir = config.get("logdir", "log")
+indir = config.get("indir") or "data"
+outdir = config.get("outdir") or "output"
+logdir = config.get("logdir") or "log"
 genome_paired_samples = config.get("genome_paired_samples", {})
 genome_single_samples = config.get("genome_single_samples", {})
 

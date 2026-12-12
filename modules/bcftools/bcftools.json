@@ -1,8 +1,11 @@
 {
-    "indir": "input",
-    "outdir": "output",
-    "logdir": "logs",
-    "Procedure": {
-        "bcftools": null
-    }
+  "indir": "input",
+  "outdir": "output",
+  "logdir": "logs",
+  "Procedure": {
+    "bcftools": null
+  },
+  "env": {
+    "bcftools": "/data/16T/Database/env/bcftools/bcftools.sif"
+  }
 }

@@ -8,7 +8,7 @@
   "Params": {
     "fiberseq_idli": {
       "anchor_bed": "fiberseq_analysis/idli/anchors.bed",
-      "fiberseq_idli_run": {
+      "idli_run": {
         "flank": 500,
         "window": 140,
         "feature_bin": 5,
@@ -25,11 +25,8 @@
         "pos_bin": 5,
         "seed": 0
       },
-      "fiberseq_idli_fig": {
-        "formats": [
-          "png",
-          "pdf"
-        ],
+      "idli_fig": {
+        "formats": ["png", "pdf"],
         "dpi": 300,
         "ncols": 4,
         "q_grey": 0.1

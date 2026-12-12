@@ -1,75 +1,78 @@
 {
-    "indir": "input",
-    "outdir": "output",
-    "logdir": "log",
-    "samples": [],
-    "sample_data": "",
-    "ROOT_DIR": ".",
-    "Procedure": {
-        "mimseq": null
-    },
-    "Params": {
-        "mimseq": {
-            "mimseq_tRNAtools": {
-                "data_dir": "",
-                "species": "",
-                "name": "tRNAseq",
-                "cluster_id": 0.97,
-                "double_cca": false,
-                "posttrans_mod_off": false,
-                "pretRNAs": false,
-                "local_modomics": false,
-                "snp_tolerance": true,
-                "cluster": true
-            },
-            "mimseq_align": {
-                "formats": [
-                    "pdf"
-                ],
-                "name": "tRNAseq",
-                "max_mismatches": 0.075,
-                "remap": true,
-                "keep_temp": false
-            },
-            "mimseq_clusters": {
-                "name": "tRNAseq",
-                "cluster_id": 0.97,
-                "cov_diff": 0.5,
-                "cluster": true
-            },
-            "mimseq_mods": {
-                "formats": [
-                    "pdf"
-                ],
-                "name": "tRNAseq",
-                "min_cov": 0.0005,
-                "misinc_thresh": 0.1,
-                "no_cca": false,
-                "remap": true,
-                "crosstalks": false
-            },
-            "mimseq_coverage": {
-                "formats": [
-                    "pdf"
-                ],
-                "control_cond": "",
-                "misinc_thresh": 0.1,
-                "no_cca": false,
-                "double_cca": false
-            },
-            "mimseq_deseq": {
-                "formats": [
-                    "pdf"
-                ],
-                "control_cond": "",
-                "p_adj": 0.05
-            }
-        }
-    },
-    "genome": {
-        "trnas": "",
-        "trnaout": "",
-        "mito_trnas": "",
-        "plastid_trnas": ""
+  "indir": "input",
+  "outdir": "output",
+  "logdir": "log",
+  "samples": [],
+  "sample_data": "",
+  "ROOT_DIR": ".",
+  "Procedure": {
+    "mimseq": null
+  },
+  "Params": {
+    "mimseq": {
+      "mimseq_tRNAtools": {
+        "data_dir": "",
+        "species": "",
+        "name": "tRNAseq",
+        "cluster_id": 0.97,
+        "double_cca": false,
+        "posttrans_mod_off": false,
+        "pretRNAs": false,
+        "local_modomics": false,
+        "snp_tolerance": true,
+        "cluster": true
+      },
+      "mimseq_align": {
+        "formats": [
+          "pdf"
+        ],
+        "name": "tRNAseq",
+        "max_mismatches": 0.075,
+        "remap": true,
+        "keep_temp": false
+      },
+      "mimseq_clusters": {
+        "name": "tRNAseq",
+        "cluster_id": 0.97,
+        "cov_diff": 0.5,
+        "cluster": true
+      },
+      "mimseq_mods": {
+        "formats": [
+          "pdf"
+        ],
+        "name": "tRNAseq",
+        "min_cov": 0.0005,
+        "misinc_thresh": 0.1,
+        "no_cca": false,
+        "remap": true,
+        "crosstalks": false
+      },
+      "mimseq_coverage": {
+        "formats": [
+          "pdf"
+        ],
+        "control_cond": "",
+        "misinc_thresh": 0.1,
+        "no_cca": false,
+        "double_cca": false
+      },
+      "mimseq_deseq": {
+        "formats": [
+          "pdf"
+        ],
+        "control_cond": "",
+        "p_adj": 0.05
+      }
     }
+  },
+  "genome": {
+    "trnas": "",
+    "trnaout": "",
+    "mito_trnas": "",
+    "plastid_trnas": ""
+  },
+  "env": {
+    "mimseq": "/data/16T/Database/env/mimseq/mimseq.sif"
+  }
 }

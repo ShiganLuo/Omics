@@ -4,7 +4,7 @@ include: "../../common/common.smk"
 indir = config.get("indir") or "input"
 outdir = config.get("outdir") or "output"
 logdir = config.get("logdir") or "log"
-ROOT_DIR = config.get("ROOT_DIR", ".")
+ROOT_DIR = config.get("ROOT_DIR") or "."
 genomes = sorted((config.get("genome", {}) or {}).keys())
 
 _spectrum_formats = (config.get("plot") or {}).get("formats") or ["png"]

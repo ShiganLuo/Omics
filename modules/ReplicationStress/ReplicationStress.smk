@@ -1,8 +1,8 @@
 include: "../common/common.smk"
 import json  # noqa: E402  (common.smk 未导入而本模块需要的包)
 
-outdir = config.get("outdir", "output")
-logdir = config.get("logdir", "log")
+outdir = config.get("outdir") or "output"
+logdir = config.get("logdir") or "log"
 
 basename = (config.get("Params", {}).get("ReplicationStress", {}).get("basename")
             or "replication_stress_overview")

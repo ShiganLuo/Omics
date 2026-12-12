@@ -1,8 +1,8 @@
 include: "../../common/common.smk"
 
-indir = config.get("indir", "data/raw")
-outdir = config.get("outdir", "output/raw2mzml")
-logdir = config.get("logdir", "logs")
+indir = config.get("indir") or "data/raw"
+outdir = config.get("outdir") or "output/raw2mzml"
+logdir = config.get("logdir") or "logs"
 samples = config.get("samples", [])
 raw_files = config.get("raw_files", [])
 

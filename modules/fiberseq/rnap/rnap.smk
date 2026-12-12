@@ -1,18 +1,18 @@
 include: "../../common/common.smk"
 
 
-indir = config.get("indir", "common/4_elements")
-outdir = config.get("outdir", "fiberseq_analysis/rnap")
-logdir = config.get("logdir", "log")
+indir = config.get("indir") or "common/4_elements"
+outdir = config.get("outdir") or "fiberseq_analysis/rnap"
+logdir = config.get("logdir") or "log"
 logdir_combine = config.get("logdir_combine", logdir)
 samples = config.get("samples", [])
-ROOT_DIR = config.get("ROOT_DIR", ".")
+ROOT_DIR = config.get("ROOT_DIR") or "."
 env = config.get("env", {})
 
 feature = config.get("Params", {}).get("fiberseq_rnap", {}).get(
-    "fiberseq_rnap_coupling", {}).get("feature") or "ppp"
+    "rnap_coupling", {}).get("feature") or "ppp"
 _formats_coupling = config.get("Params", {}).get("fiberseq_rnap", {}).get(
-    "fiberseq_rnap_coupling", {}).get("formats") or ["png", "pdf"]
+    "rnap_coupling", {}).get("formats") or ["png", "pdf"]
 if isinstance(_formats_coupling, str):
     _formats_coupling = [_formats_coupling]
 
@@ -34,7 +34,7 @@ def _rnap_footprint_inputs(wildcards):
     return files
 
 
-rule fiberseq_rnap_footprint:
+rule rnap_footprint:
     """RNAP footprint classification per sample (Tullius et al. Mol Cell 2024)."""
     input:
         unpack(_rnap_footprint_inputs),
@@ -44,33 +44,33 @@ rule fiberseq_rnap_footprint:
         nuc_gmm = outdir + "/{sample_id}/{sample_id}.rnap_nuc_gmm.tsv",
         summary = outdir + "/{sample_id}/{sample_id}.rnap_summary.tsv",
     log:
-        logdir + "/{sample_id}/fiberseq_rnap_footprint.log"
-    threads: rule_res("fiberseq_rnap").get("threads", 4)
-    benchmark: logdir + "/{sample_id}/fiberseq_rnap_footprint.benchmark.tsv"
+        logdir + "/{sample_id}/rnap_footprint.log"
+    threads: rule_res("rnap").get("threads", 4)
+    benchmark: logdir + "/{sample_id}/rnap_footprint.benchmark.tsv"
     resources:
         mem_mb = lambda wildcards, input, attempt: rule_res(
-            "fiberseq_rnap", input_size=input_size_mb(input),
+            "rnap", input_size=input_size_mb(input),
             attempt=attempt).get("mem_mb", 16000),
     conda:
         "rnap.yaml"
     container:
-        sif("rnap.yaml", "fiberseq_rnap_footprint")
+        sif("rnap.yaml", "rnap_footprint")
     params:
         script = ROOT_DIR + "/modules/fiberseq/rnap/bin/rnap_footprint.py",
         p = config.get("Params", {}).get("fiberseq_rnap", {}).get(
-            "fiberseq_rnap_footprint", {}),
+            "rnap_footprint", {}),
     run:
         log_path = str(log)
         open(log_path, "a").close()
-        rule_logger = setup_logger("fiberseq_rnap_footprint", log_file=log_path)
+        rule_logger = setup_logger("rnap_footprint", log_file=log_path)
         start_ts = time.time()
         try:
             current_time = time.strftime("%Y%m%d_%H%M%S", time.localtime())
             rule_logger.info(f"Start RNAP footprint for sample {wildcards.sample_id} at {current_time}")
             sample_outdir = os.path.dirname(str(output.footprints))
             os.makedirs(sample_outdir, exist_ok=True)
-            script = receipt_script(f"fiberseq_rnap_footprint_{wildcards.sample_id}_{current_time}.sh")
-            plain_script = os.path.join(sample_outdir, f"fiberseq_rnap_footprint_{wildcards.sample_id}.sh")
+            script = receipt_script(f"rnap_footprint_{wildcards.sample_id}_{current_time}.sh")
+            plain_script = os.path.join(sample_outdir, f"rnap_footprint_{wildcards.sample_id}.sh")
             cmd = [
                 "python", params.script,
                 "-s", str(input.msp),
@@ -130,8 +130,8 @@ rule fiberseq_rnap_footprint:
             else:
                 shell(f"bash {plain_script} >> {log_path} 2>&1")
         except Exception as e:
-            rule_logger.error(f"Error occurred during fiberseq_rnap_footprint for {wildcards.sample_id}: {e}\n")
-            raise RuntimeError(f"Error occurred during fiberseq_rnap_footprint for {wildcards.sample_id}: {e}, you can check the log file {log_path} for more details.\n")
+            rule_logger.error(f"Error occurred during rnap_footprint for {wildcards.sample_id}: {e}\n")
+            raise RuntimeError(f"Error occurred during rnap_footprint for {wildcards.sample_id}: {e}, you can check the log file {log_path} for more details.\n")
 
 
         finally:
@@ -156,7 +156,7 @@ def _rnap_coupling_inputs(wildcards):
     return files
 
 
-rule fiberseq_rnap_coupling:
+rule rnap_coupling:
     """Same-fibre transcription coupling between gene pairs (group level)."""
     input:
         unpack(_rnap_coupling_inputs),
@@ -166,36 +166,36 @@ rule fiberseq_rnap_coupling:
         plots = [outdir + "/coupling/rnap_coupling." + feature + "." + fmt
                  for fmt in _formats_coupling],
     log:
-        logdir_combine + "/rnap/fiberseq_rnap_coupling.log"
-    threads: rule_res("fiberseq_rnap").get("threads", 4)
-    benchmark: logdir_combine + "/rnap/fiberseq_rnap_coupling.benchmark.tsv"
+        logdir_combine + "/rnap/rnap_coupling.log"
+    threads: rule_res("rnap").get("threads", 4)
+    benchmark: logdir_combine + "/rnap/rnap_coupling.benchmark.tsv"
     resources:
         mem_mb = lambda wildcards, input, attempt: rule_res(
-            "fiberseq_rnap", input_size=input_size_mb(input),
+            "rnap", input_size=input_size_mb(input),
             attempt=attempt).get("mem_mb", 8000),
     conda:
         "rnap.yaml"
     container:
-        sif("rnap.yaml", "fiberseq_rnap_coupling")
+        sif("rnap.yaml", "rnap_coupling")
     params:
         script = ROOT_DIR + "/modules/fiberseq/rnap/bin/rnap_coupling.py",
         feature = config.get("Params", {}).get("fiberseq_rnap", {}).get(
-            "fiberseq_rnap_coupling", {}).get("feature") or "ppp",
+            "rnap_coupling", {}).get("feature") or "ppp",
         formats = _formats_coupling,
         p = config.get("Params", {}).get("fiberseq_rnap", {}).get(
-            "fiberseq_rnap_coupling", {}),
+            "rnap_coupling", {}),
     run:
         log_path = str(log)
         open(log_path, "a").close()
-        rule_logger = setup_logger("fiberseq_rnap_coupling", log_file=log_path)
+        rule_logger = setup_logger("rnap_coupling", log_file=log_path)
         start_ts = time.time()
         try:
             current_time = time.strftime("%Y%m%d_%H%M%S", time.localtime())
             rule_logger.info(f"Start RNAP coupling at {current_time}")
             coupling_outdir = outdir + "/coupling"
             os.makedirs(coupling_outdir, exist_ok=True)
-            script = receipt_script(f"fiberseq_rnap_coupling_{current_time}.sh")
-            plain_script = os.path.join(coupling_outdir, "fiberseq_rnap_coupling.sh")
+            script = receipt_script(f"rnap_coupling_{current_time}.sh")
+            plain_script = os.path.join(coupling_outdir, "rnap_coupling.sh")
             cmd = [
                 "python", params.script,
                 "-g", str(input.genes),
@@ -229,8 +229,8 @@ rule fiberseq_rnap_coupling:
             else:
                 shell(f"bash {plain_script} >> {log_path} 2>&1")
         except Exception as e:
-            rule_logger.error(f"Error occurred during fiberseq_rnap_coupling: {e}\n")
-            raise RuntimeError(f"Error occurred during fiberseq_rnap_coupling: {e}, you can check the log file {log_path} for more details.\n")
+            rule_logger.error(f"Error occurred during rnap_coupling: {e}\n")
+            raise RuntimeError(f"Error occurred during rnap_coupling: {e}, you can check the log file {log_path} for more details.\n")
 
 
         finally:
@@ -238,7 +238,7 @@ rule fiberseq_rnap_coupling:
             rule_logger.info(f"RNAP coupling finished at "
                              f"{time.strftime('%Y%m%d_%H%M%S', time.localtime())} "
                              f"(elapsed {elapsed:.1f}s)")
-rule fiberseq_rnap_result:
+rule rnap_result:
     input:
         footprints = expand(
             outdir + "/{sample_id}/{sample_id}.rnap_footprints.tsv",

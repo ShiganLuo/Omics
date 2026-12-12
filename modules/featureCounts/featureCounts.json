@@ -5,10 +5,17 @@
   "Procedure": {
     "featureCounts": "/path/to/featureCounts"
   },
-  "single_samples": ["sample1"],
-  "paired_samples": ["sample2", "sample3"],
+  "single_samples": [
+    "sample1"
+  ],
+  "paired_samples": [
+    "sample2",
+    "sample3"
+  ],
   "genome": {
-        "gtf": "path/to/annotation.gtf"
-    }
-
+    "gtf": "path/to/annotation.gtf"
+  },
+  "env": {
+    "featureCounts": "/data/16T/Database/env/featureCounts/featureCounts.sif"
+  }
 }

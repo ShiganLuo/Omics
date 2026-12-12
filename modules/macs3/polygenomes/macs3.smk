@@ -1,13 +1,13 @@
 include: "../../common/common.smk"
 
-outdir = config.get("outdir", "output")
-logdir = config.get("logdir", "log")
-indir = config.get("indir", "input")
+outdir = config.get("outdir") or "output"
+logdir = config.get("logdir") or "log"
+indir = config.get("indir") or "input"
 ip_samples = config.get("ip_samples", [])
 input_samples = config.get("input_samples", [])
 sample_ip_input_map = config.get("sample_ip_input_map", {})
 bam_substring = config.get("bam_substring", "sorted_markdup.bam")
-MODULE_DIR = os.path.join(config.get("ROOT_DIR", "."), "modules", "macs3")
+MODULE_DIR = os.path.join(config.get("ROOT_DIR") or ".", "modules", "macs3")
 CUTOFF_SCRIPT = os.path.join(MODULE_DIR, "bin", "plot_cutoff_analysis.py")
 
 _formats_macs3_cutoff_plot = config.get("Params", {}).get("macs3", {}).get("macs3_cutoff_plot", {}).get("formats") or ["png"]

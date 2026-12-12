@@ -1,13 +1,15 @@
-
 {
-    "indir": "output/raw_fastq",
-	"outdir": "output/igv",
-	"logdir": "output/log",
-	"Procedure": {
-        "bedtools": "path/to/bedtools",
-		"bedGraphToBigWig": "path/to/bedGraphToBigWig"
-	},
-	"genome": {
-		"chrom_sizes": "/path/to/chromo.sizes"
-	}
+  "indir": "output/raw_fastq",
+  "outdir": "output/igv",
+  "logdir": "output/log",
+  "Procedure": {
+    "bedtools": "path/to/bedtools",
+    "bedGraphToBigWig": "path/to/bedGraphToBigWig"
+  },
+  "genome": {
+    "chrom_sizes": "/path/to/chromo.sizes"
+  },
+  "env": {
+    "bedtools": "/data/16T/Database/env/bedtools/bedtools.sif"
+  }
 }

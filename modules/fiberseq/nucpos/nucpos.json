@@ -6,7 +6,7 @@
   "Procedure": {},
   "Params": {
     "fiberseq_nucpos": {
-      "fiberseq_nucpos_run": {
+      "nucpos_run": {
         "upstream_nucs": 5,
         "downstream_nucs": 5,
         "min_fibers": 10
@@ -16,5 +16,7 @@
   "genome": {
     "gtf": null
   },
-  "env": {}
+  "env": {
+    "fiberseq": "/data/16T/Database/env/fiberseq/fiberseq.sif"
+  }
 }

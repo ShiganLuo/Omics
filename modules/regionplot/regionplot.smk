@@ -1,9 +1,9 @@
 include: "../common/common.smk"
 
 
-outdir = config.get("outdir", "output/regionplot")
-logdir = config.get("logdir", "log/group")
-ROOT_DIR = config.get("ROOT_DIR", ".")
+outdir = config.get("outdir") or "output/regionplot"
+logdir = config.get("logdir") or "log/group"
+ROOT_DIR = config.get("ROOT_DIR") or "."
 samples = config.get("samples", [])
 genome_cfg = config.get("genome", {})
 

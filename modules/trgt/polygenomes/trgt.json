@@ -29,5 +29,8 @@
       "fai": "path/to/genome2.fa.fai",
       "repeat_bed": "path/to/genome2_repeats.bed"
     }
+  },
+  "env": {
+    "trgt": "/data/16T/Database/env/trgt/trgt.sif"
   }
 }

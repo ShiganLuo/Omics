@@ -11,10 +11,10 @@ Set ``config["Procedure"]["cellranger"]`` to the cellranger executable path.
 
 include: "../../common/common.smk"
 
-ROOT_DIR = config.get("ROOT_DIR", ".")
-indir = config.get("indir", "input")
-outdir = config.get("outdir", "output")
-logdir = config.get("logdir", "logs")
+ROOT_DIR = config.get("ROOT_DIR") or "."
+indir = config.get("indir") or "input"
+outdir = config.get("outdir") or "output"
+logdir = config.get("logdir") or "logs"
 samples = config.get("samples", [])
 logdir_ref = config.get("logdir_ref", "logs/ref")
 h5ad_outdir = config.get("h5ad_outdir", f"{outdir}/3_h5ad")

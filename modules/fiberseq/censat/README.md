@@ -23,10 +23,10 @@ MSP 及性与 CpG 甲基化谱,输出表格 + 谱图(formats 可配,默认 PDF)�
 {outdir}/{sample_id}/{sample_id}.censat_class_summary.tsv   # 类别汇总(CDR/HOR/flank)
 {outdir}/{sample_id}/{sample_id}.censat_profile.tsv          # 分箱谱数据
 {outdir}/{sample_id}/{sample_id}.censat_profile.<fmt>       # 谱图(formats 多格式,默认 pdf)
-{logdir}/{sample_id}/fiberseq_censat_run.log
+{logdir}/{sample_id}/censat_run.log
 ```
 
-收尾规则 `fiberseq_censat_result` 聚合各样本 `censat_class_summary.tsv`。
+收尾规则 `censat_result` 聚合各样本 `censat_class_summary.tsv`。
 
 ### 1.3 参数
 
@@ -40,7 +40,7 @@ MSP 及性与 CpG 甲基化谱,输出表格 + 谱图(formats 可配,默认 PDF)�
 | `Params.fiberseq_censat.formats` | `--format`(可重复) | ["pdf"] | 图片输出格式(多种同时输出),合法值 png pdf svg ps eps tif tiff jpg jpeg pgf raw rgba |
 | `indir` / `outdir` / `logdir` | — | `common/4_elements` / `fiberseq_analysis/censat` / `log` | 输入/输出/日志根目录 |
 
-资源默认:`threads = 4`、`mem_mb = 8000`(经 `rule_res("fiberseq_censat")`
+资源默认:`threads = 4`、`mem_mb = 8000`(经 `rule_res("censat")`
 可覆盖)。
 
 直接调用示例(共享引擎脚本 `modules/fiberseq/bin/censat_profile.py`):

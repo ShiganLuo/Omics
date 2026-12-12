@@ -3,8 +3,8 @@
 include: "../../common/common.smk"
 
 
-outdir = config.get("outdir", "output")
-logdir = config.get("logdir", "log")
+outdir = config.get("outdir") or "output"
+logdir = config.get("logdir") or "log"
 STAR = config.get("Procedure", {}).get("STAR") or "STAR"
 SAMTOOLS = config.get("Procedure", {}).get("samtools") or "samtools"
 BEDTOOLS = config.get("Procedure", {}).get("bedtools") or "bedtools"
@@ -12,7 +12,7 @@ smallrna_bed = config.get("genome", {}).get("smallrna_bed")
 
 def fq_inputs(wildcards):
     """Resolve paired- or single-end preprocessed FASTQ inputs."""
-    indir = config.get("indir", "input")
+    indir = config.get("indir") or "input"
     if wildcards.sample_id in config.get("paired_samples", []):
         return [
             f"{indir}/{wildcards.sample_id}/{wildcards.sample_id}_1.fq.gz",

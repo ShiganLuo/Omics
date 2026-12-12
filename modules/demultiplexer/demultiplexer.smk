@@ -2,9 +2,9 @@ include: "../common/common.smk"
 
 import gzip
 
-indir = config.get("indir", "input")
-outdir = config.get("outdir", "output")
-logdir = config.get("logdir", "log")
+indir = config.get("indir") or "input"
+outdir = config.get("outdir") or "output"
+logdir = config.get("logdir") or "log"
 paired_samples = config.get("paired_samples", [])
 single_samples = config.get("single_samples", [])
 ranmer_len = config.get("Params", {}).get("demultiplexer", {}).get("ranmer_len", 10)

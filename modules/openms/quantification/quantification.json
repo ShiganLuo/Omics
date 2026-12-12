@@ -1,40 +1,43 @@
 {
-    "indir": "input",
-    "outdir": "output",
-    "logdir": "logs",
-    "samples": [],
-    "quantification_method": "lfq",
-    "expdesign": "",
-    "Procedure": {
-        "proteomicslfq": null,
-        "proteinquantifier": null
+  "indir": "input",
+  "outdir": "output",
+  "logdir": "logs",
+  "samples": [],
+  "quantification_method": "lfq",
+  "expdesign": "",
+  "Procedure": {
+    "proteomicslfq": null,
+    "proteinquantifier": null
+  },
+  "Params": {
+    "protein_quant": {
+      "quantification_lfq": {
+        "quantification_method": "feature_intensity",
+        "top": 3,
+        "top_aggregate": "median",
+        "best_charge_and_fraction": true
+      },
+      "quantification_dia": {
+        "quantification_method": "feature_intensity",
+        "top": 3,
+        "top_aggregate": "median",
+        "best_charge_and_fraction": true
+      },
+      "quantification_tmt": {
+        "top": 3,
+        "top_aggregate": "median",
+        "best_charge_and_fraction": true
+      }
     },
-    "Params": {
-        "protein_quant": {
-            "quantification_lfq": {
-                "quantification_method": "feature_intensity",
-                "top": 3,
-                "top_aggregate": "median",
-                "best_charge_and_fraction": true
-            },
-            "quantification_dia": {
-                "quantification_method": "feature_intensity",
-                "top": 3,
-                "top_aggregate": "median",
-                "best_charge_and_fraction": true
-            },
-            "quantification_tmt": {
-                "top": 3,
-                "top_aggregate": "median",
-                "best_charge_and_fraction": true
-            }
-        },
-        "tmt": {
-            "quantification_tmt_reporter": {
-                "reporter_mass_shift": 0.003,
-                "isotope_correction": true,
-                "channel_descriptions": {}
-            }
-        }
+    "tmt": {
+      "quantification_tmt_reporter": {
+        "reporter_mass_shift": 0.003,
+        "isotope_correction": true,
+        "channel_descriptions": {}
+      }
     }
+  },
+  "env": {
+    "openms": "/data/16T/Database/env/openms/openms.sif"
+  }
 }

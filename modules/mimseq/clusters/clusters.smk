@@ -1,8 +1,8 @@
 include: "../../common/common.smk"
 
-ROOT_DIR = config.get("ROOT_DIR", ".")
-outdir = config.get("outdir", "output")
-logdir = config.get("logdir", "log")
+ROOT_DIR = config.get("ROOT_DIR") or "."
+outdir = config.get("outdir") or "output"
+logdir = config.get("logdir") or "log"
 
 
 rule mimseq_clusters:

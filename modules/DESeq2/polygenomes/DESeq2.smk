@@ -1,9 +1,9 @@
 include: "../../common/common.smk"
 
-indir = config.get("indir", "data")
-outdir = config.get("outdir", "output")
-logdir = config.get("logdir", "logs")
-ROOT_DIR = config.get("ROOT_DIR", ".")
+indir = config.get("indir") or "data"
+outdir = config.get("outdir") or "output"
+logdir = config.get("logdir") or "logs"
+ROOT_DIR = config.get("ROOT_DIR") or "."
 comparisons = config.get("comparisons", {})
 
 _formats_TEcount = config.get("Params", {}).get("DESeq2", {}).get("DESeq2_TEcount", {}).get("formats") or ["png"]

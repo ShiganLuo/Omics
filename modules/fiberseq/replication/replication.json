@@ -15,7 +15,7 @@
   "Params": {
     "fiberseq_replication": {
       "motifs_bed": null,
-      "fiberseq_replication_run": {
+      "replication_run": {
         "n_draws": 100,
         "motif_flank": 750,
         "tf_window": 150,
@@ -29,9 +29,7 @@
         "min_typed": 200,
         "profile_step": 10,
         "seed": 42,
-        "formats": [
-          "png"
-        ],
+        "formats": ["png"],
         "dpi": 300
       }
     }

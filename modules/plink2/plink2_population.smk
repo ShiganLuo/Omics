@@ -1,8 +1,8 @@
 include: "../common/common.smk"
 
 
-outdir = config.get("outdir", "output")
-logdir = config.get("logdir", "logs")
+outdir = config.get("outdir") or "output"
+logdir = config.get("logdir") or "logs"
 plink2 = config.get("Procedure", {}).get("plink2") or "plink2"
 input_vcf = config.get("input_vcf") or outdir + "/variants/filtered/population_snps.vcf.gz"
 prefix = outdir + "/analysis/plink/population_snps"

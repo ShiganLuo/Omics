@@ -1,26 +1,21 @@
 include: "../../common/common.smk"
 
 
-outdir = config.get("outdir", "fiberseq_analysis/replication")
-logdir = config.get("logdir", "log")
+outdir = config.get("outdir") or "fiberseq_analysis/replication"
+logdir = config.get("logdir") or "log"
 samples = config.get("samples", [])
-ROOT_DIR = config.get("ROOT_DIR", ".")
+ROOT_DIR = config.get("ROOT_DIR") or "."
 env = config.get("env", {})
-_inputs = config.get("inputs", {}).get("replication", {})
-_msp = _inputs.get("msp") or {}
-_nuc = _inputs.get("nuc") or {}
-_labeled = _inputs.get("labeled") or {}
-_formats_replication = config.get("Params", {}).get("fiberseq_replication", {}).get(
-    "fiberseq_replication_run", {}).get("formats") or ["png"]
-if isinstance(_formats_replication, str):
-    _formats_replication = [_formats_replication]
+formats = config.get("Params", {}).get("fiberseq_replication", {}).get(
+    "replication_run", {}).get("formats") or ["png"]
 
 
 def _replication_inputs(wildcards):
     """Every configured channel file (MSP / nuc / labelled) + optional motifs."""
     files = []
-    for channel in (_msp, _nuc, _labeled):
-        for path in channel.values():
+    channels = config.get("inputs", {}).get("replication", {})
+    for channel in (channels.get("msp"), channels.get("nuc"), channels.get("labeled")):
+        for path in (channel or {}).values():
             if path and path not in files:
                 files.append(path)
     motifs = config.get("Params", {}).get(
@@ -30,7 +25,7 @@ def _replication_inputs(wildcards):
     return files
 
 
-rule fiberseq_replication_run:
+rule replication_run:
     """Newly-replicated chromatin accessibility maturation (Ostrowski et al.
     Cell 2025, statistical layer), group level."""
     input:
@@ -42,43 +37,44 @@ rule fiberseq_replication_run:
         tf_windows = outdir + "/tf_windows.tsv",
         tf_profile = outdir + "/tf_profile.tsv",
         plots = [outdir + "/replicating." + fmt
-                 for fmt in _formats_replication],
+                 for fmt in formats],
     log:
-        logdir + "/replication_run.log"
-    threads: rule_res("fiberseq_replication").get("threads", 4)
-    benchmark: logdir + "/replication_run.benchmark.tsv"
+        logdir + "/replication/replication_run.log"
+    threads: rule_res("replication_run").get("threads", 4)
+    benchmark: logdir + "/replication/replication_run.benchmark.tsv"
     resources:
         mem_mb = lambda wildcards, input, attempt: rule_res(
-            "fiberseq_replication", input_size=input_size_mb(input),
+            "replication_run", input_size=input_size_mb(input),
             attempt=attempt).get("mem_mb", 16000),
     conda:
         "replication.yaml"
     container:
-        sif("replication.yaml", "fiberseq_replication_run")
+        sif("replication.yaml", "replication_run")
     params:
         script = ROOT_DIR + "/modules/fiberseq/replication/bin/replicating.py",
-        msp = _msp,
-        nuc = _nuc,
-        labeled = _labeled,
+        msp = config.get("inputs", {}).get("replication", {}).get("msp") or {},
+        nuc = config.get("inputs", {}).get("replication", {}).get("nuc") or {},
+        labeled = config.get("inputs", {}).get("replication", {}).get("labeled") or {},
         motifs_bed = config.get("Params", {}).get(
             "fiberseq_replication", {}).get("motifs_bed"),
-        formats = _formats_replication,
+        formats = formats,
         p = config.get("Params", {}).get("fiberseq_replication", {}).get(
-            "fiberseq_replication_run", {}),
+            "replication_run", {}),
     run:
         log_path = str(log)
         open(log_path, "a").close()
-        rule_logger = setup_logger("fiberseq_replication_run", log_file=log_path)
+        rule_logger = setup_logger("replication_run", log_file=log_path)
         start_ts = time.time()
         try:
             current_time = time.strftime("%Y%m%d_%H%M%S", time.localtime())
-            rule_logger.info(f"Start replication analysis at {current_time}")
-            os.makedirs(outdir, exist_ok=True)
-            script = receipt_script(f"fiberseq_replication_run_{current_time}.sh")
-            plain_script = os.path.join(outdir, "fiberseq_replication_run.sh")
+            rule_logger.info(f"Start replication_run at {current_time}")
+            sample_outdir = os.path.dirname(str(output.accessibility))
+            os.makedirs(sample_outdir, exist_ok=True)
+            script = receipt_script(f"replication_run_{current_time}.sh")
+            plain_script = os.path.join(sample_outdir, "replication_run.sh")
             cmd = [
                 "python", params.script,
-                "-o", outdir,
+                "-o", sample_outdir,
                 "--n-draws", str(params.p.get("n_draws", 100)),
                 "--motif-flank", str(params.p.get("motif_flank", 750)),
                 "--tf-window", str(params.p.get("tf_window", 150)),
@@ -112,24 +108,25 @@ rule fiberseq_replication_run:
                 f.write(f"export MKL_NUM_THREADS={threads}\n")
                 f.write(f"export NUMBA_NUM_THREADS={threads}\n")
                 f.write(f"export VECLIB_MAXIMUM_THREADS={threads}\n")
-                f.write(" ".join(cmd) + "\n")
+                f.write(" ".join(shlex.quote(str(x)) for x in cmd) + "\n")
             rule_logger.info("Executing: " + " ".join(cmd))
+            os.makedirs(os.path.dirname(plain_script), exist_ok=True)
             shutil.copyfile(script, plain_script)
             if SCRIPT_ONLY:
                 script_only_touch(output)
             else:
                 shell(f"bash {plain_script} >> {log_path} 2>&1")
         except Exception as e:
-            rule_logger.error(f"Error occurred during fiberseq_replication_run: {e}\n")
-            raise RuntimeError(f"Error occurred during fiberseq_replication_run: {e}, you can check the log file {log_path} for more details.\n")
-
-
+            rule_logger.error(f"Error occurred during replication_run: {e}\n")
+            raise RuntimeError(f"Error occurred during replication_run: {e}, you can check the log file {log_path} for more details.\n")
         finally:
             elapsed = time.time() - start_ts
-            rule_logger.info(f"replication analysis finished at "
+            rule_logger.info(f"replication_run finished at "
                              f"{time.strftime('%Y%m%d_%H%M%S', time.localtime())} "
                              f"(elapsed {elapsed:.1f}s)")
-rule fiberseq_replication_result:
+
+
+rule replication_result:
     input:
         accessibility = outdir + "/accessibility_foldchange.tsv",
         footprint_sizes = outdir + "/footprint_sizes.tsv",
@@ -137,4 +134,4 @@ rule fiberseq_replication_result:
         tf_windows = outdir + "/tf_windows.tsv",
         tf_profile = outdir + "/tf_profile.tsv",
         plots = [outdir + "/replicating." + fmt
-                 for fmt in _formats_replication],
+                 for fmt in formats],

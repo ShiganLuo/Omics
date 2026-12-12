@@ -1,25 +1,28 @@
 {
-    "indir": "input",
-    "outdir": "output",
-    "logdir": "logs",
-    "samples": [],
-    "Procedure": {
-        "percolator": null
-    },
-    "Params": {
+  "indir": "input",
+  "outdir": "output",
+  "logdir": "logs",
+  "samples": [],
+  "Procedure": {
+    "percolator": null
+  },
+  "Params": {
+    "psm_rescoring": {
+      "search_engine": "comet",
+      "psm_feature_extractor": {
         "psm_rescoring": {
-            "search_engine": "comet",
-            "psm_feature_extractor": {
-                "psm_rescoring": {
-                    "extra": ""
-                }
-            },
-            "percolator": {
-                "psm_rescoring": {
-                    "train_FDR": 0.05,
-                    "test_FDR": 0.05
-                }
-            }
+          "extra": ""
         }
+      },
+      "percolator": {
+        "psm_rescoring": {
+          "train_FDR": 0.05,
+          "test_FDR": 0.05
+        }
+      }
     }
+  },
+  "env": {
+    "openms": "/data/16T/Database/env/openms/openms.sif"
+  }
 }

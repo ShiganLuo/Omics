@@ -1,9 +1,9 @@
 include: "../../common/common.smk"
 
-indir = config.get("indir", "input")
-outdir = config.get("outdir", "output")
-logdir = config.get("logdir", "log")
-ROOT_DIR = config.get("ROOT_DIR", ".")
+indir = config.get("indir") or "input"
+outdir = config.get("outdir") or "output"
+logdir = config.get("logdir") or "log"
+ROOT_DIR = config.get("ROOT_DIR") or "."
 def get_input_for_extract_rRNA(wildcards):
     """Dynamically determines the input fasta and gtf files for extract_rRNA based on the genome."""
     logger.info(f"[get_input_for_extract_rRNA] called with wildcards: {wildcards}")

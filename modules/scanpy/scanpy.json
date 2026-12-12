@@ -1,200 +1,203 @@
 {
-    "indir": "input",
-    "outdir": "output",
-    "logdir": "logs",
-    "species": null,
-    "gene_tsv": null,
-    "te_bed": null,
-    "ROOT_DIR": null,
-    "Procedure": {
-        "scanpy": null
-    },
-    "Params": {
-        "scanpy": {
-            "tissue_samples": {},
-            "tissue_params": {
-                "Muscle": {
-                    "scanpy_auto": {
-                        "min_genes": 300,
-                        "min_counts": 500,
-                        "max_pct_mt": 20.0,
-                        "n_pcs": 50,
-                        "auto_n_pcs": false,
-                        "n_neighbors": 30,
-                        "resolution": 0.65
-                        }
-                }
-            },
-            "scTE": {
-                "scanpy_qc": {
-                    "min_genes": 200,
-                    "max_genes": 6000,
-                    "max_pct_mt": 20,
-                    "n_top_genes": 3000,
-                    "use_mad": false,
-                    "scrublet": true,
-                    "doublet_rate": 0.06,
-                    "formats": [
-                        "png"
-                    ]
-                },
-                "scanpy_merge": {
-                    "formats": [
-                        "png"
-                    ]
-                },
-                "scanpy_auto": {
-                    "llm_method": null,
-                    "llm_model": null,
-                    "llm_api_key": null,
-                    "llm_base_url": null,
-                    "max_iterations": 3,
-                    "min_genes": 800,
-                    "min_counts": 3000,
-                    "max_pct_mt": 20.0,
-                    "n_pcs": 50,
-                    "n_neighbors": 50,
-                    "n_top_genes": 3000,
-                    "batch_method": "harmony",
-                    "batch_key": "sample_id",
-                    "auto_n_pcs": true,
-                    "skip_te": true,
-                    "marker_supplement_llm": true,
-                    "exclude_genes": "",
-                    "exclude_from_deg": false,
-                    "resolution": 0.8,
-                    "marker_supplement": {},
-                    "formats": [
-                        "png"
-                    ],
-                    "regress_cell_cycle": true,
-                    "save_iteration_h5ad": false
-                },
-                "scanpy_reannotate": {
-                    "cluster_annotations": {},
-                    "marker_supplement": {},
-                    "formats": [
-                        "png"
-                    ]
-                },
-                "scanpy_advanced": {
-                    "n_pcs": 50,
-                    "n_neighbors": 50,
-                    "trajectory": false,
-                    "velocity": false,
-                    "communication": false,
-                    "cnv": false,
-                    "gtf": "",
-                    "cnv_reference": "",
-                    "cluster_annotations": {},
-                    "formats": [
-                        "png"
-                    ]
-                },
-                "scanpy_pseudobulk": {
-                    "enabled": false,
-                    "compare": [],
-                    "min_cells": 30,
-                    "min_counts": 1000,
-                    "n_pseudo_reps": 3,
-                    "min_cells_per_rep": 10,
-                    "cell_types": [],
-                    "top_cell_types": [],
-                    "highlight_genes": [],
-                    "deg_mode": [
-                        "gene"
-                    ],
-                    "cluster_annotations": {},
-                    "formats": [
-                        "png"
-                    ]
-                }
-            },
-            "cellranger": {
-                "scanpy_qc": {
-                    "min_genes": 200,
-                    "max_genes": 6000,
-                    "max_pct_mt": 20,
-                    "n_top_genes": 3000,
-                    "use_mad": false,
-                    "scrublet": true,
-                    "doublet_rate": 0.06,
-                    "formats": [
-                        "png"
-                    ]
-                },
-                "scanpy_merge": {
-                    "formats": [
-                        "png"
-                    ]
-                },
-                "scanpy_auto": {
-                    "llm_method": null,
-                    "llm_model": null,
-                    "llm_api_key": null,
-                    "llm_base_url": null,
-                    "max_iterations": 3,
-                    "min_genes": 800,
-                    "min_counts": 3000,
-                    "max_pct_mt": 20.0,
-                    "n_pcs": 50,
-                    "n_neighbors": 50,
-                    "n_top_genes": 3000,
-                    "batch_method": "harmony",
-                    "batch_key": "sample_id",
-                    "auto_n_pcs": true,
-                    "skip_te": true,
-                    "marker_supplement_llm": true,
-                    "exclude_genes": "",
-                    "exclude_from_deg": false,
-                    "resolution": 0.8,
-                    "marker_supplement": {},
-                    "formats": [
-                        "png"
-                    ],
-                    "regress_cell_cycle": true,
-                    "save_iteration_h5ad": false
-                },
-                "scanpy_reannotate": {
-                    "cluster_annotations": {},
-                    "marker_supplement": {},
-                    "formats": [
-                        "png"
-                    ]
-                },
-                "scanpy_advanced": {
-                    "n_pcs": 50,
-                    "n_neighbors": 50,
-                    "trajectory": false,
-                    "velocity": false,
-                    "communication": false,
-                    "cnv": false,
-                    "gtf": "",
-                    "cnv_reference": "",
-                    "cluster_annotations": {},
-                    "formats": [
-                        "png"
-                    ]
-                },
-                "scanpy_pseudobulk": {
-                    "enabled": false,
-                    "compare": [],
-                    "min_cells": 30,
-                    "min_counts": 1000,
-                    "n_pseudo_reps": 3,
-                    "min_cells_per_rep": 10,
-                    "cell_types": [],
-                    "top_cell_types": [],
-                    "highlight_genes": [],
-                    "deg_mode": [
-                        "gene"
-                    ],
-                    "cluster_annotations": {},
-                    "formats": [
-                        "png"
-                    ]
-                }
-            }
+  "indir": "input",
+  "outdir": "output",
+  "logdir": "logs",
+  "species": null,
+  "gene_tsv": null,
+  "te_bed": null,
+  "ROOT_DIR": null,
+  "Procedure": {
+    "scanpy": null
+  },
+  "Params": {
+    "scanpy": {
+      "tissue_samples": {},
+      "tissue_params": {
+        "Muscle": {
+          "scanpy_auto": {
+            "min_genes": 300,
+            "min_counts": 500,
+            "max_pct_mt": 20.0,
+            "n_pcs": 50,
+            "auto_n_pcs": false,
+            "n_neighbors": 30,
+            "resolution": 0.65
+          }
         }
+      },
+      "scTE": {
+        "scanpy_qc": {
+          "min_genes": 200,
+          "max_genes": 6000,
+          "max_pct_mt": 20,
+          "n_top_genes": 3000,
+          "use_mad": false,
+          "scrublet": true,
+          "doublet_rate": 0.06,
+          "formats": [
+            "png"
+          ]
+        },
+        "scanpy_merge": {
+          "formats": [
+            "png"
+          ]
+        },
+        "scanpy_auto": {
+          "llm_method": null,
+          "llm_model": null,
+          "llm_api_key": null,
+          "llm_base_url": null,
+          "max_iterations": 3,
+          "min_genes": 800,
+          "min_counts": 3000,
+          "max_pct_mt": 20.0,
+          "n_pcs": 50,
+          "n_neighbors": 50,
+          "n_top_genes": 3000,
+          "batch_method": "harmony",
+          "batch_key": "sample_id",
+          "auto_n_pcs": true,
+          "skip_te": true,
+          "marker_supplement_llm": true,
+          "exclude_genes": "",
+          "exclude_from_deg": false,
+          "resolution": 0.8,
+          "marker_supplement": {},
+          "formats": [
+            "png"
+          ],
+          "regress_cell_cycle": true,
+          "save_iteration_h5ad": false
+        },
+        "scanpy_reannotate": {
+          "cluster_annotations": {},
+          "marker_supplement": {},
+          "formats": [
+            "png"
+          ]
+        },
+        "scanpy_advanced": {
+          "n_pcs": 50,
+          "n_neighbors": 50,
+          "trajectory": false,
+          "velocity": false,
+          "communication": false,
+          "cnv": false,
+          "gtf": "",
+          "cnv_reference": "",
+          "cluster_annotations": {},
+          "formats": [
+            "png"
+          ]
+        },
+        "scanpy_pseudobulk": {
+          "enabled": false,
+          "compare": [],
+          "min_cells": 30,
+          "min_counts": 1000,
+          "n_pseudo_reps": 3,
+          "min_cells_per_rep": 10,
+          "cell_types": [],
+          "top_cell_types": [],
+          "highlight_genes": [],
+          "deg_mode": [
+            "gene"
+          ],
+          "cluster_annotations": {},
+          "formats": [
+            "png"
+          ]
+        }
+      },
+      "cellranger": {
+        "scanpy_qc": {
+          "min_genes": 200,
+          "max_genes": 6000,
+          "max_pct_mt": 20,
+          "n_top_genes": 3000,
+          "use_mad": false,
+          "scrublet": true,
+          "doublet_rate": 0.06,
+          "formats": [
+            "png"
+          ]
+        },
+        "scanpy_merge": {
+          "formats": [
+            "png"
+          ]
+        },
+        "scanpy_auto": {
+          "llm_method": null,
+          "llm_model": null,
+          "llm_api_key": null,
+          "llm_base_url": null,
+          "max_iterations": 3,
+          "min_genes": 800,
+          "min_counts": 3000,
+          "max_pct_mt": 20.0,
+          "n_pcs": 50,
+          "n_neighbors": 50,
+          "n_top_genes": 3000,
+          "batch_method": "harmony",
+          "batch_key": "sample_id",
+          "auto_n_pcs": true,
+          "skip_te": true,
+          "marker_supplement_llm": true,
+          "exclude_genes": "",
+          "exclude_from_deg": false,
+          "resolution": 0.8,
+          "marker_supplement": {},
+          "formats": [
+            "png"
+          ],
+          "regress_cell_cycle": true,
+          "save_iteration_h5ad": false
+        },
+        "scanpy_reannotate": {
+          "cluster_annotations": {},
+          "marker_supplement": {},
+          "formats": [
+            "png"
+          ]
+        },
+        "scanpy_advanced": {
+          "n_pcs": 50,
+          "n_neighbors": 50,
+          "trajectory": false,
+          "velocity": false,
+          "communication": false,
+          "cnv": false,
+          "gtf": "",
+          "cnv_reference": "",
+          "cluster_annotations": {},
+          "formats": [
+            "png"
+          ]
+        },
+        "scanpy_pseudobulk": {
+          "enabled": false,
+          "compare": [],
+          "min_cells": 30,
+          "min_counts": 1000,
+          "n_pseudo_reps": 3,
+          "min_cells_per_rep": 10,
+          "cell_types": [],
+          "top_cell_types": [],
+          "highlight_genes": [],
+          "deg_mode": [
+            "gene"
+          ],
+          "cluster_annotations": {},
+          "formats": [
+            "png"
+          ]
+        }
+      }
     }
+  },
+  "env": {
+    "scanpy": "/data/16T/Database/env/scanpy/scanpy.sif"
+  }
 }

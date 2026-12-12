@@ -10,5 +10,8 @@
       "window_size": 100000,
       "window_step": 50000
     }
+  },
+  "env": {
+    "vcftools_population": "/data/16T/Database/env/vcftools/vcftools_population.sif"
   }
 }

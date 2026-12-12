@@ -28,9 +28,9 @@
 {outdir}/{contrast}/TEcount/{contrast}.TEcount_Gene.name.tsv     # 基因表(供 modules/function)
 ```
 
-回执:`{outdir}/{contrast}/fiberseq_diff_run_{contrast}.sh`(另有
+回执:`{outdir}/{contrast}/diff_run_{contrast}.sh`(另有
 `{logdir}/cmd/...` 时间戳历史,见父 README 回执双写约定);日志
-`{logdir}/group/fiberseq_diff_run_{contrast}.log`。
+`{logdir}/group/diff_run_{contrast}.log`。
 
 ### 1.3 参数
 
@@ -45,7 +45,7 @@ config 位于 `Params.fiberseq_diff` 下:
 | `Params.fiberseq_diff.alpha` | `-p` | 0.05 | BH-FDR 阈值 |
 | (contrast) | `-C` | wildcard | 只跑指定对比(缺省脚本跑 design 里全部) |
 | `Params.fiberseq_diff.formats` | `-f/--format`(可重复) | ["pdf"] | 火山图输出格式(多种同时输出),合法值 png pdf svg ps eps tif tiff jpg jpeg pgf raw rgba |
-| (threads) | — | 4 | `rule_res("fiberseq_diff_run")` 可覆盖 |
+| (threads) | — | 4 | `rule_res("diff_run")` 可覆盖 |
 | (mem_mb) | — | 8000 | 资源声明 |
 
 直接调用示例(引擎命令,与规则生成的回执一致):
@@ -57,7 +57,7 @@ python modules/fiberseq/bin/diff_accessibility.py \
     -a fiberseq_analysis/annotate/s1/s1.peaks_annotated.tsv \
     -C aged_vs_youth \
     -o fiberseq_analysis/diff/aged_vs_youth \
-    -p 0.05 -l log/group/fiberseq_diff_run_aged_vs_youth.log
+    -p 0.05 -l log/group/diff_run_aged_vs_youth.log
 ```
 
 ## 2. 算法原理与生物学意义

@@ -1,7 +1,7 @@
 
 include: "../common/common.smk"
 
-outdir=config.get("outdir","output"); logdir=config.get("logdir","logs"); easy_sfs=config.get("Procedure",{}).get("easySFS") or "easySFS.py"; analysis=config.get("Params",{}).get("analysis",{})
+outdir=config.get("outdir") or "output"; logdir=config.get("logdir") or "logs"; easy_sfs=config.get("Procedure",{}).get("easySFS") or "easySFS.py"; analysis=config.get("Params",{}).get("analysis",{})
 if analysis.get("history",False):
  if not config.get("populations"): raise ValueError("easySFS requires populations")
  rule easySFS_population_history:

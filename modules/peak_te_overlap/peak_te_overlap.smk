@@ -1,14 +1,14 @@
 include: "../common/common.smk"
 
 
-outdir = config.get("outdir", "output")
-logdir = config.get("logdir", "log")
+outdir = config.get("outdir") or "output"
+logdir = config.get("logdir") or "log"
 peaks_indir = config.get("peaks_indir", "peaks")
 bam_indir = config.get("bam_indir", "")
 samples = config.get("samples", [])
 sample_ip_input_map = config.get("sample_ip_input_map", {})
 te_gtf = config.get("genome", {}).get("te_gtf")
-MODULE_DIR = os.path.join(config.get("ROOT_DIR", "."), "modules", "peak_te_overlap")
+MODULE_DIR = os.path.join(config.get("ROOT_DIR") or ".", "modules", "peak_te_overlap")
 CHART_SCRIPT = os.path.join(MODULE_DIR, "bin", "plot_te_overlap.py")
 
 _formats_peak_te_overlap_fig = config.get("Params", {}).get("peak_te_overlap", {}).get("peak_te_overlap_fig", {}).get("formats") or ["png"]

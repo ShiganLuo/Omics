@@ -1,9 +1,9 @@
 include: "../../common/common.smk"
 epifany = config.get("Procedure", {}).get("epifany") or "Epifany"
 
-indir = config.get("indir", "data/psm_fdr")
-outdir = config.get("outdir", "output")
-logdir = config.get("logdir", "logs")
+indir = config.get("indir") or "data/psm_fdr"
+outdir = config.get("outdir") or "output"
+logdir = config.get("logdir") or "logs"
 samples = config.get("samples", [])
 
 

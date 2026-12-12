@@ -1,8 +1,8 @@
 include: "../../common/common.smk"
 import json  # noqa: E402
 
-outdir = config.get("outdir", "output")
-logdir = config.get("logdir_combine", config.get("logdir", "log"))
+outdir = config.get("outdir") or "output"
+logdir = config.get("logdir_combine", config.get("logdir") or "log")
 samples = config.get("samples", [])
 _inputs = config.get("inputs", {}) or {}
 _tel = config.get("Params", {}).get("telomere", {})

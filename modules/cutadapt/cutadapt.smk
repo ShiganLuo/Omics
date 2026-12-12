@@ -1,8 +1,8 @@
 include: "../common/common.smk"
 
-outdir = config.get("outdir", "output")
-indir = config.get("indir", "input")
-logdir = config.get("logdir", "logs")
+outdir = config.get("outdir") or "output"
+indir = config.get("indir") or "input"
+logdir = config.get("logdir") or "logs"
 paired_samples = config.get("paired_samples", [])
 single_samples = config.get("single_samples", [])
 mode = config.get("mode") or None

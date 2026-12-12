@@ -7,8 +7,8 @@ BEDTOOLS = config.get("Procedure", {}).get("bedtools") or "bedtools"
 TAILER = config.get("Procedure", {}).get("tailer") or "Tailer"
 
 
-outdir = config.get("outdir", "output")
-logdir = config.get("logdir", "log")
+outdir = config.get("outdir") or "output"
+logdir = config.get("logdir") or "log"
 final_bam_dir = config.get("final_bam_dir", "")
 
 def final_bam(wildcards):

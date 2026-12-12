@@ -1,8 +1,8 @@
 include: "../common/common.smk"
 
-outdir = config.get("outdir", "output")
-indir = config.get("indir", "output/raw_fastq")
-logdir = config.get("logdir", "log")
+outdir = config.get("outdir") or "output"
+indir = config.get("indir") or "output/raw_fastq"
+logdir = config.get("logdir") or "log"
 mode = config.get("mode") or None
 
 # 参数精确到 rule:Params.trim_galore.<rule_name>.<key>(config 全量路径直读;

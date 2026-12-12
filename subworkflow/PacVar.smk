@@ -1,15 +1,15 @@
 shell.prefix("set -x; set -e;")
-config.setdefault("OUTDIR_ROOT", config.get("Params", {}).get("workflow", {}).get("outdir", "output"))
+config.setdefault("OUTDIR_ROOT", config.get("Params", {}).get("workflow", {}).get("outdir") or "output")
 include: "../modules/common/common.smk"
 comparisons_view = design_comparisons(
     config.get("sample_params", {}).get("design") or {},
     config.get("sample_params", {}).get("organism_samples") or {})
 comparisons_flat = {n: c for _oc in comparisons_view.values() for n, c in _oc.items()}
 from snakemake.logging import logger
-ROOT_DIR = config.get("ROOT_DIR", ".")
-indir = config.get("Params", {}).get("workflow").get("indir", "data/fastq")
-outdir = config.get("Params", {}).get("workflow").get("outdir", "output")
-logdir = config.get("Params", {}).get("workflow").get("logdir", "logs")
+ROOT_DIR = config.get("ROOT_DIR") or "."
+indir = config.get("Params", {}).get("workflow").get("indir") or "data/fastq"
+outdir = config.get("Params", {}).get("workflow").get("outdir") or "output"
+logdir = config.get("Params", {}).get("workflow").get("logdir") or "logs"
 samples = config.get("sample_params", {}).get("samples", [])
 snv_caller = config.get("Params", {}).get("workflow").get("snv_caller", "deepvariant")
 outfiles = config.get("outfiles", [])
@@ -443,7 +443,7 @@ module centromere:
     snakefile: "../modules/centromere/centromere.smk"
     config: centromere_config
 logger.debug(f"centromere_config: {centromere_config}")
-use rule * from centromere as PacVar_centromere_*
+use rule * from centromere as PacVar_*
 
 DECOIL_COV_DIR = f"{outdir}/eccdna/coverage"
 

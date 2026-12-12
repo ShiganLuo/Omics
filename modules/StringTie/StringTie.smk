@@ -5,7 +5,7 @@ outdir = config.get("outdir") or "output"
 logdir = config.get("logdir") or "log"
 samples = config.get("samples") or []
 sample_groups = config.get("sample_groups") or {}
-ROOT_DIR = config.get("ROOT_DIR", ".")
+ROOT_DIR = config.get("ROOT_DIR") or "."
 
 _formats = config.get("Params", {}).get("StringTie", {}).get("formats") or ["png"]
 if isinstance(_formats, str):

@@ -27,5 +27,7 @@
       "fiber_report": {}
     }
   },
-  "env": {}
+  "env": {
+    "fiberseq": "/data/16T/Database/env/fiberseq/fiberseq.sif"
+  }
 }

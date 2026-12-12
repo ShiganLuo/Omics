@@ -32,5 +32,8 @@
         "telomere_bed": "/data/16T/luosg/workflow/Omics/assests/test/data/telomere/telomere.bed"
       }
     }
+  },
+  "env": {
+    "telomere": "/data/16T/Database/env/telomere/telomere.sif"
   }
 }

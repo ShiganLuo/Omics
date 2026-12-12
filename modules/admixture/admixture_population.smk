@@ -1,7 +1,7 @@
 
 include: "../common/common.smk"
 
-outdir=config.get("outdir","output"); logdir=config.get("logdir","logs"); admixture=config.get("Procedure",{}).get("admixture") or "admixture"; prefix=outdir+"/analysis/plink/population_snps"; ks=config.get("Params",{}).get("analysis",{}).get("admixture_k",[2,3,4,5,6])
+outdir=config.get("outdir") or "output"; logdir=config.get("logdir") or "logs"; admixture=config.get("Procedure",{}).get("admixture") or "admixture"; prefix=outdir+"/analysis/plink/population_snps"; ks=config.get("Params",{}).get("analysis",{}).get("admixture_k",[2,3,4,5,6])
 rule admixture_population:
  input: bed=prefix+".bed",bim=prefix+".bim",fam=prefix+".fam"
  output: q=outdir+"/analysis/structure/admixture.K{k}.Q",p=outdir+"/analysis/structure/admixture.K{k}.P"

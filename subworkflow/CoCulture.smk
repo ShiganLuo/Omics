@@ -1,6 +1,6 @@
 shell.prefix("set -x; set -e;")
 from snakemake.logging import logger
-ROOT_DIR = config.get("ROOT_DIR", ".")
+ROOT_DIR = config.get("ROOT_DIR") or "."
 _wf = config.get("Params", {}).get("workflow", {})
 _sp = config.get("sample_params", {})
 indir = _wf.get("indir") or "data/fastq"

@@ -2,11 +2,11 @@ shell.prefix("set -x; set -e;")
 from snakemake.logging import logger
 import os
 
-ROOT_DIR = config.get("ROOT_DIR", ".")
+ROOT_DIR = config.get("ROOT_DIR") or "."
 outfiles = config.get("outfiles", [])
-indir = config.get("Params", {}).get("workflow").get("indir", "data/fastq")
-outdir = config.get("Params", {}).get("workflow").get("outdir", "output")
-logdir = config.get("Params", {}).get("workflow").get("logdir", "logs")
+indir = config.get("Params", {}).get("workflow").get("indir") or "data/fastq"
+outdir = config.get("Params", {}).get("workflow").get("outdir") or "output"
+logdir = config.get("Params", {}).get("workflow").get("logdir") or "logs"
 paired_samples = config.get("sample_params", {}).get("paired_samples", [])
 single_samples = config.get("sample_params", {}).get("single_samples", [])
 all_samples = config.get("sample_params", {}).get("samples", [])
@@ -632,8 +632,8 @@ module igv:
     snakefile: "../modules/igv/igv.smk"
     config: igv_config
 logger.info(f"igv_config: {igv_config}")
-use rule samtools_dedup from igv as ncRNAseq_dedup
-use rule wig from igv as ncRNAseq_bigwig
+use rule samtools_dedup from igv as ncRNAseq_samtools_dedup
+use rule wig from igv as ncRNAseq_wig
 
 regionplot_params = config.get("Params", {}).get("regionplot", {})
 regionplot_config = {
@@ -699,8 +699,8 @@ logger.info(f"featureCounts_config: {featureCounts_config}")
 module featureCounts:
     snakefile: "../modules/featureCounts/featureCounts.smk"
     config: featureCounts_config
-use rule featureCounts_single_noMultiple from featureCounts as ncRNAseq_featureCounts_single
-use rule featureCounts_paired_noMultiple from featureCounts as ncRNAseq_featureCounts_paired
+use rule featureCounts_single_noMultiple from featureCounts as ncRNAseq_featureCounts_single_noMultiple
+use rule featureCounts_paired_noMultiple from featureCounts as ncRNAseq_featureCounts_paired_noMultiple
 use rule featureCounts_result from featureCounts as ncRNAseq_featureCounts_result
 
 ncRNAseq_report_config = {

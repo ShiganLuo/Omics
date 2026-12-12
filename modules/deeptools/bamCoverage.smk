@@ -1,8 +1,8 @@
 include: "../common/common.smk"
 
-indir = config.get("indir", "input")
-outdir = config.get("outdir", "output")
-logdir = config.get("logdir", "log")
+indir = config.get("indir") or "input"
+outdir = config.get("outdir") or "output"
+logdir = config.get("logdir") or "log"
 
 bam_substring = config.get("bam_substring") or ""
 bw_suffix = config.get("bw_suffix") or ".coverage.bw"

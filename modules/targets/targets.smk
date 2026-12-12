@@ -1,11 +1,11 @@
 include: "../common/common.smk"
 
-indir = config.get("indir", "input")
-outdir = config.get("outdir", "output")
-logdir = config.get("logdir", "log")
+indir = config.get("indir") or "input"
+outdir = config.get("outdir") or "output"
+logdir = config.get("logdir") or "log"
 bam_suffix = config.get("bam_suffix", "")
 samples = config.get("samples", [])
-ROOT_DIR = config.get("ROOT_DIR", ".")
+ROOT_DIR = config.get("ROOT_DIR") or "."
 _derive = config.get("Params", {}).get("derive", {}) or {}
 
 rule derive_targets:

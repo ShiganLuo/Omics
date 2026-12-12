@@ -1,18 +1,24 @@
 {
-    "indir": "input",
-    "outdir": "output",
-    "logdir": "log",
-    "Procedure": {
-        "pbmm2": "pbmm2",
-        "samtools": "samtools"
+  "indir": "input",
+  "outdir": "output",
+  "logdir": "log",
+  "Procedure": {
+    "pbmm2": "pbmm2",
+    "samtools": "samtools"
+  },
+  "genome": {
+    "GRCh38": {
+      "fasta": "path/to/GRCh38.fa"
     },
-    "genome": {
-        "GRCh38": {
-            "fasta": "path/to/GRCh38.fa"
-        },
-        "GRCm39": {
-            "fasta": "path/to/GRCm39.fa"
-        }
-    },
-    "samples": ["sample1", "sample2"]
+    "GRCm39": {
+      "fasta": "path/to/GRCm39.fa"
+    }
+  },
+  "samples": [
+    "sample1",
+    "sample2"
+  ],
+  "env": {
+    "pbmm2": "/data/16T/Database/env/pbmm2/pbmm2.sif"
+  }
 }

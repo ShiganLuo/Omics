@@ -25,5 +25,8 @@
     "hisat2": "hisat2",
     "hisat2-build": "hisat2-build",
     "samtools": "samtools"
+  },
+  "env": {
+    "hisat2": "/data/16T/Database/env/hisat2/hisat2.sif"
   }
 }

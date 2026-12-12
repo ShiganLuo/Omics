@@ -10,7 +10,12 @@
   "input_samples": [],
   "Params": {
     "macs3": {
-      "formats": ["png"]
+      "formats": [
+        "png"
+      ]
     }
+  },
+  "env": {
+    "macs3": "/data/16T/Database/env/macs3/macs3.sif"
   }
 }

@@ -1,17 +1,20 @@
 {
-    "indir": "input",
-    "outdir": "output",
-    "logdir": "logs",
-    "samples": [],
-    "Procedure": {
-        "epifany": null
-    },
-    "Params": {
-        "protein_inference": {
-            "protein_inference": {
-                "method": "epifany",
-                "greedy_group_resolution": "none"
-            }
-        }
+  "indir": "input",
+  "outdir": "output",
+  "logdir": "logs",
+  "samples": [],
+  "Procedure": {
+    "epifany": null
+  },
+  "Params": {
+    "protein_inference": {
+      "protein_inference": {
+        "method": "epifany",
+        "greedy_group_resolution": "none"
+      }
     }
+  },
+  "env": {
+    "openms": "/data/16T/Database/env/openms/openms.sif"
+  }
 }

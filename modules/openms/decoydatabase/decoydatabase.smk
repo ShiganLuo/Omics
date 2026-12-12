@@ -1,9 +1,9 @@
 include: "../../common/common.smk"
 openms = config.get("Procedure", {}).get("openms") or "DecoyDatabase"
 
-indir = config.get("indir", "data/fasta")
-outdir = config.get("outdir", "output")
-logdir = config.get("logdir", "logs")
+indir = config.get("indir") or "data/fasta"
+outdir = config.get("outdir") or "output"
+logdir = config.get("logdir") or "logs"
 protein_fasta = config.get("genome", {}).get("protein_fasta")
 
 

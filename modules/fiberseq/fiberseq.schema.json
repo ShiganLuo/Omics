@@ -35,7 +35,7 @@
         "nullable": true,
         "required": false,
         "properties": {
-          "fiberseq_annotate_run": {
+          "annotate_run": {
             "type": "dict",
             "nullable": true,
             "required": false,
@@ -59,7 +59,7 @@
         "nullable": true,
         "required": false,
         "properties": {
-          "fiberseq_motif_profile": {
+          "motif_profile": {
             "type": "dict",
             "nullable": true,
             "required": false,
@@ -82,7 +82,7 @@
               }
             }
           },
-          "fiberseq_motif_result": {
+          "motif_result": {
             "type": "dict",
             "nullable": true,
             "required": false,
@@ -95,7 +95,7 @@
               }
             }
           },
-          "fiberseq_motif_scan": {
+          "motif_scan": {
             "type": "dict",
             "nullable": true,
             "required": false,
@@ -114,7 +114,7 @@
         "nullable": true,
         "required": false,
         "properties": {
-          "fiberseq_footprint_run": {
+          "footprint_run": {
             "type": "dict",
             "nullable": true,
             "required": false,
@@ -132,7 +132,7 @@
               }
             }
           },
-          "fiberseq_footprint_result": {
+          "footprint_result": {
             "type": "dict",
             "nullable": true,
             "required": false,
@@ -152,7 +152,7 @@
         "nullable": true,
         "required": false,
         "properties": {
-          "fiberseq_nucpos_run": {
+          "nucpos_run": {
             "type": "dict",
             "nullable": true,
             "required": false,
@@ -180,7 +180,7 @@
               }
             }
           },
-          "fiberseq_nucpos_result": {
+          "nucpos_result": {
             "type": "dict",
             "nullable": true,
             "required": false,
@@ -206,7 +206,7 @@
         "nullable": true,
         "required": false,
         "properties": {
-          "fiberseq_diff_run": {
+          "diff_run": {
             "type": "dict",
             "nullable": true,
             "required": false,
@@ -236,7 +236,7 @@
         "nullable": true,
         "required": false,
         "properties": {
-          "fiberseq_coactuation_run": {
+          "coactuation_run": {
             "type": "dict",
             "nullable": true,
             "required": false,
@@ -268,7 +268,7 @@
               }
             }
           },
-          "fiberseq_coactuation_fig": {
+          "coactuation_fig": {
             "type": "dict",
             "nullable": true,
             "required": false,
@@ -334,7 +334,7 @@
         "nullable": true,
         "required": false,
         "properties": {
-          "fiberseq_haplotype_diff": {
+          "haplotype_diff": {
             "type": "dict",
             "nullable": true,
             "required": false,
@@ -358,7 +358,7 @@
         "nullable": true,
         "required": false,
         "properties": {
-          "fiberseq_censat_run": {
+          "censat_run": {
             "type": "dict",
             "nullable": true,
             "required": false,
@@ -386,7 +386,7 @@
               }
             }
           },
-          "fiberseq_censat_result": {
+          "censat_result": {
             "type": "dict",
             "nullable": true,
             "required": false,
@@ -406,7 +406,7 @@
         "nullable": true,
         "required": false,
         "properties": {
-          "fiberseq_track_run": {
+          "track_run": {
             "type": "dict",
             "nullable": true,
             "required": false,

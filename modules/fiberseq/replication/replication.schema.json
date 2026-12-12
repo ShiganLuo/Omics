@@ -74,7 +74,7 @@
             "nullable": true,
             "required": false
           },
-          "fiberseq_replication_run": {
+          "replication_run": {
             "type": "dict",
             "nullable": true,
             "required": false,

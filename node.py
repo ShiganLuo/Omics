@@ -316,6 +316,75 @@ def _fill_repeatmasker_species(datajson: Dict[str, Any], workflow: str) -> None:
 
 
 
+def _warn_gsets_species_mismatch(gsets: List[str], species: str, workflow: str) -> None:
+    """Warn when a custom GMT's SYMBOL case convention mismatches the species.
+
+    go-kegg.r matches custom GMT members verbatim (SYMBOL hard match, no
+    species mapping), so an all-caps human GMT silently enriches nothing
+    against Title-case mouse genes.  Heuristic only: all-caps symbols
+    dominate human/macaque GMTs, mixed-case symbols dominate mouse GMTs.
+    """
+    for gmt in gsets:
+        if not os.path.isfile(gmt):
+            logger.warning(f"{workflow}: custom gene-set GMT not found, skip the "
+                           f"species check: {gmt}")
+            continue
+        symbols = set()
+        with open(gmt) as fh:
+            for line in fh:
+                parts = line.rstrip("\n").split("\t")
+                symbols.update(p for p in parts[2:] if p)
+        if not symbols:
+            continue
+        frac_all_caps = sum(1 for s in symbols if s.isupper()) / len(symbols)
+        if species == "mouse" and frac_all_caps > 0.5:
+            logger.warning(
+                f"{workflow}: custom gene-set GMT {gmt} looks human/macaque "
+                f"({frac_all_caps:.0%} all-caps SYMBOLs) but the enrichment "
+                f"species is mouse; go-kegg.r hard-matches GMT members verbatim "
+                f"so these sets will match almost nothing - convert the GMT "
+                f"with modules/function/bin/map_gmt_orthologs.py first")
+        elif species in ("human", "macaque") and frac_all_caps < 0.2:
+            logger.warning(
+                f"{workflow}: custom gene-set GMT {gmt} looks mouse-style "
+                f"({frac_all_caps:.0%} all-caps SYMBOLs) but the enrichment "
+                f"species is {species}; go-kegg.r hard-matches GMT members "
+                f"verbatim so these sets will match almost nothing")
+
+
+def _fill_pseudobulk_go_species(datajson: Dict[str, Any], workflow: str) -> None:
+    """Derive Params.function.pseudobulk_go.go_kegg.species from genome.default.
+
+    GO/KEGG annotation must match the DEG gene symbols, so the species is a
+    genome property, not a per-run choice (same derivation as sv_go_kegg).
+    An explicit config value is accepted only when it agrees with the genome
+    derivation; a mismatch raises instead of being silently replaced, so a
+    stale value surfaces at generation time.
+    """
+    go_kegg = (datajson.setdefault("Params", {}).setdefault("function", {})
+               .setdefault("pseudobulk_go", {}).setdefault("go_kegg", {}))
+    genome_key = str(datajson.get("genome", {}).get("default"))
+    species = resolve_genome(genome_key, "alias")
+    if species not in ("human", "mouse", "macaque"):
+        raise ValueError(
+            f"{workflow}: genome '{genome_key}' resolves to {species!r}, not one "
+            f"of human/mouse/macaque; set "
+            f"'Params.function.pseudobulk_go.go_kegg.species' in the config JSON.")
+    cfg_species = go_kegg.get("species")
+    if cfg_species and cfg_species != species:
+        raise ValueError(
+            f"{workflow}: Params.function.pseudobulk_go.go_kegg.species="
+            f"'{cfg_species}' contradicts genome '{genome_key}' (species "
+            f"'{species}'); fix the config value or drop it to derive from "
+            f"the genome")
+    if not cfg_species:
+        go_kegg["species"] = species
+        logger.info(
+            f"{workflow}: Params.function.pseudobulk_go.go_kegg.species := "
+            f"'{species}' (genome '{genome_key}')")
+    _warn_gsets_species_mismatch(go_kegg.get("gsets") or [], species, workflow)
+
+
 def _detect_current_server_db() -> str | None:
     """Detect current server's database dir by checking which paths in SERVER_DATABASE_DIR exist."""
     for db_dir in SERVER_DATABASE_DIR.values():
@@ -2528,12 +2597,7 @@ def runscRNAseq(
     datajson["sample_params"]["tissue_samples"] = tissue_samples
     pbgo_cfg = (datajson["Params"].get("function", {}) or {}).get("pseudobulk_go", {}) or {}
     if pbgo_cfg.get("enabled"):
-        pbgo_species = (pbgo_cfg.get("go_kegg") or {}).get("species")
-        if pbgo_species not in ("human", "mouse", "macaque"):
-            raise ValueError(
-                "scRNAseq: Params.function.pseudobulk_go.enabled=true requires "
-                "Params.function.pseudobulk_go.go_kegg.species to be one of "
-                f"human/mouse/macaque (got: {pbgo_species!r}).")
+        _fill_pseudobulk_go_species(datajson, "scRNAseq")
         outfiles.append(f"{outdir}/function/go_kegg/enrichment.done")
         # cross_cell panel: scheduled like every pseudobulk_go product once
         # gsea.gmt + set_focus.sets are configured; gene mode only.
@@ -2691,7 +2755,7 @@ def runFiberseq(
             outfiles.append(f"{outdir}/fiberseq_analysis/motif/{sample_id}/{sample_id}.motif_profile.tsv")
             outfiles.append(f"{outdir}/fiberseq_analysis/motif/{sample_id}/{sample_id}.motif_footprint_scores.tsv")
             _motif_fmts = (datajson.get("Params", {}).get("motif", {})
-                           .get("fiberseq_motif_profile", {}).get("formats") or ["pdf"])
+                           .get("motif_profile", {}).get("formats") or ["pdf"])
             if isinstance(_motif_fmts, str):
                 _motif_fmts = [_motif_fmts]
             outfiles += _figs(
@@ -2702,7 +2766,7 @@ def runFiberseq(
             outfiles.append(f"{outdir}/fiberseq_analysis/footprint/{sample_id}/{sample_id}.footprint_profiles.tsv")
             outfiles.append(f"{outdir}/fiberseq_analysis/footprint/{sample_id}/{sample_id}.footprint_scores.tsv")
             _footprint_fmts = (datajson.get("Params", {}).get("footprint", {})
-                               .get("fiberseq_footprint_run", {}).get("formats") or ["pdf"])
+                               .get("footprint_run", {}).get("formats") or ["pdf"])
             if isinstance(_footprint_fmts, str):
                 _footprint_fmts = [_footprint_fmts]
             outfiles += _figs(
@@ -2712,7 +2776,7 @@ def runFiberseq(
             outfiles.append(f"{outdir}/fiberseq_analysis/nucpos/{sample_id}/{sample_id}.nuc_offset_per_anchor.tsv")
             outfiles.append(f"{outdir}/fiberseq_analysis/nucpos/{sample_id}/{sample_id}.nuc_offset_summary.tsv")
             _nucpos_fmts = (datajson.get("Params", {}).get("nucpos", {})
-                            .get("fiberseq_nucpos_run", {}).get("formats") or ["pdf"])
+                            .get("nucpos_run", {}).get("formats") or ["pdf"])
             if isinstance(_nucpos_fmts, str):
                 _nucpos_fmts = [_nucpos_fmts]
             outfiles += _figs(
@@ -2734,7 +2798,7 @@ def runFiberseq(
             outfiles.append(f"{outdir}/fiberseq_analysis/censat/{sample_id}/{sample_id}.censat_class_summary.tsv")
             outfiles.append(f"{outdir}/fiberseq_analysis/censat/{sample_id}/{sample_id}.censat_profile.tsv")
             _censat_fmts = (datajson.get("Params", {}).get("censat", {})
-                            .get("fiberseq_censat_run", {}).get("formats") or ["pdf"])
+                            .get("censat_run", {}).get("formats") or ["pdf"])
             if isinstance(_censat_fmts, str):
                 _censat_fmts = [_censat_fmts]
             outfiles += _figs(
@@ -2914,24 +2978,24 @@ def runFiberseq(
     coactuation_fig_groups = {}
     if enable_coactuation:
         _co_fig_cfg = ((datajson.get("Params", {}).get("coactuation", {}) or {})
-                       .get("fiberseq_coactuation_fig", {}) or {})
+                       .get("coactuation_fig", {}) or {})
         coactuation_fig_groups = _co_fig_cfg.get("groups") or {}
         if not coactuation_fig_groups:
             coactuation_fig_groups = _derive_two_groups(group_pairs)
             if coactuation_fig_groups:
                 datajson.setdefault("Params", {}).setdefault(
                     "coactuation", {}).setdefault(
-                    "fiberseq_coactuation_fig", {})["groups"] = \
+                    "coactuation_fig", {})["groups"] = \
                     coactuation_fig_groups
                 logger.info(
-                    "Fiberseq: Params.coactuation.fiberseq_coactuation_fig."
+                    "Fiberseq: Params.coactuation.coactuation_fig."
                     "groups auto-derived from the meta design columns "
                     f"(control first, experimental second): "
                     f"{coactuation_fig_groups!r}")
         if not coactuation_fig_groups:
             logger.warning(
                 "Fiberseq: coactuation comparison figures skipped — "
-                "Params.coactuation.fiberseq_coactuation_fig.groups is not "
+                "Params.coactuation.coactuation_fig.groups is not "
                 "configured and the meta design yields no single contrast to "
                 "derive from (per-sample coactuation outputs are unaffected; "
                 "set groups={label: [samples]} or add ctr_/exp_ design columns "
@@ -2939,12 +3003,12 @@ def runFiberseq(
         elif len(coactuation_fig_groups) != 2 \
                 or not all(coactuation_fig_groups.values()):
             raise ValueError(
-                "Fiberseq: Params.coactuation.fiberseq_coactuation_fig.groups "
+                "Fiberseq: Params.coactuation.coactuation_fig.groups "
                 "must define exactly 2 non-empty groups (label -> [samples]); "
                 f"got: {coactuation_fig_groups!r}.")
     if enable_coactuation and coactuation_fig_groups:
         _co_fig_fmts = ((datajson.get("Params", {}).get("coactuation", {}) or {})
-                        .get("fiberseq_coactuation_fig", {}).get("formats")
+                        .get("coactuation_fig", {}).get("formats")
                         or ["png"])
         if isinstance(_co_fig_fmts, str):
             _co_fig_fmts = [_co_fig_fmts]
@@ -3040,10 +3104,10 @@ def runFiberseq(
         mods_params = (datajson.setdefault("Params", {}).get("fiberseq_mods")
                        or datajson["Params"].setdefault("fiberseq_mods", {}))
         mod_type = ((datajson.get("Params", {}).get("fiberseq_mods", {})
-                     .get("fiberseq_mods_longtable", {}) or {})
+                     .get("mods_longtable", {}) or {})
                     .get("mod_type") or "m6a")
         _ra = ((datajson.get("Params", {}).get("fiberseq_mods", {})
-                .get("fiberseq_mods_longtable", {}) or {})
+                .get("mods_longtable", {}) or {})
                .get("region_axis") or {})
         if not isinstance(_ra, dict):
             raise ValueError(
@@ -3091,9 +3155,9 @@ def runFiberseq(
             for c, groups in mods_contrasts.items()
             for lv in (te_levels or [None])
         }
-        for _mr in ("fiberseq_mods_longtable", "fiberseq_mods_top_loci"):
+        for _mr in ("mods_longtable", "mods_top_loci"):
             mods_params.setdefault(_mr, {})["group_samples"] = _group_samples
-        mods_params.setdefault("fiberseq_mods_top_loci", {})["groups_by_contrast"] = _groups_by_contrast
+        mods_params.setdefault("mods_top_loci", {})["groups_by_contrast"] = _groups_by_contrast
         mods_base = f"{outdir}/fiberseq_analysis/mods"
         sigtest_params = datajson["Params"].setdefault("sigtest", {})
         sigtest_params["sigtest_table"] = f"{mods_base}/{long_name}"
@@ -3137,7 +3201,7 @@ def runFiberseq(
             )
         contrast_groups = _contrasts_from_group_pairs(group_pairs)
         datajson["Params"].setdefault("diff", {}).setdefault(
-            "fiberseq_diff_run", {})["group_spec"] = ",".join(
+            "diff_run", {})["group_spec"] = ",".join(
             f"{c}:" + "|".join(f"{g}:{'+'.join(ss)}" for g, ss in gs.items())
             for c, gs in contrast_groups.items()
         )
@@ -3145,7 +3209,7 @@ def runFiberseq(
             base = f"{outdir}/fiberseq_analysis/diff/{contrast}"
             outfiles.append(f"{base}/diff_{contrast}.tsv")
             _diff_fmts = (datajson.get("Params", {}).get("diff", {})
-                          .get("fiberseq_diff_run", {}).get("formats") or ["pdf"])
+                          .get("diff_run", {}).get("formats") or ["pdf"])
             if isinstance(_diff_fmts, str):
                 _diff_fmts = [_diff_fmts]
             outfiles += _figs(f"{base}/volcano_{contrast}", _diff_fmts)

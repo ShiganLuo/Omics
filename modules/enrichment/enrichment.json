@@ -1,12 +1,26 @@
 {
-    "indir": "input",
-    "outdir": "output",
-    "logdir": "logs",
-    "ROOT_DIR": null,
-    "Params": {
-        "enrichment": {
-            "formats": ["png"]
-        }
-    },
-    "Procedure": {}
+  "indir": "input",
+  "outdir": "output",
+  "logdir": "logs",
+  "ROOT_DIR": null,
+  "Params": {
+    "enrichment": {
+      "formats": [
+        "png"
+      ],
+      "organism": "human",
+      "top_n": 10,
+      "dpi": 300
+    }
+  },
+  "Procedure": {},
+  "env": {
+    "env_dir": null,
+    "enrichment": "/data/16T/Database/env/enrichment/enrichment.sif"
+  },
+  "inputs": {
+    "enrichment": {
+      "gene_table": null
+    }
+  }
 }

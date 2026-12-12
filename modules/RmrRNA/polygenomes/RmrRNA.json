@@ -11,5 +11,8 @@
       "fasta": "path/to/genome.fa",
       "gtf": "path/to/annotation.gtf"
     }
+  },
+  "env": {
+    "RmrRNA": "/data/16T/Database/env/RmrRNA/RmrRNA.sif"
   }
 }

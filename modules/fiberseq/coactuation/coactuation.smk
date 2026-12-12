@@ -3,21 +3,21 @@ include: "../../common/common.smk"
 import json  # noqa: E402  (groups -> engine CLI JSON)
 
 
-indir = config.get("indir", "common/4_elements")
-outdir = config.get("outdir", "fiberseq_analysis/coactuation")
-logdir = config.get("logdir", "log")
+indir = config.get("indir") or "common/4_elements"
+outdir = config.get("outdir") or "fiberseq_analysis/coactuation"
+logdir = config.get("logdir") or "log"
 logdir_combine = config.get("logdir_combine", logdir)
 samples = config.get("samples", [])
-ROOT_DIR = config.get("ROOT_DIR", ".")
+ROOT_DIR = config.get("ROOT_DIR") or "."
 env = config.get("env", {})
 bam_dir = config.get("bam_dir", "")
 bam_suffix = config.get("bam_suffix", ".fiberseq.fire.sorted.bam")
 
 _formats_fig = config.get("Params", {}).get("fiberseq_coactuation", {}).get(
-    "fiberseq_coactuation_fig", {}).get("formats") or ["png"]
+    "coactuation_fig", {}).get("formats") or ["png"]
 if isinstance(_formats_fig, str):
     _formats_fig = [_formats_fig]
-rule fiberseq_coactuation_run:
+rule coactuation_run:
     """Same-fiber co-actuation of unit pairs (unit merge + CMH null + MAPQ vetting)."""
     input:
         peaks = indir + "/{sample_id}/{sample_id}.fire_peaks.bed",
@@ -34,28 +34,28 @@ rule fiberseq_coactuation_run:
         fire_matrix = outdir + "/{sample_id}/{sample_id}.fire.npz",
         units_bed = outdir + "/{sample_id}/{sample_id}.units.bed",
     log:
-        logdir + "/{sample_id}/fiberseq_coactuation_run.log"
-    threads: rule_res("fiberseq_coactuation").get("threads", 4)
-    benchmark: logdir + "/{sample_id}/fiberseq_coactuation_run.benchmark.tsv",
+        logdir + "/{sample_id}/coactuation_run.log"
+    threads: rule_res("coactuation").get("threads", 4)
+    benchmark: logdir + "/{sample_id}/coactuation_run.benchmark.tsv",
     resources:
         mem_mb = lambda wildcards, input, attempt: rule_res(
-            "fiberseq_coactuation", input_size=input_size_mb(input),
+            "coactuation", input_size=input_size_mb(input),
             attempt=attempt).get("mem_mb", 8000),
     conda:
         "../fiberseq.yaml"
     container:
-        sif("../fiberseq.yaml", "fiberseq_coactuation_run")
+        sif("../fiberseq.yaml", "coactuation_run")
     params:
         script = ROOT_DIR + "/modules/fiberseq/bin/coactuation.py",
-        max_distance = config.get("Params", {}).get("fiberseq_coactuation", {}).get("fiberseq_coactuation_run", {}).get("max_distance", 50000),
-        min_fibers = config.get("Params", {}).get("fiberseq_coactuation", {}).get("fiberseq_coactuation_run", {}).get("min_fibers", 10),
-        alpha = config.get("Params", {}).get("fiberseq_coactuation", {}).get("fiberseq_coactuation_run", {}).get("alpha", 0.05),
-        merge_gap = config.get("Params", {}).get("fiberseq_coactuation", {}).get("fiberseq_coactuation_run", {}).get("merge_gap", 1000),
-        mapq_min = config.get("Params", {}).get("fiberseq_coactuation", {}).get("fiberseq_coactuation_run", {}).get("mapq_min", 20),
+        max_distance = config.get("Params", {}).get("fiberseq_coactuation", {}).get("coactuation_run", {}).get("max_distance", 50000),
+        min_fibers = config.get("Params", {}).get("fiberseq_coactuation", {}).get("coactuation_run", {}).get("min_fibers", 10),
+        alpha = config.get("Params", {}).get("fiberseq_coactuation", {}).get("coactuation_run", {}).get("alpha", 0.05),
+        merge_gap = config.get("Params", {}).get("fiberseq_coactuation", {}).get("coactuation_run", {}).get("merge_gap", 1000),
+        mapq_min = config.get("Params", {}).get("fiberseq_coactuation", {}).get("coactuation_run", {}).get("mapq_min", 20),
     run:
         log_path = str(log)
         open(log_path, "a").close()
-        rule_logger = setup_logger("fiberseq_coactuation_run", log_file=log_path)
+        rule_logger = setup_logger("coactuation_run", log_file=log_path)
         start_ts = time.time()
         try:
             current_time = time.strftime("%Y%m%d_%H%M%S", time.localtime())
@@ -69,9 +69,9 @@ rule fiberseq_coactuation_run:
                     "--sample", wildcards.sample_id]))
             sample_outdir = os.path.dirname(str(output.pairs))
             os.makedirs(sample_outdir, exist_ok=True)
-            script = receipt_script(f"fiberseq_coactuation_run_{wildcards.sample_id}_{current_time}.sh")
+            script = receipt_script(f"coactuation_run_{wildcards.sample_id}_{current_time}.sh")
             os.makedirs(os.path.dirname(script), exist_ok=True)
-            plain_script = os.path.join(sample_outdir, f"fiberseq_coactuation_run_{wildcards.sample_id}.sh")
+            plain_script = os.path.join(sample_outdir, f"coactuation_run_{wildcards.sample_id}.sh")
             cmd = [
                 "python", params.script,
                 "-p", str(input.peaks),
@@ -103,8 +103,8 @@ rule fiberseq_coactuation_run:
             else:
                 shell(f"bash {plain_script} >> {log_path} 2>&1")
         except Exception as e:
-            rule_logger.error(f"Error occurred during fiberseq_coactuation_run for {wildcards.sample_id}: {e}\n")
-            raise RuntimeError(f"Error occurred during fiberseq_coactuation_run for {wildcards.sample_id}: {e}\n")
+            rule_logger.error(f"Error occurred during coactuation_run for {wildcards.sample_id}: {e}\n")
+            raise RuntimeError(f"Error occurred during coactuation_run for {wildcards.sample_id}: {e}\n")
 
         finally:
             elapsed = time.time() - start_ts
@@ -113,10 +113,10 @@ rule fiberseq_coactuation_run:
                              f"(elapsed {elapsed:.1f}s)")
 def _fig_inputs(wildcards):
     groups = config.get("Params", {}).get("fiberseq_coactuation", {}).get(
-        "fiberseq_coactuation_fig", {}).get("groups") or {}
+        "coactuation_fig", {}).get("groups") or {}
     if not groups:
         raise ValueError(
-            "Params.fiberseq_coactuation.fiberseq_coactuation_fig.groups is "
+            "Params.fiberseq_coactuation.coactuation_fig.groups is "
             "empty; set it to {label: [samples]} (control first, experimental "
             "second) to build the co-actuation comparison figures.")
     files = {
@@ -126,11 +126,11 @@ def _fig_inputs(wildcards):
                   for group_samples in groups.values() for s in group_samples],
     }
     gene_labels = config.get("Params", {}).get("fiberseq_coactuation", {}).get(
-        "fiberseq_coactuation_fig", {}).get("gene_labels")
+        "coactuation_fig", {}).get("gene_labels")
     if gene_labels:
         files["gene_labels"] = gene_labels
     chrom_alias = config.get("Params", {}).get("fiberseq_coactuation", {}).get(
-        "fiberseq_coactuation_fig", {}).get("chrom_alias")
+        "coactuation_fig", {}).get("chrom_alias")
     if chrom_alias:
         files["chrom_alias"] = chrom_alias
     gtf = config.get("genome", {}).get("gtf")
@@ -138,7 +138,7 @@ def _fig_inputs(wildcards):
         files["gtf"] = gtf
     return files
 
-rule fiberseq_coactuation_fig:
+rule coactuation_fig:
     """Cross-group co-actuation comparison figures (structure + genome map)."""
     input:
         unpack(_fig_inputs),
@@ -150,26 +150,26 @@ rule fiberseq_coactuation_fig:
         counts = outdir + "/figures/fig1c_nesting_counts.tsv",
         readme = outdir + "/figures/README.md",
     log:
-        logdir_combine + "/fiberseq_coactuation/fiberseq_coactuation_fig.log"
-    threads: rule_res("fiberseq_coactuation").get("threads", 2)
-    benchmark: logdir_combine + "/fiberseq_coactuation/fiberseq_coactuation_fig.benchmark.tsv"
+        logdir_combine + "/fiberseq_coactuation/coactuation_fig.log"
+    threads: rule_res("coactuation").get("threads", 2)
+    benchmark: logdir_combine + "/fiberseq_coactuation/coactuation_fig.benchmark.tsv"
     resources:
         mem_mb = lambda wildcards, input, attempt: rule_res(
-            "fiberseq_coactuation", input_size=input_size_mb(input),
+            "coactuation", input_size=input_size_mb(input),
             attempt=attempt).get("mem_mb", 4000),
     conda:
         "../fiberseq.yaml"
     container:
-        sif("../fiberseq.yaml", "fiberseq_coactuation_fig")
+        sif("../fiberseq.yaml", "coactuation_fig")
     params:
         script = ROOT_DIR + "/modules/fiberseq/bin/coactuation_fig.py",
-        groups = config.get("Params", {}).get("fiberseq_coactuation", {}).get("fiberseq_coactuation_fig", {}).get("groups") or {},
+        groups = config.get("Params", {}).get("fiberseq_coactuation", {}).get("coactuation_fig", {}).get("groups") or {},
         formats = _formats_fig,
-        p = config.get("Params", {}).get("fiberseq_coactuation", {}).get("fiberseq_coactuation_fig", {}),
+        p = config.get("Params", {}).get("fiberseq_coactuation", {}).get("coactuation_fig", {}),
     run:
         log_path = str(log)
         open(log_path, "a").close()
-        rule_logger = setup_logger("fiberseq_coactuation_fig", log_file=log_path)
+        rule_logger = setup_logger("coactuation_fig", log_file=log_path)
         start_ts = time.time()
         try:
             current_time = time.strftime("%Y%m%d_%H%M%S", time.localtime())
@@ -178,9 +178,9 @@ rule fiberseq_coactuation_fig:
             fig_outdir = os.path.dirname(str(output.counts))
             pairs_base = os.path.dirname(fig_outdir)
             os.makedirs(fig_outdir, exist_ok=True)
-            script = receipt_script(f"fiberseq_coactuation_fig_{current_time}.sh")
+            script = receipt_script(f"coactuation_fig_{current_time}.sh")
             os.makedirs(os.path.dirname(script), exist_ok=True)
-            plain_script = os.path.join(fig_outdir, "fiberseq_coactuation_fig.sh")
+            plain_script = os.path.join(fig_outdir, "coactuation_fig.sh")
             cmd = [
                 "python", params.script,
                 "-b", pairs_base,
@@ -221,15 +221,15 @@ rule fiberseq_coactuation_fig:
             else:
                 shell(f"bash {plain_script} >> {log_path} 2>&1")
         except Exception as e:
-            rule_logger.error(f"Error occurred during fiberseq_coactuation_fig: {e}\n")
-            raise RuntimeError(f"Error occurred during fiberseq_coactuation_fig: {e}, you can check the log file {log_path} for more details.\n")
+            rule_logger.error(f"Error occurred during coactuation_fig: {e}\n")
+            raise RuntimeError(f"Error occurred during coactuation_fig: {e}, you can check the log file {log_path} for more details.\n")
 
         finally:
             elapsed = time.time() - start_ts
             rule_logger.info("co-actuation comparison figures finished at "
                              f"{time.strftime('%Y%m%d_%H%M%S', time.localtime())} "
                              f"(elapsed {elapsed:.1f}s)")
-rule fiberseq_coactuation_result:
+rule coactuation_result:
     input:
         pairs = expand(outdir + "/{sample_id}/{sample_id}.coactuation_pairs.tsv",
                        sample_id=samples),

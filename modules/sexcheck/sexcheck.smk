@@ -2,8 +2,8 @@ include: "../common/common.smk"
 
 import json
 
-outdir = config.get("outdir", "output/QC/sexcheck")
-logdir = config.get("logdir", "log")
+outdir = config.get("outdir") or "output/QC/sexcheck"
+logdir = config.get("logdir") or "log"
 logdir_combine = config.get("logdir_combine", logdir)
 samples = config.get("samples", []) or {}
 sample_bams = config.get("sample_bams", {}) or {}

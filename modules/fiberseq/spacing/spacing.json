@@ -10,7 +10,7 @@
     "fiberseq_spacing": {
       "pairs_tsv": "fiberseq_analysis/spacing/pairs.tsv",
       "type_nrl": null,
-      "fiberseq_spacing_typing": {
+      "spacing_typing": {
         "window": 1000,
         "max_lag": 300,
         "min_nuc": 6,
@@ -23,22 +23,16 @@
         "max_nrl": 240,
         "ir_prominence": 0.05,
         "seed": 0,
-        "formats": [
-          "png",
-          "pdf"
-        ],
+        "formats": ["png", "pdf"],
         "dpi": 300
       },
-      "fiberseq_spacing_homotypy": {
+      "spacing_homotypy": {
         "n_shuffle": 100,
         "n_bins": 12,
         "min_pairs": 200,
         "min_pairs_bin": 50,
         "seed": 8,
-        "formats": [
-          "png",
-          "pdf"
-        ],
+        "formats": ["png", "pdf"],
         "dpi": 300
       }
     }

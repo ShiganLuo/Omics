@@ -1,11 +1,14 @@
 {
-    "indir": "input",
-    "outdir": "output",
-    "logdir": "logs",
-    "peaks_indir": "peaks",
-    "samples": [],
-    "Procedure": {
-        "samtools": "samtools",
-        "bedtools": "bedtools"
-    }
+  "indir": "input",
+  "outdir": "output",
+  "logdir": "logs",
+  "peaks_indir": "peaks",
+  "samples": [],
+  "Procedure": {
+    "samtools": "samtools",
+    "bedtools": "bedtools"
+  },
+  "env": {
+    "frip_score": "/data/16T/Database/env/frip_score/frip_score.sif"
+  }
 }

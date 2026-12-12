@@ -1,15 +1,15 @@
 shell.prefix("set -x; set -e;")
-config.setdefault("OUTDIR_ROOT", config.get("Params", {}).get("workflow", {}).get("outdir", "output"))
+config.setdefault("OUTDIR_ROOT", config.get("Params", {}).get("workflow", {}).get("outdir") or "output")
 include: "../modules/common/common.smk"
 comparisons_view = design_comparisons(
     config.get("sample_params", {}).get("design") or {},
     config.get("sample_params", {}).get("organism_samples") or {})
 from snakemake.logging import logger
 import os
-ROOT_DIR = config.get("ROOT_DIR", ".")
-indir = config.get("Params", {}).get("workflow", {}).get("indir","data/fastq")
-outdir = config.get("Params", {}).get("workflow", {}).get("outdir","output")
-logdir = config.get("Params", {}).get("workflow", {}).get("logdir","logs")
+ROOT_DIR = config.get("ROOT_DIR") or "."
+indir = config.get("Params", {}).get("workflow", {}).get("indir") or "data/fastq"
+outdir = config.get("Params", {}).get("workflow", {}).get("outdir") or "output"
+logdir = config.get("Params", {}).get("workflow", {}).get("logdir") or "logs"
 genome_paired_samples = config.get("sample_params", {}).get("genome_paired_samples", {})
 genome_single_samples = config.get("sample_params", {}).get("genome_single_samples", {})
 aligner_TEtranscripts = config.get('Params',{}).get('workflow', {}).get('aligner_TEtranscripts') or "star"
@@ -280,8 +280,8 @@ module featureCounts:
     snakefile: "../modules/featureCounts/polygenomes/featureCounts.smk"
     config: featureCounts_config
 logger.debug(f"featureCounts_config: {featureCounts_config}")
-use rule featureCounts_paired_noMultiple from featureCounts as RNAseq_featureCounts_paired
-use rule featureCounts_single_noMultiple from featureCounts as RNAseq_featureCounts_single
+use rule featureCounts_paired_noMultiple from featureCounts as RNAseq_featureCounts_paired_noMultiple
+use rule featureCounts_single_noMultiple from featureCounts as RNAseq_featureCounts_single_noMultiple
 use rule featureCounts_merge from featureCounts as RNAseq_featureCounts_merge
 use rule featureCounts_result from featureCounts as RNAseq_featureCounts_result
 
@@ -409,8 +409,8 @@ module hisat2_for_StringTie:
     snakefile: "../modules/hisat2/polygenomes/hisat2.smk"
     config: hisat2_config_for_StringTie
 logger.debug(f"hisat2_config_for_StringTie: {hisat2_config_for_StringTie}")
-use rule hisat2_align from hisat2_for_StringTie as RNAseq_hisat2_align_for_StringTie
-use rule hisat2_index from hisat2_for_StringTie as RNAseq_hisat2_index_for_StringTie
+use rule hisat2_align from hisat2_for_StringTie as RNAseq_hisat2_align
+use rule hisat2_index from hisat2_for_StringTie as RNAseq_hisat2_index
 
 StringTie_config = {
         "indir": hisat2_config_for_StringTie["outdir"],

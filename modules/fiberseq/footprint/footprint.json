@@ -6,11 +6,13 @@
   "Procedure": {},
   "Params": {
     "fiberseq_footprint": {
-      "fiberseq_footprint_run": {
+      "footprint_run": {
         "flank": 1000
       }
     }
   },
   "genome": {},
-  "env": {}
+  "env": {
+    "fiberseq": "/data/16T/Database/env/fiberseq/fiberseq.sif"
+  }
 }

@@ -1,21 +1,21 @@
 include: "../../common/common.smk"
 
 
-indir = config.get("indir", "common/4_elements")
-outdir = config.get("outdir", "fiberseq_analysis/censat")
-logdir = config.get("logdir", "log")
+indir = config.get("indir") or "common/4_elements"
+outdir = config.get("outdir") or "fiberseq_analysis/censat"
+logdir = config.get("logdir") or "log"
 samples = config.get("samples", [])
-ROOT_DIR = config.get("ROOT_DIR", ".")
+ROOT_DIR = config.get("ROOT_DIR") or "."
 env = config.get("env", {})
 genome_cfg = config.get("genome", {})
-_formats_run = config.get("Params", {}).get("fiberseq_censat", {}).get("fiberseq_censat_run", {}).get("formats") or ["pdf"]
+_formats_run = config.get("Params", {}).get("fiberseq_censat", {}).get("censat_run", {}).get("formats") or ["pdf"]
 if isinstance(_formats_run, str):
     _formats_run = [_formats_run]
-_formats_result = config.get("Params", {}).get("fiberseq_censat", {}).get("fiberseq_censat_result", {}).get("formats") or ["pdf"]
+_formats_result = config.get("Params", {}).get("fiberseq_censat", {}).get("censat_result", {}).get("formats") or ["pdf"]
 if isinstance(_formats_result, str):
     _formats_result = [_formats_result]
 
-rule fiberseq_censat_run:
+rule censat_run:
     """Region-class accessibility and methylation profiles (CDR/HOR/flank)."""
     input:
         regions = lambda wildcards: _require(genome_cfg.get("censat_bed"), "genome.censat_bed", "fiberseq_censat"),
@@ -29,38 +29,38 @@ rule fiberseq_censat_run:
         plots = [outdir + "/{sample_id}/{sample_id}.censat_profile." + fmt
                  for fmt in _formats_run],
     log:
-        logdir + "/{sample_id}/fiberseq_censat_run.log"
-    threads: rule_res("fiberseq_censat").get("threads", 4)
-    benchmark: logdir + "/{sample_id}/fiberseq_censat_run.benchmark.tsv",
+        logdir + "/{sample_id}/censat_run.log"
+    threads: rule_res("censat").get("threads", 4)
+    benchmark: logdir + "/{sample_id}/censat_run.benchmark.tsv",
     resources:
         mem_mb = lambda wildcards, input, attempt: rule_res(
-            "fiberseq_censat", input_size=input_size_mb(input),
+            "censat", input_size=input_size_mb(input),
             attempt=attempt).get("mem_mb", 8000),
     conda:
         "../fiberseq.yaml"
     container:
-        sif("../fiberseq.yaml", "fiberseq_censat_run")
+        sif("../fiberseq.yaml", "censat_run")
     params:
         script = ROOT_DIR + "/modules/fiberseq/bin/censat_profile.py",
         pileup = genome_cfg.get("mcpg_pileup"),
-        msp_min_len = config.get("Params", {}).get("fiberseq_censat", {}).get("fiberseq_censat_run", {}).get("msp_min_len", 50),
-        flank = config.get("Params", {}).get("fiberseq_censat", {}).get("fiberseq_censat_run", {}).get("flank", 10000),
-        bin = config.get("Params", {}).get("fiberseq_censat", {}).get("fiberseq_censat_run", {}).get("bin", 500),
+        msp_min_len = config.get("Params", {}).get("fiberseq_censat", {}).get("censat_run", {}).get("msp_min_len", 50),
+        flank = config.get("Params", {}).get("fiberseq_censat", {}).get("censat_run", {}).get("flank", 10000),
+        bin = config.get("Params", {}).get("fiberseq_censat", {}).get("censat_run", {}).get("bin", 500),
         formats = _formats_run,
-        dpi = config.get("Params", {}).get("fiberseq_censat", {}).get("fiberseq_censat_run", {}).get("dpi", 300),
+        dpi = config.get("Params", {}).get("fiberseq_censat", {}).get("censat_run", {}).get("dpi", 300),
     run:
         log_path = str(log)
         open(log_path, "a").close()
-        rule_logger = setup_logger("fiberseq_censat_run", log_file=log_path)
+        rule_logger = setup_logger("censat_run", log_file=log_path)
         start_ts = time.time()
         try:
             current_time = time.strftime("%Y%m%d_%H%M%S", time.localtime())
             rule_logger.info(f"Start censat profile for sample {wildcards.sample_id} at {current_time}")
             sample_outdir = os.path.dirname(str(output.regions_tsv))
             os.makedirs(sample_outdir, exist_ok=True)
-            script = receipt_script(f"fiberseq_censat_run_{wildcards.sample_id}_{current_time}.sh")
+            script = receipt_script(f"censat_run_{wildcards.sample_id}_{current_time}.sh")
             os.makedirs(os.path.dirname(script), exist_ok=True)
-            plain_script = os.path.join(sample_outdir, f"fiberseq_censat_run_{wildcards.sample_id}.sh")
+            plain_script = os.path.join(sample_outdir, f"censat_run_{wildcards.sample_id}.sh")
             cmd = [
                 "python", params.script,
                 "-r", str(input.regions),
@@ -89,15 +89,15 @@ rule fiberseq_censat_run:
             else:
                 shell(f"bash {plain_script} >> {log_path} 2>&1")
         except Exception as e:
-            rule_logger.error(f"Error occurred during fiberseq_censat_run for {wildcards.sample_id}: {e}\n")
-            raise RuntimeError(f"Error occurred during fiberseq_censat_run for {wildcards.sample_id}: {e}\n")
+            rule_logger.error(f"Error occurred during censat_run for {wildcards.sample_id}: {e}\n")
+            raise RuntimeError(f"Error occurred during censat_run for {wildcards.sample_id}: {e}\n")
 
         finally:
             elapsed = time.time() - start_ts
             rule_logger.info(f"censat profile for sample {wildcards.sample_id} finished at "
                              f"{time.strftime('%Y%m%d_%H%M%S', time.localtime())} "
                              f"(elapsed {elapsed:.1f}s)")
-rule fiberseq_censat_result:
+rule censat_result:
     input:
         class_summary = expand(outdir + "/{sample_id}/{sample_id}.censat_class_summary.tsv",
                                sample_id=samples),

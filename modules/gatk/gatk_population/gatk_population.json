@@ -21,5 +21,8 @@
     "fai_index": null,
     "dict_index": null,
     "interval": null
+  },
+  "env": {
+    "gatk": "/data/16T/Database/env/gatk/gatk4.sif"
   }
 }

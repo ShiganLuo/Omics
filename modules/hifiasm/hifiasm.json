@@ -1,24 +1,29 @@
 {
-    "indir": "input",
-    "outdir": "output",
-    "logdir": "logs",
-    "samples": [],
-    "Procedure": {
-        "hifiasm": "hifiasm",
-        "samtools": "samtools",
-        "python": "python"
-    },
-    "Params": {
-        "hifiasm": {
-            "keep_intermediates": true,
-            "qc": {
-                "formats": ["png"],
-                "scan_length": 100000,
-                "min_tel_len": 1000,
-                "end_margin": 1000,
-                "top_contigs": 30,
-                "expected_chrom_ends": 0
-            }
-        }
+  "indir": "input",
+  "outdir": "output",
+  "logdir": "logs",
+  "samples": [],
+  "Procedure": {
+    "hifiasm": "hifiasm",
+    "samtools": "samtools",
+    "python": "python"
+  },
+  "Params": {
+    "hifiasm": {
+      "keep_intermediates": true,
+      "qc": {
+        "formats": [
+          "png"
+        ],
+        "scan_length": 100000,
+        "min_tel_len": 1000,
+        "end_margin": 1000,
+        "top_contigs": 30,
+        "expected_chrom_ends": 0
+      }
     }
+  },
+  "env": {
+    "hifiasm": "/data/16T/Database/env/centromere/centromere.sif"
+  }
 }

@@ -1,9 +1,12 @@
 {
-    "indir": "input",
-    "outdir": "output",
-    "logdir": "logs",
-    "Procedure": {
-        "bgzip": null,
-        "tabix": null
-    }
+  "indir": "input",
+  "outdir": "output",
+  "logdir": "logs",
+  "Procedure": {
+    "bgzip": null,
+    "tabix": null
+  },
+  "env": {
+    "tabix": "/data/16T/Database/env/tabix/tabix.sif"
+  }
 }

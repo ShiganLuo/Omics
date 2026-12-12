@@ -35,7 +35,7 @@
         "nullable": true,
         "required": false,
         "properties": {
-          "fiberseq_diff_run": {
+          "diff_run": {
             "type": "dict",
             "nullable": true,
             "required": false,
@@ -66,6 +66,13 @@
     "type": "dict",
     "nullable": true,
     "required": false,
-    "properties": {}
+    "properties": {
+      "env_dir": {
+        "type": "str",
+        "path": "dir",
+        "nullable": true,
+        "required": false
+      }
+    }
   }
 }

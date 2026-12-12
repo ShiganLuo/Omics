@@ -1,13 +1,16 @@
 {
-    "indir": "input",
-    "outdir": "output",
-    "logdir": "logs",
-    "samples": [],
-    "Procedure": {
-        "pbsv": null,
-        "bgzip": null
-    },
-    "genome": {
-        "fasta": null
-    }
+  "indir": "input",
+  "outdir": "output",
+  "logdir": "logs",
+  "samples": [],
+  "Procedure": {
+    "pbsv": null,
+    "bgzip": null
+  },
+  "genome": {
+    "fasta": null
+  },
+  "env": {
+    "pbsv": "/data/16T/Database/env/pbsv/pbsv.sif"
+  }
 }

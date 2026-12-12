@@ -1,8 +1,8 @@
 include: "../../common/common.smk"
 
 
-outdir = config.get("outdir", "output")
-logdir = config.get("logdir", "log")
+outdir = config.get("outdir") or "output"
+logdir = config.get("logdir") or "log"
 smallrna_types = config.get("Params", {}).get("smallrna_types",
     ["miRNA", "snRNA", "snoRNA", "rRNA", "misc_RNA", "scRNA", "scaRNA", "vaultRNA"])
 flank = config.get("Params", {}).get("smallrna_flank", 50)

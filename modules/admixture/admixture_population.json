@@ -13,5 +13,8 @@
       ],
       "admixture_seed": 2026
     }
+  },
+  "env": {
+    "admixture_population": "/data/16T/Database/env/admixture/admixture_population.sif"
   }
 }

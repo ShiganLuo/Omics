@@ -27,5 +27,8 @@
       "fasta": "path/to/genome2.fa",
       "access": "path/to/genome2.access.bed"
     }
+  },
+  "env": {
+    "cnvkit": "/data/16T/Database/env/cnvkit/cnvkit.sif"
   }
 }

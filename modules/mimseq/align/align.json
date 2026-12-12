@@ -1,19 +1,22 @@
 {
-    "Params": {
-        "mimseq": {
-            "mimseq_align": {
-                "formats": [
-                    "pdf"
-                ],
-                "name": "tRNAseq",
-                "max_mismatches": 0.075,
-                "remap": true,
-                "keep_temp": false
-            }
-        }
-    },
-    "ROOT_DIR": ".",
-    "indir": "input",
-    "logdir": "log",
-    "outdir": "output"
+  "Params": {
+    "mimseq": {
+      "mimseq_align": {
+        "formats": [
+          "pdf"
+        ],
+        "name": "tRNAseq",
+        "max_mismatches": 0.075,
+        "remap": true,
+        "keep_temp": false
+      }
+    }
+  },
+  "ROOT_DIR": ".",
+  "indir": "input",
+  "logdir": "log",
+  "outdir": "output",
+  "env": {
+    "mimseq": "/data/16T/Database/env/mimseq/mimseq.sif"
+  }
 }

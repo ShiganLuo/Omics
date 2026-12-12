@@ -77,5 +77,8 @@
       "splice_bed": [],
       "editing_bed": []
     }
+  },
+  "env": {
+    "DRclass": "/data/16T/Database/env/bcftools/bcftools.sif"
   }
 }

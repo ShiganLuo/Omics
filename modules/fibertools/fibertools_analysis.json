@@ -20,5 +20,8 @@
     "fasta": null,
     "fai": null
   },
-  "bam_suffix": ".sorted.bam"
+  "bam_suffix": ".sorted.bam",
+  "env": {
+    "fibertools": "/data/16T/Database/env/fibertools/fibertools.sif"
+  }
 }

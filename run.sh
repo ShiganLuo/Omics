@@ -132,9 +132,8 @@ python ${SCRIPT_DIR}/run.py \
     --counters scTE cellranger \
     --aligner cellranger \
     --rerun-triggers mtime \
-    --design /data/16T/luosg/data/scRNAseq/design_scRNAseq_mouse.json
-#     --dry-run
-#     --forcerun scanpy_auto
+    --design /data/16T/luosg/data/scRNAseq/design_scRNAseq_mouse.json \
+    --forcerun function_pseudobulk_go_done
 
 # python ${SCRIPT_DIR}/run.py \
 #   -m /data/16T/luosg/data/meta_Fiberseq_Totipotency.tsv \
@@ -153,7 +152,6 @@ python ${SCRIPT_DIR}/run.py \
 #   -o /data/16T/luosg/output/luanchao_mulatta \
 #   --log /data/16T/luosg/log/luanchao_Fiberseq.log \
 #   --sdm apptainer \
-#   -t 48 \
 #   --rerun-triggers mtime \
 #   --genome.default Mmul_T2T \
 #   --forcerun telocen_norm

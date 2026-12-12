@@ -1,16 +1,19 @@
 {
-    "indir": "input",
-    "outdir": "output",
-    "logdir": "log",
-    "paired_samples": [],
-    "single_samples": [],
-    "Params": {
-        "subsample": {
-            "abundant_rnas": [],
-            "n": 100000,
-            "seed": 42,
-            "direction": "5prime",
-            "cut_length": 0
-        }
+  "indir": "input",
+  "outdir": "output",
+  "logdir": "log",
+  "paired_samples": [],
+  "single_samples": [],
+  "Params": {
+    "subsample": {
+      "abundant_rnas": [],
+      "n": 100000,
+      "seed": 42,
+      "direction": "5prime",
+      "cut_length": 0
     }
+  },
+  "env": {
+    "subsample": "/data/16T/Database/env/subsample/subsample.sif"
+  }
 }

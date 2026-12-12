@@ -1,43 +1,46 @@
 {
-    "indir": "input",
-    "outdir": "output",
-    "logdir": "logs",
-    "ROOT_DIR": null,
-    "reannotate": {},
-    "Procedure": {
-        "python": null
-    },
-    "Params": {
-        "sccoda": {
-            "tissue_samples": {},
-            "scTE": {
-                "sccoda_run": {
-                    "enabled": false,
-                    "compare": {},
-                    "ref_celltype": "automatic",
-                    "formula": "condition",
-                    "credible_threshold": 0.9,
-                    "num_samples": 2000,
-                    "num_warmup": 500,
-                    "formats": [
-                        "png"
-                    ]
-                }
-            },
-            "cellranger": {
-                "sccoda_run": {
-                    "enabled": false,
-                    "compare": {},
-                    "ref_celltype": "automatic",
-                    "formula": "condition",
-                    "credible_threshold": 0.9,
-                    "num_samples": 2000,
-                    "num_warmup": 500,
-                    "formats": [
-                        "png"
-                    ]
-                }
-            }
+  "indir": "input",
+  "outdir": "output",
+  "logdir": "logs",
+  "ROOT_DIR": null,
+  "reannotate": {},
+  "Procedure": {
+    "python": null
+  },
+  "Params": {
+    "sccoda": {
+      "tissue_samples": {},
+      "scTE": {
+        "sccoda_run": {
+          "enabled": false,
+          "compare": {},
+          "ref_celltype": "automatic",
+          "formula": "condition",
+          "credible_threshold": 0.9,
+          "num_samples": 2000,
+          "num_warmup": 500,
+          "formats": [
+            "png"
+          ]
         }
+      },
+      "cellranger": {
+        "sccoda_run": {
+          "enabled": false,
+          "compare": {},
+          "ref_celltype": "automatic",
+          "formula": "condition",
+          "credible_threshold": 0.9,
+          "num_samples": 2000,
+          "num_warmup": 500,
+          "formats": [
+            "png"
+          ]
+        }
+      }
     }
+  },
+  "env": {
+    "sccoda": "/data/16T/Database/env/sccoda/sccoda.sif"
+  }
 }

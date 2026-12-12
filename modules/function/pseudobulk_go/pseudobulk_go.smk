@@ -389,6 +389,11 @@ rule function_pseudobulk_go:
                 done_msg = (f"GO/KEGG enrichment for {unit} reused the "
                             f"identical contrast unit outputs")
             else:
+                if not params.species:
+                    raise ValueError(
+                        "Params.function.pseudobulk_go.go_kegg.species is empty; "
+                        "set it in the config JSON (workflow runs get it derived "
+                        "from genome.default by node.py)")
                 cmd_groups = [[
                     params.rscript, params.go_kegg_script,
                     "-i", input.deg,

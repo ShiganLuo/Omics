@@ -2,7 +2,10 @@
   "outdir": "output/decontamination",
   "logdir": "logs",
   "ROOT_DIR": ".",
-  "env": {},
+  "env": {
+    "env_dir": null,
+    "decontamination": "/data/16T/Database/env/decontamination/decontamination.sif"
+  },
   "tissues": [],
   "counts_h5ad": {},
   "Params": {

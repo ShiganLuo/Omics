@@ -13,5 +13,8 @@
       "y_min_rpkm": null,
       "xist_min_rpkm": null
     }
+  },
+  "env": {
+    "sexcheck": "/data/16T/Database/env/fragment_size/fragment_size.sif"
   }
 }

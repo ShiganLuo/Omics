@@ -1,15 +1,15 @@
 shell.prefix("set -x; set -e;")
 from snakemake.logging import logger
-indir = config.get("Params", {}).get("workflow", {}).get("indir", "data/fastq")
-outdir = config.get("Params", {}).get("workflow", {}).get("outdir", "output")
-logdir = config.get("Params", {}).get("workflow", {}).get("logdir", "logs")
+indir = config.get("Params", {}).get("workflow", {}).get("indir") or "data/fastq"
+outdir = config.get("Params", {}).get("workflow", {}).get("outdir") or "output"
+logdir = config.get("Params", {}).get("workflow", {}).get("logdir") or "logs"
 outfiles = config.get("outfiles", [])
 paired_samples = config.get("sample_params", {}).get("paired_samples", [])
 single_samples = config.get("sample_params", {}).get("single_samples", [])
 trimmer = config.get('Params', {}).get('workflow', {}).get('trimmer') or "trim_galore"
 default_genome = config.get("genome", {}).get("default")
 genome_ref = config.get("genome", {}).get("references", {}).get(default_genome, {}) if default_genome else {}
-ROOT_DIR = config.get("ROOT_DIR", ".")
+ROOT_DIR = config.get("ROOT_DIR") or "."
 rule all:
     input:
         outfiles

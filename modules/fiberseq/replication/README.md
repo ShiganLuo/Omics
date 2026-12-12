@@ -1,7 +1,7 @@
 # fiberseq/replication — 新复制染色质可及性成熟动力学子模块
 
-C 形态子模块(群组规则 `fiberseq_replication_run` +
-`fiberseq_replication_result`,epi_drift 同形态)。实现 Ostrowski
+C 形态子模块(群组规则 `replication_run` +
+`replication_result`,epi_drift 同形态)。实现 Ostrowski
 et al., Cell 2025(RASAM)的统计层:BrdU(+) 分子相对未标记分子的
 可及性倍数变化、足迹尺寸分布、fiber 类型富集(fiber_typing 引擎,
 Leiden 0.4 + Storey q 5% FDR)、TF motif 窗口的置换检验与
@@ -35,10 +35,10 @@ motif 中心可及性剖面。
 {outdir}/tf_windows.tsv                # motif 中心 150bp 倍数+置换 p
 {outdir}/tf_profile.tsv                # motif ±750bp 每 10bp 平均可及性
 {outdir}/replicating.<fmt>             # 倍数条形+motif 剖面图
-logdir/replication_run.log
+logdir/replication/replication_run.log
 ```
 
-### 1.3 参数(`Params.fiberseq_replication.fiberseq_replication_run.*`)
+### 1.3 参数(`Params.fiberseq_replication.replication_run.*`)
 
 | 参数 | CLI | 默认 | 论文值 |
 |---|---|---|---|
@@ -79,6 +79,8 @@ python modules/fiberseq/replication/bin/replicating.py \
 
 ## 3. 算法原理(怎么算)
 
+### 3.1 逐量推导
+
 1. **每纤维可及性** = MSP 覆盖碱基 / 纤维跨度(论文为 NN-HMM 逐
    碱基可及性均值,MSP 覆盖比为通道等价量)。
 2. **倍数变化**:mean(acc|labeled) / mean(等量抽样 unlabeled),
@@ -97,6 +99,31 @@ python modules/fiberseq/replication/bin/replicating.py \
 与论文的偏差:BrdU CNN 判定前置到上游(输入为读名清单);可及性
 以 MSP 覆盖比替代 HMM 逐碱基值;CAF-1/CTCF 扰动比较通过多样本
 (条件=样本)组织,不在引擎内做差分。
+
+### 3.2 生物学意义
+
+DNA 复制把核小体与转录因子从模板上剥离,子代分子拿到的是缺少蛋白
+的裸 DNA 与随机回收的亲本组蛋白——染色质组织信息在复制叉后被清空,
+需要重建。论文用 RASAM 在同一条分子上非破坏性共读复制状态与蛋白-DNA
+占用,发现新复制染色质几乎全基因组处于单分子"超可及"状态(部分解
+包核小体与亚核小体颗粒所致),数小时才回落到稳定态;群体平均测序把
+新复制与未复制分子混在一起,看不到这个过渡态,只有逐分子读出加复制
+状态标注才定位得到它。
+
+成熟不是被动等待,而是被主动过程按层次重置(Ostrowski et al., Cell
+2025):组蛋白伴侣 CAF-1 向分子缺口填入核小体、生成紧邻双核小体,把
+可及性压回去;活跃转录起始位点的核小体空缺区在复制后 10min 内即恢复;
+已结合的 CTCF 位点方向相反——新生核小体与 CTCF 竞争同一批调控序列,
+复制后 1h 内 CTCF 占据率与 motif 可及性低于稳定态,急性降解 CTCF 后
+该处恢复超可及,即序列特异因子本身在指令新生纤维的结构。重置由组
+蛋白伴侣、染色质重塑、转录等活动按成熟时间分层执行,某层出错对应
+隐匿因子结合与异染色质侵蚀;也正因为染色质必须被主动重置,这段过
+渡组织本身就是表观重编程可介入的底物。本模块的四个量沿这条线选取:
+可及性倍数看超可及的幅度与消退,足迹尺寸看核小体缠绕的恢复,fiber
+类型看排列由杂乱到规则的组织进程,motif 窗口看调控因子与核小体竞争
+的胜负(判读见 §2);按 BrdU 标记时点排开即得成熟动力学,CAF-1/CTCF
+等扰动经条件=样本的多样本比较接入(见"与论文的偏差"),即可判定
+哪一环节承担哪段重置。
 
 ## 4. 参考文献
 

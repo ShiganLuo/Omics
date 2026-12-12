@@ -1,3 +1,7 @@
 {
-  "populations": {}
+  "populations": {},
+  "env": {
+    "env_dir": null,
+    "population_metadata": "/data/16T/Database/env/population_metadata/population_metadata.sif"
+  }
 }

@@ -35,7 +35,7 @@
         "nullable": true,
         "required": false,
         "properties": {
-          "fiberseq_motif_scan": {
+          "motif_scan": {
             "type": "dict",
             "nullable": true,
             "required": false,
@@ -47,7 +47,7 @@
               }
             }
           },
-          "fiberseq_motif_profile": {
+          "motif_profile": {
             "type": "dict",
             "nullable": true,
             "required": false,
@@ -89,6 +89,13 @@
     "type": "dict",
     "nullable": true,
     "required": false,
-    "properties": {}
+    "properties": {
+      "env_dir": {
+        "type": "str",
+        "path": "dir",
+        "nullable": true,
+        "required": false
+      }
+    }
   }
 }

@@ -1,16 +1,23 @@
 {
-    "indir": "output/disambiguate",
-    "outdir": "output",
-    "logdir": "logs",
-    "ROOT_DIR": "/path/to/workflow/directory",
-    "Procedure": {
-        "TElocal": "path/to/TElocal",
-        "TEcount": "path/to/TEcount"
-    },
-    "genome": {
-        "gtf": "path/to/annotation.gtf",
-        "TE_gtf": "path/to/TE_annotation.gtf",
-        "TEind": "path/to/TE_index"
-    },
-    "samples": ["sample1", "sample2", "sample3"]
+  "indir": "output/disambiguate",
+  "outdir": "output",
+  "logdir": "logs",
+  "ROOT_DIR": "/path/to/workflow/directory",
+  "Procedure": {
+    "TElocal": "path/to/TElocal",
+    "TEcount": "path/to/TEcount"
+  },
+  "genome": {
+    "gtf": "path/to/annotation.gtf",
+    "TE_gtf": "path/to/TE_annotation.gtf",
+    "TEind": "path/to/TE_index"
+  },
+  "samples": [
+    "sample1",
+    "sample2",
+    "sample3"
+  ],
+  "env": {
+    "TEtranscripts": "/data/16T/Database/env/TEtranscripts/TEtranscripts.sif"
+  }
 }

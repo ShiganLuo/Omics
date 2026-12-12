@@ -10,8 +10,8 @@ so that SAM is actually produced (STAR's default Junctions writes
 
 include: "../../common/common.smk"
 
-outdir = config.get("outdir", "output")
-logdir = config.get("logdir", "log")
+outdir = config.get("outdir") or "output"
+logdir = config.get("logdir") or "log"
 star_index_dir = config.get("genome", {}).get("star_index_dir")
 sample_fastqs = config.get("sample_fastqs") or {}
 
@@ -28,7 +28,7 @@ def star_genome_index(wildcards):
     return _require(star_index_dir, "genome.references.<genome>.star_index_dir", "star_chimeric")
 
 
-rule KARRseq_star_align:
+rule star_chimeric_align:
     input:
         fastq = star_fastq,
         genome_index = star_genome_index,
@@ -38,38 +38,38 @@ rule KARRseq_star_align:
         bai = maybe_temp(outdir + "/{sample_id}/{sample_id}_Aligned.sortedByCoord.out.bai", "star"),
     log:
         logdir + "/{sample_id}/STAR.log"
-    threads: rule_res("KARRseq_star_align").get("threads", 15)
+    threads: rule_res("star_chimeric_align").get("threads", 15)
     resources:
-        mem_mb = rule_res("KARRseq_star_align").get("mem_mb", 8000),
+        mem_mb = rule_res("star_chimeric_align").get("mem_mb", 8000),
     conda:
         "../star.yaml"
     container:
-        sif("../star.yaml", "KARRseq_star_align")
+        sif("../star.yaml", "star_chimeric_align")
     params:
         STAR = config.get("Procedure", {}).get("STAR") or "STAR",
         samtools = config.get("Procedure", {}).get("samtools") or "samtools",
         prefix = outdir + "/{sample_id}/{sample_id}",
-        outFilterMultimapNmax = config.get("Params", {}).get("star", {}).get("KARRseq_star_align", {}).get("outFilterMultimapNmax", 100),
-        outSAMattributes = config.get("Params", {}).get("star", {}).get("KARRseq_star_align", {}).get("outSAMattributes", "All"),
-        alignIntronMin = config.get("Params", {}).get("star", {}).get("KARRseq_star_align", {}).get("alignIntronMin", 1),
-        scoreGapNoncan = config.get("Params", {}).get("star", {}).get("KARRseq_star_align", {}).get("scoreGapNoncan", -4),
-        scoreGapATAC = config.get("Params", {}).get("star", {}).get("KARRseq_star_align", {}).get("scoreGapATAC", -4),
-        chimSegmentMin = config.get("Params", {}).get("star", {}).get("KARRseq_star_align", {}).get("chimSegmentMin", 15),
-        chimJunctionOverhangMin = config.get("Params", {}).get("star", {}).get("KARRseq_star_align", {}).get("chimJunctionOverhangMin", 15),
-        limitOutSJcollapsed = config.get("Params", {}).get("star", {}).get("KARRseq_star_align", {}).get("limitOutSJcollapsed", 10000000),
-        limitIObufferSize = config.get("Params", {}).get("star", {}).get("KARRseq_star_align", {}).get("limitIObufferSize", 1500000000),
+        outFilterMultimapNmax = config.get("Params", {}).get("star", {}).get("star_chimeric_align", {}).get("outFilterMultimapNmax", 100),
+        outSAMattributes = config.get("Params", {}).get("star", {}).get("star_chimeric_align", {}).get("outSAMattributes", "All"),
+        alignIntronMin = config.get("Params", {}).get("star", {}).get("star_chimeric_align", {}).get("alignIntronMin", 1),
+        scoreGapNoncan = config.get("Params", {}).get("star", {}).get("star_chimeric_align", {}).get("scoreGapNoncan", -4),
+        scoreGapATAC = config.get("Params", {}).get("star", {}).get("star_chimeric_align", {}).get("scoreGapATAC", -4),
+        chimSegmentMin = config.get("Params", {}).get("star", {}).get("star_chimeric_align", {}).get("chimSegmentMin", 15),
+        chimJunctionOverhangMin = config.get("Params", {}).get("star", {}).get("star_chimeric_align", {}).get("chimJunctionOverhangMin", 15),
+        limitOutSJcollapsed = config.get("Params", {}).get("star", {}).get("star_chimeric_align", {}).get("limitOutSJcollapsed", 10000000),
+        limitIObufferSize = config.get("Params", {}).get("star", {}).get("star_chimeric_align", {}).get("limitIObufferSize", 1500000000),
     run:
         log_path = str(log)
         open(log_path, "a").close()
-        rule_logger = setup_logger("KARRseq_star_align", log_file=log_path)
+        rule_logger = setup_logger("star_chimeric_align", log_file=log_path)
         start_ts = time.time()
         try:
             current_time = time.strftime("%Y%m%d_%H%M%S", time.localtime())
             rule_logger.info(f"Start STAR alignment for sample {wildcards.sample_id} at {current_time}")
             sample_outdir = os.path.dirname(str(output.aligned))
             os.makedirs(sample_outdir, exist_ok=True)
-            script = receipt_script(f"KARRseq_star_align_{wildcards.sample_id}_{current_time}.sh")
-            plain_script = os.path.join(sample_outdir, "KARRseq_star_align.sh")
+            script = receipt_script(f"star_chimeric_align_{wildcards.sample_id}_{current_time}.sh")
+            plain_script = os.path.join(sample_outdir, "star_chimeric_align.sh")
             cmd = [
                 params.STAR,
                 "--runMode", "alignReads",

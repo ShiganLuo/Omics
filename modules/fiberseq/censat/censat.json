@@ -6,7 +6,7 @@
   "Procedure": {},
   "Params": {
     "fiberseq_censat": {
-      "fiberseq_censat_run": {
+      "censat_run": {
         "msp_min_len": 50,
         "flank": 10000,
         "bin": 500
@@ -17,5 +17,7 @@
     "censat_bed": null,
     "mcpg_pileup": null
   },
-  "env": {}
+  "env": {
+    "fiberseq": "/data/16T/Database/env/fiberseq/fiberseq.sif"
+  }
 }

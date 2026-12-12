@@ -18,5 +18,8 @@
   "Procedure": {
     "TEcount": "TEcount",
     "samtools": "samtools"
+  },
+  "env": {
+    "TEtranscripts": "/data/16T/Database/env/TEtranscripts/TEtranscripts.sif"
   }
 }

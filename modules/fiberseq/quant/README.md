@@ -26,8 +26,8 @@ m6A 密度、FIRE 占比),并合并为区域 × 样本矩阵;另支持单倍型(
 {outdir}/matrix/fire_frac_matrix.tsv                       # FIRE 占比矩阵
 ```
 
-日志:`{logdir}/{sample_id}/fiberseq_quant_run.log`、
-`fiberseq_quant_hap_{hap}.log`、`{logdir}/group/fiberseq_quant_merge.log`。
+日志:`{logdir}/{sample_id}/quant_run.log`、
+`quant_hap_{hap}.log`、`{logdir}/group/quant_merge.log`。
 
 ### 1.3 参数
 

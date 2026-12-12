@@ -22,5 +22,8 @@
     }
   },
   "pair_strains": {},
-  "design_pairs": []
+  "design_pairs": [],
+  "env": {
+    "gatk": "/data/16T/Database/env/gatk/gatk4.sif"
+  }
 }

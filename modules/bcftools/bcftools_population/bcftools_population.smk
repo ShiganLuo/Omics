@@ -2,8 +2,8 @@
 include: "../../common/common.smk"
 
 
-outdir = config.get("outdir", "output")
-logdir = config.get("logdir", "logs")
+outdir = config.get("outdir") or "output"
+logdir = config.get("logdir") or "logs"
 bcftools = config.get("Procedure", {}).get("bcftools") or "bcftools"
 joint_vcf = config.get("input_vcf") or outdir + "/variants/joint/joint.vcf.gz"
 filters = config.get("Params", {}).get("filtering", {})

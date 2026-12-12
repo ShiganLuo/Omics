@@ -1,8 +1,8 @@
 include: "../common/common.smk"
 
-outdir = config.get("outdir", "output")
-logdir = config.get("logdir", "log")
-ROOT_DIR = config.get("ROOT_DIR", ".")
+outdir = config.get("outdir") or "output"
+logdir = config.get("logdir") or "log"
+ROOT_DIR = config.get("ROOT_DIR") or "."
 
 sigtest_params = config.get("Params", {}).get("sigtest", {})
 sigtest_contrasts = [str(c) for c in (config.get("contrasts") or [])]

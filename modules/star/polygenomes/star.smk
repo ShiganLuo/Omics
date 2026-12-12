@@ -3,17 +3,17 @@ include: "../../common/common.smk"
 import logging
 
 
-outdir = config.get("outdir", "output")
+outdir = config.get("outdir") or "output"
 # Branch token for per-instance log/benchmark/receipt names: a subworkflow
 # instantiates star_align several times per sample (TEtranscripts / featureCounts
 # / SNP / fusion) with the same logdir — the outdir basename is what sets the
 # instances apart.
 branch_tag = os.path.basename(outdir.rstrip("/"))
 index_dir = config.get("index_dir",outdir)
-logdir = config.get("logdir", "log")
+logdir = config.get("logdir") or "log"
 logdir_index = config.get("logdir_index", logdir)
 log_index_substring = config.get("log_index_substring", "star_index")
-indir= config.get("indir", "input")
+indir= config.get("indir") or "input"
 genome_paired_samples = config.get("genome_paired_samples", {})
 genome_single_samples = config.get("genome_single_samples", {})
 omics_type = config.get('omics_type', 'RNA-seq')

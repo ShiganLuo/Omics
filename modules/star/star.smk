@@ -2,11 +2,11 @@ include: "../common/common.smk"
 
 import logging
 logger = logging.getLogger(__name__)
-outdir = config.get("outdir", "output")
-logdir = config.get("logdir", "log")
+outdir = config.get("outdir") or "output"
+logdir = config.get("logdir") or "log"
 logdir_index = config.get("logdir_index", logdir)
 log_index_substring = config.get("log_index_substring", "star_index")
-indir= config.get("indir", "input")
+indir= config.get("indir") or "input"
 paired_samples = config.get("paired_samples", [])
 single_samples = config.get("single_samples", [])
 fasta = config.get('genome',{}).get('fasta')

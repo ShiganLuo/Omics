@@ -28,5 +28,8 @@
   "genome": {
     "fasta": null,
     "access": null
+  },
+  "env": {
+    "cnvkit": "/data/16T/Database/env/cnvkit/cnvkit.sif"
   }
 }

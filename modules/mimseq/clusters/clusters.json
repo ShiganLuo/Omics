@@ -1,15 +1,18 @@
 {
-    "Params": {
-        "mimseq": {
-            "mimseq_clusters": {
-                "name": "tRNAseq",
-                "cluster_id": 0.97,
-                "cov_diff": 0.5,
-                "cluster": true
-            }
-        }
-    },
-    "ROOT_DIR": ".",
-    "logdir": "log",
-    "outdir": "output"
+  "Params": {
+    "mimseq": {
+      "mimseq_clusters": {
+        "name": "tRNAseq",
+        "cluster_id": 0.97,
+        "cov_diff": 0.5,
+        "cluster": true
+      }
+    }
+  },
+  "ROOT_DIR": ".",
+  "logdir": "log",
+  "outdir": "output",
+  "env": {
+    "mimseq": "/data/16T/Database/env/mimseq/mimseq.sif"
+  }
 }

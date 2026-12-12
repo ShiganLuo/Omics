@@ -1,12 +1,15 @@
 {
-    "indir": "input",
-    "outdir": "output",
-    "logdir": "logs",
-    "samples": [],
-    "Procedure": {
-        "pbmm2": null
-    },
-    "genome": {
-        "fasta": null
-    }
+  "indir": "input",
+  "outdir": "output",
+  "logdir": "logs",
+  "samples": [],
+  "Procedure": {
+    "pbmm2": null
+  },
+  "genome": {
+    "fasta": null
+  },
+  "env": {
+    "pbmm2": "/data/16T/Database/env/pbmm2/pbmm2.sif"
+  }
 }

@@ -1,16 +1,21 @@
 {
-    "indir": "input",
-    "outdir": "output",
-    "logdir": "logs",
-    "logdir_combine": "log",
-    "samples": [],
-    "Procedure": {
-        "samtools": null
-    },
-    "Params": {
-        "fragment_size": {
-            "formats": ["png"]
-        }
-    },
-    "genome": {}
+  "indir": "input",
+  "outdir": "output",
+  "logdir": "logs",
+  "logdir_combine": "log",
+  "samples": [],
+  "Procedure": {
+    "samtools": null
+  },
+  "Params": {
+    "fragment_size": {
+      "formats": [
+        "png"
+      ]
+    }
+  },
+  "genome": {},
+  "env": {
+    "fragment_size": "/data/16T/Database/env/fragment_size/fragment_size.sif"
+  }
 }

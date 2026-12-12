@@ -1,17 +1,20 @@
 {
-    "indir": "input",
-    "outdir": "output",
-    "logdir": "logs",
-    "samples": [],
-    "Procedure": {
-        "openms": null
-    },
-    "Params": {
-        "psm_fdr_control": {
-            "psm_fdr": {
-                "fdr": 0.01,
-                "method": "BH"
-            }
-        }
+  "indir": "input",
+  "outdir": "output",
+  "logdir": "logs",
+  "samples": [],
+  "Procedure": {
+    "openms": null
+  },
+  "Params": {
+    "psm_fdr_control": {
+      "psm_fdr": {
+        "fdr": 0.01,
+        "method": "BH"
+      }
     }
+  },
+  "env": {
+    "openms": "/data/16T/Database/env/openms/openms.sif"
+  }
 }

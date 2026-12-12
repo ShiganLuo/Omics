@@ -5,9 +5,9 @@ _fumitools_bin_dir = os.path.join(ROOT_DIR, "modules", "fumitools", "bin")
 if _fumitools_bin_dir not in sys.path:
     sys.path.insert(0, _fumitools_bin_dir)
 from detect_umi import has_umi_in_header
-indir = config.get("indir", "input")
-outdir = config.get("outdir", "output")
-logdir = config.get("logdir", "log")
+indir = config.get("indir") or "input"
+outdir = config.get("outdir") or "output"
+logdir = config.get("logdir") or "log"
 paired_samples = config.get("paired_samples", [])
 
 

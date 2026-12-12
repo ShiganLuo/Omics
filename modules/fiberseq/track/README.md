@@ -24,7 +24,7 @@ bigWig,附 UCSC trackDb 片段,供 IGV/UCSC 浏览器展示。引擎脚本为父
 ```
 
 (转换成功后中间 bedGraph 即删;`bedGraphToBigWig` 不在 PATH 时保留
-bedGraph 并告警。)收尾规则 `fiberseq_track_result` 聚合 accessibility
+bedGraph 并告警。)收尾规则 `track_result` 聚合 accessibility
 bigWig。
 
 ### 1.3 参数
@@ -39,7 +39,7 @@ config 位于 `Params.fiberseq_track` 下,与 `fiberseq_track.py` CLI 对应:
 | — | `-o` / `--sample` | — | 输出目录 / 样本名前缀 |
 | — | `-l` | — | 日志文件 |
 | — | `-n/--dry-run` | off | 只打印计划不产出 |
-| threads / mem_mb | — | 4 / 65000 | `rule_res("fiberseq_track")` 配置 |
+| threads / mem_mb | — | 4 / 65000 | `rule_res("track")` 配置 |
 
 直接调用示例(脱离流程):
 

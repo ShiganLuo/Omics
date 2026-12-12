@@ -21,5 +21,8 @@
         "spatial_autocorrelation": true
       }
     }
+  },
+  "env": {
+    "spatial_scanpy": "/data/16T/Database/env/spatial_scanpy/spatial_scanpy.sif"
   }
 }

@@ -19,5 +19,8 @@
   },
   "genome": {
     "fasta": null
+  },
+  "env": {
+    "manta": "/data/16T/Database/env/manta/manta.sif"
   }
 }

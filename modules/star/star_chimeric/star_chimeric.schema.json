@@ -1,0 +1,146 @@
+{
+  "ROOT_DIR": {
+    "type": "str",
+    "nullable": true,
+    "required": false
+  },
+  "OUTDIR_ROOT": {
+    "type": "str",
+    "nullable": true,
+    "required": false
+  },
+  "outdir": {
+    "type": "str",
+    "nullable": true,
+    "required": true
+  },
+  "logdir": {
+    "type": "str",
+    "nullable": true,
+    "required": true
+  },
+  "sample_fastqs": {
+    "type": "dict",
+    "nullable": true,
+    "required": false
+  },
+  "genome": {
+    "type": "dict",
+    "nullable": true,
+    "required": false,
+    "properties": {
+      "star_index_dir": {
+        "type": "str",
+        "path": "dir",
+        "nullable": true,
+        "required": false
+      }
+    }
+  },
+  "env": {
+    "type": "dict",
+    "nullable": true,
+    "required": false,
+    "properties": {
+      "env_dir": {
+        "type": "str",
+        "path": "dir",
+        "nullable": true,
+        "required": false
+      }
+    }
+  },
+  "Procedure": {
+    "type": "dict",
+    "nullable": true,
+    "required": false,
+    "properties": {
+      "STAR": {
+        "type": "str",
+        "nullable": true,
+        "required": false
+      },
+      "samtools": {
+        "type": "str",
+        "nullable": true,
+        "required": false
+      }
+    }
+  },
+  "Params": {
+    "type": "dict",
+    "nullable": true,
+    "required": false,
+    "properties": {
+      "star": {
+        "type": "dict",
+        "nullable": true,
+        "required": false,
+        "properties": {
+          "keep_intermediates": {
+            "type": "bool",
+            "nullable": true,
+            "required": false
+          },
+          "star_chimeric_align": {
+            "type": "dict",
+            "nullable": true,
+            "required": false,
+            "properties": {
+              "outFilterMultimapNmax": {
+                "type": "int",
+                "nullable": true,
+                "required": false
+              },
+              "outSAMattributes": {
+                "type": "str",
+                "nullable": true,
+                "required": false
+              },
+              "alignIntronMin": {
+                "type": "int",
+                "nullable": true,
+                "required": false
+              },
+              "scoreGapNoncan": {
+                "type": "int",
+                "nullable": true,
+                "required": false
+              },
+              "scoreGapATAC": {
+                "type": "int",
+                "nullable": true,
+                "required": false
+              },
+              "chimSegmentMin": {
+                "type": "int",
+                "nullable": true,
+                "required": false
+              },
+              "chimJunctionOverhangMin": {
+                "type": "int",
+                "nullable": true,
+                "required": false
+              },
+              "limitOutSJcollapsed": {
+                "type": "int",
+                "nullable": true,
+                "required": false
+              },
+              "limitIObufferSize": {
+                "type": "int",
+                "nullable": true,
+                "required": false
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  "resources": {
+    "type": "dict",
+    "nullable": true,
+    "required": false
+  }
+}

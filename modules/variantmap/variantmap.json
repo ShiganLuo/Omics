@@ -25,5 +25,8 @@
   },
   "Procedure": {
     "python3": "python3"
+  },
+  "env": {
+    "variantmap": "/data/16T/Database/env/spectrum/spectrum.sif"
   }
 }

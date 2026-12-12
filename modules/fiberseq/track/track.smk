@@ -1,14 +1,14 @@
 include: "../../common/common.smk"
 
 
-indir = config.get("indir", "common/4_elements")
-outdir = config.get("outdir", "fiberseq_analysis/track")
-logdir = config.get("logdir", "log")
+indir = config.get("indir") or "common/4_elements"
+outdir = config.get("outdir") or "fiberseq_analysis/track"
+logdir = config.get("logdir") or "log"
 samples = config.get("samples", [])
-ROOT_DIR = config.get("ROOT_DIR", ".")
+ROOT_DIR = config.get("ROOT_DIR") or "."
 env = config.get("env", {})
 
-rule fiberseq_track_run:
+rule track_run:
     """bedGraph/bigWig accessibility and m6A density tracks + trackDb."""
     input:
         msp = indir + "/{sample_id}/{sample_id}.msp.bed.gz",
@@ -20,33 +20,33 @@ rule fiberseq_track_run:
         m6a_bw = outdir + "/{sample_id}/{sample_id}.m6a_density.bw",
         trackdb = outdir + "/{sample_id}/trackDb.txt",
     log:
-        logdir + "/{sample_id}/fiberseq_track_run.log"
-    threads: rule_res("fiberseq_track").get("threads", 4)
-    benchmark: logdir + "/{sample_id}/fiberseq_track_run.benchmark.tsv",
+        logdir + "/{sample_id}/track_run.log"
+    threads: rule_res("track").get("threads", 4)
+    benchmark: logdir + "/{sample_id}/track_run.benchmark.tsv",
     resources:
         mem_mb = lambda wildcards, input, attempt: rule_res(
-            "fiberseq_track", input_size=input_size_mb(input),
+            "track", input_size=input_size_mb(input),
             attempt=attempt).get("mem_mb", 65000),
     conda:
         "../fiberseq.yaml"
     container:
-        sif("../fiberseq.yaml", "fiberseq_track_run")
+        sif("../fiberseq.yaml", "track_run")
     params:
         script = ROOT_DIR + "/modules/fiberseq/bin/fiberseq_track.py",
-        bin = config.get("Params", {}).get("fiberseq_track", {}).get("fiberseq_track_run", {}).get("bin", 10),
+        bin = config.get("Params", {}).get("fiberseq_track", {}).get("track_run", {}).get("bin", 10),
     run:
         log_path = str(log)
         open(log_path, "a").close()
-        rule_logger = setup_logger("fiberseq_track_run", log_file=log_path)
+        rule_logger = setup_logger("track_run", log_file=log_path)
         start_ts = time.time()
         try:
             current_time = time.strftime("%Y%m%d_%H%M%S", time.localtime())
             rule_logger.info(f"Start track generation for sample {wildcards.sample_id} at {current_time}")
             sample_outdir = os.path.dirname(str(output.acc_bw))
             os.makedirs(sample_outdir, exist_ok=True)
-            script = receipt_script(f"fiberseq_track_run_{wildcards.sample_id}_{current_time}.sh")
+            script = receipt_script(f"track_run_{wildcards.sample_id}_{current_time}.sh")
             os.makedirs(os.path.dirname(script), exist_ok=True)
-            plain_script = os.path.join(sample_outdir, f"fiberseq_track_run_{wildcards.sample_id}.sh")
+            plain_script = os.path.join(sample_outdir, f"track_run_{wildcards.sample_id}.sh")
             cmd = [
                 "python", params.script,
                 "-s", str(input.msp),
@@ -68,15 +68,15 @@ rule fiberseq_track_run:
             else:
                 shell(f"bash {plain_script} >> {log_path} 2>&1")
         except Exception as e:
-            rule_logger.error(f"Error occurred during fiberseq_track_run for {wildcards.sample_id}: {e}\n")
-            raise RuntimeError(f"Error occurred during fiberseq_track_run for {wildcards.sample_id}: {e}\n")
+            rule_logger.error(f"Error occurred during track_run for {wildcards.sample_id}: {e}\n")
+            raise RuntimeError(f"Error occurred during track_run for {wildcards.sample_id}: {e}\n")
 
         finally:
             elapsed = time.time() - start_ts
             rule_logger.info(f"track generation for sample {wildcards.sample_id} finished at "
                              f"{time.strftime('%Y%m%d_%H%M%S', time.localtime())} "
                              f"(elapsed {elapsed:.1f}s)")
-rule fiberseq_track_result:
+rule track_result:
     input:
         tracks = expand(outdir + "/{sample_id}/{sample_id}.accessibility.bw",
                         sample_id=samples),

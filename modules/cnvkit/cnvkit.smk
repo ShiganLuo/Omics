@@ -1,8 +1,8 @@
 include: "../common/common.smk"
-ROOT_DIR = config.get("ROOT_DIR", ".")
-outdir = config.get("outdir", "output")
-logdir = config.get("logdir", "log")
-indir = config.get("indir", "input")
+ROOT_DIR = config.get("ROOT_DIR") or "."
+outdir = config.get("outdir") or "output"
+logdir = config.get("logdir") or "log"
+indir = config.get("indir") or "input"
 bam_suffix = config.get("bam_suffix", "")
 samples = config.get("samples", [])
 control_samples = config.get("control_samples", [])

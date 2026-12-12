@@ -1,37 +1,40 @@
 {
-    "indir": "output",
-    "outdir": "output",
-    "logdir": "logs",
-    "ROOT_DIR": "/path/to/root/directory",
-    "samples": [
-        "sample1",
-        "sample2",
-        "sample3"
-    ],
-    "igv": {
-            "js": "/data/16T/Database/SoftWare/igv.min.js",
-            "id": "mm39",
-            "name": "Mouse (GRCm39/mm39)",
-            "publicPathMap": {
-                "/data/pub/zhousha/": "/data/",
-                "/data/pub/zhousha/Reference/": "/ref/"
-            },
-            "fastaURL": "/data/16T/Database/Reference/mouse/GENCODE/GRCm39/GRCm39.primary_assembly.genome.fa",
-            "indexURL": "/data/16T/Database/Reference/mouse/GENCODE/GRCm39/GRCm39.primary_assembly.genome.fa.fai",
-            "cytobandURL": "/data/16T/Database/Reference/mouse/GENCODE/GRCm39/mm39.cytoBand.txt",
-            "tracks": [
-                {
-                    "name": "Gencode vM38 genes",
-                    "format": "gtf",
-                    "url": "/data/16T/Database/Reference/mouse/GENCODE/GRCm39/gencode.vM38.basic.gene_exon.sorted.gtf.gz",
-                    "indexUrl": "/data/16T/Database/Reference/mouse/GENCODE/GRCm39/gencode.vM38.basic.gene_exon.sorted.gtf.gz.tbi"
-                },
-                {
-                    "name": "Gencode rmsk repeats",
-                    "format": "gtf",
-                    "url": "/data/16T/Database/Reference/mouse/GENCODE/GRCm39/GRCm39_GENCODE_rmsk_TE.sorted.gtf.gz",
-                    "indexUrl": "/data/16T/Database/Reference/mouse/GENCODE/GRCm39/GRCm39_GENCODE_rmsk_TE.sorted.gtf.gz.tbi"
-                }
-            ]
-        }
+  "indir": "output",
+  "outdir": "output",
+  "logdir": "logs",
+  "ROOT_DIR": "/path/to/root/directory",
+  "samples": [
+    "sample1",
+    "sample2",
+    "sample3"
+  ],
+  "igv": {
+    "js": "/data/16T/Database/SoftWare/igv.min.js",
+    "id": "mm39",
+    "name": "Mouse (GRCm39/mm39)",
+    "publicPathMap": {
+      "/data/pub/zhousha/": "/data/",
+      "/data/pub/zhousha/Reference/": "/ref/"
+    },
+    "fastaURL": "/data/16T/Database/Reference/mouse/GENCODE/GRCm39/GRCm39.primary_assembly.genome.fa",
+    "indexURL": "/data/16T/Database/Reference/mouse/GENCODE/GRCm39/GRCm39.primary_assembly.genome.fa.fai",
+    "cytobandURL": "/data/16T/Database/Reference/mouse/GENCODE/GRCm39/mm39.cytoBand.txt",
+    "tracks": [
+      {
+        "name": "Gencode vM38 genes",
+        "format": "gtf",
+        "url": "/data/16T/Database/Reference/mouse/GENCODE/GRCm39/gencode.vM38.basic.gene_exon.sorted.gtf.gz",
+        "indexUrl": "/data/16T/Database/Reference/mouse/GENCODE/GRCm39/gencode.vM38.basic.gene_exon.sorted.gtf.gz.tbi"
+      },
+      {
+        "name": "Gencode rmsk repeats",
+        "format": "gtf",
+        "url": "/data/16T/Database/Reference/mouse/GENCODE/GRCm39/GRCm39_GENCODE_rmsk_TE.sorted.gtf.gz",
+        "indexUrl": "/data/16T/Database/Reference/mouse/GENCODE/GRCm39/GRCm39_GENCODE_rmsk_TE.sorted.gtf.gz.tbi"
+      }
+    ]
+  },
+  "env": {
+    "track": "/data/16T/Database/env/track/track.sif"
+  }
 }

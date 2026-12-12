@@ -1,9 +1,11 @@
 {
-    "indir": "output/raw_fastq",
-    "outdir": "output",
-    "logdir": "logs",
-    "Procedure": {
-        "SOAPnuke": "path/to/SOAPnuke"
-    }
-
+  "indir": "output/raw_fastq",
+  "outdir": "output",
+  "logdir": "logs",
+  "Procedure": {
+    "SOAPnuke": "path/to/SOAPnuke"
+  },
+  "env": {
+    "SOAPnuke": "/data/16T/Database/env/SOAPnuke/SOAPnuke.sif"
+  }
 }

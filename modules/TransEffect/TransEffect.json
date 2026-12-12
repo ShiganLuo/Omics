@@ -1,7 +1,12 @@
 {
   "outdir": "/data/16T/luosg/output/Totipotency/DR/TransEffect",
   "logdir": "/data/16T/luosg/output/Totipotency/DR/log/group",
-  "samples": ["KSR-1", "KSR-2", "TLSCS-1", "TLSCS-2"],
+  "samples": [
+    "KSR-1",
+    "KSR-2",
+    "TLSCS-1",
+    "TLSCS-2"
+  ],
   "sample_group_dict": {
     "KSR-1": "KSR",
     "KSR-2": "KSR",
@@ -30,5 +35,8 @@
         "gene_sets": null
       }
     }
+  },
+  "env": {
+    "TransEffect": "/data/16T/Database/env/TransEffect/TransEffect.sif"
   }
 }

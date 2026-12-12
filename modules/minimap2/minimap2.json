@@ -1,19 +1,22 @@
 {
-    "indir": "input",
-    "outdir": "output",
-    "logdir": "logs",
-    "samples": [],
-    "Procedure": {
-        "minimap2": null,
-        "samtools": null
-    },
-    "Params": {
-        "minimap2": {
-            "preset": "map-ont",
-            "extra": ""
-        }
-    },
-    "genome": {
-        "fasta": null
+  "indir": "input",
+  "outdir": "output",
+  "logdir": "logs",
+  "samples": [],
+  "Procedure": {
+    "minimap2": null,
+    "samtools": null
+  },
+  "Params": {
+    "minimap2": {
+      "preset": "map-ont",
+      "extra": ""
     }
+  },
+  "genome": {
+    "fasta": null
+  },
+  "env": {
+    "minimap2": "/data/16T/Database/env/minimap2/minimap2.sif"
+  }
 }

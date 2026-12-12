@@ -3,9 +3,9 @@ include: "../../common/common.smk"
 import json  # noqa: E402  (not in common.smk; groups/bams -> engine CLI JSON)
 
 
-outdir = config.get("outdir", "fiberseq_analysis/telocen_norm")
-logdir = config.get("logdir", "log")
-ROOT_DIR = config.get("ROOT_DIR", ".")
+outdir = config.get("outdir") or "fiberseq_analysis/telocen_norm"
+logdir = config.get("logdir") or "log"
+ROOT_DIR = config.get("ROOT_DIR") or "."
 env = config.get("env", {})
 
 _p = config.get("Params", {}).get("telocen_norm", {})

@@ -1,10 +1,10 @@
 include: "../common/common.smk"
 
 from typing import List
-indir = config.get("indir", "input")
-outdir = config.get("outdir", "output")
-logdir = config.get("logdir", "log")
-ROOT_DIR = config.get("ROOT_DIR", ".")
+indir = config.get("indir") or "input"
+outdir = config.get("outdir") or "output"
+logdir = config.get("logdir") or "log"
+ROOT_DIR = config.get("ROOT_DIR") or "."
 paired_samples =  config.get("paired_samples", [])
 single_samples = config.get("single_samples", [])
 genome_pairs: List[str] = config.get("genome_pairs", [])

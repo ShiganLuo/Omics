@@ -1,8 +1,8 @@
 include: "../common/common.smk"
 
 
-outdir = config.get("outdir", "output/QC/qc_summary")
-logdir = config.get("logdir", "log")
+outdir = config.get("outdir") or "output/QC/qc_summary"
+logdir = config.get("logdir") or "log"
 samples = config.get("samples", []) or []
 qc_dirs = config.get("qc_dirs", {}) or {}
 qc_anchors = config.get("qc_anchors", {}) or {}

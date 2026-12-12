@@ -7,7 +7,7 @@
   "Params": {
     "fiberseq_mods": {
       "group_samples": {},
-      "fiberseq_mods_longtable": {
+      "mods_longtable": {
         "mod_type": "m6a",
         "region_axis": {
           "default": "fire_peaks",
@@ -23,7 +23,7 @@
           }
         }
       },
-      "fiberseq_mods_split": {
+      "mods_split": {
         "region_axis": {
           "default": "fire_peaks",
           "options": {
@@ -38,7 +38,7 @@
           }
         }
       },
-      "fiberseq_mods_top_loci": {
+      "mods_top_loci": {
         "mod_type": "m6a",
         "region_axis": {
           "default": "fire_peaks",
@@ -55,7 +55,7 @@
         },
         "groups": []
       },
-      "fiberseq_mods_result": {
+      "mods_result": {
         "mod_type": "m6a",
         "region_axis": {
           "default": "fire_peaks",
@@ -72,5 +72,8 @@
         }
       }
     }
+  },
+  "env": {
+    "fiberseq": "/data/16T/Database/env/fiberseq/fiberseq.sif"
   }
 }

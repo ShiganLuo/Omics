@@ -123,5 +123,8 @@
     "fasta": "",
     "gtf": "",
     "fai": ""
+  },
+  "env": {
+    "sv": "/data/16T/Database/env/sv/sv.sif"
   }
 }

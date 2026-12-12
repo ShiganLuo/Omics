@@ -3,7 +3,10 @@
   "outdir": "output/stringtie",
   "logdir": "logs",
   "ROOT_DIR": ".",
-  "samples": ["sample1", "sample2"],
+  "samples": [
+    "sample1",
+    "sample2"
+  ],
   "Procedure": {
     "stringtie": "path/to/stringtie"
   },
@@ -13,7 +16,12 @@
   },
   "Params": {
     "StringTie": {
-      "formats": ["png"]
+      "formats": [
+        "png"
+      ]
     }
+  },
+  "env": {
+    "StringTie": "/data/16T/Database/env/StringTie/StringTie.sif"
   }
 }

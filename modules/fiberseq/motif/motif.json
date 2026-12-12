@@ -6,10 +6,10 @@
   "Procedure": {},
   "Params": {
     "fiberseq_motif": {
-      "fiberseq_motif_scan": {
+      "motif_scan": {
         "pwm_threshold": 0.8
       },
-      "fiberseq_motif_profile": {
+      "motif_profile": {
         "flank": 250,
         "min_fibers": 10
       }
@@ -19,5 +19,7 @@
     "fasta": null,
     "motif_file": null
   },
-  "env": {}
+  "env": {
+    "fiberseq": "/data/16T/Database/env/fiberseq/fiberseq.sif"
+  }
 }

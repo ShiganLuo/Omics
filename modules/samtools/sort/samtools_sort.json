@@ -1,11 +1,14 @@
 {
-    "indir": "input",
-    "outdir": "output",
-    "logdir": "logs",
-    "Procedure": {
-        "samtools": null
-    },
-    "genome": {
-        "fasta": null
-    }
+  "indir": "input",
+  "outdir": "output",
+  "logdir": "logs",
+  "Procedure": {
+    "samtools": null
+  },
+  "genome": {
+    "fasta": null
+  },
+  "env": {
+    "samtools": "/data/16T/Database/env/samtools/samtools.sif"
+  }
 }

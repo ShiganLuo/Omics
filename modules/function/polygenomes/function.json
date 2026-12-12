@@ -112,5 +112,8 @@
         "GRCh38": {}
       }
     }
+  },
+  "env": {
+    "function": "/data/16T/Database/env/function/function.sif"
   }
 }

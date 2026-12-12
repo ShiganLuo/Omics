@@ -2,10 +2,10 @@ include: "../common/common.smk"
 
 import json
 
-outdir = config.get("outdir", "output")
-logdir = config.get("logdir", "log")
-ROOT_DIR = config.get("ROOT_DIR", ".")
-indir = config.get("indir", "")
+outdir = config.get("outdir") or "output"
+logdir = config.get("logdir") or "log"
+ROOT_DIR = config.get("ROOT_DIR") or "."
+indir = config.get("indir") or ""
 tissues = config.get("tissues", [])
 pseudobulk_dir = config.get("outdir_pseudobulk") or os.path.join(outdir, "pseudobulk")
 

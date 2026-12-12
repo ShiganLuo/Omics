@@ -33,5 +33,8 @@
   "genome": {
     "targets": "",
     "gtf": ""
+  },
+  "env": {
+    "burden": "/data/16T/Database/env/burden/burden.sif"
   }
 }

@@ -15,10 +15,10 @@ include: "../../common/common.smk"
 
 import json
 
-outdir = config.get("outdir", "output")
-logdir = config.get("logdir", "log")
+outdir = config.get("outdir") or "output"
+logdir = config.get("logdir") or "log"
 logdir_combine = config.get("logdir_combine", logdir)
-indir = config.get("indir", "input")
+indir = config.get("indir") or "input"
 samples = config.get("samples", [])
 comparisons = config.get("comparisons", {}) or {}
 bam_substring = config.get("bam_substring") or ""

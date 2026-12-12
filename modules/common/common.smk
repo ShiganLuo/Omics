@@ -22,7 +22,7 @@ from snakemake.logging import logger
 import subprocess
 import shlex
 import re
-ROOT_DIR = config.get("ROOT_DIR", ".")
+ROOT_DIR = config.get("ROOT_DIR") or "."
 
 OUTDIR_ROOT = config.get("OUTDIR_ROOT") or "output"
 RECEIPT_DIR = os.path.join(OUTDIR_ROOT, "log", "cmd")
@@ -356,10 +356,10 @@ def rule_res(name, input_size=None, attempt=1):
     today — the 279 existing call sites need no change.
 
     Usage in a rule:
-        threads: rule_res("fiberseq_track").get("threads", 4)
+        threads: rule_res("track_run").get("threads", 4)
         resources:
             mem_mb = lambda wildcards, input, attempt: rule_res(
-                "fiberseq_track", input_size=input_size_mb(input),
+                "track_run", input_size=input_size_mb(input),
                 attempt=attempt).get("mem_mb", 65000),
         # scaled pilot rules additionally pass input_size=input_size_mb(input)
     """

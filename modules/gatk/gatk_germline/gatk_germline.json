@@ -28,5 +28,8 @@
     "fasta": "path/to/genome.fa",
     "known_sites": "path/to/known_sites.vcf.gz",
     "interval": "path/to/interval.list"
+  },
+  "env": {
+    "gatk": "/data/16T/Database/env/gatk/gatk4.sif"
   }
 }

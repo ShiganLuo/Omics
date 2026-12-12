@@ -11,8 +11,8 @@ asm.bp.p_ctg.fa. Note: This module includes common.smk for shared utilities.
 
 include: "../common/common.smk"
 
-outdir = config.get("outdir", "output")
-logdir = config.get("logdir", "log")
+outdir = config.get("outdir") or "output"
+logdir = config.get("logdir") or "log"
 logdir_combine = config.get("logdir_combine", logdir)
 samples = config.get("samples", [])
 assembly_dir = config.get("assembly_dir") or outdir

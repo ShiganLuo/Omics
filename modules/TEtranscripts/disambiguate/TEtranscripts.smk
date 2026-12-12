@@ -1,10 +1,10 @@
 include: "../../common/common.smk"
 
 from typing import Tuple
-outdir = config.get("outdir", "output")
-logdir = config.get("logdir", "log")
-indir = config.get("indir", "output/disambiguate")
-ROOT_DIR = config.get("ROOT_DIR", "./")
+outdir = config.get("outdir") or "output"
+logdir = config.get("logdir") or "log"
+indir = config.get("indir") or "output/disambiguate"
+ROOT_DIR = config.get("ROOT_DIR") or "./"
 genome_pairs: Tuple[str, str] = config.get("genome_pairs", ())
 genomeA, genomeB = genome_pairs
 samples = config.get("samples", [])

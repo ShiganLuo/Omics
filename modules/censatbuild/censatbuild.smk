@@ -1,9 +1,9 @@
 include: "../common/common.smk"
 
 
-outdir = config.get("outdir", "results/censatbuild")
-logdir = config.get("logdir", "log")
-ROOT_DIR = config.get("ROOT_DIR", ".")
+outdir = config.get("outdir") or "results/censatbuild"
+logdir = config.get("logdir") or "log"
+ROOT_DIR = config.get("ROOT_DIR") or "."
 env = config.get("env", {})
 genome_cfg = config.get("genome", {})
 genome_name = config.get("genome_name") or "genome"

@@ -6,14 +6,14 @@
   "Procedure": {},
   "Params": {
     "fiberseq_coactuation": {
-      "fiberseq_coactuation_run": {
+      "coactuation_run": {
         "max_distance": 50000,
         "min_fibers": 10,
         "alpha": 0.05,
         "merge_gap": 1000,
         "mapq_min": 20
       },
-      "fiberseq_coactuation_fig": {
+      "coactuation_fig": {
         "groups": {},
         "formats": ["png"],
         "alpha": 0.05,
@@ -28,5 +28,7 @@
     }
   },
   "genome": {},
-  "env": {}
+  "env": {
+    "fiberseq": "/data/16T/Database/env/fiberseq/fiberseq.sif"
+  }
 }

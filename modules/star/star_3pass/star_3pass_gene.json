@@ -55,5 +55,8 @@
         "rev_comp": null
       }
     }
+  },
+  "env": {
+    "star": "/data/16T/Database/env/star/star.sif"
   }
 }

@@ -10,5 +10,8 @@
       "min_dp": 8,
       "max_dp": 200
     }
+  },
+  "env": {
+    "bcftools": "/data/16T/Database/env/bcftools/bcftools.sif"
   }
 }

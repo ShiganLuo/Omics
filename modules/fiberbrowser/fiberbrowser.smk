@@ -1,11 +1,11 @@
 include: "../common/common.smk"
 import json  # noqa: E402  (common.smk 未导入而本模块需要的包)
 
-outdir = config.get("outdir", "output/fiberbrowser")
-logdir = config.get("logdir", "log/group")
+outdir = config.get("outdir") or "output/fiberbrowser"
+logdir = config.get("logdir") or "log/group"
 samples = config.get("samples", [])
 sample_sams = config.get("sample_sams", {}) or {}
-ROOT_DIR = config.get("ROOT_DIR", ".")
+ROOT_DIR = config.get("ROOT_DIR") or "."
 
 loci_map = config.get("Params", {}).get("fiberbrowser", {}).get("fiberbrowser", {}).get("loci_map", {}) or {}
 sample_group_dict = config.get("Params", {}).get("fiberbrowser", {}).get("fiberbrowser", {}).get("sample_group_dict", {}) or {}

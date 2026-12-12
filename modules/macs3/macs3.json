@@ -24,5 +24,8 @@
   },
   "genome": {
     "fasta": null
+  },
+  "env": {
+    "macs3": "/data/16T/Database/env/macs3/macs3.sif"
   }
 }

@@ -29,5 +29,8 @@
   "single_samples": [
     "sample3",
     "sample4"
-  ]
+  ],
+  "env": {
+    "bowtie2": "/data/16T/Database/env/bowtie2/bowtie2.sif"
+  }
 }

@@ -1,9 +1,9 @@
 include: "../common/common.smk"
 
-indir = config.get("indir", "data")
-outdir = config.get("outdir", "results")
-logdir = config.get("logdir", "logs")
-ROOT_DIR = config.get("ROOT_DIR", ".")
+indir = config.get("indir") or "data"
+outdir = config.get("outdir") or "results"
+logdir = config.get("logdir") or "logs"
+ROOT_DIR = config.get("ROOT_DIR") or "."
 genome1_samples = config.get("genome1_samples", [])
 genome2_samples = config.get("genome2_samples", [])
 genome1, genome2 = config.get("genome_pairs", ["genome1", "genome2"])

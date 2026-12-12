@@ -14,5 +14,8 @@
       "scTE_index": "path/to/scTE.idx"
     }
   },
-  "logdir_index": "logs/index"
+  "logdir_index": "logs/index",
+  "env": {
+    "scTE": "/data/16T/Database/env/scTE/scTE.sif"
+  }
 }

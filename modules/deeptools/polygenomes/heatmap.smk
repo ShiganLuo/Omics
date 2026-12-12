@@ -1,14 +1,14 @@
 include: "../../common/common.smk"
 
-outdir = config.get("outdir", "output")
-logdir = config.get("logdir", "log")
-indir = config.get("indir", "input")
+outdir = config.get("outdir") or "output"
+logdir = config.get("logdir") or "log"
+indir = config.get("indir") or "input"
 samples = config.get("Params", {}).get("computeMatrix", {}).get("samples", None) or config.get("samples", [])
 bigwig_dir = config.get("bigwig_dir", "")
 sample_ip_input_map = config.get("sample_ip_input_map", {})
 
 regions_cfg = config.get("Params", {}).get("computeMatrix", {}).get("regions", "tss")
-MODULE_DIR = os.path.join(config.get("ROOT_DIR", "."), "modules", "deeptools")
+MODULE_DIR = os.path.join(config.get("ROOT_DIR") or ".", "modules", "deeptools")
 HEATMAP_SCRIPT = os.path.join(MODULE_DIR, "bin", "run_heatmap.py")
 
 _formats_heatmap = config.get("Params", {}).get("plotHeatmap", {}).get("heatmap", {}).get("formats", ["png"])

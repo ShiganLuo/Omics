@@ -1,8 +1,8 @@
 include: "../common/common.smk"
 
-outdir = config.get("outdir", "output")
-indir = config.get("indir", "output")
-logdir = config.get("logdir", "log")
+outdir = config.get("outdir") or "output"
+indir = config.get("indir") or "output"
+logdir = config.get("logdir") or "log"
 rule pureclip:
     input:
         bam = indir + "/{sample_id}.dedup.bam",

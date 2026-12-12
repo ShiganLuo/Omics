@@ -1,12 +1,12 @@
 shell.prefix("set -x; set -e;")
-config.setdefault("OUTDIR_ROOT", config.get("Params", {}).get("workflow", {}).get("outdir", "output"))
+config.setdefault("OUTDIR_ROOT", config.get("Params", {}).get("workflow", {}).get("outdir") or "output")
 include: "../modules/common/common.smk"
 from snakemake.logging import logger
 import os
-ROOT_DIR = config.get("ROOT_DIR", ".")
-indir = config.get("Params", {}).get("workflow", {}).get("indir", "data/fastq")
-outdir = config.get("Params", {}).get("workflow", {}).get("outdir", "output")
-logdir = config.get("Params", {}).get("workflow", {}).get("logdir", "logs")
+ROOT_DIR = config.get("ROOT_DIR") or "."
+indir = config.get("Params", {}).get("workflow", {}).get("indir") or "data/fastq"
+outdir = config.get("Params", {}).get("workflow", {}).get("outdir") or "output"
+logdir = config.get("Params", {}).get("workflow", {}).get("logdir") or "logs"
 genome_paired_samples = config.get("sample_params", {}).get("genome_paired_samples", {})
 genome_single_samples = config.get("sample_params", {}).get("genome_single_samples", {})
 dr_pairs = config.get("sample_params", {}).get("dr_pairs", {})
@@ -170,8 +170,8 @@ bwa_mem2_confg = {
 module bwa_mem2:
     snakefile: "../modules/bwa-mem2/bwa-mem2.smk"
     config: bwa_mem2_confg
-use rule bwaMem2_index from bwa_mem2 as DR_DNA_bwaMem2_index
-use rule bwaMem2_alignment from bwa_mem2 as DR_DNA_bwaMem2_alignment
+use rule bwaMem2_index from bwa_mem2 as DR_bwaMem2_index
+use rule bwaMem2_alignment from bwa_mem2 as DR_bwaMem2_alignment
 
 samtools_config = {
     "tmp_dir": config.get("tmp_dir") or "/tmp",
@@ -192,7 +192,7 @@ samtools_config = {
 module samtools:
     snakefile: "../modules/samtools/samtools.smk"
     config: samtools_config
-use rule bam_flagstat from samtools as DR_DNA_bam_flagstat
+use rule bam_flagstat from samtools as DR_bam_flagstat
 
 _targets_bed = genome_ref.get("targets") or f"{outdir}/DNA/common/5_targets_bed/targets.bed"
 gatk_prepare_config = {
@@ -230,10 +230,10 @@ gatk_prepare_config = {
 module gatk_prepare:
     snakefile: "../modules/gatk/gatk_prepare.smk"
     config: gatk_prepare_config
-use rule gatk_index from gatk_prepare as DR_DNA_gatk_index
-use rule addReadsGroup from gatk_prepare as DR_DNA_addReadsGroup
-use rule MarkDuplicates from gatk_prepare as DR_DNA_MarkDuplicates
-use rule collectHsMetrics from gatk_prepare as DR_DNA_collectHsMetrics
+use rule gatk_index from gatk_prepare as DR_gatk_index
+use rule addReadsGroup from gatk_prepare as DR_addReadsGroup
+use rule MarkDuplicates from gatk_prepare as DR_MarkDuplicates
+use rule collectHsMetrics from gatk_prepare as DR_collectHsMetrics
 
 targets_config = {
     "resources": config.get("resources", {}),
@@ -250,7 +250,7 @@ targets_config = {
 module targets:
     snakefile: "../modules/targets/targets.smk"
     config: targets_config
-use rule derive_targets from targets as DR_DNA_derive_targets
+use rule derive_targets from targets as DR_derive_targets
 
 gatk_somatic_config = {
     "resources": config.get("resources", {}),
@@ -284,9 +284,9 @@ gatk_somatic_config = {
 module gatk_somatic:
     snakefile: "../modules/gatk/gatk_somatic/gatk_somatic.smk"
     config: gatk_somatic_config
-use rule somaticMutect2 from gatk_somatic as DR_DNA_somaticMutect2
-use rule germline_resource_strain from gatk_somatic as DR_DNA_germline_resource_strain
-use rule filterMutectCalls from gatk_somatic as DR_DNA_filterMutectCalls
+use rule somaticMutect2 from gatk_somatic as DR_somaticMutect2
+use rule germline_resource_strain from gatk_somatic as DR_germline_resource_strain
+use rule filterMutectCalls from gatk_somatic as DR_filterMutectCalls
 
 msi_pairs = {
     rec["experimental"]: rec["control"]
@@ -318,10 +318,10 @@ module msi:
     snakefile: "../modules/msi/msi.smk"
     config: msi_config
 logger.debug(f"msi_config: {msi_config}")
-use rule msi_scan from msi as DR_DNA_msi_scan
-use rule msi_call from msi as DR_DNA_msi_call
-use rule msi_plot from msi as DR_DNA_msi_plot
-use rule msi_result from msi as DR_DNA_msi_result
+use rule msi_scan from msi as DR_msi_scan
+use rule msi_call from msi as DR_msi_call
+use rule msi_plot from msi as DR_msi_plot
+use rule msi_result from msi as DR_msi_result
 
 gatk_germline_config = {
     "tmp_dir": config.get("tmp_dir") or "/tmp",
@@ -373,10 +373,10 @@ module somatic_spectrum:
     snakefile: "../modules/spectrum/spectrum.smk"
     config: somatic_spectrum_config
 logger.debug(f"somatic_spectrum parameters: {somatic_spectrum_config}")
-use rule somatic_spectrum from somatic_spectrum as DR_DNA_somatic_spectrum
-use rule somatic_signature_refit from somatic_spectrum as DR_DNA_somatic_signature_refit
-use rule somatic_signature_nmf from somatic_spectrum as DR_DNA_somatic_signature_nmf
-use rule spectrum_result from somatic_spectrum as DR_DNA_spectrum_result
+use rule somatic_spectrum from somatic_spectrum as DR_somatic_spectrum
+use rule somatic_signature_refit from somatic_spectrum as DR_somatic_signature_refit
+use rule somatic_signature_nmf from somatic_spectrum as DR_somatic_signature_nmf
+use rule spectrum_result from somatic_spectrum as DR_spectrum_result
 
 
 variantmap_config = {
@@ -427,9 +427,9 @@ module fragment_size:
     snakefile: "../modules/fragment_size/fragment_size.smk"
     config: fragment_size_config
 logger.debug(f"fragment_size_config: {fragment_size_config}")
-use rule samtools_stats from fragment_size as DR_DNA_samtools_stats
-use rule getFragmentSize from fragment_size as DR_DNA_getFragmentSize
-use rule plotFragmentSize from fragment_size as DR_DNA_plotFragmentSize
+use rule samtools_stats from fragment_size as DR_samtools_stats
+use rule getFragmentSize from fragment_size as DR_getFragmentSize
+use rule plotFragmentSize from fragment_size as DR_plotFragmentSize
 
 manta_config = {
     "resources": config.get("resources", {}),
@@ -456,8 +456,8 @@ module manta:
     snakefile: "../modules/manta/manta.smk"
     config: manta_config
 logger.debug(f"manta_config: {manta_config}")
-use rule manta_config_germline from manta as DR_DNA_manta_config_germline
-use rule manta_run_germline from manta as DR_DNA_manta_run_germline
+use rule manta_config_germline from manta as DR_manta_config_germline
+use rule manta_run_germline from manta as DR_manta_run_germline
 
 manta_somatic_config = {
     "resources": config.get("resources", {}),
@@ -484,8 +484,8 @@ module manta_somatic:
     snakefile: "../modules/manta/manta.smk"
     config: manta_somatic_config
 logger.debug(f"manta_somatic_config: {manta_somatic_config}")
-use rule manta_config_somatic from manta_somatic as DR_DNA_manta_config_somatic
-use rule manta_run_somatic from manta_somatic as DR_DNA_manta_run_somatic
+use rule manta_config_somatic from manta_somatic as DR_manta_config_somatic
+use rule manta_run_somatic from manta_somatic as DR_manta_run_somatic
 
 control_samples = config.get("sample_params", {}).get("control_samples", [])
 cnvkit_config = {
@@ -517,10 +517,10 @@ module cnvkit:
     snakefile: "../modules/cnvkit/cnvkit.smk"
     config: cnvkit_config
 logger.debug(f"cnvkit_config: {cnvkit_config}")
-use rule cnvkit_targets from cnvkit as DR_DNA_cnvkit_targets
-use rule cnvkit_reference from cnvkit as DR_DNA_cnvkit_reference
-use rule cnvkit_batch from cnvkit as DR_DNA_cnvkit_batch
-use rule cnvkit_paired from cnvkit as DR_DNA_cnvkit_paired
+use rule cnvkit_targets from cnvkit as DR_cnvkit_targets
+use rule cnvkit_reference from cnvkit as DR_cnvkit_reference
+use rule cnvkit_batch from cnvkit as DR_cnvkit_batch
+use rule cnvkit_paired from cnvkit as DR_cnvkit_paired
 
 burden_config = {
     "resources": config.get("resources", {}),
@@ -545,10 +545,10 @@ module burden:
     snakefile: "../modules/burden/burden.smk"
     config: burden_config
 logger.debug(f"burden_config: {burden_config}")
-use rule burden_snv_indel from burden as DR_DNA_burden_snv_indel
-use rule burden_sv from burden as DR_DNA_burden_sv
-use rule burden_cnv from burden as DR_DNA_burden_cnv
-use rule burden_aggregate from burden as DR_DNA_burden_aggregate
+use rule burden_snv_indel from burden as DR_burden_snv_indel
+use rule burden_sv from burden as DR_burden_sv
+use rule burden_cnv from burden as DR_burden_cnv
+use rule burden_aggregate from burden as DR_burden_aggregate
 
 sexcheck_config = {
     "resources": config.get("resources", {}),
@@ -655,7 +655,7 @@ rna_star_config_for_index = {
 module rna_star_for_index:
     snakefile: "../modules/star/polygenomes/star.smk"
     config: rna_star_config_for_index
-use rule star_index from rna_star_for_index as DR_RNA_star_index
+use rule star_index from rna_star_for_index as DR_star_index
 
 rna_trimmed_dir = f"{outdir}/RNA/common/2_trimmed_fastq"
 if trimmer == "cutadapt":
@@ -877,10 +877,10 @@ module rna_featureCounts:
     snakefile: "../modules/featureCounts/polygenomes/featureCounts.smk"
     config: rna_featureCounts_config
 logger.debug(f"rna_featureCounts_config: {rna_featureCounts_config}")
-use rule featureCounts_paired_noMultiple from rna_featureCounts as DR_RNA_featureCounts_paired
-use rule featureCounts_single_noMultiple from rna_featureCounts as DR_RNA_featureCounts_single
-use rule featureCounts_merge from rna_featureCounts as DR_RNA_featureCounts_merge
-use rule featureCounts_result from rna_featureCounts as DR_RNA_featureCounts_result
+use rule featureCounts_paired_noMultiple from rna_featureCounts as DR_featureCounts_paired_noMultiple
+use rule featureCounts_single_noMultiple from rna_featureCounts as DR_featureCounts_single_noMultiple
+use rule featureCounts_merge from rna_featureCounts as DR_featureCounts_merge
+use rule featureCounts_result from rna_featureCounts as DR_featureCounts_result
 
 comparisons_view = design_comparisons(
     config.get("sample_params", {}).get("design") or {},
@@ -911,11 +911,11 @@ module rna_DESeq2:
     snakefile: "../modules/DESeq2/polygenomes/DESeq2.smk"
     config: rna_DESeq2_config
 logger.debug(f"rna_DESeq2_config: {rna_DESeq2_config}")
-use rule DESeq2_TEcount from rna_DESeq2 as DR_RNA_DESeq2_TEcount
-use rule DESeq2_TElocal from rna_DESeq2 as DR_RNA_DESeq2_TElocal
-use rule DESeq2_TElocal_manhattan from rna_DESeq2 as DR_RNA_DESeq2_TElocal_manhattan
-use rule DESeq2_TElocal_locus_boxplot from rna_DESeq2 as DR_RNA_DESeq2_TElocal_locus_boxplot
-use rule DESeq2_TElocal_subfamily_bar from rna_DESeq2 as DR_RNA_DESeq2_TElocal_subfamily_bar
+use rule DESeq2_TEcount from rna_DESeq2 as DR_DESeq2_TEcount
+use rule DESeq2_TElocal from rna_DESeq2 as DR_DESeq2_TElocal
+use rule DESeq2_TElocal_manhattan from rna_DESeq2 as DR_DESeq2_TElocal_manhattan
+use rule DESeq2_TElocal_locus_boxplot from rna_DESeq2 as DR_DESeq2_TElocal_locus_boxplot
+use rule DESeq2_TElocal_subfamily_bar from rna_DESeq2 as DR_DESeq2_TElocal_subfamily_bar
 
 _rna_rs_params = dict(config.get("Params", {}).get("ReplicationStress", {}))
 _rna_rs_params["species"] = _rna_rs_params.get("species") or sorted(genomes)
@@ -937,8 +937,8 @@ module rna_ReplicationStress:
     snakefile: "../modules/ReplicationStress/ReplicationStress.smk"
     config: rna_ReplicationStress_config
 logger.debug(f"rna_ReplicationStress_config: {rna_ReplicationStress_config}")
-use rule replicationstress_figure from rna_ReplicationStress as DR_RNA_replicationstress_figure
-use rule replicationstress_result from rna_ReplicationStress as DR_RNA_replicationstress_result
+use rule replicationstress_figure from rna_ReplicationStress as DR_replicationstress_figure
+use rule replicationstress_result from rna_ReplicationStress as DR_replicationstress_result
 
 rna_function_config = {
     "ROOT_DIR": ROOT_DIR,
@@ -959,9 +959,9 @@ module rna_function:
     snakefile: "../modules/function/polygenomes/function.smk"
     config: rna_function_config
 logger.debug(f"rna_function_config: {rna_function_config}")
-use rule function_go_kegg from rna_function as DR_RNA_function_go_kegg
-use rule function_gsea from rna_function as DR_RNA_function_gsea
-use rule function_gsva from rna_function as DR_RNA_function_gsva
+use rule function_go_kegg from rna_function as DR_function_go_kegg
+use rule function_gsea from rna_function as DR_function_gsea
+use rule function_gsva from rna_function as DR_function_gsva
 
 rna_hisat2_config_for_StringTie = {
     "ROOT_DIR": ROOT_DIR,
@@ -990,8 +990,8 @@ module rna_hisat2_for_StringTie:
     snakefile: "../modules/hisat2/polygenomes/hisat2.smk"
     config: rna_hisat2_config_for_StringTie
 logger.debug(f"rna_hisat2_config_for_StringTie: {rna_hisat2_config_for_StringTie}")
-use rule hisat2_align from rna_hisat2_for_StringTie as DR_RNA_hisat2_align_for_StringTie
-use rule hisat2_index from rna_hisat2_for_StringTie as DR_RNA_hisat2_index_for_StringTie
+use rule hisat2_align from rna_hisat2_for_StringTie as DR_hisat2_align
+use rule hisat2_index from rna_hisat2_for_StringTie as DR_hisat2_index
 
 rna_StringTie_config = {
     "indir": rna_hisat2_config_for_StringTie["outdir"],

@@ -14,5 +14,8 @@
       "offset": null,
       "extendReads": false
     }
+  },
+  "env": {
+    "igv": "/data/16T/Database/env/igv/hisat2.sif"
   }
 }

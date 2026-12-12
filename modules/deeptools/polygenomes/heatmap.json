@@ -1,22 +1,27 @@
 {
-    "indir": "input",
-    "outdir": "output",
-    "logdir": "logs",
-    "genome": {
-        "GRCm39": {
-            "gtf": "path/to/annotation.gtf",
-            "te_gtf": "path/to/TE.gtf",
-            "tss_bed": "path/to/tss.bed"
-        },
-        "GRCh38": {
-            "gtf": "path/to/annotation.gtf",
-            "te_gtf": "path/to/TE.gtf",
-            "tss_bed": "path/to/tss.bed"
-        }
+  "indir": "input",
+  "outdir": "output",
+  "logdir": "logs",
+  "genome": {
+    "GRCm39": {
+      "gtf": "path/to/annotation.gtf",
+      "te_gtf": "path/to/TE.gtf",
+      "tss_bed": "path/to/tss.bed"
     },
-    "Params": {
-        "plotHeatmap": {
-            "formats": ["png"]
-        }
+    "GRCh38": {
+      "gtf": "path/to/annotation.gtf",
+      "te_gtf": "path/to/TE.gtf",
+      "tss_bed": "path/to/tss.bed"
     }
+  },
+  "Params": {
+    "plotHeatmap": {
+      "formats": [
+        "png"
+      ]
+    }
+  },
+  "env": {
+    "deeptools": "/data/16T/Database/env/deeptools/deeptools.sif"
+  }
 }

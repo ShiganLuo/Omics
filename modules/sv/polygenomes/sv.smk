@@ -2,10 +2,10 @@
 include: "../../common/common.smk"
 
 
-ROOT_DIR = config.get("ROOT_DIR", ".")
-indir = config.get("indir", "input")
-outdir = config.get("outdir", "output")
-logdir = config.get("logdir", "log")
+ROOT_DIR = config.get("ROOT_DIR") or "."
+indir = config.get("indir") or "input"
+outdir = config.get("outdir") or "output"
+logdir = config.get("logdir") or "log"
 
 comparisons = config.get("comparisons", [])
 comparison_names = [c["name"] for c in comparisons]

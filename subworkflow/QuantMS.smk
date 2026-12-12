@@ -4,8 +4,8 @@ from snakemake.logging import logger
 ROOT_DIR = config.get("ROOT_DIR")
 outfiles = config.get("outfiles", [])
 indir = config.get("Params", {}).get("workflow", {}).get("indir")
-outdir = config.get("Params", {}).get("workflow", {}).get("outdir", "output")
-logdir = config.get("Params", {}).get("workflow", {}).get("logdir", "logs")
+outdir = config.get("Params", {}).get("workflow", {}).get("outdir") or "output"
+logdir = config.get("Params", {}).get("workflow", {}).get("logdir") or "logs"
 samples = config.get("sample_params", {}).get("samples", [])
 genome = config.get("genome", {}).get("default", None)
 logger.info(f"indir: {indir}, outdir: {outdir}, logdir: {logdir}, samples: {samples}, genome: {genome}")

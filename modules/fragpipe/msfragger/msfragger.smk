@@ -1,8 +1,8 @@
 include: "../../common/common.smk"
 
-indir = config.get("indir", "data/raw2mzml")
-outdir = config.get("outdir", "output")
-logdir = config.get("logdir", "logs")
+indir = config.get("indir") or "data/raw2mzml"
+outdir = config.get("outdir") or "output"
+logdir = config.get("logdir") or "logs"
 samples = config.get("samples", [])
 search_fasta = config.get("genome", {}).get("search_fasta", "")
 

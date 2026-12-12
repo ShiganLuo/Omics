@@ -1,14 +1,17 @@
 {
-    "indir": "input",
-    "outdir": "output",
-    "logdir": "logs",
-    "samples": [],
-    "bam_dir": null,
-    "vcf_dir": null,
-    "Procedure": {
-        "hiphase": null
-    },
-    "genome": {
-        "fasta": null
-    }
+  "indir": "input",
+  "outdir": "output",
+  "logdir": "logs",
+  "samples": [],
+  "bam_dir": null,
+  "vcf_dir": null,
+  "Procedure": {
+    "hiphase": null
+  },
+  "genome": {
+    "fasta": null
+  },
+  "env": {
+    "hiphase": "/data/16T/Database/env/hiphase/hiphase.sif"
+  }
 }

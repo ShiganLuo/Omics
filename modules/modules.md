@@ -189,12 +189,18 @@ pandas、json、gzip …）才在模块里 import。重复导入不报错、不�
 交叉引用。混合写法（算法章节里描述颜色、元件表里塞公式、输入章节里塞
 解析规则）是本规范要消除的根因。
 
-**参数表必须完整**（强制）：以引擎 argparse/config schema 为准逐项核对，
-覆盖每个 config 键与 CLI 旗标（含默认值与选择集），不得凭记忆或照抄兄弟
-模块的表格——缺项是最常见的 README 失真（fiberbrowser 曾漏 `gtf` /
-`zoom_center` / `zoom_center_mode` / `sample_order` 四项）。
+**参数表必须完整**(强制):以引擎 argparse/config schema 为准逐项核对,
+覆盖每个 config 键与 CLI 旗标(含默认值与选择集),不得凭记忆或照抄兄弟
+模块的表格——缺项是最常见的 README 失真(fiberbrowser 曾漏 `gtf` /
+`zoom_center` / `zoom_center_mode` / `sample_order` 四项)。
 
-参照实现：`modules/fiberbrowser/README.md`（出图模块，四章节全形态）。
+**生物学意义段(强制)**:模块 README 须以「生物学意义:」段收束算法
+原理章(或将该章标题写作「算法原理与生物学意义」),说明该模块读数
+连接到什么生物过程/机制、样本间对比能观察什么;只写读数口径与文献
+支撑得住的关联,不作超出口径的机制/因果结论。
+
+参照实现:`modules/fiberbrowser/README.md`(出图模块,四章节全形态);
+生物学意义段见 `modules/fiberseq/nucpos/README.md` §3 收束段。
 存量模块在下次触碰时补齐，不要求一次性回改。
 
 # 配置入口
@@ -400,6 +406,16 @@ True),显式 false 时返回 `temp(path)`,否则原样返回。子流程负责�
 # 命名约定
 
 - 规则名描述动作：`*_index` / `*_align` / `*_run` / `*_phase`
+- **规则名不得带流程名前缀（强制）**：模块规则名就是 `<模块>_<动作>`
+  （`censat_run`、`mods_split`、`repeatmasker_run`），禁止 `fiberseq_censat_run`
+  这类把流程名烧进规则名的写法。流程级命名空间由 subworkflow 的
+  `use rule ... as <流程名>_<原始规则名>` 别名承担（见
+  `subworkflow/subworkflow.md` 命名约定）。原因：run.py 的 `--forcerun` /
+  `--forcerun-downstream` 接收模块的直接规则名、自动补 `<流程名>_` 前缀
+  定位工作流内规则；规则名自带流程前缀会叠加成 `Fiberseq_fiberseq_*`，
+  用户就无法按模块规则名重跑产物。派生命名同规则：resources 键
+  （`resources.<rule_name>`）、`Params.<模块>.<规则名>` 子段、日志/回执
+  文件名里的规则名段，一律跟随规则名，同样不带流程前缀。
 - 输出目录按模块名组织：`{outdir}/<module>/{sample_id}/...`
 - 收尾规则：`<tool>_result`，仅声明 `input:` 作为依赖聚合点（无 `shell`/`run`），不加 `threads:`/`resources:`（纯聚合无实际工作）
 - 报告规则：`<tool>_report`，聚合所有样本输出生成跨样本报告
@@ -806,7 +822,7 @@ sigtest_contrasts = [str(c) for c in (config.get("contrasts") or [])]
 def _mods_longtable_inputs(wildcards):   # input 函数:串联输入文件
     ...
 
-rule fiberseq_mods_longtable:
+rule mods_longtable:
     output:
         longtable = (outdir + f"/te_{mod_type}_long.tsv" if te_axis
                      else outdir + f"/{region_axis['options']['fire_peaks'].get('metric', f'{mod_type}_per_fiber')}_long.tsv"),

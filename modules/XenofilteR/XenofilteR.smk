@@ -1,8 +1,8 @@
 include: "../common/common.smk"
 
-indir = config.get("indir", "input")
-outdir = config.get("outdir", "output")
-logdir = config.get("logdir", "log")
+indir = config.get("indir") or "input"
+outdir = config.get("outdir") or "output"
+logdir = config.get("logdir") or "log"
 def get_input_for_XenofilteR(wildcards):
     logger.debug(f"[get_input_for_XenofilteR] called with wildcards: {wildcards}")
     host = config.get('Params', {}).get('XenofilteR', {}).get('sample_contamination', {}).get(wildcards.sample_id, {}).get('host')

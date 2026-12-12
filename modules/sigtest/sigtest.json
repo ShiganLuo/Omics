@@ -32,5 +32,8 @@
         "ylabel": "value"
       }
     }
+  },
+  "env": {
+    "sigtest": "/data/16T/Database/env/sv/sv.sif"
   }
 }

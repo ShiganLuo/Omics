@@ -3,8 +3,9 @@
 
 Collects nucleosome centers per fiber in a window around each anchor,
 assigns each nucleosome to a relative slot (i-th nearest upstream/downstream
-of the anchor), and computes per-slot mean offset (phasing) and dispersion
-decay, following the analysis in Cell Rep Methods 2024 [1].
+of the anchor), and computes per-slot mean offset (phasing) and complete-fiber offset
+dispersion (phasing decay), following the analysis in Cell Rep Methods
+2024 [1].
 
 Usage:
     python nucpos.py -a anchors.bed --nuc sample.nuc.bed.gz \
@@ -75,11 +76,14 @@ def tss_anchors_from_gtf(gtf: str) -> List[Tuple[str, int, str, str]]:
 
 
 def slot_offsets(nuc_ov, chrom: str, center: int, max_slots: int,
-                 max_reach: int) -> Tuple[Dict[int, List[int]], int]:
+                 max_reach: int) -> Tuple[Dict[int, List[int]], int,
+                                          List[List[Tuple[int, int]]]]:
     """Per-slot nucleosome-center offsets for one anchor.
 
     nuc_ov: nucleosome records overlapping [center-max_reach, center+max_reach]
     (streamed by the sweep, not indexed from a whole-file list).
+    Returns (slots, n_fibers, fiber_groups): slot -> offsets, the fiber
+    count, and one (slot, offset) list per fiber-side.
     """
     per_fiber: Dict[str, List[int]] = defaultdict(list)
     for r in nuc_ov:
@@ -90,16 +94,48 @@ def slot_offsets(nuc_ov, chrom: str, center: int, max_slots: int,
             if center - max_reach <= mid <= center + max_reach:
                 per_fiber[r.name].append(mid)
     slots: Dict[int, List[int]] = defaultdict(list)
+    groups: List[List[Tuple[int, int]]] = []
     for centers in per_fiber.values():
         centers.sort()
         up = [c for c in centers if c < center]
         dn = [c for c in centers if c >= center]
         up.reverse()
+        up_pairs: List[Tuple[int, int]] = []
+        dn_pairs: List[Tuple[int, int]] = []
         for i, c in enumerate(up[:max_slots], start=1):
             slots[-i].append(c - center)
+            up_pairs.append((-i, c - center))
         for i, c in enumerate(dn[:max_slots], start=1):
             slots[i].append(c - center)
-    return slots, len(per_fiber)
+            dn_pairs.append((i, c - center))
+        if up_pairs:
+            groups.append(up_pairs)
+        if dn_pairs:
+            groups.append(dn_pairs)
+    return slots, len(per_fiber), groups
+
+
+def _offsets_by_slot_complete(
+    fiber_groups: List[List[Tuple[int, int]]],
+    upstream_nucs: int,
+    downstream_nucs: int,
+) -> Dict[int, List[int]]:
+    """Pool offsets per slot over complete fiber-sides only.
+
+    Each group holds one fiber-side's (slot, offset) pairs. A fiber-side is
+    complete when it carries a nucleosome at every requested slot on its
+    side, so the same fibers contribute to every slot and per-slot
+    dispersion is comparable across slots. Returns slot -> offsets.
+    """
+    full: Dict[int, List[int]] = defaultdict(list)
+    for pairs in fiber_groups:
+        need = upstream_nucs if pairs[0][0] < 0 else downstream_nucs
+        if len(pairs) < need:
+            continue
+        for s, o in pairs:
+            if -upstream_nucs <= s <= downstream_nucs:
+                full[s].append(o)
+    return full
 
 
 def load_anchor_rows(args: argparse.Namespace) -> List[Dict[str, Any]]:
@@ -130,14 +166,16 @@ def load_anchor_rows(args: argparse.Namespace) -> List[Dict[str, Any]]:
 def compute_slot_rows(
     args: argparse.Namespace,
     anchor_rows: List[Dict[str, Any]],
-) -> Tuple[Dict[int, List[int]], List[int], List[List[object]]]:
+) -> Tuple[Dict[int, List[int]], Dict[int, List[int]], List[int],
+           List[List[object]]]:
     """Sweep the nucleosome BED and collect per-anchor slot offsets.
 
     *args* supplies the slot counts, the min_fibers cutoff and the nuc BED
     path; *anchor_rows* comes from :func:`load_anchor_rows`.
 
-    Returns (all_slots, anchor_counts, rows): slot -> offsets over the kept
-    anchors, the fiber count per kept anchor, and the per-anchor TSV rows.
+    Returns (all_slots, all_full, anchor_counts, rows): slot -> offsets over
+    the kept anchors, slot -> offsets over complete fiber-sides only, the
+    fiber count per kept anchor, and the per-anchor TSV rows.
     """
     max_slots = max(args.upstream_nucs, args.downstream_nucs)
     max_reach = (max_slots + 1) * 300
@@ -147,40 +185,54 @@ def compute_slot_rows(
          for a in anchor_rows],
     )
     all_slots: Dict[int, List[int]] = defaultdict(list)
+    all_full: Dict[int, List[int]] = defaultdict(list)
     anchor_counts = []
     rows = []
     for k, (chrom, ws, we), ov in sweep.advance():
         a = anchor_rows[k]
-        slots, nfibers = slot_offsets(ov[0], a["chrom"], a["center"],
-                                      max_slots, max_reach)
+        slots, nfibers, fiber_groups = slot_offsets(
+            ov[0], a["chrom"], a["center"], max_slots, max_reach)
         if nfibers < args.min_fibers:
             continue
         anchor_counts.append(nfibers)
+        full_slots = _offsets_by_slot_complete(
+            fiber_groups, args.upstream_nucs, args.downstream_nucs)
+        for s, foffs in full_slots.items():
+            all_full[s].extend(foffs)
         for slot, offsets in sorted(slots.items()):
             if slot < -args.upstream_nucs or slot > args.downstream_nucs:
                 continue
             all_slots[slot].extend(offsets)
+            foffs = full_slots.get(slot, [])
             rows.append([
                 a["chrom"], a["center"], a["name"], a["strand"], slot,
                 nfibers, len(offsets),
                 round(float(np.mean(offsets)), 2),
                 round(float(np.std(offsets)), 2),
+                round(float(np.std(foffs)), 2) if foffs else float("nan"),
             ])
-    return all_slots, anchor_counts, rows
+    return all_slots, all_full, anchor_counts, rows
 
 
-def build_summary_rows(all_slots: Dict[int, List[int]]) -> List[List[object]]:
+def build_summary_rows(all_slots: Dict[int, List[int]],
+                       all_full: Dict[int, List[int]]) -> List[List[object]]:
     """Aggregate slot offsets into one summary row per slot.
 
-    *all_slots* maps a slot number to every offset observed for it.
-    Returns the rows (slot, n_obs, mean, median, sd) sorted by slot.
+    *all_slots* maps a slot number to every offset observed for it, *all_full*
+    to the offsets of complete fiber-sides only (see
+    _offsets_by_slot_complete). Returns the rows (slot, n_obs, mean, median,
+    sd, n_full, sd_full) sorted by slot; sd_full is NaN when a slot has no
+    complete fiber-side.
     """
     summary_rows = []
     for slot in sorted(all_slots):
         offs = np.array(all_slots[slot], dtype=float)
+        full = np.array(all_full.get(slot, []), dtype=float)
         summary_rows.append([
             slot, len(offs), round(float(np.mean(offs)), 2),
             round(float(np.median(offs)), 2), round(float(np.std(offs)), 2),
+            len(full),
+            round(float(np.std(full)), 2) if len(full) else float("nan"),
         ])
     return summary_rows
 
@@ -218,22 +270,24 @@ def write_offset_tables(
     per_anchor_tsv = args.outdir / f"{args.sample}.nuc_offset_per_anchor.tsv"
     write_tsv(str(per_anchor_tsv),
               ["chrom", "center", "anchor", "strand", "slot", "n_fibers",
-               "n_obs", "mean_offset", "sd_offset"], rows)
+               "n_obs", "mean_offset", "sd_offset", "sd_full"], rows)
 
     summary_tsv = args.outdir / f"{args.sample}.nuc_offset_summary.tsv"
     write_tsv(str(summary_tsv),
-              ["slot", "n_obs", "mean_offset", "median_offset", "sd_offset"],
+              ["slot", "n_obs", "mean_offset", "median_offset", "sd_offset",
+               "n_full", "sd_full"],
               summary_rows)
     return per_anchor_tsv, summary_tsv
 
 
 def run(args: argparse.Namespace) -> int:
     anchor_rows = load_anchor_rows(args)
-    all_slots, anchor_counts, rows = compute_slot_rows(args, anchor_rows)
+    all_slots, all_full, anchor_counts, rows = compute_slot_rows(
+        args, anchor_rows)
     if not all_slots:
         logger.error(f"No anchor passed min_fibers={args.min_fibers}; no outputs")
         return 1
-    summary_rows = build_summary_rows(all_slots)
+    summary_rows = build_summary_rows(all_slots, all_full)
     box_rows = build_box_rows(all_slots)
     per_anchor_tsv, summary_tsv = write_offset_tables(args, rows, summary_rows)
     _plot(args, summary_rows, box_rows,
@@ -283,11 +337,11 @@ def _annotate_positioning_panel(ax: Any, sample: str) -> None:
 def _draw_decay_panel(ax: Any, slots: List[int], sds: List[float]) -> None:
     """Draw upstream/downstream offset-SD curves of the phasing-decay panel.
 
-    *slots* gives the signed slot numbers, *sds* the matching offset
-    standard deviations. Returns None.
+    *slots* gives the signed slot numbers, *sds* the matching complete-fiber
+    offset standard deviations (NaN entries skipped). Returns None.
     """
-    dn = [(s, sd) for s, sd in zip(slots, sds) if s > 0]
-    up = [(-s, sd) for s, sd in zip(slots, sds) if s < 0]
+    dn = [(s, sd) for s, sd in zip(slots, sds) if s > 0 and not np.isnan(sd)]
+    up = [(-s, sd) for s, sd in zip(slots, sds) if s < 0 and not np.isnan(sd)]
     ax.plot([s for s, _ in dn], [sd for _, sd in dn], "o-",
             color="#8e44ad", ms=4, label="downstream")
     ax.plot([s for s, _ in up], [sd for _, sd in up], "s--",
@@ -298,7 +352,7 @@ def _draw_decay_panel(ax: Any, slots: List[int], sds: List[float]) -> None:
 def _annotate_decay_panel(ax: Any) -> None:
     """Set axis labels and title of the phasing-decay panel. Returns None."""
     ax.set_xlabel("|slot| distance to anchor")
-    ax.set_ylabel("offset SD (bp)")
+    ax.set_ylabel("complete-fiber offset SD (bp)")
     ax.set_title("phasing decay")
 
 
@@ -334,7 +388,7 @@ def _plot(args, summary_rows, box_rows,
 
     slots = [r[0] for r in summary_rows]
     meds = [r[3] for r in summary_rows]
-    sds = [r[4] for r in summary_rows]
+    sds = [r[6] for r in summary_rows]
 
     fig, axes = _layout_figure()
     _draw_positioning_panel(axes[0], box_rows, slots, meds)

@@ -317,6 +317,18 @@
         "top_leaders": 2,
         "padj_cut": 0.05
       }
+    },
+    "pseudobulk_overlap": {
+      "enabled": true,
+      "counter": "scTE",
+      "pseudobulk_overlap_run": {
+        "padj_cut": 0.05,
+        "lfc_cut": 1.0,
+        "unit": "te_subfamily",
+        "aggregate": "any_cell_type",
+        "formats": ["png"],
+        "dpi": 300
+      }
     }
   },
   "genome": {
@@ -397,7 +409,8 @@
     "cellranger": "/data/16T/Database/env/cellranger/cellranger.sif",
     "scanpy": "/data/16T/Database/env/scanpy/scanpy.sif",
     "sccoda": "/data/16T/Database/env/sccoda/sccoda.sif",
-    "cell_communication": "/data/16T/Database/env/scanpy/scanpy.sif"
+    "cell_communication": "/data/16T/Database/env/scanpy/scanpy.sif",
+    "overlap": "/data/16T/Database/env/report/report.sif"
   },
   "resources": {
     "default": {
@@ -566,6 +579,10 @@
     },
     "cell_communication_result": {
       "threads": 1
+    },
+    "pseudobulk_overlap_run": {
+      "threads": 1,
+      "mem_mb": 4000
     }
   },
   "Procedure": {

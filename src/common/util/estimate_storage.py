@@ -498,20 +498,41 @@ def instance_inputs(datajson, samples, allow_missing=False):
     return per_sample, totals
 
 
+def _design_blocks(design):
+    """sample_params.design → 逐组织块列表(stdlib-only,形状逻辑同 MetaUtil)。
+
+    design v2 {groups(全局), comparisons: {<tissue>: {...}}} 取 comparisons
+    各组织块;单键外壳 {"design": {...}} 先拆掉;`_` 前缀键为注释位,跳过。
+    """
+    if not isinstance(design, dict):
+        return []
+    if ("design" in design and isinstance(design.get("design"), dict)
+            and not [k for k in design if k != "design"
+                     and not str(k).startswith("_")]):
+        design = design["design"]
+    if not isinstance(design, dict):
+        return []
+    cmps = design.get("comparisons")
+    if not isinstance(cmps, dict):
+        return []
+    return [b for t, b in cmps.items() if not str(t).startswith("_")]
+
+
 def instance_comparisons(datajson):
     """Count derived comparison pairs recorded in the instantiated json.
 
-    sample_params.design ({scope: {groups, comparisons}}) is the single
-    design model; each comparison expands per coding (consecutive / vs_ref /
-    all_pairs / helmert) into two-group contrasts. Legacy flat /
-    organism-nested comparison fields are understood too.
+    sample_params.design (design v2: {groups, comparisons:
+    {scope: {对比名: entry}}}) is the single design model; each comparison
+    expands per coding (consecutive / vs_ref / all_pairs / helmert) into
+    two-group contrasts. Legacy flat / organism-nested comparison fields are
+    understood too.
 
     Returns:
         Number of comparison pairs (0 when none).
     """
     design = datajson.get("sample_params", {}).get("design") or {}
     n_design = 0
-    for block in design.values():
+    for block in _design_blocks(design):
         for entry in ((block or {}).get("comparisons") or {}).values():
             names = (entry or {}).get("groups") or []
             k = len(names)

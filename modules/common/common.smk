@@ -574,6 +574,171 @@ def sif(yaml_filename: str, rule_name: str = "") -> str:
 
 _COMPARISON_CODINGS = ("consecutive", "vs_ref", "all_pairs", "helmert")
 
+# design JSON 只有 v2 一种形状(与 src/common/util/MetaUtil.py::normalize_design
+# 同语义;旧的逐组织平铺形状已废弃,解析直接拒收):
+#   {groups, comparisons: {<tissue>: {<对比名>: entry}}, overlap?, tests?}
+DESIGN_V2_KEYS = ("groups", "comparisons", "overlap", "tests")
+
+
+def _unwrap_design(design):
+    """拆掉 design 文件的单键外壳 {"design": {...}}(样例文件形状)。"""
+    if not isinstance(design, dict) or "design" not in design:
+        return design
+    inner = design.get("design")
+    if isinstance(inner, dict) and not [k for k in design
+                                        if k != "design"
+                                        and not str(k).startswith("_")]:
+        return inner
+    return design
+
+
+def design_is_v2(design):
+    """形状判别:v2 有顶层 groups/overlap/tests,或 comparisons 按组织嵌套;
+    非 v2(逐组织平铺的旧形状)返回 False,由 normalize_design 拒收。"""
+    design = _unwrap_design(design)
+    if not isinstance(design, dict):
+        return False
+    if any(k in design for k in ("groups", "overlap", "tests")):
+        return True
+    cmps = design.get("comparisons")
+    if isinstance(cmps, dict) and cmps:
+        return all(isinstance(v, dict)
+                   and all(isinstance(e, dict) for e in v.values())
+                   for v in cmps.values())
+    return False
+
+
+def normalize_design(design):
+    """归一化 design(v2 唯一合法形状)→ (scopes, overlap)。
+
+    scopes = {tissue: {groups, comparisons, tests}}:只带该组织 comparisons
+    实际引用到的组(组样本同 tissue、tissue = comparisons 嵌套键,由调用方既有的
+    scope 校验把关)。overlap 顶层原样透传。旧的逐组织平铺形状直接 raise。
+    """
+    design = _unwrap_design(design)
+    if design is None:
+        design = {}
+    if not isinstance(design, dict):
+        raise ValueError("design: entry must be an object")
+    if not design_is_v2(design):
+        raise ValueError(
+            f"design: 只支持 design v2 形状 {list(DESIGN_V2_KEYS)} —— "
+            "groups 平铺全局、comparisons 按组织嵌套 "
+            "{<tissue>: {<对比名>: entry}}、顶层 overlap;"
+            "旧的逐组织平铺形状 {<tissue>: {groups, comparisons}} 已废弃")
+
+    unknown = [k for k in design if k not in DESIGN_V2_KEYS
+               and not str(k).startswith("_")]
+    if unknown:
+        raise ValueError(
+            f"design: unknown top-level key(s) {sorted(unknown)} — design v2 只有 "
+            f"{list(DESIGN_V2_KEYS)}(`_` 前缀为注释位);组织写进 "
+            "comparisons 的嵌套键,不要再平铺 scope")
+    groups = design.get("groups") or {}
+    if not isinstance(groups, dict):
+        raise ValueError("design.groups: must be an object {组名: [sample_id, ...]}")
+    comparisons = design.get("comparisons") or {}
+    if not isinstance(comparisons, dict):
+        raise ValueError(
+            "design.comparisons: must be an object {<tissue>: {<对比名>: entry}}")
+    overlap = design.get("overlap") or {}
+    if not isinstance(overlap, dict):
+        raise ValueError(
+            "design.overlap: must be an object {analysis 名: [派生对比串, ...]}")
+    tests = design.get("tests")
+    scopes = {}
+    for tissue, block in comparisons.items():
+        if str(tissue).startswith("_"):
+            continue
+        if not isinstance(block, dict):
+            raise ValueError(f"design.comparisons.{tissue}: entry must be an object")
+        entries = {k: v for k, v in block.items() if not str(k).startswith("_")}
+        if not entries:
+            raise ValueError(
+                f"design.comparisons.{tissue}: no comparison entry — "
+                "每个 tissue 键至少登记一条对比")
+        used = []
+        for entry in entries.values():
+            if not isinstance(entry, dict):
+                continue  # 交给对比层报 "entry must be an object"
+            names = entry.get("groups")
+            if isinstance(names, (list, tuple)):
+                for n in names:
+                    if isinstance(n, str) and n and n not in used:
+                        used.append(n)
+        scopes[str(tissue)] = {
+            "groups": {n: groups[n] for n in used if n in groups},
+            "comparisons": entries,
+            "tests": tests,
+        }
+    return scopes, overlap
+
+
+def _pairwise_pairs(names, ref, coding):
+    """coding → [(派生名, 参照组, 检验组, 参照组列表, 检验组列表)];与 MetaUtil 一致。"""
+    if coding == "consecutive":
+        return [(f"{names[i]}_vs_{names[i + 1]}", names[i], names[i + 1],
+                 [names[i]], [names[i + 1]])
+                for i in range(len(names) - 1)]
+    if coding == "vs_ref":
+        r = ref or names[0]
+        return [(f"{r}_vs_{n}", r, n, [r], [n]) for n in names if n != r]
+    if coding == "all_pairs":
+        return [(f"{names[i]}_vs_{names[j]}", names[i], names[j],
+                 [names[i]], [names[j]])
+                for i in range(len(names)) for j in range(i + 1, len(names))]
+    return [(f"prev_mean_vs_{names[k]}", "prev_mean", names[k],
+             list(names[:k]), [names[k]]) for k in range(1, len(names))]
+
+
+def _derived_keys(registry, comparisons):
+    """一个 scope 全部合法派生对比串 `<对比名>.<ref_vs_test>`(容错:坏 entry 跳过)。"""
+    keys = set()
+    for cname, entry in comparisons.items():
+        if str(cname).startswith("_") or not isinstance(entry, dict):
+            continue
+        names = entry.get("groups") or []
+        if (not isinstance(names, (list, tuple)) or len(names) < 2
+                or any(n not in registry for n in names)):
+            continue
+        coding = entry.get("coding") or "consecutive"
+        if coding not in _COMPARISON_CODINGS:
+            continue
+        for dname, *_ in _pairwise_pairs(names, entry.get("ref") or None, coding):
+            keys.add(f"{cname}.{dname}")
+    return keys
+
+
+def check_design_overlap(overlap, scopes):
+    """校验 design 顶层 overlap 块(analysis → 派生对比串列表)并原样返回。
+
+    每个成员必须解析为本 design 派生出的 `<对比名>.<ref_vs_test>`;失败
+    fail fast,错误信息带全部合法派生名。
+    """
+    overlap = overlap or {}
+    legal = set()
+    for block in scopes.values():
+        legal |= _derived_keys(block.get("groups") or {},
+                               block.get("comparisons") or {})
+    ordered = sorted(legal)
+    checked = {}
+    for aname, members in overlap.items():
+        if str(aname).startswith("_"):
+            continue
+        where = f"design.overlap.{aname}"
+        if not isinstance(members, (list, tuple)) or not members:
+            raise ValueError(
+                f"{where}: needs a non-empty list of derived contrast "
+                "strings `<对比名>.<ref_vs_test>`")
+        bad = [m for m in members
+               if not isinstance(m, str) or m not in legal]
+        if bad:
+            raise ValueError(
+                f"{where}: member(s) {bad} are not derived contrasts of this "
+                f"design — legal derived contrasts ({len(ordered)}): {ordered}")
+        checked[str(aname)] = list(members)
+    return checked
+
 
 def comparison_design(design_source, tissue, view, tissue_samples=None):
     """Expand sample_params.design into per-tissue wire JSON (pure function, no disk writes).
@@ -581,7 +746,9 @@ def comparison_design(design_source, tissue, view, tissue_samples=None):
     Parameters
     ----------
     design_source : dict
-        Full sample_params.design {tissue: {groups, comparisons, tests}}.
+        Full sample_params.design,design v2 唯一形状:
+        {groups(平铺全局), comparisons: {tissue: {对比名: entry}}, overlap?}
+        —— tissue 键取自 comparisons 的嵌套键(= 样本 tissue 属性)。
     tissue : str
         Tissue key (samples do not overlap across tissues; group names may
         be reused across tissues).
@@ -617,23 +784,25 @@ def comparison_design(design_source, tissue, view, tissue_samples=None):
     """
     if view not in ("pairwise", "native"):
         raise ValueError(f"comparison_design: unknown view {view!r}")
-    entry_map = {k: v for k, v in (design_source or {}).items()
-                 if not str(k).startswith("_")}
-    if tissue not in entry_map:
+    scopes, overlap = normalize_design(design_source)
+    if tissue not in scopes:
         raise ValueError(
             f"comparison_design: sample_params.design has no entry for "
-            f"tissue '{tissue}' — available: {sorted(entry_map)}")
-    block = entry_map.get(tissue) or {}
+            f"tissue '{tissue}' — available: {sorted(scopes)}")
+    block = scopes.get(tissue) or {}
     registry = block.get("groups") or {}
     comparisons = block.get("comparisons") or {}
+    gpath = "design.groups"
+    cpath = f"design.comparisons.{tissue}"
     if not registry:
         raise ValueError(
-            f"comparison_design: design.{tissue}.groups is empty — "
-            f"register at least 2 groups (group_name: [sample_id, ...])")
+            f"comparison_design: {cpath} references no group registered in "
+            f"{gpath} — register the group(s) there "
+            "(group_name: [sample_id, ...])")
 
 
     for gname, samples in registry.items():
-        where = f"design.{tissue}.groups.{gname}"
+        where = f"{gpath}.{gname}"
         if not isinstance(samples, (list, tuple)) or not samples:
             raise ValueError(f"{where}: needs a non-empty sample list")
         if any(not isinstance(s, str) or not s for s in samples):
@@ -658,7 +827,7 @@ def comparison_design(design_source, tissue, view, tissue_samples=None):
     for cname, entry in comparisons.items():
         if str(cname).startswith("_"):
             continue
-        where = f"design.{tissue}.comparisons.{cname}"
+        where = f"{cpath}.{cname}"
         if not isinstance(entry, dict):
             raise ValueError(f"{where}: entry must be an object")
         names = entry.get("groups") or []
@@ -672,7 +841,7 @@ def comparison_design(design_source, tissue, view, tissue_samples=None):
         unknown = [n for n in names if n not in registry]
         if unknown:
             raise ValueError(
-                f"{where}: groups not registered in design.{tissue}.groups: "
+                f"{where}: groups not registered in {gpath}: "
                 f"{unknown}")
         ref = entry.get("ref") or None
         if ref is not None and ref not in names:
@@ -716,32 +885,13 @@ def comparison_design(design_source, tissue, view, tissue_samples=None):
                 }
             continue
 
-        pairs = []
-        if coding == "consecutive":
-            for i in range(len(names) - 1):
-                pairs.append((f"{names[i]}_vs_{names[i + 1]}",
-                              names[i], names[i + 1], [names[i]], [names[i + 1]]))
-        elif coding == "vs_ref":
-            r = ref or names[0]
-            for n in names:
-                if n != r:
-                    pairs.append((f"{r}_vs_{n}", r, n, [r], [n]))
-        elif coding == "all_pairs":
-            for i in range(len(names)):
-                for j in range(i + 1, len(names)):
-                    pairs.append((f"{names[i]}_vs_{names[j]}",
-                                  names[i], names[j], [names[i]], [names[j]]))
-        elif coding == "helmert":
-            for k in range(1, len(names)):
-                prev = list(names[:k])
-                pairs.append((f"prev_mean_vs_{names[k]}",
-                              "prev_mean", names[k], prev, [names[k]]))
+        pairs = _pairwise_pairs(names, ref, coding)
 
         for dname, ctrl, test, ctrl_names, test_names in pairs:
             key = f"{cname}.{dname}"
             if key in result:
                 raise ValueError(
-                    f"design.{tissue}: derived contrast '{key}' collides "
+                    f"{cpath}: derived contrast '{key}' collides "
                     f"with an earlier entry — rename the contrast or the "
                     f"group to resolve the duplicate derived contrast")
             result[key] = {
@@ -750,6 +900,7 @@ def comparison_design(design_source, tissue, view, tissue_samples=None):
                 "control_samples": resolve(ctrl_names),
                 "experimental_samples": resolve(test_names),
             }
+    check_design_overlap(overlap, scopes)
     return result
 
 
@@ -800,10 +951,9 @@ def design_comparisons(design_source, organism_samples=None):
     Multi-group entries are expanded by coding; colliding derived keys raise
     an error.
     """
+    scopes, _ = normalize_design(design_source)
     result = {}
-    for scope in (design_source or {}):
-        if str(scope).startswith("_"):
-            continue
+    for scope in scopes:
         for entry in comparison_design(design_source, scope, "pairwise").values():
             exp_samples = entry["experimental_samples"]
             org = "UNKNOWN"

@@ -352,6 +352,7 @@ def _module_source(snakefile: str, _seen: Optional[set] = None) -> str:
     seen.add(path)
     out_lines: List[str] = []
     in_rule = False
+    skip_block = False
     with open(path, encoding="utf-8") as f:
         for line in f.read().splitlines(keepends=True):
             if in_rule:
@@ -359,6 +360,11 @@ def _module_source(snakefile: str, _seen: Optional[set] = None) -> str:
                         or line[:1] in (" ", "\t"):
                     continue
                 in_rule = False
+            if skip_block:
+                # module-level directive body (wildcard_constraints: ...)
+                if line.strip() == "" or line[:1] in (" ", "\t"):
+                    continue
+                skip_block = False
             inc = re.match(r"^include\s*:\s*[\"']([^\"']+)[\"']", line)
             if inc:
                 for base in (os.path.dirname(path), ROOT_DIR):
@@ -370,6 +376,11 @@ def _module_source(snakefile: str, _seen: Optional[set] = None) -> str:
                 continue
             if re.match(r"^(rule|checkpoint)\s+\w+\s*:", line):
                 in_rule = True
+                continue
+            if re.match(r"^(wildcard_constraints|localrules|ruleorder|report|"
+                        r"group|order|prefix|tabu|cache|profile|"
+                        r"containerized|conda_env)\s*:", line):
+                skip_block = True
                 continue
             out_lines.append(line)
     return "".join(out_lines)
@@ -489,12 +500,23 @@ def default_targets(snakefile: str, config_path: str, outdir: str,
         config = {}
     module_globals = _module_namespace(snakefile, config)
     patterns: List[str] = []
+    panel_inputs: List[str] = []
     for m in RULE_RE.finditer(text):
         rule, body = m.group(1), m.group(2)
         if rules and rule not in rules:
             continue
         out_m = re.search(r"\boutput:\s*(.*?)(?=\n\s{4}\w+:|\Z)", body, re.S)
         if not out_m:
+            # input-only panel rule (<mod>_result): its concrete inputs ARE the
+            # deliverables, kept as a fallback for modules whose rules are all
+            # wildcarded beyond sample_id/genome (e.g. {analysis} panels).
+            in_m = re.search(r"\binput:\s*(.*?)(?=\n\s{4}\w+:|\Z)", body, re.S)
+            if in_m:
+                for path in _eval_output_exprs(in_m.group(1), outdir, config,
+                                               module_globals):
+                    if not re.search(r"\{(\w+)(?:,[^}]*)?\}", path) \
+                            and path not in panel_inputs:
+                        panel_inputs.append(path)
             continue
         for path in _eval_output_exprs(out_m.group(1), outdir, config,
                                        module_globals):
@@ -518,6 +540,8 @@ def default_targets(snakefile: str, config_path: str, outdir: str,
                     patterns.append(path.replace("{genome}", g))
             elif not wcs:
                 patterns.append(path)
+    if not patterns:
+        patterns = panel_inputs
     return sorted(set(patterns))
 
 

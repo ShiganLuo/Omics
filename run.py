@@ -11,7 +11,7 @@ import subprocess
 import sys
 import tempfile
 import time
-from src.common.util.MetaUtil import MetadataUtils
+from src.common.util.MetaUtil import MetadataUtils, normalize_design
 from src.common.util.LogUtil import setup_logger
 from src.common.util.CmdUtil import _run_cmd, _run_cmds_parallel
 from src.common.util.ProcessUtil import SignalExit, terminate_all_children
@@ -296,9 +296,10 @@ def parse_args() -> argparse.Namespace:
     parser = argparse.ArgumentParser(description="workflow")
     parser.add_argument('-m','--meta', type=str, default=None, help='meta input file or data dir which condatain fastq file')
     parser.add_argument('--design', '--design-file', dest='design', type=str, default=None,
-        help='experiment design JSON (sample_params.design shape: per-tissue '
-             'groups + comparisons with groups/ref/coding); loaded into '
-             'sample_params.design and derived into group_pairs / designPairs')
+        help='experiment design JSON (sample_params.design, design v2: global '
+             'groups + comparisons.<tissue>.<name> + overlap + tests; '
+             'groups/ref/coding 语义不变), loaded into sample_params.design '
+             'and derived into group_pairs / designPairs')
     parser.add_argument('-w','--workflow_name', type=str, nargs='+',
         choices=["all", "CoCulture", "MERIP", "RNAseq", "ncRNAseq", "scRNAseq", "tRNAseq", "CLIP", "Mutation", "PacVar", "KARRseq", "PeakCalling", "QuantMS", "Fiberseq", "LRtranscriptome", "DR", "RIPseq", "Population_genomics", "spatial_transcriptomics"],
         default=['CoCulture'], help='workflow name(s), multiple for parallel execution; "all" = every registered workflow')
@@ -1280,8 +1281,13 @@ def execute_workflows(args: argparse.Namespace, root_dir: str, logger: logging.L
         except OSError as e:
             logger.info(f"Error: --design file not readable: {args.design} — {e.strerror or e}")
             exit(1)
+        try:
+            _n_design_cmp = sum(len((b or {}).get("comparisons") or {})
+                                for b in normalize_design(design)[0].values())
+        except ValueError:
+            _n_design_cmp = 0  # 形状错误交给 MetadataUtils 报
         logger.info(f"design model loaded from {args.design} "
-                    f"({sum(len((b or {}).get('comparisons') or {}) for b in (design or {}).values())} comparisons)")
+                    f"({_n_design_cmp} comparisons)")
     first_meta = _get_meta(workflow_names[0])
     if first_meta and os.path.isfile(first_meta):
         metadataUtil = MetadataUtils(outdir=abs_ref_outdir, meta=first_meta, workflow=workflow_names[0], design=design)

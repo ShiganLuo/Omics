@@ -2531,9 +2531,13 @@ def runscRNAseq(
 
 
     cmp_design = datajson.get("sample_params", {}).get("design", {}) or {}
+    # design 形状归一化(v2 唯一):groups 平铺全局 +
+    # comparisons:{tissue:{对比名:entry}}
+    from src.common.util.MetaUtil import design_derived_entries, normalize_design
+    _cmp_scopes = normalize_design(cmp_design)[0]
 
     def _tissue_has_design(t):
-        return bool((cmp_design.get(t) or {}).get("comparisons"))
+        return bool((_cmp_scopes.get(t) or {}).get("comparisons"))
 
     if len(organisms) != 1:
         raise ValueError(f"meta don't support multiple organsim temporarily, please check your meta file, found: {organisms}")
@@ -2644,6 +2648,63 @@ def runscRNAseq(
             for fmt in tep_formats:
                 outfiles.append(f"{outdir}/diff/te_profile/te_fraction_cross_tissue.{fmt}")
             outfiles.append(f"{outdir}/diff/te_profile/te_fraction_compare_design.json")
+    pbo_cfg = datajson["Params"].get("pseudobulk_overlap", {}) or {}
+    pbo_run = pbo_cfg.get("pseudobulk_overlap_run", {}) or {}
+    pbo_overlap: Dict[str, Any] = {}
+    pbo_deg_inputs: Dict[str, str] = {}
+    if pbo_cfg.get("enabled"):
+        overlap_block = normalize_design(cmp_design).overlap or {}
+        if not overlap_block:
+            logger.warning(
+                "pseudobulk_overlap enabled but the design has no overlap block; "
+                "register analyses under 'overlap' in the design JSON")
+        entries = design_derived_entries(cmp_design)
+        counter = pbo_cfg.get("counter") or "scTE"
+        deg_mode = "gene" if (pbo_run.get("unit") or "te_subfamily") == "gene" else "te"
+        pb_cfg = ((datajson["Params"].get("scanpy", {}).get(counter, {}) or {})
+                  .get("scanpy_pseudobulk", {}) or {})
+        for aname, members in overlap_block.items():
+            member_tables: Dict[str, str] = {}
+            for m in members:
+                tissue = (entries.get(m) or {}).get("tissue")
+                if not (counter in counters and tissue in tissue_samples
+                        and _tissue_has_design(tissue) and pb_cfg.get("enabled")
+                        and deg_mode in (pb_cfg.get("deg_mode") or ["gene"])):
+                    logger.warning(
+                        f"pseudobulk_overlap: analysis {aname!r} member {m!r} has "
+                        f"no DEG table source (tissue {tissue!r}, counter "
+                        f"{counter!r}, deg_mode {deg_mode!r}); need "
+                        f"Params.scanpy.{counter}.scanpy_pseudobulk.enabled with "
+                        f"deg_mode containing {deg_mode!r} and {counter!r} in "
+                        f"Params.workflow.counters — analysis skipped")
+                    member_tables = {}
+                    break
+                member_tables[m] = (
+                    f"{outdir}/diff/pseudobulk/{tissue}/{counter}/"
+                    f"deg_pseudobulk_{deg_mode}/all_pseudobulk_DEG.csv")
+            if not member_tables:
+                continue
+            if len(members) > 4:
+                logger.warning(
+                    f"pseudobulk_overlap: analysis {aname!r} has {len(members)} "
+                    f"members; the module rule covers 2-4 member analyses only "
+                    f"(venn geometry) — split it in the design overlap block, "
+                    f"analysis skipped")
+                continue
+            pbo_overlap[aname] = list(members)
+            pbo_deg_inputs.update(member_tables)
+        if pbo_overlap:
+            datajson["sample_params"]["overlap_analyses"] = pbo_overlap
+            datajson["sample_params"]["deg_inputs"] = pbo_deg_inputs
+            pbo_formats = pbo_run.get("formats") or ["png"]
+            if isinstance(pbo_formats, str):
+                pbo_formats = [pbo_formats]
+            for aname in pbo_overlap:
+                pbo_base = f"{outdir}/diff/overlap/{aname}"
+                outfiles.append(f"{pbo_base}/overlap_counts.tsv")
+                outfiles.append(f"{pbo_base}/region_members.tsv")
+                for fmt in pbo_formats:
+                    outfiles.append(f"{pbo_base}/venn.{fmt}")
     datajson["outfiles"] = outfiles
     return _write_raw_json(datajson, outdir)
 
@@ -2957,7 +3018,8 @@ def runFiberseq(
             outfiles.append(f"{outdir}/variation/germline_cnv/cnv/sawfish.sv.vcf.gz.csi")
 
     _run_compare = {}
-    for _step in ("telocen_norm", "epi_drift", "cen_read_level"):
+    for _step in ("telocen_norm", "epi_drift", "cen_read_level",
+                  "repeat_accessibility"):
         if not _enabled(datajson, _step):
             _run_compare[_step] = False
             continue
@@ -3017,6 +3079,12 @@ def runFiberseq(
         outfiles += _figs(f"{_cl_out}/fig1_attrition_abundance", _cl_fmts)
         outfiles += _figs(f"{_cl_out}/fig2_accessibility", _cl_fmts)
         outfiles += _figs(f"{_cl_out}/fig3_mcpg", _cl_fmts)
+    if _run_compare.get("repeat_accessibility"):
+        _ra_out = f"{outdir}/fiberseq_analysis/repeatome"
+        for _ra_tsv in ("random_windows.bed", "random_windows.tsv",
+                        "telocen_regions_quant.tsv", "sat_arrays_quant.tsv",
+                        "te_family_quant.tsv", "class_summary.tsv"):
+            outfiles.append(f"{_ra_out}/{_ra_tsv}")
 
     enable_replication = _enabled(datajson, "replication")
     _rep_labeled = ((datajson.get("Params", {}).get("replication", {}) or {})

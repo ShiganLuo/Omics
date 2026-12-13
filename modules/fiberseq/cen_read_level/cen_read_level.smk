@@ -95,7 +95,7 @@ rule cen_read_level_scan:
     """无比对单分子筛查:原始 fire BAM 全库流式扫描,k-mer 面板命中密度 +
     6mA/mCpG 计数,逐 read 表 + 全库统计(带指纹重放缓存)。"""
     input:
-        bam = lambda wildcards: config.get("indir") or "." +
+        bam = lambda wildcards: (config.get("indir") or ".") +
             f"/{wildcards.sample_id}/{wildcards.sample_id}.fiberseq.fire.bam",
         panel = lambda wildcards: _require(
             config.get("genome", {}).get("alphasat_panel"),

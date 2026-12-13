@@ -297,8 +297,11 @@ def _pbgo_prerequisites():
     """Pseudobulk report htmls of every (tissue, counter) whose pseudobulk runs."""
     reqs = []
     design = config.get("sample_params", {}).get("design", {}) or {}
+    # design v2:comparisons 按组织嵌套(groups 平铺全局)
+    _cmp_by_tissue = (design.get("comparisons")
+                      if isinstance(design, dict) else None) or {}
     for tissue in (config.get("sample_params", {}).get("tissue_samples", {}) or {}):
-        if not (design.get(tissue) or {}).get("comparisons"):
+        if not _cmp_by_tissue.get(tissue):
             continue
         for counter in counters:
             pb = ((config.get("Params", {}).get("scanpy", {}).get(counter, {}) or {})
@@ -414,3 +417,42 @@ module teprofile:
 logger.debug(f"Using teprofile for TE expression profiling. config: {teprofile_config}")
 
 use rule * from teprofile as scRNAseq_*
+
+# pseudobulk DEG 集合重叠(overlap/pseudobulk_overlap 子模块)。overlap_analyses /
+# deg_inputs 由 node.py runscRNAseq 解析(design overlap 块 + 各成员的 pseudobulk
+# DEG 表路径)并挂 sample_params;deg_inputs 为空 = 节点层判定不接入(enabled、
+# design overlap 块、pseudobulk DEG 表源三者之一未满足,node.py 有逐项 warning)。
+_pbo_deg_inputs = config.get("sample_params", {}).get("deg_inputs", {}) or {}
+
+pseudobulk_overlap_config = {
+    "ROOT_DIR": ROOT_DIR,
+    "OUTDIR_ROOT": outdir,
+    "env": config.get("env", {}),
+    "resources": config.get("resources", {}),
+    "indir": f"{outdir}/diff/pseudobulk",
+    "outdir": f"{outdir}/diff/overlap",
+    "logdir": f"{logdir}/group",
+    "prerequisites": _pbgo_prerequisites(),
+    "overlap_analyses": config.get("sample_params", {}).get("overlap_analyses", {}) or {},
+    "deg_inputs": _pbo_deg_inputs,
+    "Params": {
+        "pseudobulk_overlap": config.get("Params", {}).get("pseudobulk_overlap", {}),
+    },
+    "Procedure": {
+        "python": config.get("Procedure", {}).get("python") or "python",
+    },
+}
+module pseudobulk_overlap:
+    snakefile: "../modules/overlap/pseudobulk_overlap/pseudobulk_overlap.smk"
+    config: pseudobulk_overlap_config
+logger.debug(f"Using overlap/pseudobulk_overlap for pseudobulk DEG-set overlap. config: {pseudobulk_overlap_config}")
+
+if _pbo_deg_inputs:
+    use rule * from pseudobulk_overlap as scRNAseq_*
+else:
+    logger.warning(
+        "pseudobulk_overlap skipped: set Params.pseudobulk_overlap.enabled=true "
+        "and register an 'overlap' block in the design JSON; each member also "
+        "needs a pseudobulk DEG table source (Params.scanpy.<counter>."
+        "scanpy_pseudobulk.enabled with the unit's deg_mode). See node.py "
+        "warnings for the failing member.")

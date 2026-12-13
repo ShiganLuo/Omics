@@ -6,7 +6,7 @@ import logging
 import pandas as pd
 from pathlib import Path
 from collections import defaultdict
-from typing import Any, List, Tuple, Dict, Optional, Set, Union
+from typing import Any, List, Tuple, Dict, Optional, Set, Union, NamedTuple
 import argparse
 import math
 try:
@@ -22,6 +22,214 @@ logger = setup_logger(__name__, level=logging.INFO)
 
 DESIGN_PATTERN = re.compile(r"^(ctr|ctrl|exp)_(.+)$")
 REP_PATTERN = re.compile(r"^rep\d+$", re.IGNORECASE)
+
+# ------------------------------------------------------------------ design 形状
+# design JSON 只有 v2 一种形状(旧的逐组织平铺形状已废弃,解析直接拒收):
+#   {groups, comparisons: {<tissue>: {<对比名>: entry}}, overlap?, tests?}
+# groups 平铺全局(组样本同 tissue),组织信息落在 comparisons 的嵌套键上;
+# overlap 是唯一新增字段(与 comparisons 同级),analysis 名 → 派生对比串列表。
+DESIGN_V2_KEYS = ("groups", "comparisons", "overlap", "tests")
+
+
+class DesignShape(NamedTuple):
+    """normalize_design 的结果(恒为 design v2)。"""
+    scopes: Dict[str, Any]    # {tissue: {groups, comparisons, tests}}
+    overlap: Dict[str, Any]   # 顶层 overlap 原样透传(analysis → [派生对比串])
+    groups: Dict[str, Any]    # 全局组注册表
+
+
+def _unwrap_design(design: Any) -> Any:
+    """拆掉 design 文件的单键外壳 {"design": {...}}(样例文件形状)。"""
+    if not isinstance(design, dict) or "design" not in design:
+        return design
+    inner = design.get("design")
+    if isinstance(inner, dict) and not [k for k in design
+                                        if k != "design"
+                                        and not str(k).startswith("_")]:
+        return inner
+    return design
+
+
+def design_is_v2(design: Any) -> bool:
+    """形状判别:v2 有顶层 groups/overlap/tests,或 comparisons 按组织嵌套;
+    非 v2(逐组织平铺的旧形状)返回 False,由 normalize_design 拒收。"""
+    design = _unwrap_design(design)
+    if not isinstance(design, dict):
+        return False
+    if any(k in design for k in ("groups", "overlap", "tests")):
+        return True
+    cmps = design.get("comparisons")
+    if isinstance(cmps, dict) and cmps:
+        # v1 的 scope 块是 {groups, comparisons, tests},其值不会全是对比 entry
+        return all(isinstance(v, dict)
+                   and all(isinstance(e, dict) for e in v.values())
+                   for v in cmps.values())
+    return False
+
+
+def normalize_design(design: Any) -> DesignShape:
+    """归一化 design(v2 唯一合法形状)→ {tissue: {groups, comparisons, tests}}
+    + 顶层 overlap。
+
+    只把该组织 comparisons 实际引用到的组带进对应 scope(组样本同 tissue、
+    tissue = comparisons 嵌套键,由调用方既有的 scope 校验把关);未被任何
+    对比引用的全局组由调用方单独做组级校验。
+    旧的逐组织平铺形状 {<tissue>: {groups, comparisons}} 直接 raise。
+    """
+    design = _unwrap_design(design)
+    if design is None:
+        design = {}
+    if not isinstance(design, dict):
+        raise ValueError("design: entry must be an object")
+    if not design_is_v2(design):
+        raise ValueError(
+            f"design: 只支持 design v2 形状 {list(DESIGN_V2_KEYS)} —— "
+            "groups 平铺全局、comparisons 按组织嵌套 "
+            "{<tissue>: {<对比名>: entry}}、顶层 overlap;"
+            "旧的逐组织平铺形状 {<tissue>: {groups, comparisons}} 已废弃")
+
+    unknown = [k for k in design if k not in DESIGN_V2_KEYS
+               and not str(k).startswith("_")]
+    if unknown:
+        raise ValueError(
+            f"design: unknown top-level key(s) {sorted(unknown)} — design v2 只有 "
+            f"{list(DESIGN_V2_KEYS)}(`_` 前缀为注释位);组织写进 "
+            "comparisons 的嵌套键,不要再平铺 scope")
+    groups = design.get("groups") or {}
+    if not isinstance(groups, dict):
+        raise ValueError("design.groups: must be an object {组名: [sample_id, ...]}")
+    comparisons = design.get("comparisons") or {}
+    if not isinstance(comparisons, dict):
+        raise ValueError(
+            "design.comparisons: must be an object {<tissue>: {<对比名>: entry}}")
+    overlap = design.get("overlap") or {}
+    if not isinstance(overlap, dict):
+        raise ValueError(
+            "design.overlap: must be an object {analysis 名: [派生对比串, ...]}")
+    tests = design.get("tests")
+    scopes: Dict[str, Any] = {}
+    for tissue, block in comparisons.items():
+        if str(tissue).startswith("_"):
+            continue
+        if not isinstance(block, dict):
+            raise ValueError(f"design.comparisons.{tissue}: entry must be an object")
+        entries = {k: v for k, v in block.items()
+                   if not str(k).startswith("_")}
+        if not entries:
+            raise ValueError(
+                f"design.comparisons.{tissue}: no comparison entry — "
+                "每个 tissue 键至少登记一条对比")
+        used: List[str] = []
+        for entry in entries.values():
+            if not isinstance(entry, dict):
+                continue  # 交给对比层报 "entry must be an object"
+            names = entry.get("groups")
+            if isinstance(names, (list, tuple)):
+                for n in names:
+                    if isinstance(n, str) and n and n not in used:
+                        used.append(n)
+        scopes[str(tissue)] = {
+            "groups": {n: groups[n] for n in used if n in groups},
+            "comparisons": entries,
+            "tests": tests,
+        }
+    return DesignShape(scopes, overlap, groups)
+
+
+def column_design_to_v2(blocks: Dict[str, Any]) -> Dict[str, Any]:
+    """meta design 列派生的逐组织块 → design v2 形状(组名全局唯一)。
+
+    blocks = {<tissue>: {groups: {组名: [样本键]}, comparisons: {对比名: entry}}};
+    组名跨组织同名异样本时加组织前缀消歧(同名同内容直接共用一个全局组),
+    comparisons 保留组织嵌套键。
+    """
+    groups: Dict[str, List[str]] = {}
+    rename: Dict[Tuple[str, str], str] = {}
+    for tissue, block in blocks.items():
+        for gname, samples in (block.get("groups") or {}).items():
+            if gname not in groups:
+                groups[gname] = list(samples)
+                rename[(tissue, gname)] = gname
+            elif groups[gname] == list(samples):
+                rename[(tissue, gname)] = gname
+            else:
+                base = f"{tissue}_{gname}"
+                cand, n = base, 2
+                while cand in groups and groups[cand] != list(samples):
+                    cand, n = f"{base}{n}", n + 1
+                if cand not in groups:
+                    groups[cand] = list(samples)
+                rename[(tissue, gname)] = cand
+                logger.warning(
+                    f"design column: group '{gname}' differs across tissues; "
+                    f"registered as '{cand}' in the global groups registry")
+    comparisons: Dict[str, Any] = {}
+    for tissue, block in blocks.items():
+        entries = {}
+        for cname, entry in (block.get("comparisons") or {}).items():
+            if str(cname).startswith("_") or not isinstance(entry, dict):
+                continue
+            names = entry.get("groups") or []
+            converted = dict(entry)
+            converted["groups"] = [rename.get((tissue, n), n) for n in names]
+            if entry.get("ref"):
+                converted["ref"] = rename.get((tissue, entry["ref"]),
+                                              entry["ref"])
+            entries[cname] = converted
+        if entries:
+            comparisons[str(tissue)] = entries
+    return {"groups": groups, "comparisons": comparisons}
+
+
+def expand_comparison_pairs(names, ref=None, coding=None):
+    """coding → [(派生名, 参照组, 检验组, 参照组列表, 检验组列表)];与 rule 层一致。
+
+    派生名 = 参照组名_vs_检验组名,helmert 的参照侧组名为合成组 prev_mean。
+    """
+    coding = coding or "consecutive"
+    if coding == "consecutive":
+        return [(f"{names[i]}_vs_{names[i + 1]}", names[i], names[i + 1],
+                 [names[i]], [names[i + 1]]) for i in range(len(names) - 1)]
+    if coding == "vs_ref":
+        r = ref or names[0]
+        return [(f"{r}_vs_{n}", r, n, [r], [n]) for n in names if n != r]
+    if coding == "all_pairs":
+        return [(f"{names[i]}_vs_{names[j]}", names[i], names[j],
+                 [names[i]], [names[j]])
+                for i in range(len(names)) for j in range(i + 1, len(names))]
+    if coding == "helmert":
+        return [(f"prev_mean_vs_{names[k]}", "prev_mean", names[k],
+                 list(names[:k]), [names[k]]) for k in range(1, len(names))]
+    raise ValueError(f"unknown coding {coding!r} — valid: "
+                     "['consecutive', 'vs_ref', 'all_pairs', 'helmert']")
+
+
+def design_derived_entries(design: Any) -> Dict[str, Dict[str, Any]]:
+    """design(v2) → {<对比名>.<ref_vs_test>: 来源条目}。
+
+    来源条目 = {tissue, comparison, coding, groups, ref, control, test},
+    供校验脚本打印派生对比清单与 overlap 展开(成员 → 来源 entry)。
+    """
+    shape = normalize_design(design)
+    out: Dict[str, Dict[str, Any]] = {}
+    for tissue, block in shape.scopes.items():
+        for cname, entry in (block.get("comparisons") or {}).items():
+            if str(cname).startswith("_") or not isinstance(entry, dict):
+                continue
+            names = entry.get("groups")
+            if not isinstance(names, (list, tuple)) or len(names) < 2:
+                continue
+            coding = entry.get("coding") or "consecutive"
+            ref = entry.get("ref") or None
+            for dname, ctrl, test, _cn, _tn in expand_comparison_pairs(
+                    names, ref, coding):
+                out[f"{cname}.{dname}"] = {
+                    "tissue": str(tissue), "comparison": str(cname),
+                    "coding": coding, "groups": list(names), "ref": ref,
+                    "control": ctrl, "test": test,
+                }
+    return out
+
 
 class MetadataUtils:
     """
@@ -85,6 +293,7 @@ class MetadataUtils:
         self.data_id_col = data_id_col
         self.design_col = design_col
         self.design = design
+        self.design_overlap: Dict[str, Any] = {}
         self.column_design: Dict[str, Any] = {}
         self.group_col = group_col
         self.workflow = workflow
@@ -249,10 +458,11 @@ class MetadataUtils:
         分组型 design 值,再缺省 <tag>_ctr/_exp),同名异样本按认领顺序加
         数字后缀消歧(mESC1、mESC2…);ctr_/exp_ 标签只参与配对,派生
         comparisons(参照组名_vs_检验组名,两两 entry,检验组按组注册名
-        拆分)。返回 {tissue: {groups: {组名: [样本键,...]}, comparisons:
-        {对比名: {groups: [参照组, 检验组], ref: 参照组}}}};再经
-        build_design_model_pairs 派生 group_pairs / designPairs(逐样本
-        对 = 检验组样本 ↔ 参照组首样本)。
+        拆分)。先按组织分块构造,再由 column_design_to_v2 归一到 design v2
+        形状 {groups: {组名: [样本键,...]}, comparisons: {<tissue>: {对比名:
+        {groups: [参照组, 检验组], ref: 参照组}}}}(组名跨组织冲突时加组织
+        前缀消歧);再经 build_design_model_pairs 派生 group_pairs /
+        designPairs(逐样本对 = 检验组样本 ↔ 参照组首样本)。
         """
         buckets: Dict[Tuple[str, str, str], List[Tuple[str, SampleInfo]]] = defaultdict(list)
         tags: Dict[str, Tuple[str, str, str]] = {}
@@ -359,6 +569,7 @@ class MetadataUtils:
             logger.warning(
                 "Design column has ctr_/exp_ values but no comparison was derived. "
                 "Check that control samples (ctr_/ctrl_) exist with matching tags.")
+        out = column_design_to_v2(out)
         self.column_design = out
         return out
 
@@ -387,8 +598,24 @@ class MetadataUtils:
         data_type;对比内组间样本互斥、ref ∈ groups、coding 合法;派生对
         比名重名须解析内容相同(多条目共享同一对比,去重只派生一次),
         同名不同内容 raise。
+
+        形状(design v2,唯一合法):{groups(平铺全局),
+        comparisons: {<tissue>: {<对比名>: entry}}, overlap?, tests?} ——
+        scope 键取自 comparisons 的嵌套键(= 样本 tissue 属性),未被引用的
+        全局组也做组级校验;旧的逐组织平铺形状直接拒收。design 的顶层
+        overlap 块原样透传(analysis 名 → 派生对比串列表,即模块
+        overlap_analyses 形状),并校验每个成员必须是本 design 派生出的
+        `<对比名>.<ref_vs_test>`,失败时打印全部合法派生名;结果同时挂在
+        self.design_overlap。
         """
-        design = design or {}
+        shape = normalize_design(design)
+        design = shape.scopes
+
+        def _gpath(scope) -> str:
+            return "design.groups"          # v2:组注册表平铺全局
+
+        def _cpath(scope, cname) -> str:
+            return f"design.comparisons.{scope}.{cname}"
         keys_by_name: Dict[str, List[str]] = defaultdict(list)
         for key, info in self.samples_dict.items():
             keys_by_name[str(key)].append(key)
@@ -417,6 +644,51 @@ class MetadataUtils:
         seen_pairs: Set[Tuple[str, str]] = set()
         derived_names: Dict[str, Tuple[str, str, Tuple[str, ...],
                                        Tuple[str, ...]]] = {}
+        legal_keys: Set[str] = set()   # 全部合法派生对比串 <对比名>.<ref_vs_test>
+
+        def _check_group(gname, samples, where, scope=None):
+            """组级校验:非空、可解析、无重复、同 data_type、组内同 tissue;
+            scope 给出时再校验 tissue = scope 键(v2 下 scope = comparisons
+            嵌套键)。返回 (解析后的样本键, 组织)。"""
+            if not isinstance(samples, (list, tuple)) or not samples:
+                raise ValueError(f"{where}: needs a non-empty sample list")
+            keys: List[str] = []
+            dts: Set[str] = set()
+            for s in samples:
+                if not isinstance(s, str) or not s:
+                    raise ValueError(f"{where}: every sample must be a non-empty str")
+                key = _resolve_one(s, where)
+                if key in keys:
+                    raise ValueError(
+                        f"{where}: duplicate sample in group: {list(samples)}")
+                keys.append(key)
+                dts.add(str(getattr(self.samples_dict[key], "data_type", None)
+                            or "").strip().upper())
+            dts.discard("")
+            if len(dts) > 1:
+                raise ValueError(
+                    f"{where}: samples span several data_types {sorted(dts)}; "
+                    "one group belongs to one data_type")
+            tissues = {_tissue_of(k) for k in keys}
+            if len(tissues) > 1:
+                raise ValueError(
+                    f"{where}: samples span several tissues {sorted(tissues)}; "
+                    "条目内样本必须同组织")
+            (tissue,) = tissues
+            if scope is not None and tissue != str(scope):
+                raise ValueError(
+                    f"{where}: samples belong to tissue '{tissue}', not the "
+                    f"scope key '{scope}' (scope = 样本 tissue 属性,缺省 "
+                    "UNKNOWN,无 tissue 列即单一 scope)")
+            return keys, tissue
+
+        # 全局注册表里没被任何对比引用的组也要过组级校验
+        referenced = {g for b in design.values()
+                      for g in (b.get("groups") or {})}
+        for gname, samples in shape.groups.items():
+            if str(gname).startswith("_") or gname in referenced:
+                continue
+            _check_group(gname, samples, f"design.groups.{gname}")
 
         for scope, block in design.items():
             if str(scope).startswith("_"):
@@ -431,38 +703,8 @@ class MetadataUtils:
 
             resolved: Dict[str, List[str]] = {}
             for gname, samples in registry.items():
-                where = f"design.{scope}.groups.{gname}"
-                if not isinstance(samples, (list, tuple)) or not samples:
-                    raise ValueError(f"{where}: needs a non-empty sample list")
-                keys: List[str] = []
-                dts: Set[str] = set()
-                for s in samples:
-                    if not isinstance(s, str) or not s:
-                        raise ValueError(f"{where}: every sample must be a non-empty str")
-                    key = _resolve_one(s, where)
-                    if key in keys:
-                        raise ValueError(
-                            f"{where}: duplicate sample in group: {list(samples)}")
-                    keys.append(key)
-                    dts.add(str(getattr(self.samples_dict[key], "data_type", None)
-                                or "").strip().upper())
-                dts.discard("")
-                if len(dts) > 1:
-                    raise ValueError(
-                        f"{where}: samples span several data_types {sorted(dts)}; "
-                        "one group belongs to one data_type")
-                tissues = {_tissue_of(k) for k in keys}
-                if len(tissues) > 1:
-                    raise ValueError(
-                        f"{where}: samples span several tissues {sorted(tissues)}; "
-                        "条目内样本必须同组织")
-                (tissue,) = tissues
-                if tissue != str(scope):
-                    raise ValueError(
-                        f"{where}: samples belong to tissue '{tissue}', not the "
-                        f"scope key '{scope}' (scope = 样本 tissue 属性,缺省 "
-                        "UNKNOWN,无 tissue 列即单一 scope)")
-                resolved[gname] = keys
+                resolved[gname], _ = _check_group(
+                    gname, samples, f"{_gpath(scope)}.{gname}", scope)
 
             def _resolve(names):
                 out: List[str] = []
@@ -473,7 +715,7 @@ class MetadataUtils:
             for cname, entry in comparisons.items():
                 if str(cname).startswith("_"):
                     continue
-                where = f"design.{scope}.comparisons.{cname}"
+                where = _cpath(scope, cname)
                 if not isinstance(entry, dict):
                     raise ValueError(f"{where}: entry must be an object")
                 names = entry.get("groups") or []
@@ -488,7 +730,7 @@ class MetadataUtils:
                 unknown = [n for n in names if n not in resolved]
                 if unknown:
                     raise ValueError(
-                        f"{where}: groups not registered in design.{scope}.groups: "
+                        f"{where}: groups not registered in {_gpath(scope)}: "
                         f"{unknown}")
                 ref = entry.get("ref") or None
                 if ref is not None and ref not in names:
@@ -508,28 +750,10 @@ class MetadataUtils:
                                 f"'{seen[s]}' and '{n}'")
                         seen[s] = n
 
-                pairs = []
-                if coding == "consecutive":
-                    for i in range(len(names) - 1):
-                        pairs.append((names[i], names[i + 1],
-                                      [names[i]], [names[i + 1]]))
-                elif coding == "vs_ref":
-                    r = ref or names[0]
-                    for n in names:
-                        if n != r:
-                            pairs.append((r, n, [r], [n]))
-                elif coding == "all_pairs":
-                    for i in range(len(names)):
-                        for j in range(i + 1, len(names)):
-                            pairs.append((names[i], names[j],
-                                          [names[i]], [names[j]]))
-                else:
-                    for k in range(1, len(names)):
-                        pairs.append(("prev_mean", names[k],
-                                      list(names[:k]), [names[k]]))
+                pairs = expand_comparison_pairs(names, ref, coding)
 
-                for ctrl, test, ctrl_names, test_names in pairs:
-                    dname = f"{ctrl}_vs_{test}"
+                for dname, ctrl, test, ctrl_names, test_names in pairs:
+                    legal_keys.add(f"{cname}.{dname}")
                     ctr_keys = _resolve(ctrl_names)
                     exp_keys = _resolve(test_names)
                     prev = derived_names.get(dname)
@@ -539,8 +763,8 @@ class MetadataUtils:
                                                     tuple(exp_keys)):
                             raise ValueError(
                                 f"{where}: derived contrast '{dname}' collides "
-                                f"with design.{prev_scope}.comparisons."
-                                f"{prev_cname}: same name, different samples "
+                                f"with {_cpath(prev_scope, prev_cname)}: same "
+                                "name, different samples "
                                 "(group names reused across scopes?) — "
                                 "rename the group")
                         continue
@@ -569,9 +793,40 @@ class MetadataUtils:
                                 exp_group=self.samples_dict[exp_key].group,
                             ))
 
+        self.design_overlap = self._check_overlap(shape.overlap, legal_keys)
         logger.debug(f"design-derived group_pairs: {group_pairs}")
         logger.debug(f"design-derived designPairs: {sample_pairs}")
         return sample_pairs, group_pairs
+
+    @staticmethod
+    def _check_overlap(overlap: Dict[str, Any], legal_keys: Set[str]) -> Dict[str, Any]:
+        """校验 design 顶层 overlap 块并原样透传(analysis → 派生对比串列表)。
+
+        每个成员必须解析为本 design 派生出的 `<对比名>.<ref_vs_test>`;失败
+        fail fast,错误信息带全部合法派生名。
+        """
+        overlap = overlap or {}
+        legal = sorted(legal_keys)
+        checked: Dict[str, Any] = {}
+        for aname, members in overlap.items():
+            if str(aname).startswith("_"):
+                continue
+            where = f"design.overlap.{aname}"
+            if not isinstance(members, (list, tuple)) or not members:
+                raise ValueError(
+                    f"{where}: needs a non-empty list of derived contrast "
+                    "strings `<对比名>.<ref_vs_test>`")
+            bad: List[Any] = []
+            for m in members:
+                if not isinstance(m, str) or m not in legal_keys:
+                    bad.append(m)
+            if bad:
+                raise ValueError(
+                    f"{where}: member(s) {bad} are not derived contrasts of "
+                    f"this design — legal derived contrasts ({len(legal)}): "
+                    f"{legal}")
+            checked[str(aname)] = list(members)
+        return checked
 
     def _row_workflow(self, df_sample: pd.DataFrame, col: str = "workflow") -> Optional[str]:
         """Workflow name for resolve_genome's workflow-aware species mapping:

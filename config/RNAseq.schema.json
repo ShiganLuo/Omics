@@ -804,27 +804,30 @@
         "type": "dict",
         "nullable": true,
         "required": false,
-        "description": "多分组比较设计(替代旧 tissue:ref:treat compare 字符串;值跟样本走,住 sample_params)。键=tissue(样本按组织互不重叠,组名可跨组织复用);值={groups, comparisons, tests}。留空 {} = 本运行未配置比较设计。",
-        "additionalProperties": {
-          "type": "dict",
-          "properties": {
-            "groups": {
-              "type": "dict",
-              "required": true,
-              "nullable": false,
-              "description": "组注册表 {组名: [sample_id,...]};组内样本同属本组织;同一条对比引用的组之间样本互斥(展开函数校验)",
-              "additionalProperties": {
-                "type": "list",
-                "items": {
-                  "type": "str"
-                }
+        "description": "多分组比较设计(替代旧 tissue:ref:treat compare 字符串;值跟样本走,住 sample_params)。design v2 = groups 全局平铺 + comparisons 按组织嵌套 {<tissue>: {<对比名>: entry}} + overlap + tests(组织信息在 comparisons 的嵌套键上,无 tissue 属性);旧逐组织平铺形状已废弃,解析直接拒收。留空 {} = 本运行未配置比较设计。",
+        "properties": {
+          "groups": {
+            "type": "dict",
+            "required": false,
+            "nullable": true,
+            "description": "design v2:全局组注册表 {组名: [sample_id,...]};组内样本同组织同 data_type、无重复,被 comparisons 引用时组织须 = comparisons 嵌套键;同一条对比引用的组之间样本互斥(展开函数校验)",
+            "additionalProperties": {
+              "type": "list",
+              "items": {
+                "type": "str"
               }
-            },
-            "comparisons": {
+            }
+          },
+          "comparisons": {
+            "type": "dict",
+            "required": false,
+            "nullable": true,
+            "description": "design v2:对比定义按组织嵌套 {<tissue>: {<对比名>: {groups, ref?, coding?}}};tissue 键 = 样本 tissue 属性(照抄 meta,大小写敏感),对比名参与输出命名",
+            "additionalProperties": {
               "type": "dict",
+              "nullable": false,
               "required": false,
-              "nullable": true,
-              "description": "对比定义 {对比名: {groups, ref?, coding?}};对比名参与输出命名",
+              "description": "tissue = 样本 tissue 属性;值 = 该组织的对比条目 {对比名: entry}",
               "additionalProperties": {
                 "type": "dict",
                 "properties": {
@@ -835,7 +838,7 @@
                     "items": {
                       "type": "str"
                     },
-                    "description": "有序组名,数组顺序=生物学顺序(时间/阶段/剂量先后);≥2 项;2 元即普通两两"
+                    "description": "有序组名,数组顺序=生物学方向(前者=参照 ref,后者=检验 test,派生名 <参照组>_vs_<检验组>);≥2 项;2 元即普通两两"
                   },
                   "ref": {
                     "type": "str",
@@ -847,32 +850,35 @@
                     "type": "str",
                     "required": false,
                     "nullable": true,
-                    "enum": [
-                      "consecutive",
-                      "vs_ref",
-                      "all_pairs",
-                      "helmert"
-                    ],
+                    "enum": ["consecutive", "vs_ref", "all_pairs", "helmert"],
                     "default": "consecutive",
                     "description": "对比编码:consecutive=相邻两两(前者参照)/vs_ref=其余每组对 ref/all_pairs=全两两(顺序前当参照)/helmert=第 k 组对此前 k-1 组均值(参照名 prev_mean)"
                   }
                 }
               }
-            },
-            "tests": {
-              "type": "list",
-              "required": false,
-              "nullable": true,
-              "items": {
-                "type": "str",
-                "enum": [
-                  "pairwise",
-                  "omnibus",
-                  "trend"
-                ]
-              },
-              "description": "检验种类声明;当前仅 pairwise 消费(pseudobulk 两两 DE + sccoda 对基线),omnibus/trend 保留声明、未消费不传参"
             }
+          },
+          "overlap": {
+            "type": "dict",
+            "required": false,
+            "nullable": true,
+            "description": "design v2 唯一新增字段,与 comparisons 同级:{analysis 名: [派生对比串, ...]};成员 = <对比名>.<ref_vs_test>,必须是本 design 派生出的对比(解析层 fail fast,报错列出全部合法派生名);即 pseudobulk_overlap 模块 overlap_analyses 形状,每 analysis ≥2 成员;口径(padj/lfc/unit/aggregate)不写在这里,由模块 config 旋钮承载",
+            "additionalProperties": {
+              "type": "list",
+              "items": {
+                "type": "str"
+              }
+            }
+          },
+          "tests": {
+            "type": "list",
+            "required": false,
+            "nullable": true,
+            "items": {
+              "type": "str",
+              "enum": ["pairwise", "omnibus", "trend"]
+            },
+            "description": "检验种类声明;当前仅 pairwise 消费(pseudobulk 两两 DE + sccoda 对基线),omnibus/trend 保留声明、未消费不传参"
           }
         }
       },

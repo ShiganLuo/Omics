@@ -1,0 +1,35 @@
+{
+  "indir": "output/diff_expression",
+  "outdir": "output/overlap",
+  "logdir": "logs",
+  "ROOT_DIR": "/path/to/workflow/Omics",
+  "overlap_analyses": {
+    "ovary_uterus_natural_aging": [
+      "age_effect.luanchao_youth_vs_luanchao_middle_age",
+      "age_effect.zigong_youth_vs_zigong_middle_age"
+    ]
+  },
+  "deg_inputs": {
+    "age_effect.luanchao_youth_vs_luanchao_middle_age": "output/diff_expression/ovaries/scTE/deg_pseudobulk_te/all_pseudobulk_DEG.csv",
+    "age_effect.zigong_youth_vs_zigong_middle_age": "output/diff_expression/Uterus/scTE/deg_pseudobulk_te/all_pseudobulk_DEG.csv"
+  },
+  "Params": {
+    "pseudobulk_overlap": {
+      "enabled": false,
+      "counter": "scTE",
+      "pseudobulk_overlap_run": {
+        "padj_cut": 0.05,
+        "lfc_cut": 1.0,
+        "unit": "te_subfamily",
+        "aggregate": "any_cell_type",
+        "formats": [
+          "png"
+        ],
+        "dpi": 300
+      }
+    }
+  },
+  "env": {
+    "overlap": "/data/16T/Database/env/report/report.sif"
+  }
+}

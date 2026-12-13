@@ -261,7 +261,7 @@
             "png"
           ],
           "gsea_formats": [
-            "jpeg"
+            "png"
           ]
         },
         "generate_report": {
@@ -269,7 +269,7 @@
             "png"
           ],
           "gsea_formats": [
-            "jpeg"
+            "png"
           ],
           "gsva_formats": [
             "png"
@@ -311,7 +311,7 @@
             "png"
           ],
           "gsea_formats": [
-            "jpeg"
+            "png"
           ]
         },
         "generate_report": {
@@ -319,7 +319,7 @@
             "png"
           ],
           "gsea_formats": [
-            "jpeg"
+            "png"
           ],
           "gsva_formats": [
             "png"

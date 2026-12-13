@@ -1,0 +1,36 @@
+{
+  "indir": "",
+  "outdir": "fiberseq_analysis/repeatome",
+  "logdir": "log",
+  "samples": [],
+  "ROOT_DIR": ".",
+  "inputs": {
+    "repeat_accessibility": {
+      "bam": {}
+    }
+  },
+  "Procedure": {},
+  "Params": {
+    "repeat_accessibility": {
+      "enabled": true,
+      "groups": {},
+      "threads": 8,
+      "random_windows_n": 200,
+      "random_seed": 20261213,
+      "mapq_min": 20,
+      "min_reads": 10,
+      "min_mapq_reads": 10,
+      "min_breadth": 0.9,
+      "min_fibers": 1
+    }
+  },
+  "genome": {
+    "telocen_bed": "path/to/Mmul_T2T.telocen_regions.bed",
+    "sat_arrays_bed": "path/to/Mmul_T2T.sat_arrays.bed",
+    "repeat_universe_bed": "path/to/repeat_universe.bed",
+    "fai_index": "path/to/genome.fa.fai"
+  },
+  "env": {
+    "fiberseq": "/data/16T/Database/env/fiberseq/fiberseq.sif"
+  }
+}

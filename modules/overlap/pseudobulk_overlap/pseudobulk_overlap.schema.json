@@ -1,0 +1,107 @@
+{
+  "indir": {
+    "type": "str",
+    "nullable": true,
+    "required": true
+  },
+  "outdir": {
+    "type": "str",
+    "nullable": true,
+    "required": true
+  },
+  "logdir": {
+    "type": "str",
+    "nullable": true,
+    "required": true
+  },
+  "ROOT_DIR": {
+    "type": "str",
+    "nullable": true,
+    "required": false
+  },
+  "overlap_analyses": {
+    "type": "dict",
+    "nullable": true,
+    "required": true,
+    "description": "design v2 overlap block verbatim: analysis name -> list of derived contrast strings (<name>.<ref_vs_test>); >= 2 members per analysis"
+  },
+  "deg_inputs": {
+    "type": "dict",
+    "nullable": true,
+    "required": true,
+    "description": "derived contrast -> pseudobulk DEG table path (all_pseudobulk_DEG.csv layout: gene/cell_type/comparison/baseMean/log2FC/pval/pval_adj)"
+  },
+  "Params": {
+    "type": "dict",
+    "nullable": true,
+    "required": false,
+    "properties": {
+      "pseudobulk_overlap": {
+        "type": "dict",
+        "nullable": true,
+        "required": false,
+        "properties": {
+          "enabled": {
+            "type": "bool",
+            "nullable": true,
+            "required": false,
+            "description": "workflow wiring: total switch, judged in node.py (design overlap block + per-member DEG table source); the module rule itself runs whenever targeted"
+          },
+          "counter": {
+            "type": "str",
+            "nullable": true,
+            "required": false,
+            "description": "workflow wiring: which pseudobulk tree (<outdir>/diff/pseudobulk/<tissue>/<counter>/) node.py resolves deg_inputs from"
+          },
+          "pseudobulk_overlap_run": {
+            "type": "dict",
+            "nullable": true,
+            "required": false,
+            "properties": {
+              "padj_cut": {
+                "type": "float",
+                "nullable": true,
+                "required": false,
+                "description": "presence significance threshold, nominal DESeq2 padj"
+              },
+              "lfc_cut": {
+                "type": "float",
+                "nullable": true,
+                "required": false,
+                "description": "presence effect-size threshold, abs(log2FC); log2FC = log2(experimental/control)"
+              },
+              "unit": {
+                "type": "str",
+                "nullable": true,
+                "required": false,
+                "description": "te_subfamily | te_family | gene"
+              },
+              "aggregate": {
+                "type": "str",
+                "nullable": true,
+                "required": false,
+                "description": "any_cell_type: present if >=1 cell type passes presence"
+              },
+              "formats": {
+                "type": "list",
+                "nullable": true,
+                "required": false,
+                "description": "figure formats; empty list = tables only"
+              },
+              "dpi": {
+                "type": "int",
+                "nullable": true,
+                "required": false
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  "env": {
+    "type": "dict",
+    "nullable": true,
+    "required": false
+  }
+}

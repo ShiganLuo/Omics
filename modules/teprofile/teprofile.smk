@@ -15,7 +15,9 @@ tissue_samples = config.get("tissue_samples", {}) or {}
 
 
 def _tissue_has_design(t):
-    return bool((design_source.get(t) or {}).get("comparisons"))
+    # 归一化(design v2:groups 全局 + comparisons 按组织嵌套)
+    scopes, _ = normalize_design(design_source)
+    return bool((scopes.get(t) or {}).get("comparisons"))
 
 
 _VALID_FORMATS = ("png", "pdf", "svg", "ps", "eps", "tif", "tiff", "jpg",

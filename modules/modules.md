@@ -117,8 +117,8 @@ modules/<tool>/
   <tool>.yaml
   README.md
   bin/
-    summarize.py
-    plot.py
+    xxx.py
+    xxx.py
 ```
 
 代表：StringTie、arriba、spectrum、RmrRNA、track、bowtie2、scanpy
@@ -129,6 +129,9 @@ modules/<tool>/
 
 ```
 modules/<tool>/
+  bin/                      # 存放主模块 + 子模块所有依赖脚本
+    xxx.py
+    xxx.r
   <tool>.smk                # 主规则或 prepare 规则
   <tool>.yaml               # 主模块 conda 环境
   <tool>.json

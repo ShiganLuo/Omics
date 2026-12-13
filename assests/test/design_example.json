@@ -1,13 +1,12 @@
 {
-  "_说明": "design JSON 模板(run.py --design 装载,形状同 sample_params.design)。下划线开头的键为注释位,解析/校验均跳过。scope 键 = 样本 tissue 属性(无 tissue 列时全体归单一 scope,写 \"UNKNOWN\");组内样本同 data_type;同一条对比引用的组之间样本互斥;派生对比名(参照组名_vs_检验组名)同名时解析内容(组名+样本)须相同(共享对比只派生一次),同名不同内容视为冲突。",
-  "ovaries": {
-    "groups": {
-      "DMSO_P6": ["DMSO_P6_1", "DMSO_P6_2"],
-      "PlaB_P6": ["PlaB_P6_1", "PlaB_P6_2"],
-      "PlaB_P8": ["PlaB_P8_1", "PlaB_P8_2"]
-    },
-    "comparisons": {
-      "_注释_coding 缺省 consecutive(相邻两两,前者参照);vs_ref=其余每组对 ref;all_pairs=全两两;helmert=第 k 组对此前各组均值(参照名 prev_mean)。2 元组即普通两两": null,
+  "_说明": "design JSON 模板(design v2,run.py --design 装载,形状同 sample_params.design)。groups 平铺全局(组样本同组织、同 data_type,组内无重复);comparisons 按组织嵌套 <tissue>.<对比名>,组织键 = 样本 tissue 属性(照抄 meta,无 tissue 列时写 UNKNOWN);groups 数组顺序 = 方向,前者=参照 ref、后者=检验 test,派生对比名 <参照组>_vs_检验组名(helmert 参照侧组名 prev_mean)。coding 缺省 consecutive(相邻两两,前者参照);vs_ref=其余每组对 ref;all_pairs=全两两;helmert=第 k 组对此前各组均值;2 元组即普通两两。overlap 与 comparisons 同级:analysis 名 → 派生对比串列表,成员必须是本 design 派生出的 <对比名>.<ref_vs_test>(解析层校验,失败打印全部合法派生名),口径(padj/lfc/unit/aggregate)不写在 design 里、由模块 config 旋钮承载。下划线开头的键为注释位,解析/校验均跳过;同一条对比引用的组之间样本互斥,派生名同名须同内容(共享对比只派生一次),同名不同内容报错。",
+  "groups": {
+    "DMSO_P6": ["DMSO_P6_1", "DMSO_P6_2"],
+    "PlaB_P6": ["PlaB_P6_1", "PlaB_P6_2"],
+    "PlaB_P8": ["PlaB_P8_1", "PlaB_P8_2"]
+  },
+  "comparisons": {
+    "ovaries": {
       "vs_baseline": {
         "groups": ["DMSO_P6", "PlaB_P6", "PlaB_P8"],
         "ref": "DMSO_P6",
@@ -17,7 +16,13 @@
         "groups": ["DMSO_P6", "PlaB_P6", "PlaB_P8"],
         "coding": "helmert"
       }
-    },
-    "tests": ["pairwise"]
-  }
+    }
+  },
+  "overlap": {
+    "treatment_response": [
+      "vs_baseline.DMSO_P6_vs_PlaB_P6",
+      "time_course.prev_mean_vs_PlaB_P8"
+    ]
+  },
+  "tests": ["pairwise"]
 }

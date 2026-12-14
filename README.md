@@ -61,7 +61,7 @@ python workflow/Omics/run_module.py -m macs3 --config my_macs3.json -o out/
 
 加分支只声明新 output，不改已有 input——DAG 描述依赖而非命令式执行，主线天然不漂移。流程变更可被 git 追溯，重跑决策由 Snakemake 缓存。
 
-### 精确重跑
+### 精确重跑（只运行制定规则）
 
 `--forcerun` 强制重跑任意规则（支持 `规则:wildcard=value` 精确到通配符组合），作用域到命名规则为止；`--forcerun-downstream` 进一步把依赖其输出的下游规则全部带上重跑：
 

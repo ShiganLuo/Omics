@@ -2,7 +2,7 @@
 """validate_design.py — design JSON(design v2)校验与展开清单。
 
 用法:
-    python scripts/validate_design.py <design.json>
+    python src/common/util/validate_design.py <design.json>
 
 做什么:
     1. 形状校验:design v2 唯一合法(groups 平铺全局、comparisons 按组织
@@ -18,7 +18,8 @@ import argparse
 import os
 import sys
 
-sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+sys.path.insert(0, os.path.abspath(
+    os.path.join(os.path.dirname(__file__), "..", "..", "..")))
 from src.common.util.MetaUtil import (design_derived_entries,  # noqa: E402
                                       load_json_no_dup_keys,
                                       normalize_design)

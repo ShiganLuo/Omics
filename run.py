@@ -11,7 +11,7 @@ import subprocess
 import sys
 import tempfile
 import time
-from src.common.util.MetaUtil import MetadataUtils, normalize_design
+from src.common.util.MetaUtil import MetadataUtils, normalize_design, load_json_no_dup_keys
 from src.common.util.LogUtil import setup_logger
 from src.common.util.CmdUtil import _run_cmd, _run_cmds_parallel
 from src.common.util.ProcessUtil import SignalExit, terminate_all_children
@@ -60,9 +60,8 @@ def parse_dot_args(extra_args: Dict[str, Any]) -> Dict[Tuple[str, ...], Any]:
 
 
 def _load_model_json(model_json_file: str) -> Dict[str, Any]:
-    """Load model JSON template from disk."""
-    with open(model_json_file, 'r', encoding='utf-8') as f:
-        return json.load(f)
+    """Load model JSON template from disk (duplicate object keys rejected)."""
+    return load_json_no_dup_keys(model_json_file)
 
 
 
@@ -1262,8 +1261,7 @@ def execute_workflows(args: argparse.Namespace, root_dir: str, logger: logging.L
     design = None
     if args.design:
         try:
-            with open(args.design, "r", encoding="utf-8") as fh:
-                design = json.load(fh)
+            design = load_json_no_dup_keys(args.design)
         except json.JSONDecodeError as e:
             size = os.path.getsize(args.design) if os.path.isfile(args.design) else -1
             if size == 0:
@@ -1280,6 +1278,9 @@ def execute_workflows(args: argparse.Namespace, root_dir: str, logger: logging.L
             exit(1)
         except OSError as e:
             logger.info(f"Error: --design file not readable: {args.design} — {e.strerror or e}")
+            exit(1)
+        except ValueError as e:
+            logger.info(f"Error: --design JSON is invalid: {args.design} — {e}")
             exit(1)
         try:
             _n_design_cmp = sum(len((b or {}).get("comparisons") or {})

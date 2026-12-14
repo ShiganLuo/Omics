@@ -50,6 +50,32 @@ def _unwrap_design(design: Any) -> Any:
     return design
 
 
+def load_json_no_dup_keys(path: str) -> Any:
+    """Load a JSON file, rejecting duplicate keys inside any object.
+
+    json.load silently keeps the last duplicate, so a repeated design key
+    (comparison name, group name, tissue key, analysis name) would drop the
+    first entry before validation ever sees it.
+
+    Raises:
+        ValueError: a key repeats inside one object (message names the key
+            and that object's keys).
+    """
+    def _no_dup_pairs(pairs):
+        out = {}
+        for k, v in pairs:
+            if k in out:
+                raise ValueError(
+                    f"duplicate key {k!r} in one JSON object (object keys: "
+                    f"{[p[0] for p in pairs]}) — the parser keeps only the "
+                    "last occurrence; merge or rename the key")
+            out[k] = v
+        return out
+
+    with open(path, encoding="utf-8") as fh:
+        return json.load(fh, object_pairs_hook=_no_dup_pairs)
+
+
 def design_is_v2(design: Any) -> bool:
     """形状判别:v2 有顶层 groups/overlap/tests,或 comparisons 按组织嵌套;
     非 v2(逐组织平铺的旧形状)返回 False,由 normalize_design 拒收。"""
@@ -223,11 +249,22 @@ def design_derived_entries(design: Any) -> Dict[str, Dict[str, Any]]:
             ref = entry.get("ref") or None
             for dname, ctrl, test, _cn, _tn in expand_comparison_pairs(
                     names, ref, coding):
-                out[f"{cname}.{dname}"] = {
+                key = f"{cname}.{dname}"
+                rec = {
                     "tissue": str(tissue), "comparison": str(cname),
                     "coding": coding, "groups": list(names), "ref": ref,
                     "control": ctrl, "test": test,
                 }
+                prev = out.get(key)
+                if prev is not None and prev != rec:
+                    raise ValueError(
+                        f"derived contrast '{key}' is produced by two "
+                        f"different entries ({prev['tissue']}/"
+                        f"{prev['comparison']} vs {rec['tissue']}/"
+                        f"{rec['comparison']}) — a derived contrast string "
+                        "must map to exactly one entry (overlap members "
+                        "resolve through it); rename one comparison")
+                out[key] = rec
     return out
 
 

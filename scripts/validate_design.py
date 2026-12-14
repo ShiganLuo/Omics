@@ -15,12 +15,13 @@
 退出码:0 = 通过;1 = 校验失败(错误信息在 stderr)。
 """
 import argparse
-import json
 import os
 import sys
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
-from src.common.util.MetaUtil import design_derived_entries, normalize_design  # noqa: E402
+from src.common.util.MetaUtil import (design_derived_entries,  # noqa: E402
+                                      load_json_no_dup_keys,
+                                      normalize_design)
 
 
 def main(argv=None) -> int:
@@ -29,11 +30,10 @@ def main(argv=None) -> int:
     ap.add_argument("design", help="design JSON 文件(design v2 形状)")
     args = ap.parse_args(argv)
 
-    with open(args.design, encoding="utf-8") as f:
-        design = json.load(f)
-    design = design.get("design", design) if isinstance(design, dict) else design
-
     try:
+        design = load_json_no_dup_keys(args.design)
+        design = (design.get("design", design)
+                  if isinstance(design, dict) else design)
         shape = normalize_design(design)
         derived = design_derived_entries(design)
     except ValueError as e:

@@ -1,6 +1,5 @@
 include: "../../../common/common.smk"
 
-import json  # noqa: E402  (not in common.smk; results map -> engine CLI JSON)
 import pandas as pd  # noqa: E402  (not in common.smk; sample tables at parse time)
 
 

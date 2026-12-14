@@ -1,6 +1,5 @@
 
 include: "../common/common.smk"
-import json
 
 ROOT_DIR = config.get("ROOT_DIR") or "."
 indir = config.get("indir") or "input"

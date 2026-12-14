@@ -1,6 +1,5 @@
 include: "../../common/common.smk"
 
-import json  # noqa: E402  (not in common.smk; groups -> engine CLI JSON)
 
 
 outdir = config.get("outdir") or "fiberseq_analysis/cen_read_level"

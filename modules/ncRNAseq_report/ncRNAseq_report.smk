@@ -1,6 +1,5 @@
 include: "../common/common.smk"
 
-import json as _json
 outdir = config.get("outdir") or "output"
 logdir = config.get("logdir") or "log"
 samples = config.get("samples", [])
@@ -105,9 +104,9 @@ rule generate_report:
             if params.single_samples:
                 cmd.extend(["--single-samples", *params.single_samples])
             if params.sample_groups:
-                cmd.extend(["--sample-groups", _json.dumps(params.sample_groups)])
+                cmd.extend(["--sample-groups", json.dumps(params.sample_groups)])
             if params.short_names:
-                cmd.extend(["--short-names", _json.dumps(params.short_names)])
+                cmd.extend(["--short-names", json.dumps(params.short_names)])
             for fmt in params.formats:
                 cmd += ["--format", str(fmt)]
             cmd += ["--dpi", str(params.dpi)]

@@ -1,7 +1,6 @@
 
 include: "../common/common.smk"
 
-import json  # noqa: E402  (common.smk 未导入而本模块需要的包)
 
 ROOT_DIR = config.get("ROOT_DIR") or "."
 indir = config.get("indir") or "input"

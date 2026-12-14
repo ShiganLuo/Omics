@@ -1,6 +1,4 @@
 include: "../common/common.smk"
-import csv  # noqa: E402  (common.smk 未导入而本模块需要的包)
-import json  # noqa: E402
 
 indir = config.get("indir") or "input"
 outdir = config.get("outdir") or "output"

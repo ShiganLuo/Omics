@@ -1,5 +1,4 @@
 include: "../../common/common.smk"
-import json  # noqa: E402
 
 outdir = config.get("outdir") or "output"
 logdir = config.get("logdir_combine", config.get("logdir") or "log")

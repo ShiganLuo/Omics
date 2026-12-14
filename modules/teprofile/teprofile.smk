@@ -1,6 +1,5 @@
 include: "../common/common.smk"
 
-import json
 
 outdir = config.get("outdir") or "output"
 logdir = config.get("logdir") or "log"

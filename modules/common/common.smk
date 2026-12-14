@@ -7,7 +7,7 @@ Usage:
 Then you can use:
     - setup_logger: Create and configure a logger
     - _require: Validate a required config input, naming the JSON key to fill
-    - time, shutil, os, sys: Standard library modules
+    - time, shutil, os, sys, json, csv: Standard library modules
     - ROOT_DIR: Project root directory from config
     - sif: Resolve SIF container path for a conda env YAML
 """
@@ -22,6 +22,8 @@ from snakemake.logging import logger
 import subprocess
 import shlex
 import re
+import json
+import csv
 ROOT_DIR = config.get("ROOT_DIR") or "."
 
 OUTDIR_ROOT = config.get("OUTDIR_ROOT") or "output"

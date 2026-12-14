@@ -1,6 +1,5 @@
 include: "../../common/common.smk"
 
-import json  # noqa: E402  (groups -> engine CLI JSON)
 
 
 indir = config.get("indir") or "common/4_elements"

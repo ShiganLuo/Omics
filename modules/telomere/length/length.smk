@@ -13,7 +13,6 @@ Note: For mouse telomeres (30-150kb), Approach A is recommended as HiFi reads
 
 include: "../../common/common.smk"
 
-import json
 
 outdir = config.get("outdir") or "output"
 logdir = config.get("logdir") or "log"

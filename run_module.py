@@ -95,7 +95,8 @@ def parse_args(argv: List[str] | None = None) -> argparse.Namespace:
                              "the config unless --config is given.")
     parser.add_argument("-o", "--outdir", default=None,
                         help="run/output directory (overrides config outdir; "
-                             "default: ./<module>_run)")
+                             "default: ./<module>_run, redirected to a system "
+                             "temp dir when it would land inside the repo)")
     parser.add_argument("--clean-temp", action="store_true",
                         help="clean the run's temp namespace, old-layout tmp "
                              "dirs, and container/tool cache dirs, then exit")
@@ -894,6 +895,31 @@ def infer_module_from_snakefile(snakefile: str) -> str:
     raise SystemExit(f"Cannot infer module name from snakefile: {snakefile}")
 
 
+def _default_outdir_outside_repo(cand: str, module: str) -> str:
+    """Redirect a default run dir that would land inside the repo to a temp dir.
+
+    The default ``./<module>_run`` resolves against the CWD; running from the
+    repo tree would scatter run dirs into the source tree. An explicit -o or
+    config outdir is honored as given.
+
+    Args:
+        cand: Resolved default run dir (absolute).
+        module: Module name, used for the temp dir prefix.
+
+    Returns:
+        cand unchanged when it lies outside the repo, else a fresh system
+        temp dir.
+    """
+    root = os.path.dirname(os.path.abspath(__file__))
+    if cand != root and not cand.startswith(root + os.sep):
+        return cand
+    cand = tempfile.mkdtemp(prefix=f"omics_{module.replace('/', '_')}_run_")
+    logger.info(
+        "default run dir ./<module>_run would land inside the repo; "
+        "using %s instead (pass -o to choose a run dir)", cand)
+    return cand
+
+
 def main(argv: List[str] | None = None) -> None:
     args = parse_args(argv)
     if args.test == "shell":
@@ -956,6 +982,8 @@ def main(argv: List[str] | None = None) -> None:
         logger.info("schema validation skipped for %s (no schema file or flag)", schema_path)
 
     outdir = os.path.abspath(args.outdir or cfg.get("outdir") or f"{module}_run")
+    if not args.outdir and not cfg.get("outdir"):
+        outdir = _default_outdir_outside_repo(outdir, module)
     if args.outdir or not cfg.get("outdir"):
         cfg["outdir"] = outdir
     if args.indir:

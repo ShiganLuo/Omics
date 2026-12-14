@@ -273,11 +273,11 @@ bash workflow/Omics/run.sh
 
 ### 运行特定步骤
 
-`run.py` 提供 `--forcerun` 和 `--forcerun-downstream` 参数，用于精确重跑特定规则。
+`run.py` 提供 `--forcerun` 和 `--forcerun-downstream` 参数，用于精确重跑特定规则。`--forcerun` 不只是精确重跑：命名规则被直接作为 snakemake 的 target，DAG 只构建这些规则及其上游，其余规则一律不跑——兼作“只运行指定规则、避免过度跑”的入口；`--forcerun-downstream` 才以整条工作流为范围。
 
 #### `--forcerun`：强制重跑规则
 
-接受规则名、文件路径或 `规则:wildcard=value` 格式。规则名自动补前缀。作用域到命名规则为止：只强制这些规则（及其上游），下游规则不跟进。
+接受规则名、文件路径或 `规则:wildcard=value` 格式。规则名自动补前缀。作用域到命名规则为止：只强制这些规则（及其上游），下游规则不跟进。运行范围同样止于此——target 就是命名规则本身（`规则:wildcard=value` 走 `--target-jobs`），工作流其余部分不会被顺带运行，避免过度跑。
 
 ```bash
 # 重跑某个规则（所有 wildcards）
@@ -485,7 +485,7 @@ MODE 只有两个值（其它一律非法）：
   例如 `--rerun-triggers mtime` 表示**仅**在输入比输出新时重跑，不检查 code/input/params/software-env，更轻量；`--rerun-trigger input` 只看内容哈希，依赖 metadata。
 
 - `--conda-frontend`：`conda` 或 `mamba`（默认 mamba）。
-- `--forcerun`：强制重跑指定规则或文件路径，格式：`RULE` 或 `/path/to/file` 或 `RULE:wildcard=value`。规则名自动加 workflow 前缀；带通配符的规则写裸规则名即重跑其全部通配符组合。作用域到命名规则为止，不重跑下游。`规则:wildcard=value` 内部转译为 snakemake 的 `--target-jobs ... --force`。
+- `--forcerun`：强制重跑指定规则或文件路径，格式：`RULE` 或 `/path/to/file` 或 `RULE:wildcard=value`。规则名自动加 workflow 前缀；带通配符的规则写裸规则名即重跑其全部通配符组合。作用域到命名规则为止，不重跑下游；运行范围同样只到这些规则及其上游——只运行指定规则，避免过度跑。`规则:wildcard=value` 内部转译为 snakemake 的 `--target-jobs ... --force`。
 - `--forcerun-downstream`：同 `--forcerun` 格式，但作用域为整条工作流——命名规则的下游依赖会因输入更新自动跟进重跑。
 - `--touch`：更新输出文件时间戳，不实际运行。与 `--dry-run` 冲突。
 - `--list-target-rules`：列出工作流中可作为目标的规则（不含通配符），不执行。

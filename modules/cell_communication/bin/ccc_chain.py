@@ -6,39 +6,76 @@ each ligand-receptor edge's trajectory across the comparison's contrasts
 (same semantics as the set_locus chain overview: opposite signs = reversible
 recovery/rescue, equal signs = sustained), and renders the two figures plus
 the analysis README (方法口径).
+
+Usage:
+    ccc_chain.py --diff-dir <dir> --contrasts-tsv <contrasts.tsv> --comparison <cmp> --counter <counter> --tissue <tissue> --outdir <dir> [--resource-annotation <tsv>] [--resource-name <name>] [--resource-url <url>] [--p-cut 0.05] [--eps 0.1] [--top-edges 14] [--focus-cell-types <ct> ...] [--formats <fmt> ...] [--dpi 300] [--log <file>]
+    ccc_chain.py -d <dir> -c <contrasts.tsv> -C <cmp> -n <counter> -t <tissue> -o <dir> -F png pdf -f Alpha_cell Beta_cell -l <file>
+    env -u PYTHONPATH /home/luosg/miniforge3/bin/python /data/16T/luosg/workflow/Omics/modules/cell_communication/bin/ccc_chain.py --diff-dir /data/16T/luosg/workflow/Omics/assests/test/data/cell_communication/TestTissue/chain --contrasts-tsv /data/16T/luosg/workflow/Omics/assests/test/data/cell_communication/contrasts.tsv --comparison cmp_fixture --counter scTE --tissue TestTissue --outdir /tmp/ccc_chain_out --formats png pdf --focus-cell-types Alpha_cell Beta_cell --log /tmp/ccc_chain_out/ccc_chain.log
+    legacy comma-joined multi-values stay accepted: --formats png,pdf --focus-cell-types Alpha_cell,Beta_cell
 """
 
 import argparse
+import logging
 import math
 import os
 import sys
 import warnings
+from typing import Any, Optional
+
+warnings.filterwarnings("ignore")
+
+import matplotlib
+matplotlib.use("Agg")
+import matplotlib.pyplot as plt
+import pandas as pd
+
+_BIN_DIR = os.path.dirname(os.path.abspath(__file__))
+if _BIN_DIR not in sys.path:
+    sys.path.insert(0, _BIN_DIR)
+from _ccclib import setup_logger, flatten_multi
+
+colors = {"recovery (down->up)": "#2c7bb6",
+          "rescue (up->down)": "#d7191c",
+          "sustained_up": "#fdae61",
+          "sustained_down": "#abdda4",
+          "mixed": "#636363",
+          "single_contrast": "#bdbdbd"}
+markers = ["o", "^"]
 
 
-def parse_args():
+def parse_args() -> argparse.Namespace:
+    """Parse command-line options for the chain analysis.
+
+    Returns:
+        argparse.Namespace holding every option; --formats and
+        --focus-cell-types keep their raw argparse values here and are
+        normalized with flatten_multi in main().
+    """
     p = argparse.ArgumentParser(description=__doc__)
-    p.add_argument("--diff-dir", required=True,
+    p.add_argument("--diff-dir", "-d", required=True,
                    help="comparison dir holding lr_diff_<token>.tsv files")
-    p.add_argument("--contrasts-tsv", required=True)
-    p.add_argument("--comparison", required=True)
-    p.add_argument("--counter", required=True)
-    p.add_argument("--tissue", required=True)
-    p.add_argument("--outdir", required=True)
-    p.add_argument("--resource-annotation", default="",
+    p.add_argument("--contrasts-tsv", "-c", required=True)
+    p.add_argument("--comparison", "-C", required=True)
+    p.add_argument("--counter", "-n", required=True)
+    p.add_argument("--tissue", "-t", required=True)
+    p.add_argument("--outdir", "-o", required=True)
+    p.add_argument("--resource-annotation", "-a", default="",
                    help="LR resource TSV carrying evidence/PMID columns")
-    p.add_argument("--resource-name", default="custom LR resource")
-    p.add_argument("--resource-url", default="")
-    p.add_argument("--p-cut", type=float, default=0.05)
-    p.add_argument("--eps", type=float, default=0.1)
-    p.add_argument("--top-edges", type=int, default=14)
-    p.add_argument("--focus-cell-types", default="",
+    p.add_argument("--resource-name", "-r", default="custom LR resource")
+    p.add_argument("--resource-url", "-u", default="")
+    p.add_argument("--p-cut", "-p", type=float, default=0.05)
+    p.add_argument("--eps", "-e", type=float, default=0.1)
+    p.add_argument("--top-edges", "-T", type=int, default=14)
+    p.add_argument("--focus-cell-types", "-f", nargs="*", default=None,
                    help="comma-separated cell types limiting figure-2 rows")
-    p.add_argument("--formats", default="png")
-    p.add_argument("--dpi", type=int, default=300)
+    p.add_argument("--formats", "-F", nargs="+", default=["png"])
+    p.add_argument("--dpi", "-D", type=int, default=300)
+    p.add_argument("--log", "-l", default=None,
+                   help="Optional log file path; parent directory is created")
     return p.parse_args()
 
 
-def trajectory(signs):
+def trajectory(signs: list[int]) -> str:
     """Classify delta_magnitude signs across consecutive contrasts."""
     vals = [s for s in signs if s != 0]
     if len(vals) < 2:
@@ -53,7 +90,7 @@ def trajectory(signs):
     return "mixed"
 
 
-def load_resource_annotations(path):
+def load_resource_annotations(path: str) -> Optional[pd.DataFrame]:
     """Pair-keyed annotation columns from the LR resource TSV (best-effort).
 
     Keeps evidence/provenance columns (interaction_id, evidence, protein
@@ -85,7 +122,7 @@ def load_resource_annotations(path):
         {c: (lambda s: ";".join(sorted({x for x in s if x}))) for c in keep})
 
 
-def assert_no_text_overlaps(fig, named_artists):
+def assert_no_text_overlaps(fig: Any, named_artists: list[tuple[str, Any]]) -> None:
     """Ink-based layout gate: no two named elements may share rendered pixels.
 
     图面验收以几何/像素检测为准(可视化检查不可靠):逐个元素单独渲染取
@@ -137,18 +174,20 @@ def assert_no_text_overlaps(fig, named_artists):
             "figure layout overlap check failed: " + "; ".join(bad))
 
 
-def main():
-    args = parse_args()
-    warnings.filterwarnings("ignore")
-    import matplotlib
-    matplotlib.use("Agg")
-    import matplotlib.pyplot as plt
-    import pandas as pd
+def load_contrasts(
+    args: argparse.Namespace,
+) -> tuple[pd.DataFrame, list[str], dict[str, str]]:
+    """Create <outdir> and load the contrasts table of this comparison.
 
-    keys = ["source", "target", "ligand_complex", "receptor_complex"]
-    formats = [f.strip() for f in args.formats.split(",") if f.strip()]
+    Parameters:
+        args: Parsed CLI namespace (outdir, contrasts_tsv, counter,
+            tissue, comparison).
+
+    Returns:
+        Tuple (rows, tokens, labels): the filtered contrasts frame, its
+        contrast tokens in table order, and token -> label mapping.
+    """
     os.makedirs(args.outdir, exist_ok=True)
-
     contrasts = pd.read_csv(args.contrasts_tsv, sep="\t", dtype=str)
     rows = contrasts[(contrasts["counter"] == args.counter)
                      & (contrasts["tissue"] == args.tissue)
@@ -159,7 +198,24 @@ def main():
             f"tissue={args.tissue} comparison={args.comparison}")
     tokens = list(rows["contrast_token"])
     labels = {r["contrast_token"]: r["label"] for _, r in rows.iterrows()}
+    return rows, tokens, labels
 
+
+def load_diff_frames(
+    args: argparse.Namespace, tokens: list[str]
+) -> dict[str, pd.DataFrame]:
+    """Read one lr_diff_<token>.tsv table per contrast token.
+
+    Parameters:
+        args: Parsed CLI namespace (diff_dir).
+        tokens: Contrast tokens in comparison order.
+
+    Returns:
+        Mapping of contrast token to its lr_diff DataFrame.
+
+    Raises:
+        ValueError: When a per-contrast diff table is missing.
+    """
     diff_frames = {}
     for token in tokens:
         path = os.path.join(args.diff_dir, f"lr_diff_{token}.tsv")
@@ -168,7 +224,24 @@ def main():
                 f"missing per-contrast diff table {path} — run the "
                 "cell_communication_diff rule first")
         diff_frames[token] = pd.read_csv(path, sep="\t")
+    return diff_frames
 
+
+def compute_chain_table(args: argparse.Namespace,
+                        diff_frames: dict[str, pd.DataFrame],
+                        tokens: list[str]) -> pd.DataFrame:
+    """Build the comparison-level chain table across all contrasts.
+
+    Parameters:
+        args: Parsed CLI namespace (resource_annotation).
+        diff_frames: Mapping of contrast token to lr_diff DataFrame.
+        tokens: Contrast tokens in comparison order.
+
+    Returns:
+        Relevance-sorted chain frame with per-contrast delta and
+        significance columns, trajectory and annotation columns.
+    """
+    keys = ["source", "target", "ligand_complex", "receptor_complex"]
     # ---- chain table ----
     pieces = []
     for token, both in diff_frames.items():
@@ -203,9 +276,37 @@ def main():
     chain = chain.sort_values(
         ["n_significant", "sum_abs_delta"],
         ascending=False).reset_index(drop=True)
+    return chain
+
+
+def write_chain_table(chain: pd.DataFrame,
+                      args: argparse.Namespace) -> None:
+    """Write the chain table to <outdir>/lr_chain.tsv.
+
+    Parameters:
+        chain: Computed chain frame from compute_chain_table.
+        args: Parsed CLI namespace (outdir).
+
+    Returns:
+        None (writes lr_chain.tsv).
+    """
     chain.to_csv(os.path.join(args.outdir, "lr_chain.tsv"), sep="\t",
                  index=False)
 
+
+def write_scores_table(args: argparse.Namespace,
+                       diff_frames: dict[str, pd.DataFrame],
+                       labels: dict[str, str]) -> None:
+    """Compute per-contrast sender/receiver scores and write the TSV.
+
+    Parameters:
+        args: Parsed CLI namespace (outdir).
+        diff_frames: Mapping of contrast token to lr_diff DataFrame.
+        labels: Contrast token -> display label.
+
+    Returns:
+        None (writes sender_receiver_score.tsv).
+    """
     # ---- sender / receiver scores per contrast ----
     score_rows = []
     for token, both in diff_frames.items():
@@ -229,6 +330,24 @@ def main():
         os.path.join(args.outdir, "sender_receiver_score.tsv"),
         sep="\t", index=False)
 
+
+def compute_bubble_panels(
+    rows: pd.DataFrame, diff_frames: dict[str, pd.DataFrame],
+    tokens: list[str],
+) -> tuple[dict[str, dict[str, str]], list, list[str], float]:
+    """Precompute the figure-1 bubble tables (aggregation only).
+
+    Parameters:
+        rows: Filtered contrasts frame (direction notes).
+        diff_frames: Mapping of contrast token to lr_diff DataFrame.
+        tokens: Contrast tokens in panel order.
+
+    Returns:
+        Tuple (dir_note, panels, all_types, bound): per-token ctrl/exp
+        direction notes, per-token aggregation frames (None for a
+        contrast without significant edges), the sorted union of cell
+        types, and the shared colour bound.
+    """
     # ---- figure 1: sender x receiver bubble matrix ----
     # size = number of significant edges; color = mean delta_magnitude per
     # edge (one visual channel per variable, no in-cell numbers).
@@ -254,9 +373,40 @@ def main():
     for agg in panels:
         if agg is not None and len(agg):
             bound = max(bound, float(agg["mean_delta"].abs().max()))
+    return dir_note, panels, all_types, bound
+
+
+def draw_bubble_layout(tokens: list[str]) -> tuple[Any, Any, int]:
+    """Create the figure-1 canvas with one panel per contrast.
+
+    Parameters:
+        tokens: Contrast tokens in panel order.
+
+    Returns:
+        Tuple (fig, axes, n_panels): the 1 x n axes grid and its size.
+    """
     n_panels = max(1, len(tokens))
     fig, axes = plt.subplots(1, n_panels, figsize=(7.5 * n_panels, 6.5),
                              squeeze=False)
+    return fig, axes, n_panels
+
+
+def draw_bubble_panels(axes: Any, panels: list, tokens: list[str],
+                       all_types: list[str], bound: float,
+                       dir_note: dict[str, dict[str, str]]) -> Any:
+    """Draw the figure-1 bubble scatter and axis furniture per panel.
+
+    Parameters:
+        axes: The 1 x n axes grid from draw_bubble_layout.
+        panels: Precomputed per-contrast aggregation frames.
+        tokens: Contrast tokens in panel order.
+        all_types: Sorted union of cell types (axis positions).
+        bound: Shared colour-map bound.
+        dir_note: Per-token ctrl/exp direction notes for the x labels.
+
+    Returns:
+        The last scatter mappable, or None when no panel has data.
+    """
     pos = {ct: i for i, ct in enumerate(all_types)}
     size_scale = 0.6
     im = None
@@ -286,6 +436,26 @@ def main():
             ax.scatter([], [], s=n_ref * size_scale, c="#8c8c8c",
                        edgecolors="black", linewidths=0.5,
                        label=f"{n_ref} edges")
+    return im
+
+
+def annotate_bubble(fig: Any, axes: Any, im: Any, panels: list,
+                    n_panels: int) -> None:
+    """Add figure-1 legend, colour bar, layout and the ink overlap gate.
+
+    Parameters:
+        fig: Figure from draw_bubble_layout.
+        axes: The 1 x n axes grid from draw_bubble_layout.
+        im: Colour mappable from draw_bubble_panels (or None).
+        panels: Precomputed per-contrast aggregation frames.
+        n_panels: Number of panels on the canvas.
+
+    Returns:
+        None (mutates the figure).
+
+    Raises:
+        RuntimeError: When named elements overlap in rendered ink.
+    """
     handles, lbl = axes[0][0].get_legend_handles_labels()
     legend = fig.legend(handles, lbl, title="significant edges per pair",
                         loc="lower center", ncol=3, fontsize=8,
@@ -316,13 +486,42 @@ def main():
     if fig._suptitle is not None:
         check_items.append(("suptitle", fig._suptitle))
     assert_no_text_overlaps(fig, check_items)
+
+
+def save_bubble(fig: Any, args: argparse.Namespace,
+                formats: list[str]) -> None:
+    """Save figure 1 in every requested format and close it.
+
+    Parameters:
+        fig: Annotated figure-1 canvas.
+        args: Parsed CLI namespace (outdir, dpi).
+        formats: Normalized output formats.
+
+    Returns:
+        None (writes sender_receiver_diff_dot.<fmt> files).
+    """
     for fmt in formats:
         fig.savefig(os.path.join(
             args.outdir, f"sender_receiver_diff_dot.{fmt}"), dpi=args.dpi)
     plt.close(fig)
 
+
+def compute_top_edges(args: argparse.Namespace, chain: pd.DataFrame,
+                      focus: set[str]) -> pd.DataFrame:
+    """Select the dumbbell row set after the focus-cell-type filter.
+
+    Parameters:
+        args: Parsed CLI namespace (top_edges).
+        chain: Chain frame from compute_chain_table.
+        focus: Focus cell types; empty set means no filtering.
+
+    Returns:
+        Top edges with n_significant > 0, reversed for plotting.
+
+    Raises:
+        RuntimeError: When no edge survives the focus filter.
+    """
     # ---- figure 2: dumbbell chart, one row per edge ----
-    focus = {s.strip() for s in args.focus_cell_types.split(",") if s.strip()}
     sub = chain
     if focus:
         sub = sub[sub["source"].isin(focus) & sub["target"].isin(focus)]
@@ -330,15 +529,35 @@ def main():
     if top.empty:
         raise RuntimeError(
             "figure 2 has no edges left after --focus-cell-types filtering")
-    colors = {"recovery (down->up)": "#2c7bb6",
-              "rescue (up->down)": "#d7191c",
-              "sustained_up": "#fdae61",
-              "sustained_down": "#abdda4",
-              "mixed": "#636363",
-              "single_contrast": "#bdbdbd"}
-    markers = ["o", "^"]
+    return top
+
+
+def draw_dumbbell_layout(top: pd.DataFrame) -> tuple[Any, Any]:
+    """Create the figure-2 canvas sized for the selected edge rows.
+
+    Parameters:
+        top: Selected dumbbell rows.
+
+    Returns:
+        Tuple (fig, ax).
+    """
     fig, ax = plt.subplots(
         figsize=(11, max(4.5, 0.5 * len(top) + 1.6)))
+    return fig, ax
+
+
+def draw_dumbbell_panels(ax: Any, top: pd.DataFrame,
+                         tokens: list[str]) -> None:
+    """Draw one dumbbell row per edge (line, markers, significance fill).
+
+    Parameters:
+        ax: Axes from draw_dumbbell_layout.
+        top: Selected dumbbell rows.
+        tokens: Contrast tokens in x order.
+
+    Returns:
+        None (mutates the axes).
+    """
     for yi, (_, r) in enumerate(top.iterrows()):
         ys = [r[f"delta_magnitude::{t}"] for t in tokens]
         sigs = [bool(r[f"significant::{t}"]) for t in tokens]
@@ -347,6 +566,25 @@ def main():
         for xi, (y, s) in enumerate(zip(ys, sigs)):
             ax.plot([y], [yi], marker=markers[xi % len(markers)],
                     color=col, mfc=col if s else "white", ms=6)
+    return None
+
+
+def annotate_dumbbell(fig: Any, ax: Any, top: pd.DataFrame,
+                      tokens: list[str], labels: dict[str, str]) -> None:
+    """Add figure-2 row labels, axis labels, legends and the ink gate.
+
+    Parameters:
+        fig, ax: Figure and axes from draw_dumbbell_layout.
+        top: Selected dumbbell rows.
+        tokens: Contrast tokens in x order.
+        labels: Contrast token -> display label.
+
+    Returns:
+        None (mutates the figure).
+
+    Raises:
+        RuntimeError: When named elements overlap in rendered ink.
+    """
     row_labels = [
         f"{r['ligand_complex']}→{r['receptor_complex']} · "
         f"{r['source']}→{r['target']}" for _, r in top.iterrows()]
@@ -381,13 +619,43 @@ def main():
     check2.append(("legend-contrast", leg1))
     check2.append(("legend-trajectory", leg2))
     assert_no_text_overlaps(fig, check2)
+
+
+def save_dumbbell(fig: Any, args: argparse.Namespace,
+                  formats: list[str]) -> None:
+    """Save figure 2 in every requested format and close it.
+
+    Parameters:
+        fig: Annotated figure-2 canvas.
+        args: Parsed CLI namespace (outdir, dpi).
+        formats: Normalized output formats.
+
+    Returns:
+        None (writes lr_top_edges_dumbbell.<fmt> files).
+    """
     for fmt in formats:
         fig.savefig(os.path.join(args.outdir, f"lr_top_edges_dumbbell.{fmt}"),
                     dpi=args.dpi)
     plt.close(fig)
 
+
+def write_readme(args: argparse.Namespace, tokens: list[str],
+                 labels: dict[str, str], focus: set[str],
+                 n_sig: dict[str, int]) -> None:
+    """Write the analysis README (方法口径) for this comparison.
+
+    Parameters:
+        args: Parsed CLI namespace (outdir, resource_name, resource_url,
+            counter, tissue, comparison, eps, p_cut, top_edges).
+        tokens: Contrast tokens in panel order.
+        labels: Contrast token -> display label.
+        focus: Focus cell types; empty set omits the focus wording.
+        n_sig: Contrast token -> significant edge count.
+
+    Returns:
+        None (writes README.md).
+    """
     # ---- analysis README (方法口径) ----
-    n_sig = {t: int(diff_frames[t]["significant"].sum()) for t in tokens}
     with open(os.path.join(args.outdir, "README.md"), "w") as fh:
         fh.write(
             "# 细胞通讯差异分析 — 方法口径\n\n"
@@ -443,9 +711,42 @@ def main():
             "产出:流程规则 `cell_communication_chain`(bin/ccc_chain.py),"
             "回执 .sh 见本目录。\n")
 
-    print(f"comparison {args.comparison}: "
-          + ", ".join(f"{t} sig={n_sig[t]}" for t in tokens), file=sys.stderr)
+
+def main() -> None:
+    """Parse CLI options, run every chain stage in order, log the summary."""
+    args = parse_args()
+    if args.log:
+        os.makedirs(os.path.dirname(os.path.abspath(args.log)),
+                    exist_ok=True)
+    logger = setup_logger("ccc_chain", stream=sys.stdout,
+                          log_file=args.log)
+    formats = flatten_multi(args.formats)
+    focus = set(flatten_multi(args.focus_cell_types))
+    rows, tokens, labels = load_contrasts(args)
+    diff_frames = load_diff_frames(args, tokens)
+    chain = compute_chain_table(args, diff_frames, tokens)
+    write_chain_table(chain, args)
+    write_scores_table(args, diff_frames, labels)
+    dir_note, panels, all_types, bound = compute_bubble_panels(
+        rows, diff_frames, tokens)
+    fig, axes, n_panels = draw_bubble_layout(tokens)
+    im = draw_bubble_panels(axes, panels, tokens, all_types, bound, dir_note)
+    annotate_bubble(fig, axes, im, panels, n_panels)
+    save_bubble(fig, args, formats)
+    top = compute_top_edges(args, chain, focus)
+    fig, ax = draw_dumbbell_layout(top)
+    draw_dumbbell_panels(ax, top, tokens)
+    annotate_dumbbell(fig, ax, top, tokens, labels)
+    save_dumbbell(fig, args, formats)
+    n_sig = {t: int(diff_frames[t]["significant"].sum()) for t in tokens}
+    write_readme(args, tokens, labels, focus, n_sig)
+    logger.info(f"comparison {args.comparison}: "
+                + ", ".join(f"{t} sig={n_sig[t]}" for t in tokens))
 
 
 if __name__ == "__main__":
-    main()
+    try:
+        main()
+    except Exception as exc:
+        logging.getLogger("ccc_chain").error(str(exc))
+        raise

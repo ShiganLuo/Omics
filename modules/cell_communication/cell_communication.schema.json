@@ -39,10 +39,12 @@
       },
       "design_root": {
         "type": "str",
+        "path": "dir",
         "required": true
       },
       "lr_resource": {
         "type": "str",
+        "path": "file",
         "required": true
       },
       "h5ad_suffix": {

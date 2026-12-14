@@ -316,7 +316,8 @@
         "summaries": {},
         "top_leaders": 2,
         "padj_cut": 0.05
-      }
+      },
+      "focus_cell_types": []
     },
     "pseudobulk_overlap": {
       "enabled": true,

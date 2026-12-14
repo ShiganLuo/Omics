@@ -619,7 +619,7 @@ up-to-date 的规则不会重生成）。
    - **`" ".join(shlex.quote(str(x)) for x in cmd)`** — 参数可能含空格或特殊字符时使用（用户输入、含空格路径、动态文件名），兼容 Python 3.3+
 7. **`#!/bin/bash` + `set -euo pipefail`** — 脚本内任何命令失败立即退出，非零状态回传给 `shell()`
 8. **`finally` 完成标记** — `start_ts = time.time()` 在 `try` 前取，`finally` 打印与 `Start ... at {current_time}` 同格式的结束时间并计算执行耗时（`elapsed {n}s`），成功失败都落一行；回执 `.sh` 内不再写 `echo "... completed successfully"`（完成标记由 finally 的日志行承担）
-9. **`shell(f"bash {script} >> {log_path} 2>&1")`** — 直接路径，不加 `shlex.quote` 包装
+9. **`shell(f"bash {script} >> {log_path} 2>&1")`** — 直接路径为一般方法，不加 `shlex.quote` 包装；当 `plain_script`/`log_path` 插值含数据派生段（样本/对比/基因集名等，可能含空格或特殊字符）时，两路径用 `shlex.quote` 包装防 shell 拆行（2026-12-14 定）
 10. **`rule_logger.error(...)` + `raise RuntimeError(...)`** — 错误落日志后抛带 log 文件指引的 RuntimeError（与标准模板一致）；不裸 `raise e`（丢失 log 指引）
 11. **`import shutil`** — 模块头部需要（回执双写的 `shutil.copyfile`）
 
@@ -864,8 +864,8 @@ rule mods_longtable:
 要声明嵌套的 default enum + options 子键)与 **node.py**(生成派生键的
 一方,生成前检查上游键存在)。物种、基因组等科学参数禁止静默猜测
 (never guess a species)——这条约束 node.py 与 schema 同样适用。
-模块内 input 函数的 `raise` 只用于**输入文件**缺失(带修复指引),
-不用于配置形状。
+模块内 input 函数可对任何错误主动 `raise`(缺输入、索引缺行、内容不符等),
+报错尽量带修复指引(2026-12-14 放开,不再限定为输入文件缺失)。
 
 ## bin/*.py 入口配套
 
@@ -1228,16 +1228,6 @@ include: "../../common/common.smk"
 include: "../modules/common/common.smk"
 ```
 
-# Params传递规范
-
-对应模块参数传递最好先在头部定义模块参数config,这样以后修改参数位置整体移动时可以方便修改，比如
-
-```python
-decoil_params = config.get("Params", {}).get("decoil", {})
-```
-
-- **参数链条保持完整**：配置字段从模板到消费方保持同一条完整嵌套路径（如 `Params.sv.mei.te_buckets`），subworkflow 组装模块 config 时保留层级，不缩短、不改根、不拍平。
-- **只传用得到的参数**：subworkflow 组装模块 config 的 `Params` 时只放该模块实际读取的子树/字段，用不到的参数不传。
 
 # Pitfalls
 

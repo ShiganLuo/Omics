@@ -6,37 +6,13 @@ indir = config.get("indir") or "input"
 outdir = config.get("outdir") or "output"
 logdir = config.get("logdir") or "log"
 
-cc_params = config.get("Params", {}).get("cell_communication", {}) or {}
-cc_enabled = cc_params.get("enabled", False)
-tissues = cc_params.get("tissues") or []
-counters = cc_params.get("counters") or []
-comparisons = cc_params.get("comparisons") or []
-design_root = cc_params.get("design_root") or ""
-lr_resource = cc_params.get("lr_resource") or ""
-h5ad_suffix = cc_params.get("h5ad_suffix") or "auto"
-cell_type_key = cc_params.get("cell_type_key") or "cell_type"
-sample_key = cc_params.get("sample_key") or "sample_id"
-resource_name = cc_params.get("resource_name") or "custom LR resource"
-resource_url = cc_params.get("resource_url") or ""
-expr_prop = cc_params.get("expr_prop", 0.1)
-min_cells = cc_params.get("min_cells", 10)
-n_perms = cc_params.get("n_perms", 500)
-seed = cc_params.get("seed", 1337)
-p_cut = cc_params.get("p_cut", 0.05)
-eps = cc_params.get("eps", 0.1)
-top_edges = cc_params.get("top_edges", 14)
-formats = cc_params.get("formats") or ["png"]
-formats = [str(f).strip() for f in
-           (formats.split(",") if isinstance(formats, str) else formats)
-           if str(f).strip()]
-dpi = cc_params.get("dpi", 300)
-judge_params = cc_params.get("judge") or {}
-judge_summaries = judge_params.get("summaries") or {}
+formats = config.get("Params", {}).get("cell_communication", {}).get("formats") or ["png"]
 prerequisites = config.get("prerequisites") or []
 
 cc_root = outdir + "/function/cell_communication/{tissue}/{counter}"
 cc_cmp = cc_root + "/{comparison}"
 cc_done = outdir + "/function/cell_communication/cell_communication.done"
+lr_dir = cc_root + "/lr"
 
 wildcard_constraints:
     counter="[^/]+",
@@ -59,11 +35,31 @@ def cc_index_contrasts(wildcards):
     return checkpoints.cell_communication_index.get(**wildcards).output.contrasts
 
 
+def cc_in_scope(row):
+    """Drop checkpoint rows outside the configured scope lists.
+
+    Reads tissues/counters/comparisons with full nested config paths at
+    each read site; an empty list disables filtering for that key, and the
+    comparisons key only applies to rows that carry a 'comparison' field.
+    """
+    tissues = config.get("Params", {}).get("cell_communication", {}).get("tissues") or []
+    counters = config.get("Params", {}).get("cell_communication", {}).get("counters") or []
+    comparisons = config.get("Params", {}).get("cell_communication", {}).get("comparisons") or []
+    if tissues and row.get("tissue") not in tissues:
+        return False
+    if counters and row.get("counter") not in counters:
+        return False
+    if comparisons and "comparison" in row and row.get("comparison") not in comparisons:
+        return False
+    return True
+
+
 def liana_inputs(wildcards):
+    h5ad_suffix = config.get("Params", {}).get("cell_communication", {}).get("h5ad_suffix") or "auto"
     return {
         "h5ad": (indir + f"/{wildcards.tissue}"
                  f"/{wildcards.tissue}_{wildcards.counter}_{h5ad_suffix}.h5ad"),
-        "resource": _require(lr_resource,
+        "resource": _require(config.get("Params", {}).get("cell_communication", {}).get("lr_resource") or "",
                              "Params.cell_communication.lr_resource",
                              "cell_communication"),
     }
@@ -72,8 +68,9 @@ def liana_inputs(wildcards):
 def liana_targets(wildcards):
     rows = cc_rows(cc_index_samples(wildcards))
     return [
-        (outdir + f"/function/cell_communication/{r['tissue']}/{r['counter']}"
-         f"/lr/liana_{r['sample_id']}.tsv") for r in rows]
+        (lr_dir.format(tissue=r["tissue"], counter=r["counter"])
+         + f"/liana_{r['sample_id']}.tsv")
+        for r in rows if cc_in_scope(r)]
 
 
 def diff_inputs(wildcards):
@@ -82,7 +79,8 @@ def diff_inputs(wildcards):
     row = [r for r in rows
            if r["contrast_token"] == wildcards.contrast
            and r["counter"] == wildcards.counter
-           and r["tissue"] == wildcards.tissue]
+           and r["tissue"] == wildcards.tissue
+           and cc_in_scope(r)]
     if len(row) != 1:
         raise ValueError(
             f"cell_communication_diff: contrasts.tsv rows for "
@@ -90,11 +88,13 @@ def diff_inputs(wildcards):
     row = row[0]
     samples = (row["control_samples"].split(",")
                + row["experimental_samples"].split(","))
-    lr_dir = (outdir + f"/function/cell_communication/{wildcards.tissue}"
-              f"/{wildcards.counter}/lr")
     return {
-        "lrs": [f"{lr_dir}/liana_{s}.tsv" for s in samples],
+        "lrs": [f"{lr_dir.format(tissue=wildcards.tissue, counter=wildcards.counter)}/liana_{s}.tsv"
+                for s in samples],
         "contrasts": cc_index_contrasts(wildcards),
+        "resource": _require(config.get("Params", {}).get("cell_communication", {}).get("lr_resource") or "",
+                             "Params.cell_communication.lr_resource",
+                             "cell_communication"),
     }
 
 
@@ -103,14 +103,15 @@ def diff_targets(wildcards):
     return [
         (outdir + f"/function/cell_communication/{r['tissue']}/{r['counter']}"
          f"/{r['comparison']}/lr_diff_{r['contrast_token']}.tsv")
-        for r in rows]
+        for r in rows if cc_in_scope(r)]
 
 
 def chain_inputs(wildcards):
     rows = [r for r in cc_rows(cc_index_contrasts(wildcards))
             if r["comparison"] == wildcards.comparison
             and r["counter"] == wildcards.counter
-            and r["tissue"] == wildcards.tissue]
+            and r["tissue"] == wildcards.tissue
+            and cc_in_scope(r)]
     if not rows:
         raise ValueError(
             f"cell_communication_chain: no contrast rows for "
@@ -120,23 +121,23 @@ def chain_inputs(wildcards):
     return {
         "diffs": [f"{base}/lr_diff_{r['contrast_token']}.tsv" for r in rows],
         "contrasts": cc_index_contrasts(wildcards),
+        "resource": _require(config.get("Params", {}).get("cell_communication", {}).get("lr_resource") or "",
+                             "Params.cell_communication.lr_resource",
+                             "cell_communication"),
     }
 
 
-def comparison_units(wildcards):
-    rows = cc_rows(cc_index_contrasts(wildcards))
-    seen = []
-    for r in rows:
-        key = (r["counter"], r["tissue"], r["comparison"])
-        if key not in seen:
-            seen.append(key)
-    return seen
-
-
 def chain_targets(wildcards):
-    units = comparison_units(wildcards)
     targets = []
-    for counter, tissue, comparison in units:
+    seen = []
+    for r in cc_rows(cc_index_contrasts(wildcards)):
+        if not cc_in_scope(r):
+            continue
+        key = (r["counter"], r["tissue"], r["comparison"])
+        if key in seen:
+            continue
+        seen.append(key)
+        counter, tissue, comparison = key
         base = (outdir + f"/function/cell_communication/{tissue}/{counter}"
                 f"/{comparison}")
         targets.append(base + "/lr_chain.tsv")
@@ -151,17 +152,20 @@ def chain_targets(wildcards):
 def judge_inputs(wildcards):
     base = (outdir + f"/function/cell_communication/{wildcards.tissue}"
             f"/{wildcards.counter}/{wildcards.comparison}")
+    summaries = config.get("Params", {}).get("cell_communication", {}).get("judge", {}).get("summaries") or {}
     return {
         "chain": base + "/lr_chain.tsv",
-        "summaries": [str(v) for v in judge_summaries.values()],
+        "summaries": [str(v) for v in summaries.values()],
     }
 
 
 def judge_targets(wildcards):
-    if not judge_params.get("enabled"):
+    if not config.get("Params", {}).get("cell_communication", {}).get("judge", {}).get("enabled"):
         return []
     targets = []
     for r in cc_rows(cc_index_contrasts(wildcards)):
+        if not cc_in_scope(r):
+            continue
         base = (outdir + f"/function/cell_communication/{r['tissue']}"
                 f"/{r['counter']}/{r['comparison']}")
         targets.append(base + "/judge_table.tsv")
@@ -170,7 +174,7 @@ def judge_targets(wildcards):
 
 
 def all_targets(wildcards):
-    if not cc_enabled:
+    if not config.get("Params", {}).get("cell_communication", {}).get("enabled", False):
         return []
     targets = liana_targets(wildcards) + diff_targets(wildcards)
     targets += chain_targets(wildcards) + judge_targets(wildcards)
@@ -195,11 +199,12 @@ checkpoint cell_communication_index:
     params:
         python=config.get("Procedure", {}).get("python") or "python",
         script=ROOT_DIR + "/modules/cell_communication/bin/discover_units.py",
-        tissues=tissues,
-        counters=counters,
-        comparisons=comparisons,
+        tissues=config.get("Params", {}).get("cell_communication", {}).get("tissues") or [],
+        counters=config.get("Params", {}).get("cell_communication", {}).get("counters") or [],
+        comparisons=config.get("Params", {}).get("cell_communication", {}).get("comparisons") or [],
         design_root=lambda wildcards: _require(
-            design_root, "Params.cell_communication.design_root",
+            config.get("Params", {}).get("cell_communication", {}).get("design_root") or "",
+            "Params.cell_communication.design_root",
             "cell_communication"),
     run:
         log_path = str(log)
@@ -263,7 +268,7 @@ rule cell_communication_liana:
     resources:
         mem_mb=lambda wildcards, input, attempt: rule_res(
             "cell_communication_liana",
-            input_size=input_size_mb(input), attempt=attempt
+            input_size=input_size_named(input, "h5ad"), attempt=attempt
         ).get("mem_mb", 32000),
     conda:
         "cell_communication.yaml"
@@ -272,12 +277,12 @@ rule cell_communication_liana:
     params:
         python=config.get("Procedure", {}).get("python") or "python",
         script=ROOT_DIR + "/modules/cell_communication/bin/liana_run.py",
-        cell_type_key=cell_type_key,
-        sample_key=sample_key,
-        expr_prop=expr_prop,
-        min_cells=min_cells,
-        n_perms=n_perms,
-        seed=seed,
+        cell_type_key=config.get("Params", {}).get("cell_communication", {}).get("cell_type_key") or "cell_type",
+        sample_key=config.get("Params", {}).get("cell_communication", {}).get("sample_key") or "sample_id",
+        expr_prop=config.get("Params", {}).get("cell_communication", {}).get("expr_prop", 0.1),
+        min_cells=config.get("Params", {}).get("cell_communication", {}).get("min_cells", 10),
+        n_perms=config.get("Params", {}).get("cell_communication", {}).get("n_perms", 500),
+        seed=config.get("Params", {}).get("cell_communication", {}).get("seed", 1337),
     run:
         log_path = str(log)
         open(log_path, "a").close()
@@ -347,7 +352,7 @@ rule cell_communication_diff:
     resources:
         mem_mb=lambda wildcards, input, attempt: rule_res(
             "cell_communication_diff",
-            input_size=input_size_mb(input), attempt=attempt
+            input_size=input_size_named(input, "lrs"), attempt=attempt
         ).get("mem_mb", 8000),
     conda:
         "cell_communication.yaml"
@@ -356,10 +361,9 @@ rule cell_communication_diff:
     params:
         python=config.get("Procedure", {}).get("python") or "python",
         script=ROOT_DIR + "/modules/cell_communication/bin/ccc_diff.py",
-        resource_annotation=lr_resource,
-        lr_dir=(outdir + "/function/cell_communication/{tissue}/{counter}/lr"),
-        eps=eps,
-        p_cut=p_cut,
+        lr_dir=lr_dir,
+        eps=config.get("Params", {}).get("cell_communication", {}).get("eps", 0.1),
+        p_cut=config.get("Params", {}).get("cell_communication", {}).get("p_cut", 0.05),
     run:
         log_path = str(log)
         open(log_path, "a").close()
@@ -377,7 +381,7 @@ rule cell_communication_diff:
                 "--contrasts-tsv", str(input.contrasts),
                 "--contrast", str(wildcards.contrast),
                 "--out", str(output.diff),
-                "--resource-annotation", str(params.resource_annotation),
+                "--resource-annotation", str(input.resource),
                 "--eps", str(params.eps),
                 "--p-cut", str(params.p_cut),
             ]
@@ -431,7 +435,7 @@ rule cell_communication_chain:
     resources:
         mem_mb=lambda wildcards, input, attempt: rule_res(
             "cell_communication_chain",
-            input_size=input_size_mb(input), attempt=attempt
+            input_size=input_size_named(input, "diffs"), attempt=attempt
         ).get("mem_mb", 8000),
     conda:
         "cell_communication.yaml"
@@ -440,17 +444,16 @@ rule cell_communication_chain:
     params:
         python=config.get("Procedure", {}).get("python") or "python",
         script=ROOT_DIR + "/modules/cell_communication/bin/ccc_chain.py",
-        resource_annotation=lr_resource,
-        focus_cell_types=cc_params.get("focus_cell_types") or [],
+        focus_cell_types=config.get("Params", {}).get("cell_communication", {}).get("focus_cell_types") or [],
         counter=lambda wildcards: wildcards.counter,
         tissue=lambda wildcards: wildcards.tissue,
-        resource_name=resource_name,
-        resource_url=resource_url,
-        p_cut=p_cut,
-        eps=eps,
-        top_edges=top_edges,
-        formats=lambda wildcards: ",".join(formats),
-        dpi=dpi,
+        resource_name=config.get("Params", {}).get("cell_communication", {}).get("resource_name") or "custom LR resource",
+        resource_url=config.get("Params", {}).get("cell_communication", {}).get("resource_url") or "",
+        p_cut=config.get("Params", {}).get("cell_communication", {}).get("p_cut", 0.05),
+        eps=config.get("Params", {}).get("cell_communication", {}).get("eps", 0.1),
+        top_edges=config.get("Params", {}).get("cell_communication", {}).get("top_edges", 14),
+        formats=formats,
+        dpi=config.get("Params", {}).get("cell_communication", {}).get("dpi", 300),
     run:
         log_path = str(log)
         open(log_path, "a").close()
@@ -470,14 +473,14 @@ rule cell_communication_chain:
                 "--counter", str(wildcards.counter),
                 "--tissue", str(wildcards.tissue),
                 "--outdir", os.path.dirname(str(output.chain)),
-                "--resource-annotation", str(params.resource_annotation),
-                "--focus-cell-types", ",".join(params.focus_cell_types),
+                "--resource-annotation", str(input.resource),
+                "--focus-cell-types", *params.focus_cell_types,
                 "--resource-name", str(params.resource_name),
                 "--resource-url", str(params.resource_url),
                 "--p-cut", str(params.p_cut),
                 "--eps", str(params.eps),
                 "--top-edges", str(params.top_edges),
-                "--formats", str(params.formats),
+                "--formats", *params.formats,
                 "--dpi", str(params.dpi),
             ]
             script = receipt_script(
@@ -520,11 +523,12 @@ rule cell_communication_judge:
         doc=cc_cmp + "/judge_table.md",
     log:
         logdir + "/cell_communication/{counter}/{tissue}/{comparison}/cell_communication_judge.log"
+    benchmark: logdir + "/cell_communication/{counter}/{tissue}/{comparison}/cell_communication_judge.benchmark.tsv"
     threads: rule_res("cell_communication_judge").get("threads", 1)
     resources:
         mem_mb=lambda wildcards, input, attempt: rule_res(
             "cell_communication_judge",
-            input_size=input_size_mb(input), attempt=attempt
+            input_size=input_size_named(input, "chain"), attempt=attempt
         ).get("mem_mb", 8000),
     conda:
         "cell_communication.yaml"
@@ -533,9 +537,9 @@ rule cell_communication_judge:
     params:
         python=config.get("Procedure", {}).get("python") or "python",
         script=ROOT_DIR + "/modules/cell_communication/bin/judge_table.py",
-        summaries=judge_summaries,
-        top_leaders=judge_params.get("top_leaders", 2),
-        padj_cut=judge_params.get("padj_cut", 0.05),
+        summaries=config.get("Params", {}).get("cell_communication", {}).get("judge", {}).get("summaries") or {},
+        top_leaders=config.get("Params", {}).get("cell_communication", {}).get("judge", {}).get("top_leaders", 2),
+        padj_cut=config.get("Params", {}).get("cell_communication", {}).get("judge", {}).get("padj_cut", 0.05),
     run:
         log_path = str(log)
         open(log_path, "a").close()
@@ -554,8 +558,7 @@ rule cell_communication_judge:
                 "--top-leaders", str(params.top_leaders),
                 "--padj-cut", str(params.padj_cut),
             ]
-            for set_name, summary_path in sorted(params.summaries.items()):
-                cmd += ["--summary", f"{set_name}={summary_path}"]
+            cmd += ["--summaries", json.dumps(params.summaries)]
             script = receipt_script(
                 f"cell_communication_judge_{wildcards.comparison}_{current_time}.sh")
             plain_script = os.path.join(
@@ -601,8 +604,6 @@ rule cell_communication_done:
         rule_logger = setup_logger("cell_communication_done", log_file=log_path)
         start_ts = time.time()
         try:
-            open(log_path, "a").close()
-            rule_logger = setup_logger("cell_communication_done", log_file=log_path)
             current_time = time.strftime("%Y%m%d_%H%M%S", time.localtime())
             rule_logger.info(f"Start cell_communication_done at {current_time}")
             with open(str(output.done), "w") as fh:

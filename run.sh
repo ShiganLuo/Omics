@@ -13,15 +13,16 @@ SCRIPT_DIR=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
 #     -o /data/16T/luosg/results/46 \
 #     --log /data/16T/luosg/log/RNAseq_Totipotency.log \
 #     --sdm
-# python ${SCRIPT_DIR}/run.py \
-#     -m /data/pub/zhousha/20260207_Exome/data/RNAseq/meta_input.csv \
-#     -w RNAseq \
-#     -o /data/pub/zhousha/20260207_Exome/output \
-#     -t 48 \
-#     --log /data/pub/zhousha/20260207_Exome/log/exome_paired_RNAseq.log \
-#     --sdm \
-#     --rerun-triggers mtime
-        # --forcerun function_gsva
+python ${SCRIPT_DIR}/run.py \
+    -m /data/16T/luosg/data/meta_RNAseq_P06.tsv \
+    -w RNAseq \
+    -o /data/16T/luosg/output/PlaB_P6 \
+    -t 48 \
+    --log /data/16T/luosg/log/RNAseq_PlaB_P6.log \
+    --sdm \
+    --rerun-triggers mtime \
+    --Params.function.function_gsea.gmt /data/16T/luosg/data/liukai/mouse.gmt \
+    --forcerun function_gsea
 
 # python ${SCRIPT_DIR}/run.py \
 #     -m /home/luosg/Data/genomeStability/data/Rn7sk/meta_input.tsv \
@@ -123,17 +124,17 @@ SCRIPT_DIR=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
         #         scanpy_auto:tissue=Uterus,counter=scTE \
         # scanpy_auto:tissue=Uterus,counter=cellranger
 
-python ${SCRIPT_DIR}/run.py \
-    -m /data/16T/luosg/data/meta_scRNAseq_mouse.tsv \
-    -w scRNAseq \
-    -o /data/16T/luosg/output/luancao_mouse \
-    --log /data/16T/luosg/log/mouse_scRNAseq.log \
-    --sdm \
-    --counters scTE cellranger \
-    --aligner cellranger \
-    --rerun-triggers mtime \
-    --design /data/16T/luosg/data/scRNAseq/design_scRNAseq_mouse.json \
-    --dry-run
+# python ${SCRIPT_DIR}/run.py \
+#     -m /data/16T/luosg/data/meta_scRNAseq_mouse.tsv \
+#     -w scRNAseq \
+#     -o /data/16T/luosg/output/luancao_mouse \
+#     --log /data/16T/luosg/log/mouse_scRNAseq.log \
+#     --sdm \
+#     --counters scTE cellranger \
+#     --aligner cellranger \
+#     --rerun-triggers mtime \
+#     --design /data/16T/luosg/data/scRNAseq/design_scRNAseq_mouse.json \
+#     --dry-run
 
 # python ${SCRIPT_DIR}/run.py \
 #   -m /data/16T/luosg/data/meta_Fiberseq_Totipotency.tsv \

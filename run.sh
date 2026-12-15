@@ -21,8 +21,9 @@ python ${SCRIPT_DIR}/run.py \
     --log /data/16T/luosg/log/RNAseq_PlaB_P6.log \
     --sdm \
     --rerun-triggers mtime \
-    --Params.function.function_gsea.gmt /data/16T/luosg/data/liukai/mouse.gmt \
-    --forcerun function_gsea
+    --Params.function.GRCm39.function_gsea.gmt /data/16T/luosg/data/liukai/mouse.gmt \
+    --forcerun rnaseq_ora_gsea_result \
+    # --dry-run
 
 # python ${SCRIPT_DIR}/run.py \
 #     -m /home/luosg/Data/genomeStability/data/Rn7sk/meta_input.tsv \

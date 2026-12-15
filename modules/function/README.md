@@ -3,8 +3,8 @@
 对差异表达结果做功能解读:`function_go_kegg`(上下调基因 GO/KEGG
 过表征,clusterProfiler)、`function_gsea`(排序基因集富集,fgsea)、
 `function_gsva`(样本级通路活性,自研 Python GSVA)。同目录
-`pseudobulk_go/`、`sv_go_kegg/` 为独立子模块(各有 README,不在本
-文档范围);polygenomes 变体见 `polygenomes/`。
+`pseudobulk_ora_gsea/`、`rnaseq_ora_gsea/`、`sv_go_kegg/` 为独立子模块
+(各有 README,不在本文档范围);polygenomes 变体见 `polygenomes/`。
 
 ## 1. 模块输入输出与参数
 
@@ -97,8 +97,9 @@ python modules/function/bin/gsva.py \
 - **GSEA(gsea.r,fgsea)**:基因按 DESeq2 统计量排序成 .rnk,fgsea
   计算每基因集的富集沿排序分布的加权 KS 统计量与 NES(标准化富集
   分数)、padj;`TEcount_Gene_GSEA.csv` 每行一个通路(NES、padj),
-  顶部通路出富集曲线图。与过表征不同,GSEA 不设基因截断,能捕捉
-  协同微弱变化的通路;
+  顶部通路出富集曲线图;汇总条形图按 padj < 0.05 双档着色(显著
+  #D73027、ns 灰),图例注明阈值口径。与过表征不同,GSEA 不设基因
+  截断,能捕捉协同微弱变化的通路;
 - **GSVA(gsva.py,自研 Python 实现)**:TPM 标准化(`normalization.py`)
   后,逐样本对每基因集计算 KS 型富集评分(rankdata 累积统计,符号约定
   与 GSVA/GSEA 一致),输出 geneset × 样本评分矩阵与聚类热图——把

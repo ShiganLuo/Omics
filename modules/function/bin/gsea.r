@@ -454,18 +454,39 @@ waterfall_plot <- function(rnk,
           "Plotting", n_pathway, "pathways;",
           "height =", height)
 
-  p <- ggplot(fgsea_res,
+  plot_df <- fgsea_res %>%
+    mutate(signif = factor(ifelse(padj < 0.05, "significant", "ns"),
+                           levels = c("significant", "ns")))
+  missing_levels <- setdiff(levels(plot_df$signif),
+                            unique(as.character(plot_df$signif)))
+  if (length(missing_levels) > 0) {
+    pad <- plot_df %>%
+      slice(rep(1L, length(missing_levels))) %>%
+      mutate(NES = 0,
+             signif = factor(missing_levels, levels = levels(plot_df$signif)))
+    plot_df <- bind_rows(plot_df, pad)
+  }
+
+  p <- ggplot(plot_df,
               aes(reorder(short_name, NES), NES)) +
-    geom_col(aes(fill = padj < 0.05)) +
+    geom_col(aes(fill = signif)) +
+    scale_fill_manual(
+      values = c("significant" = "#D73027", "ns" = "grey65"),
+      labels = c("significant (padj < 0.05)", "ns (padj >= 0.05)"),
+      drop = FALSE
+    ) +
     coord_flip() +
     labs(
       x = "Function Pathway",
-      y = "Normalized Enrichment Score"
+      y = "Normalized Enrichment Score",
+      fill = NULL
     ) +
     theme_bw(base_size = 10) +
     theme(
       axis.text.y = element_text(size = 7),
-      legend.position = "none"
+      axis.title.x = element_text(margin = margin(t = 14)),
+      legend.position = "bottom",
+      legend.margin = margin(t = 8)
     )
 
   save_ggsave_formats(p, out_base, formats, width = 8, height = height,

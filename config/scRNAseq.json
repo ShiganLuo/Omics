@@ -267,7 +267,7 @@
           "figures": ["ora_vs_gsea", "single_panel", "rank_aligned"],
           "legend": "Gene-set",
           "chain": true,
-          "chain_max_labels": 14,
+          "chain_max_labels": 5,
           "formats": ["png", "pdf"],
           "dpi": 300
         }

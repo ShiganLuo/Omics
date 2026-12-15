@@ -1100,7 +1100,7 @@ rule rnaseq_ora_gsea_set_locus:
         script=ROOT_DIR + "/modules/function/bin/set_locus_chain.py",
         legend=lambda wildcards: config.get("Params", {}).get("function", {}).get(wildcards.genome, {}).get("rnaseq_ora_gsea", {}).get("set_focus", {}).get("legend") or "Gene-set",
         value_col=lambda wildcards: config.get("Params", {}).get("function", {}).get(wildcards.genome, {}).get("rnaseq_ora_gsea", {}).get("gsea", {}).get("value_col", "stat") or "stat",
-        max_labels=lambda wildcards: config.get("Params", {}).get("function", {}).get(wildcards.genome, {}).get("rnaseq_ora_gsea", {}).get("set_focus", {}).get("chain_max_labels", 14),
+        max_labels=lambda wildcards: config.get("Params", {}).get("function", {}).get(wildcards.genome, {}).get("rnaseq_ora_gsea", {}).get("set_focus", {}).get("chain_max_labels", 5),
         formats=focus_formats,
         dpi=lambda wildcards: config.get("Params", {}).get("function", {}).get(wildcards.genome, {}).get("rnaseq_ora_gsea", {}).get("set_focus", {}).get("dpi", 300),
         figure=lambda wildcards: ("set_locus" if wildcards.stem == "set_locus_chain"

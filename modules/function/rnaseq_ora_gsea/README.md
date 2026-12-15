@@ -64,7 +64,7 @@ contrast 都 ORA 显著的集(否则 figure=skip 留档在 chains.tsv,不产文�
 | `gsea.formats` / `dpi` | ["png"] / 300 | 瀑布图;跨 genome 一致 |
 | `set_focus.figures` | 三型全出 | ora_vs_gsea / single_panel / rank_aligned;空列表=仅出表;跨 genome 一致 |
 | `set_focus.legend` | "Gene-set" | 图例中基因集称呼 |
-| `set_focus.chain_max_labels` | 14 | 链图/单图引线标签基因数上限 |
+| `set_focus.chain_max_labels` | 5 | 链图/单图引线标签基因数上限 |
 | `set_focus.formats` / `dpi` | ["png"] / 300 | 焦点图/链图;跨 genome 一致 |
 | `chains` | [] | 链定义 [{name, contrasts: [...]}];非空即启用链图与模式总览 |
 

@@ -65,7 +65,7 @@ def roster_sig_pairs(sig_file: str) -> dict:
     return out
 set_focus_chain = config.get("Params", {}).get("function", {}).get("pseudobulk_ora_gsea", {}).get("set_focus", {}).get("chain", True)
 include_subclusters = bool(config.get("Params", {}).get("function", {}).get("pseudobulk_ora_gsea", {}).get("include_subclusters", False))
-set_focus_chain_max_labels = config.get("Params", {}).get("function", {}).get("pseudobulk_ora_gsea", {}).get("set_focus", {}).get("chain_max_labels", 14)
+set_focus_chain_max_labels = config.get("Params", {}).get("function", {}).get("pseudobulk_ora_gsea", {}).get("set_focus", {}).get("chain_max_labels", 5)
 
 prerequisites = config.get("prerequisites") or []
 

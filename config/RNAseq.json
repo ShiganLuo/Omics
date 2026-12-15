@@ -249,7 +249,7 @@
           "set_focus": {
             "figures": ["ora_vs_gsea", "single_panel", "rank_aligned"],
             "legend": "Gene-set",
-            "chain_max_labels": 14,
+            "chain_max_labels": 5,
             "formats": ["png"],
             "dpi": 300
           },
@@ -327,7 +327,7 @@
           "set_focus": {
             "figures": ["ora_vs_gsea", "single_panel", "rank_aligned"],
             "legend": "Gene-set",
-            "chain_max_labels": 14,
+            "chain_max_labels": 5,
             "formats": ["png"],
             "dpi": 300
           },

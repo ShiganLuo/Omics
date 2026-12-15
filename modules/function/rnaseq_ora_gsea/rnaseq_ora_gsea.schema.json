@@ -144,7 +144,7 @@
             "chain_max_labels": {
               "type": "int",
               "required": false,
-              "description": "链图与 rank_aligned 单图中引线标签的基因数上限(按首面板 |秩次指标| 取最大的若干个),默认 14"
+              "description": "链图与 rank_aligned 单图中引线标签的基因数上限(按首面板 |秩次指标| 取最大的若干个),默认 5"
             }
           },
           "chains": {
@@ -265,7 +265,7 @@
             "chain_max_labels": {
               "type": "int",
               "required": false,
-              "description": "链图与 rank_aligned 单图中引线标签的基因数上限(按首面板 |秩次指标| 取最大的若干个),默认 14"
+              "description": "链图与 rank_aligned 单图中引线标签的基因数上限(按首面板 |秩次指标| 取最大的若干个),默认 5"
             }
           },
           "chains": {

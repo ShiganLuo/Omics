@@ -721,7 +721,7 @@ def parse_args(argv: _t.List[str]) -> argparse.Namespace:
                         help="down_genes.txt per contrast (concordance)")
     parser.add_argument("--concordance-out", default="",
                         help="output base for the concordance figure")
-    parser.add_argument("--max-labels", type=int, default=14)
+    parser.add_argument("--max-labels", type=int, default=5)
     parser.add_argument("-o", "--out", required=True)
     parser.add_argument("-f", "--format", action="append", dest="formats")
     parser.add_argument("--dpi", type=int, default=300)

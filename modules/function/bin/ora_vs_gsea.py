@@ -224,7 +224,7 @@ def parse_args(argv: List[str]) -> argparse.Namespace:
                         help="figure variants to render (multi-token or "
                              "comma-separated): " + " ".join(FIGURE_NAMES) +
                              " (default: all three; 'none' = tables only)")
-    parser.add_argument("-m", "--max-labels", type=int, default=14,
+    parser.add_argument("-m", "--max-labels", type=int, default=5,
                         help="cap on gutter-labelled genes in rank_aligned")
     parser.add_argument("--skip-tables", action="store_true", default=False,
                         help="render figures only: do not write ora.tsv / "
@@ -516,7 +516,8 @@ def draw_gsea_stack(fig: plt.Figure, ranked: pd.DataFrame,
 
 
 def draw_volcano(ax_v: Any, ranked: pd.DataFrame,
-                 logger: _logging.Logger) -> None:
+                 logger: _logging.Logger, *, font_scale: float = 1.0,
+                 max_labels: int = 5) -> List[str]:
     """Volcano (ORA side) with a collision-free label ladder for ORA hits.
 
     Missing pval_adj values are never drawn; pval_adj=0 (numeric
@@ -540,22 +541,27 @@ def draw_volcano(ax_v: Any, ranked: pd.DataFrame,
     ax_v.axvline(1.0, color="grey", lw=0.7, ls="--")
     ax_v.axvline(-1.0, color="grey", lw=0.7, ls="--")
     ax_v.axhline(-np.log10(0.05), color="grey", lw=0.7, ls="--")
-    ax_v.set_xlabel("log2 fold change")
-    ax_v.set_ylabel("-log10(padj)")
+    ax_v.set_xlabel("log2 fold change", fontsize=10 * font_scale)
+    ax_v.set_ylabel("-log10(padj)", fontsize=10 * font_scale)
+    ax_v.tick_params(labelsize=8 * font_scale, pad=4 * font_scale)
     ax_v.set_ylim(-0.3, y_top + 1.3)
     ax_v.spines[["top", "right"]].set_visible(False)
 
     fig = ax_v.figure
     fig.canvas.draw()
     rend_l = fig.canvas.get_renderer()
-    hi = hi_set.sort_values("y", ascending=False).reset_index(drop=True)
+    hi = hi_set.sort_values("y", ascending=False).head(max_labels).reset_index(drop=True)
     x_data_max = max(v["log2FC"].max(),
                      hi_set["log2FC"].max() if len(hi_set) else 0)
     gutter = 1.15
     ax_v.set_xlim(v["log2FC"].min() - 0.4, x_data_max + gutter)
 
     ax_h_px = ax_v.get_window_extent(rend_l).height
-    gap = 13.0 / ax_h_px
+    lab_scale = font_scale
+    if len(hi) > 1:
+        fit = (ax_h_px / len(hi) - 4.0) / (7.5 * 1.39)
+        lab_scale = max(min(font_scale, fit), 1.0)
+    gap = (7.5 * lab_scale * 1.39 + 4.0) / ax_h_px
     y_lo, y_hi = ax_v.get_ylim()
     fr = (hi["y"] - y_lo) / (y_hi - y_lo)
     f_lab = list(fr)
@@ -574,7 +580,7 @@ def draw_volcano(ax_v: Any, ranked: pd.DataFrame,
         ax_v.annotate(
             r["gene"], xy=(r["log2FC"], r["y"]),
             xytext=(x_lab, y_lo + fl * (y_hi - y_lo)),
-            fontsize=7.5, color="#8B2620", ha="left", va="center",
+            fontsize=7.5 * lab_scale, color="#8B2620", ha="left", va="center",
             arrowprops=dict(arrowstyle="-", lw=0.5, color="#B08080",
                             shrinkA=1, shrinkB=2))
 
@@ -592,7 +598,11 @@ def draw_volcano(ax_v: Any, ranked: pd.DataFrame,
     xt = [t for t in range(int(np.floor(v["log2FC"].min())),
                            int(np.floor(v["log2FC"].max())) + 1)
           if t <= x_data_max - 0.3]
+    if len(xt) > 6:
+        step = int(np.ceil(len(xt) / 6))
+        xt = xt[::step]
     ax_v.set_xticks(xt if xt else [0])
+    return list(hi["gene"])
 
 
 def class_legend_handles(legend_prefix: str) -> List[plt.Line2D]:
@@ -602,7 +612,7 @@ def class_legend_handles(legend_prefix: str) -> List[plt.Line2D]:
                    label=f"{legend_prefix} genes in up-regulated list "
                          f"(ORA hits)"),
         plt.Line2D([], [], marker="o", ls="", ms=5, color=BLUE,
-                   label=f"Other {legend_prefix.lower()} set genes"),
+                   label=f"Other {legend_prefix.lower()} genes"),
         plt.Line2D([], [], marker="o", ls="", ms=4, color=GREY,
                    label="Other genes"),
     ]
@@ -615,7 +625,7 @@ def figure_legend(fig: plt.Figure, legend_prefix: str) -> float:
     start just below it (no legend-on-data overlap).
     """
     lg = fig.legend(handles=class_legend_handles(legend_prefix),
-                    loc="upper center", ncol=3, frameon=False, fontsize=8.5,
+                    loc="upper center", ncol=2, frameon=False, fontsize=14,
                     bbox_to_anchor=(0.5, 1.0))
     fig.canvas.draw()
     bb = lg.get_window_extent(fig.canvas.get_renderer())
@@ -707,7 +717,7 @@ def verify_texts(fig: plt.Figure, tag: str, gene_labels: List[str],
 def draw_single_panel(ranked: pd.DataFrame, ora_txt: str,
                       legend_prefix: str, out_base: str,
                       formats: List[str], dpi: int,
-                      logger: _logging.Logger) -> None:
+                      logger: _logging.Logger, *, max_labels: int = 5) -> None:
     """Volcano + set barcode + log2FC density strips in one panel group.
 
     The volcano carries the gene-level evidence (draw_volcano); the top
@@ -727,9 +737,10 @@ def draw_single_panel(ranked: pd.DataFrame, ora_txt: str,
     ax_bc = fig.add_subplot(gs[1], sharex=ax_main)
     ax_den = fig.add_subplot(gs[0], sharex=ax_main)
 
-    draw_volcano(ax_main, ranked, logger)
+    labelled = draw_volcano(ax_main, ranked, logger,
+                           font_scale=1.7, max_labels=max_labels)
     ax_main.text(0.02, 0.96, ora_txt, transform=ax_main.transAxes,
-                 fontsize=9, color=DARK, ha="left", va="top",
+                 fontsize=15, color=DARK, ha="left", va="top",
                  bbox=STAT_BBOX, zorder=7)
     for ax in (ax_bc, ax_den):
         hide_strip_axis(ax)
@@ -746,18 +757,17 @@ def draw_single_panel(ranked: pd.DataFrame, ora_txt: str,
         ax_den.plot(xg, k_set, color=BLUE, lw=1.0)
         ax_den.set_ylim(0, max(k_all.max(), k_set.max()) * 1.5)
         ig, ib = int(np.argmax(k_all)), int(np.argmax(k_set))
-        ax_den.annotate("All genes", xy=(xg[ig], k_all[ig]), xytext=(-8, 7),
-                        textcoords="offset points", fontsize=7.5,
-                        color="#555555", ha="right", va="bottom")
-        ax_den.annotate(f"{legend_prefix} set", xy=(xg[ib], k_set[ib]),
-                        xytext=(8, 7), textcoords="offset points",
-                        fontsize=7.5, color=BLUE, ha="left", va="bottom")
+        base = legend_prefix.removesuffix("-set").removesuffix(" set")
+        ax_den.text(0.015, 0.93, "All genes", transform=ax_den.transAxes,
+                    fontsize=13, color="#555555", ha="left", va="top")
+        ax_den.text(0.985, 0.93, f"{base} set", transform=ax_den.transAxes,
+                    fontsize=13, color=BLUE, ha="right", va="top")
     else:
         logger.warning(f"set has {len(mem)} ranked member(s); "
                        f"density strip skipped")
 
     save_figure(fig, out_base, formats, dpi, logger)
-    verify_texts(fig, "single_panel", list(hit["gene"]), logger)
+    verify_texts(fig, "single_panel", labelled, logger)
     plt.close(fig)
 
 
@@ -894,7 +904,8 @@ def render_figures(figures: List[str], ranked: pd.DataFrame,
                         args.dpi, logger)
         elif name == "single_panel":
             draw_single_panel(ranked, ora_txt, args.legend_prefix, out_base,
-                              formats, args.dpi, logger)
+                              formats, args.dpi, logger,
+                              max_labels=args.max_labels)
         else:
             set_locus_chain.render_single(
                 ranked, running, ora, args.set_name, args.gsea_csv,

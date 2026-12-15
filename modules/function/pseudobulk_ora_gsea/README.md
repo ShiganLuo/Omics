@@ -116,7 +116,7 @@ checkpoint 里产出。单对比 comparison 不产链图(rank_aligned 单图已�
 | `figures` | 焦点图型列表,可多选:`ora_vs_gsea`(GSEA 三联 + 火山图)、`single_panel`(火山图 + 成员 barcode + log2FC 密度单面板)、`rank_aligned`(set-locus 单图:rank metric + running ES + barcode 三层,委托 `modules/function/bin/set_locus_chain.py`,标注 ORA 统计与 GSEA NES/padj);每图型产出 `<figure>.<fmt>` | 三者全出(空列表 `[]` = 仅出表:只产 `ora.tsv` 与数据表,不出任何焦点图) |
 | `legend` | 焦点图图例中基因集的称呼(如 `Senescence`) | `Gene-set` |
 | `chain` | 是否产出设计链合并图 set_locus_chain(同一 comparison >=2 个连续对比的面板竖直堆叠为一图;面板标签/正负侧注自动取 design 组名,翻转核心基因 = 首面板 ORA 方向显著且末面板反号显著,两面板同标);false 关闭 | true |
-| `chain_max_labels` | 链图与 rank_aligned 单图中引线标签基因数上限(按首面板 \|秩次指标\| 取最大) | 14 |
+| `chain_max_labels` | 链图与 rank_aligned 单图中引线标签基因数上限(按首面板 \|秩次指标\| 取最大) | 5 |
 | `formats` | 焦点图格式(matplotlib savefig 全集) | `["png"]` |
 | `dpi` | 位图 DPI | 300 |
 
@@ -162,7 +162,7 @@ te 行(`reason` 注明)。GO/KEGG 不受此限制。
 
 pipeline 配置(`config/scRNAseq.json` 的
 `Params.function.pseudobulk_ora_gsea`)已接线:`set_focus.chain`(true)与
-`set_focus.chain_max_labels`(14)控制链式图流程;`resources.` 下含
+`set_focus.chain_max_labels`(5)控制链式图流程;`resources.` 下含
 `pseudobulk_ora_gsea_gsea`/`pseudobulk_ora_gsea_set_focus`/
 `pseudobulk_ora_gsea_set_locus_chain_index`/
 `pseudobulk_ora_gsea_set_locus_policy`/

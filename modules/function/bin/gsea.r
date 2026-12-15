@@ -46,6 +46,27 @@ validate_formats <- function(formats) {
 ## (same convention as the .smk path_set token generator).
 sanitize_filename <- function(x) gsub("[/\\\\:*?<>| ]", "_", gsub("['\"]", "", x))
 
+## Wrap pathway tick labels for display: greedy line packing at "_" / " "
+## boundaries, separators stay at line ends; names without separators are
+## kept whole. Display only — the source tables keep the full names.
+wrap_pathway <- function(x, width = 40) {
+  vapply(x, function(s) {
+    toks <- strsplit(s, "(?<=[_ ])", perl = TRUE)[[1]]
+    if (length(toks) <= 1) return(s)
+    lines <- character(0)
+    cur <- ""
+    for (tk in toks) {
+      if (cur != "" && nchar(paste0(cur, tk)) > width) {
+        lines <- c(lines, cur)
+        cur <- tk
+      } else {
+        cur <- paste0(cur, tk)
+      }
+    }
+    paste(c(lines, cur), collapse = "\n")
+  }, character(1), USE.NAMES = FALSE)
+}
+
 ## Save one ggplot per requested format as "{out_base}.{fmt}".
 ## The basename is sanitized: gene-set names may contain "/" (e.g. Reactome
 ## "Interferon alpha/beta signaling"), which would split the output path.
@@ -413,15 +434,14 @@ waterfall_plot <- function(rnk,
     filter(!is.na(pval)) %>%
     arrange(desc(NES)) %>%
     select(pathway, padj, NES) %>%
-    mutate(short_name = str_remove(pathway, "^HALLMARK_"))
+    mutate(short_name = wrap_pathway(str_remove(pathway, "^HALLMARK_")))
 
   if (nrow(fgsea_res) == 0) {
     log_msg("WARN", "No gene set remained; writing placeholder plot")
     p <- ggplot() +
       annotate("text", x = 0, y = 0, label = "No enriched terms", size = 6) +
-      labs(title = graph_title, x = NULL, y = NULL) +
-      theme_void() +
-      theme(plot.title = element_text(hjust = 0.5))
+      labs(x = NULL, y = NULL) +
+      theme_void()
     save_ggsave_formats(p, out_base, formats, width = 10, height = 4,
                         dpi = dpi, bg = "white")
     return(invisible(fgsea_res))
@@ -439,14 +459,12 @@ waterfall_plot <- function(rnk,
     geom_col(aes(fill = padj < 0.05)) +
     coord_flip() +
     labs(
-      x = "Hallmark Pathway",
-      y = "Normalized Enrichment Score",
-      title = graph_title
+      x = "Function Pathway",
+      y = "Normalized Enrichment Score"
     ) +
     theme_bw(base_size = 10) +
     theme(
       axis.text.y = element_text(size = 7),
-      plot.title = element_text(hjust = 0.5),
       legend.position = "none"
     )
 

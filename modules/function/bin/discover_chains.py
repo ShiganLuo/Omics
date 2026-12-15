@@ -36,7 +36,7 @@ GSEA_CUT = 0.05
 def parse_args(argv):
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--units", default="",
-                        help="units.txt of the pseudobulk_go index checkpoint "
+                        help="units.txt of the pseudobulk_ora_gsea index checkpoint "
                              "(discovery mode)")
     parser.add_argument("--designs", nargs="*", default=[],
                         help="compare_design.json files (root/<tissue>/<counter>)")

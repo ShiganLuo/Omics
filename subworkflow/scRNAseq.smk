@@ -311,7 +311,7 @@ def _pbgo_prerequisites():
                     f"{outdir}/diff/pseudobulk/{tissue}/{counter}/pseudobulk_report.html")
     return reqs
 
-pseudobulk_go_config = {
+pseudobulk_ora_gsea_config = {
     "ROOT_DIR": ROOT_DIR,
     "OUTDIR_ROOT": outdir,
     "env": config.get("env", {}),
@@ -327,12 +327,12 @@ pseudobulk_go_config = {
         "python": config.get("Procedure", {}).get("python") or "python",
     },
 }
-module pseudobulk_go:
-    snakefile: "../modules/function/pseudobulk_go/pseudobulk_go.smk"
-    config: pseudobulk_go_config
-logger.debug(f"Using function/pseudobulk_go for pseudobulk GO/KEGG enrichment. config: {pseudobulk_go_config}")
+module pseudobulk_ora_gsea:
+    snakefile: "../modules/function/pseudobulk_ora_gsea/pseudobulk_ora_gsea.smk"
+    config: pseudobulk_ora_gsea_config
+logger.debug(f"Using function/pseudobulk_ora_gsea for pseudobulk GO/KEGG enrichment. config: {pseudobulk_ora_gsea_config}")
 
-use rule * from pseudobulk_go as scRNAseq_*
+use rule * from pseudobulk_ora_gsea as scRNAseq_*
 
 _cc_params = dict(config.get("Params", {}).get("cell_communication", {}) or {})
 if _cc_params.get("enabled"):

@@ -1,0 +1,76 @@
+{
+  "indir": "",
+  "outdir": "",
+  "logdir": "",
+  "ROOT_DIR": "",
+  "OUTDIR_ROOT": "",
+  "comparisons": {},
+  "env": {
+    "env_dir": "/data/16T/Database/env",
+    "function": "/data/16T/Database/env/function/function.sif"
+  },
+  "Params": {
+    "function": {
+      "GRCm39": {
+        "rnaseq_ora_gsea": {
+          "enabled": true,
+          "go_kegg": {
+            "species": "mouse",
+            "gsets": null,
+            "gsets_mode": "override",
+            "lfc_cut": 1,
+            "p_cut": 0.05,
+            "top": 10,
+            "formats": ["png"],
+            "dpi": 300
+          },
+          "gsea": {
+            "value_col": "stat",
+            "min_size": 15,
+            "max_size": 500,
+            "formats": ["png"],
+            "dpi": 300
+          },
+          "set_focus": {
+            "figures": ["ora_vs_gsea", "single_panel", "rank_aligned"],
+            "legend": "Gene-set",
+            "chain_max_labels": 14,
+            "formats": ["png"],
+            "dpi": 300
+          },
+          "chains": []
+        }
+      },
+      "GRCh38": {
+        "rnaseq_ora_gsea": {
+          "enabled": true,
+          "go_kegg": {
+            "species": "human",
+            "gsets": null,
+            "gsets_mode": "override",
+            "lfc_cut": 1,
+            "p_cut": 0.05,
+            "top": 10,
+            "formats": ["png"],
+            "dpi": 300
+          },
+          "gsea": {
+            "value_col": "stat",
+            "min_size": 15,
+            "max_size": 500,
+            "formats": ["png"],
+            "dpi": 300
+          },
+          "set_focus": {
+            "figures": ["ora_vs_gsea", "single_panel", "rank_aligned"],
+            "legend": "Gene-set",
+            "chain_max_labels": 14,
+            "formats": ["png"],
+            "dpi": 300
+          },
+          "chains": []
+        }
+      }
+    }
+  }
+}

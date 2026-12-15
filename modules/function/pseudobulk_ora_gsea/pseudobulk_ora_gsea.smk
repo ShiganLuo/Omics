@@ -4,24 +4,24 @@ indir = config.get("indir") or "input"
 outdir = config.get("outdir") or "output"
 logdir = config.get("logdir") or "log"
 
-root = config.get("Params", {}).get("function", {}).get("pseudobulk_go", {}).get("root") or indir
-modes = config.get("Params", {}).get("function", {}).get("pseudobulk_go", {}).get("modes") or ["gene"]
-counters = config.get("Params", {}).get("function", {}).get("pseudobulk_go", {}).get("counters") or []
+root = config.get("Params", {}).get("function", {}).get("pseudobulk_ora_gsea", {}).get("root") or indir
+modes = config.get("Params", {}).get("function", {}).get("pseudobulk_ora_gsea", {}).get("modes") or ["gene"]
+counters = config.get("Params", {}).get("function", {}).get("pseudobulk_ora_gsea", {}).get("counters") or []
 # modes defaults to the legal universe (all/te are rejected at schema level);
 # counters == [] means no restriction: consume every counter scanpy produced
 
-go_formats = config.get("Params", {}).get("function", {}).get("pseudobulk_go", {}).get("go_kegg", {}).get("formats", ["png"])
-gsets_list = config.get("Params", {}).get("function", {}).get("pseudobulk_go", {}).get("go_kegg", {}).get("gsets") or []
-gsets_mode = config.get("Params", {}).get("function", {}).get("pseudobulk_go", {}).get("go_kegg", {}).get("gsets_mode") or "override"
+go_formats = config.get("Params", {}).get("function", {}).get("pseudobulk_ora_gsea", {}).get("go_kegg", {}).get("formats", ["png"])
+gsets_list = config.get("Params", {}).get("function", {}).get("pseudobulk_ora_gsea", {}).get("go_kegg", {}).get("gsets") or []
+gsets_mode = config.get("Params", {}).get("function", {}).get("pseudobulk_ora_gsea", {}).get("go_kegg", {}).get("gsets_mode") or "override"
 # gsets_mode=override runs ONLY the custom gene sets: the GO/KEGG
 # back-to-back figures are not produced and must not be declared outputs.
 gsets_override = bool(gsets_list) and gsets_mode == "override"
-gsea_formats = config.get("Params", {}).get("function", {}).get("pseudobulk_go", {}).get("gsea", {}).get("formats", ["png"])
-focus_formats = config.get("Params", {}).get("function", {}).get("pseudobulk_go", {}).get("set_focus", {}).get("formats", ["png"])
-focus_figures = config.get("Params", {}).get("function", {}).get("pseudobulk_go", {}).get("set_focus", {}).get("figures", ["ora_vs_gsea", "single_panel", "rank_aligned"])
-cross_formats = config.get("Params", {}).get("function", {}).get("pseudobulk_go", {}).get("cross_cell", {}).get("formats", ["png"])
-cross_row_gate = config.get("Params", {}).get("function", {}).get("pseudobulk_go", {}).get("cross_cell", {}).get("row_gate") or "ora_sig"
-cross_sig = float(config.get("Params", {}).get("function", {}).get("pseudobulk_go", {}).get("cross_cell", {}).get("sig", 0.05))
+gsea_formats = config.get("Params", {}).get("function", {}).get("pseudobulk_ora_gsea", {}).get("gsea", {}).get("formats", ["png"])
+focus_formats = config.get("Params", {}).get("function", {}).get("pseudobulk_ora_gsea", {}).get("set_focus", {}).get("formats", ["png"])
+focus_figures = config.get("Params", {}).get("function", {}).get("pseudobulk_ora_gsea", {}).get("set_focus", {}).get("figures", ["ora_vs_gsea", "single_panel", "rank_aligned"])
+cross_formats = config.get("Params", {}).get("function", {}).get("pseudobulk_ora_gsea", {}).get("cross_cell", {}).get("formats", ["png"])
+cross_row_gate = config.get("Params", {}).get("function", {}).get("pseudobulk_ora_gsea", {}).get("cross_cell", {}).get("row_gate") or "ora_sig"
+cross_sig = float(config.get("Params", {}).get("function", {}).get("pseudobulk_ora_gsea", {}).get("cross_cell", {}).get("sig", 0.05))
 
 mode_dirs = {
     "all": "deg_pseudobulk",
@@ -30,9 +30,9 @@ mode_dirs = {
 }
 go_unit_dir = outdir + "/function/go_kegg/{counter}/{mode}/{tissue}/{contrast}/{cell_type}"
 gsea_unit_dir = go_unit_dir + "/GSEA"
-gsea_value_col = config.get("Params", {}).get("function", {}).get("pseudobulk_go", {}).get("gsea", {}).get("value_col") or "stat"
-gsea_min_size = config.get("Params", {}).get("function", {}).get("pseudobulk_go", {}).get("gsea", {}).get("min_size", 15)
-gsea_max_size = config.get("Params", {}).get("function", {}).get("pseudobulk_go", {}).get("gsea", {}).get("max_size", 500)
+gsea_value_col = config.get("Params", {}).get("function", {}).get("pseudobulk_ora_gsea", {}).get("gsea", {}).get("value_col") or "stat"
+gsea_min_size = config.get("Params", {}).get("function", {}).get("pseudobulk_ora_gsea", {}).get("gsea", {}).get("min_size", 15)
+gsea_max_size = config.get("Params", {}).get("function", {}).get("pseudobulk_ora_gsea", {}).get("gsea", {}).get("max_size", 500)
 
 
 def path_set(name: str) -> str:
@@ -63,9 +63,9 @@ def roster_sig_pairs(sig_file: str) -> dict:
                 out.setdefault(
                     (counter, mode, tissue, contrast, cell), []).append(token)
     return out
-set_focus_chain = config.get("Params", {}).get("function", {}).get("pseudobulk_go", {}).get("set_focus", {}).get("chain", True)
-include_subclusters = bool(config.get("Params", {}).get("function", {}).get("pseudobulk_go", {}).get("include_subclusters", False))
-set_focus_chain_max_labels = config.get("Params", {}).get("function", {}).get("pseudobulk_go", {}).get("set_focus", {}).get("chain_max_labels", 14)
+set_focus_chain = config.get("Params", {}).get("function", {}).get("pseudobulk_ora_gsea", {}).get("set_focus", {}).get("chain", True)
+include_subclusters = bool(config.get("Params", {}).get("function", {}).get("pseudobulk_ora_gsea", {}).get("include_subclusters", False))
+set_focus_chain_max_labels = config.get("Params", {}).get("function", {}).get("pseudobulk_ora_gsea", {}).get("set_focus", {}).get("chain_max_labels", 14)
 
 prerequisites = config.get("prerequisites") or []
 
@@ -119,7 +119,7 @@ def unit_alias(wildcards):
     Reads the alias map written by the index checkpoint (empty map when the
     design registers no shared contrasts).
     """
-    alias_file = (checkpoints.function_pseudobulk_go_index
+    alias_file = (checkpoints.pseudobulk_ora_gsea_index
                   .get(**wildcards).output.alias)
     table = parse_unit_alias(str(alias_file))
     return table.get((wildcards.counter, wildcards.tissue, wildcards.contrast))
@@ -175,7 +175,7 @@ def set_focus_inputs(wildcards):
 
 def chain_design_inputs(wildcards):
     """units.txt plus every compare_design.json under the pseudobulk tree."""
-    units_file = (checkpoints.function_pseudobulk_go_index
+    units_file = (checkpoints.pseudobulk_ora_gsea_index
                   .get(**wildcards).output.units)
     with open(units_file) as fh:
         lines = [ln.strip() for ln in fh if ln.strip()]
@@ -186,7 +186,7 @@ def chain_design_inputs(wildcards):
         if os.path.isfile(candidate) and candidate not in designs:
             designs.append(candidate)
     return {"units": units_file, "designs": designs,
-            "sig_sets": (checkpoints.function_pseudobulk_sig_sets
+            "sig_sets": (checkpoints.pseudobulk_ora_gsea_sig_sets
                          .get(**wildcards).output.sig_sets)}
 
 
@@ -196,7 +196,7 @@ def set_locus_chain_units(wildcards, figure=None):
     `figure` selects the method row ("set_locus" / "concordance"); rows the
     discovery policy assigned to another method or skipped fail fast.
     """
-    chains_file = (checkpoints.function_pseudobulk_set_locus_policy
+    chains_file = (checkpoints.pseudobulk_ora_gsea_set_locus_policy
                    .get(**wildcards).output.chains)
     with open(chains_file) as fh:
         fh.readline()
@@ -246,7 +246,7 @@ wildcard_constraints:
     stem="(set_locus_chain|set_locus_concordance)"
 
 
-checkpoint function_pseudobulk_go_index:
+checkpoint pseudobulk_ora_gsea_index:
     """Discover enrichment units under the pseudobulk tree (after prereqs)."""
     input:
         prerequisites
@@ -254,14 +254,14 @@ checkpoint function_pseudobulk_go_index:
         units = outdir + "/function/go_kegg/units.txt",
         alias = outdir + "/function/go_kegg/unit_alias.tsv",
     log:
-        logdir + "/function/function_pseudobulk_go_index.log"
-    threads: rule_res("function_pseudobulk_go_index").get("threads", 1)
+        logdir + "/function/pseudobulk_ora_gsea_index.log"
+    threads: rule_res("pseudobulk_ora_gsea_index").get("threads", 1)
     resources:
-        mem_mb=rule_res("function_pseudobulk_go_index").get("mem_mb", 8000),
+        mem_mb=rule_res("pseudobulk_ora_gsea_index").get("mem_mb", 8000),
     conda:
         "../function.yaml"
     container:
-        sif("../function.yaml", "function_pseudobulk_go_index")
+        sif("../function.yaml", "pseudobulk_ora_gsea_index")
     params:
         python=config.get("Procedure", {}).get("python") or "python",
         script=ROOT_DIR + "/modules/function/bin/discover_units.py",
@@ -273,7 +273,7 @@ checkpoint function_pseudobulk_go_index:
     run:
         log_path = str(log)
         open(log_path, "a").close()
-        rule_logger = setup_logger("function_pseudobulk_go_index", log_file=log_path)
+        rule_logger = setup_logger("pseudobulk_ora_gsea_index", log_file=log_path)
         start_ts = time.time()
         try:
             current_time = time.strftime("%Y%m%d_%H%M%S", time.localtime())
@@ -293,8 +293,8 @@ checkpoint function_pseudobulk_go_index:
                 "--out", out_units,
                 "--alias-out", str(output.alias),
             ]
-            script = receipt_script(f"function_pseudobulk_go_index_{current_time}.sh")
-            plain_script = os.path.join(os.path.dirname(out_units), "function_pseudobulk_go_index.sh")
+            script = receipt_script(f"pseudobulk_ora_gsea_index_{current_time}.sh")
+            plain_script = os.path.join(os.path.dirname(out_units), "pseudobulk_ora_gsea_index.sh")
             with open(script, "w") as f:
                 f.write("#!/bin/bash\nset -euo pipefail\n")
                 f.write(f"export OMP_NUM_THREADS={threads}\n")
@@ -321,7 +321,7 @@ checkpoint function_pseudobulk_go_index:
                              f"{time.strftime('%Y%m%d_%H%M%S', time.localtime())} "
                              f"(elapsed {elapsed:.1f}s)")
 
-rule function_pseudobulk_go:
+rule pseudobulk_ora_gsea_go_kegg:
     """GO/KEGG enrichment for one pseudobulk DEG table (up and down split).
 
     A shared-anchor alias unit (identical contrast registered under several
@@ -343,32 +343,32 @@ rule function_pseudobulk_go:
         down_genes=go_unit_dir + "/down_genes.txt",
         sets_gmt=go_unit_dir + "/go_kegg_sets.gmt",
     log:
-        logdir + "/function/{counter}/{mode}/{tissue}/{contrast}/{cell_type}/function_pseudobulk_go.log"
-    benchmark: logdir + "/function/{counter}/{mode}/{tissue}/{contrast}/{cell_type}/function_pseudobulk_go.benchmark.tsv"
-    threads: rule_res("function_pseudobulk_go").get("threads", 1)
+        logdir + "/function/{counter}/{mode}/{tissue}/{contrast}/{cell_type}/pseudobulk_ora_gsea_go_kegg.log"
+    benchmark: logdir + "/function/{counter}/{mode}/{tissue}/{contrast}/{cell_type}/pseudobulk_ora_gsea_go_kegg.benchmark.tsv"
+    threads: rule_res("pseudobulk_ora_gsea_go_kegg").get("threads", 1)
     resources:
-        mem_mb=rule_res("function_pseudobulk_go").get("mem_mb", 8000),
+        mem_mb=rule_res("pseudobulk_ora_gsea_go_kegg").get("mem_mb", 8000),
     conda:
         "../function.yaml"
     container:
-        sif("../function.yaml", "function_pseudobulk_go")
+        sif("../function.yaml", "pseudobulk_ora_gsea_go_kegg")
     params:
         rscript=config.get("Procedure", {}).get("Rscript") or "Rscript",
         python=config.get("Procedure", {}).get("python") or "python",
         go_kegg_script=ROOT_DIR + "/modules/function/bin/go-kegg.r",
         reuse_script=ROOT_DIR + "/modules/function/bin/reuse_unit.py",
-        species=config.get("Params", {}).get("function", {}).get("pseudobulk_go", {}).get("go_kegg", {}).get("species", "") or "",
-        lfc_cut=config.get("Params", {}).get("function", {}).get("pseudobulk_go", {}).get("go_kegg", {}).get("lfc_cut", 1),
-        p_cut=config.get("Params", {}).get("function", {}).get("pseudobulk_go", {}).get("go_kegg", {}).get("p_cut", 0.05),
-        top=config.get("Params", {}).get("function", {}).get("pseudobulk_go", {}).get("go_kegg", {}).get("top", 10),
+        species=config.get("Params", {}).get("function", {}).get("pseudobulk_ora_gsea", {}).get("go_kegg", {}).get("species", "") or "",
+        lfc_cut=config.get("Params", {}).get("function", {}).get("pseudobulk_ora_gsea", {}).get("go_kegg", {}).get("lfc_cut", 1),
+        p_cut=config.get("Params", {}).get("function", {}).get("pseudobulk_ora_gsea", {}).get("go_kegg", {}).get("p_cut", 0.05),
+        top=config.get("Params", {}).get("function", {}).get("pseudobulk_ora_gsea", {}).get("go_kegg", {}).get("top", 10),
         formats=go_formats,
-        dpi=config.get("Params", {}).get("function", {}).get("pseudobulk_go", {}).get("go_kegg", {}).get("dpi", 300),
-        gsets=config.get("Params", {}).get("function", {}).get("pseudobulk_go", {}).get("go_kegg", {}).get("gsets") or [],
+        dpi=config.get("Params", {}).get("function", {}).get("pseudobulk_ora_gsea", {}).get("go_kegg", {}).get("dpi", 300),
+        gsets=config.get("Params", {}).get("function", {}).get("pseudobulk_ora_gsea", {}).get("go_kegg", {}).get("gsets") or [],
         gsets_mode=gsets_mode,
     run:
         log_path = str(log)
         open(log_path, "a").close()
-        rule_logger = setup_logger("function_pseudobulk_go", log_file=log_path)
+        rule_logger = setup_logger("pseudobulk_ora_gsea_go_kegg", log_file=log_path)
         unit = (f"{wildcards.counter}/{wildcards.mode}/{wildcards.tissue}"
                 f"/{wildcards.contrast}/{wildcards.cell_type}")
         start_ts = time.time()
@@ -390,7 +390,7 @@ rule function_pseudobulk_go:
             else:
                 if not params.species:
                     raise ValueError(
-                        "Params.function.pseudobulk_go.go_kegg.species is empty; "
+                        "Params.function.pseudobulk_ora_gsea.go_kegg.species is empty; "
                         "set it in the config JSON (workflow runs get it derived "
                         "from genome.default by node.py)")
                 cmd_groups = [[
@@ -414,13 +414,13 @@ rule function_pseudobulk_go:
                 done_msg = (f"GO/KEGG enrichment for {unit} "
                             f"was completed successfully")
             script = receipt_script(
-                f"function_pseudobulk_go_{wildcards.counter}_{wildcards.mode}_"
+                f"pseudobulk_ora_gsea_go_kegg_{wildcards.counter}_{wildcards.mode}_"
                 f"{wildcards.tissue}_{wildcards.contrast}_"
                 f"{wildcards.cell_type}_{current_time}.sh")
             plain_script = os.path.join(
                 unit_outdir,
                 receipt_basename(
-                    f"function_pseudobulk_go_{wildcards.counter}_{wildcards.mode}_"
+                    f"pseudobulk_ora_gsea_go_kegg_{wildcards.counter}_{wildcards.mode}_"
                 f"{wildcards.tissue}_{wildcards.contrast}_"
                 f"{wildcards.cell_type}.sh"))
             with open(script, "w") as f:
@@ -452,7 +452,7 @@ rule function_pseudobulk_go:
             rule_logger.info(f"GO/KEGG enrichment for {unit} finished at "
                              f"{time.strftime('%Y%m%d_%H%M%S', time.localtime())} "
                              f"(elapsed {elapsed:.1f}s)")
-rule function_pseudobulk_gsea:
+rule pseudobulk_ora_gsea_gsea:
     """Preranked GSEA (fgsea) for one pseudobulk DEG table over the GO/KEGG
     universe of the unit's go-kegg.r tables (data-driven gene sets; ORA
     statistics annotated onto gsea.csv)."""
@@ -463,15 +463,15 @@ rule function_pseudobulk_gsea:
         gsea_rnk=gsea_unit_dir + "/gsea.rnk",
         gsea_plot=[gsea_unit_dir + "/gsea." + fmt for fmt in gsea_formats],
     log:
-        logdir + "/function/{counter}/{mode}/{tissue}/{contrast}/{cell_type}/function_pseudobulk_gsea.log"
-    benchmark: logdir + "/function/{counter}/{mode}/{tissue}/{contrast}/{cell_type}/function_pseudobulk_gsea.benchmark.tsv"
-    threads: rule_res("function_pseudobulk_gsea").get("threads", 1)
+        logdir + "/function/{counter}/{mode}/{tissue}/{contrast}/{cell_type}/pseudobulk_ora_gsea_gsea.log"
+    benchmark: logdir + "/function/{counter}/{mode}/{tissue}/{contrast}/{cell_type}/pseudobulk_ora_gsea_gsea.benchmark.tsv"
+    threads: rule_res("pseudobulk_ora_gsea_gsea").get("threads", 1)
     resources:
-        mem_mb=rule_res("function_pseudobulk_gsea").get("mem_mb", 8000),
+        mem_mb=rule_res("pseudobulk_ora_gsea_gsea").get("mem_mb", 8000),
     conda:
         "../function.yaml"
     container:
-        sif("../function.yaml", "function_pseudobulk_gsea")
+        sif("../function.yaml", "pseudobulk_ora_gsea_gsea")
     params:
         rscript=config.get("Procedure", {}).get("Rscript") or "Rscript",
         python=config.get("Procedure", {}).get("python") or "python",
@@ -482,11 +482,11 @@ rule function_pseudobulk_gsea:
         min_size=gsea_min_size,
         max_size=gsea_max_size,
         formats=gsea_formats,
-        dpi=config.get("Params", {}).get("function", {}).get("pseudobulk_go", {}).get("gsea", {}).get("dpi", 300),
+        dpi=config.get("Params", {}).get("function", {}).get("pseudobulk_ora_gsea", {}).get("gsea", {}).get("dpi", 300),
     run:
         log_path = str(log)
         open(log_path, "a").close()
-        rule_logger = setup_logger("function_pseudobulk_gsea", log_file=log_path)
+        rule_logger = setup_logger("pseudobulk_ora_gsea_gsea", log_file=log_path)
         unit = (f"{wildcards.counter}/{wildcards.mode}/{wildcards.tissue}"
                 f"/{wildcards.contrast}/{wildcards.cell_type}")
         start_ts = time.time()
@@ -533,13 +533,13 @@ rule function_pseudobulk_gsea:
             else:
                 cmd = gsea_cmd
             script = receipt_script(
-                f"function_pseudobulk_gsea_{wildcards.counter}_{wildcards.mode}_"
+                f"pseudobulk_ora_gsea_gsea_{wildcards.counter}_{wildcards.mode}_"
                 f"{wildcards.tissue}_{wildcards.contrast}_"
                 f"{wildcards.cell_type}_{current_time}.sh")
             plain_script = os.path.join(
                 unit_outdir,
                 receipt_basename(
-                    f"function_pseudobulk_gsea_{wildcards.counter}_{wildcards.mode}_"
+                    f"pseudobulk_ora_gsea_gsea_{wildcards.counter}_{wildcards.mode}_"
                 f"{wildcards.tissue}_{wildcards.contrast}_"
                 f"{wildcards.cell_type}.sh"))
             with open(script, "w") as f:
@@ -570,7 +570,7 @@ rule function_pseudobulk_gsea:
                              f"(elapsed {elapsed:.1f}s)")
 def sig_sets_inputs(wildcards):
     """Every unit's six GO/KEGG ORA tables plus its set GMT (roster source)."""
-    units_file = (checkpoints.function_pseudobulk_go_index
+    units_file = (checkpoints.pseudobulk_ora_gsea_index
                   .get(**wildcards).output.units)
     with open(units_file) as fh:
         lines = [ln.strip() for ln in fh if ln.strip()]
@@ -584,7 +584,7 @@ def sig_sets_inputs(wildcards):
     return {"units": units_file, "tables": tables, "gmts": gmts}
 
 
-checkpoint function_pseudobulk_sig_sets:
+checkpoint pseudobulk_ora_gsea_sig_sets:
     """Roster the significant GO/KEGG sets per comparison (data-driven).
 
     Every contrast of a comparison carries the comparison's union of
@@ -595,21 +595,21 @@ checkpoint function_pseudobulk_sig_sets:
     output:
         sig_sets = outdir + "/function/go_kegg/sig_sets.tsv"
     log:
-        logdir + "/function/function_pseudobulk_sig_sets.log"
-    threads: rule_res("function_pseudobulk_sig_sets").get("threads", 1)
+        logdir + "/function/pseudobulk_ora_gsea_sig_sets.log"
+    threads: rule_res("pseudobulk_ora_gsea_sig_sets").get("threads", 1)
     resources:
-        mem_mb=rule_res("function_pseudobulk_sig_sets").get("mem_mb", 8000),
+        mem_mb=rule_res("pseudobulk_ora_gsea_sig_sets").get("mem_mb", 8000),
     conda:
         "../function.yaml"
     container:
-        sif("../function.yaml", "function_pseudobulk_sig_sets")
+        sif("../function.yaml", "pseudobulk_ora_gsea_sig_sets")
     params:
         python=config.get("Procedure", {}).get("python") or "python",
         script=ROOT_DIR + "/modules/function/bin/discover_sig_sets.py",
     run:
         log_path = str(log)
         open(log_path, "a").close()
-        rule_logger = setup_logger("function_pseudobulk_sig_sets",
+        rule_logger = setup_logger("pseudobulk_ora_gsea_sig_sets",
                                    log_file=log_path)
         start_ts = time.time()
         try:
@@ -624,9 +624,9 @@ checkpoint function_pseudobulk_sig_sets:
                 "--out", out_tsv,
             ]
             script = receipt_script(
-                f"function_pseudobulk_sig_sets_{current_time}.sh")
+                f"pseudobulk_ora_gsea_sig_sets_{current_time}.sh")
             plain_script = os.path.join(
-                os.path.dirname(out_tsv), "function_pseudobulk_sig_sets.sh")
+                os.path.dirname(out_tsv), "pseudobulk_ora_gsea_sig_sets.sh")
             with open(script, "w") as f:
                 f.write("#!/bin/bash\nset -euo pipefail\n")
                 f.write(f"export OMP_NUM_THREADS={threads}\n")
@@ -653,10 +653,10 @@ checkpoint function_pseudobulk_sig_sets:
             rule_logger.info(f"significant-set roster finished at "
                              f"{time.strftime('%Y%m%d_%H%M%S', time.localtime())} "
                              f"(elapsed {elapsed:.1f}s)")
-rule function_pseudobulk_set_focus:
+rule pseudobulk_ora_gsea_set_focus:
     """ORA vs GSEA focus tables for one unit x one rostered gene set.
 
-    Figures live in function_pseudobulk_set_focus_fig (significant pairs
+    Figures live in pseudobulk_ora_gsea_set_focus_fig (significant pairs
     only); this table pass feeds the chain and cross-cell statistics."""
     input:
         unpack(set_focus_inputs)
@@ -665,29 +665,29 @@ rule function_pseudobulk_set_focus:
         es_tsv=outdir + "/function/go_kegg/{counter}/{mode}/{tissue}/{contrast}/{cell_type}/set_focus/{set}/data_es_curve.tsv",
         members_tsv=outdir + "/function/go_kegg/{counter}/{mode}/{tissue}/{contrast}/{cell_type}/set_focus/{set}/data_ranked_set_members.tsv",
     log:
-        logdir + "/function/{counter}/{mode}/{tissue}/{contrast}/{cell_type}/function_pseudobulk_set_focus_{set}.log"
-    benchmark: logdir + "/function/{counter}/{mode}/{tissue}/{contrast}/{cell_type}/function_pseudobulk_set_focus_{set}.benchmark.tsv"
-    threads: rule_res("function_pseudobulk_set_focus").get("threads", 1)
+        logdir + "/function/{counter}/{mode}/{tissue}/{contrast}/{cell_type}/pseudobulk_ora_gsea_set_focus_{set}.log"
+    benchmark: logdir + "/function/{counter}/{mode}/{tissue}/{contrast}/{cell_type}/pseudobulk_ora_gsea_set_focus_{set}.benchmark.tsv"
+    threads: rule_res("pseudobulk_ora_gsea_set_focus").get("threads", 1)
     resources:
-        mem_mb=rule_res("function_pseudobulk_set_focus").get("mem_mb", 8000),
+        mem_mb=rule_res("pseudobulk_ora_gsea_set_focus").get("mem_mb", 8000),
     conda:
         "../function.yaml"
     container:
-        sif("../function.yaml", "function_pseudobulk_set_focus")
+        sif("../function.yaml", "pseudobulk_ora_gsea_set_focus")
     params:
         python=config.get("Procedure", {}).get("python") or "python",
         script=ROOT_DIR + "/modules/function/bin/ora_vs_gsea.py",
         gene_col="gene",
         value_col=gsea_value_col,
-        legend=config.get("Params", {}).get("function", {}).get("pseudobulk_go", {}).get("set_focus", {}).get("legend") or "Gene-set",
+        legend=config.get("Params", {}).get("function", {}).get("pseudobulk_ora_gsea", {}).get("set_focus", {}).get("legend") or "Gene-set",
         set_name=lambda wildcards: wildcards.set,
         figures=focus_figures,
         formats=focus_formats,
-        dpi=config.get("Params", {}).get("function", {}).get("pseudobulk_go", {}).get("set_focus", {}).get("dpi", 300),
+        dpi=config.get("Params", {}).get("function", {}).get("pseudobulk_ora_gsea", {}).get("set_focus", {}).get("dpi", 300),
     run:
         log_path = str(log)
         open(log_path, "a").close()
-        rule_logger = setup_logger("function_pseudobulk_set_focus", log_file=log_path)
+        rule_logger = setup_logger("pseudobulk_ora_gsea_set_focus", log_file=log_path)
         unit = (f"{wildcards.counter}/{wildcards.mode}/{wildcards.tissue}"
                 f"/{wildcards.contrast}/{wildcards.cell_type}")
         start_ts = time.time()
@@ -723,13 +723,13 @@ rule function_pseudobulk_set_focus:
                 cmd += ["-f", str(fmt)]
             cmd += ["-F", "none"]
             script = receipt_script(
-                f"function_pseudobulk_set_focus_{wildcards.counter}_{wildcards.mode}_"
+                f"pseudobulk_ora_gsea_set_focus_{wildcards.counter}_{wildcards.mode}_"
                 f"{wildcards.tissue}_{wildcards.contrast}_"
                 f"{wildcards.cell_type}_{wildcards.set}_{current_time}.sh")
             plain_script = os.path.join(
                 unit_outdir,
                 receipt_basename(
-                    f"function_pseudobulk_set_focus_{wildcards.counter}_{wildcards.mode}_"
+                    f"pseudobulk_ora_gsea_set_focus_{wildcards.counter}_{wildcards.mode}_"
                 f"{wildcards.tissue}_{wildcards.contrast}_"
                 f"{wildcards.cell_type}_{wildcards.set}.sh"))
             with open(script, "w") as f:
@@ -758,10 +758,10 @@ rule function_pseudobulk_set_focus:
 
         finally:
             elapsed = time.time() - start_ts
-            rule_logger.info(f"function_pseudobulk_set_focus finished at "
+            rule_logger.info(f"pseudobulk_ora_gsea_set_focus finished at "
                              f"{time.strftime('%Y%m%d_%H%M%S', time.localtime())} "
                              f"(elapsed {elapsed:.1f}s)")
-rule function_pseudobulk_set_focus_fig:
+rule pseudobulk_ora_gsea_set_focus_fig:
     """Focus figures of one unit x one significant roster pair.
 
     Scheduled only for (unit x set) pairs the roster marks significant in
@@ -775,29 +775,29 @@ rule function_pseudobulk_set_focus_fig:
     output:
         plots=[outdir + "/function/go_kegg/{counter}/{mode}/{tissue}/{contrast}/{cell_type}/set_focus/{set}/" + fig + "." + fmt for fig in focus_figures for fmt in focus_formats],
     log:
-        logdir + "/function/{counter}/{mode}/{tissue}/{contrast}/{cell_type}/function_pseudobulk_set_focus_fig_{set}.log"
-    benchmark: logdir + "/function/{counter}/{mode}/{tissue}/{contrast}/{cell_type}/function_pseudobulk_set_focus_fig_{set}.benchmark.tsv"
-    threads: rule_res("function_pseudobulk_set_focus_fig").get("threads", 1)
+        logdir + "/function/{counter}/{mode}/{tissue}/{contrast}/{cell_type}/pseudobulk_ora_gsea_set_focus_fig_{set}.log"
+    benchmark: logdir + "/function/{counter}/{mode}/{tissue}/{contrast}/{cell_type}/pseudobulk_ora_gsea_set_focus_fig_{set}.benchmark.tsv"
+    threads: rule_res("pseudobulk_ora_gsea_set_focus_fig").get("threads", 1)
     resources:
-        mem_mb=rule_res("function_pseudobulk_set_focus_fig").get("mem_mb", 8000),
+        mem_mb=rule_res("pseudobulk_ora_gsea_set_focus_fig").get("mem_mb", 8000),
     conda:
         "../function.yaml"
     container:
-        sif("../function.yaml", "function_pseudobulk_set_focus_fig")
+        sif("../function.yaml", "pseudobulk_ora_gsea_set_focus_fig")
     params:
         python=config.get("Procedure", {}).get("python") or "python",
         script=ROOT_DIR + "/modules/function/bin/ora_vs_gsea.py",
         gene_col="gene",
         value_col=gsea_value_col,
-        legend=config.get("Params", {}).get("function", {}).get("pseudobulk_go", {}).get("set_focus", {}).get("legend") or "Gene-set",
+        legend=config.get("Params", {}).get("function", {}).get("pseudobulk_ora_gsea", {}).get("set_focus", {}).get("legend") or "Gene-set",
         set_name=lambda wildcards: wildcards.set,
         figures=focus_figures,
         formats=focus_formats,
-        dpi=config.get("Params", {}).get("function", {}).get("pseudobulk_go", {}).get("set_focus", {}).get("dpi", 300),
+        dpi=config.get("Params", {}).get("function", {}).get("pseudobulk_ora_gsea", {}).get("set_focus", {}).get("dpi", 300),
     run:
         log_path = str(log)
         open(log_path, "a").close()
-        rule_logger = setup_logger("function_pseudobulk_set_focus_fig",
+        rule_logger = setup_logger("pseudobulk_ora_gsea_set_focus_fig",
                                    log_file=log_path)
         unit = (f"{wildcards.counter}/{wildcards.mode}/{wildcards.tissue}"
                 f"/{wildcards.contrast}/{wildcards.cell_type}")
@@ -835,13 +835,13 @@ rule function_pseudobulk_set_focus_fig:
                 cmd += ["-f", str(fmt)]
             cmd += ["-F"] + [str(fig) for fig in params.figures]
             script = receipt_script(
-                f"function_pseudobulk_set_focus_fig_{wildcards.counter}_{wildcards.mode}_"
+                f"pseudobulk_ora_gsea_set_focus_fig_{wildcards.counter}_{wildcards.mode}_"
                 f"{wildcards.tissue}_{wildcards.contrast}_"
                 f"{wildcards.cell_type}_{wildcards.set}_{current_time}.sh")
             plain_script = os.path.join(
                 unit_outdir,
                 receipt_basename(
-                    f"function_pseudobulk_set_focus_fig_{wildcards.counter}_{wildcards.mode}_"
+                    f"pseudobulk_ora_gsea_set_focus_fig_{wildcards.counter}_{wildcards.mode}_"
                 f"{wildcards.tissue}_{wildcards.contrast}_"
                 f"{wildcards.cell_type}_{wildcards.set}.sh"))
             with open(script, "w") as f:
@@ -870,24 +870,24 @@ rule function_pseudobulk_set_focus_fig:
 
         finally:
             elapsed = time.time() - start_ts
-            rule_logger.info(f"function_pseudobulk_set_focus_fig finished at "
+            rule_logger.info(f"pseudobulk_ora_gsea_set_focus_fig finished at "
                              f"{time.strftime('%Y%m%d_%H%M%S', time.localtime())} "
                              f"(elapsed {elapsed:.1f}s)")
-checkpoint function_pseudobulk_set_locus_chain_index:
+checkpoint pseudobulk_ora_gsea_set_locus_chain_index:
     """Discover design comparison chains (>= 2 consecutive contrasts)."""
     input:
         unpack(chain_design_inputs)
     output:
         chains = outdir + "/function/go_kegg/set_locus_chains_raw.tsv"
     log:
-        logdir + "/function/function_pseudobulk_set_locus_chain_index.log"
-    threads: rule_res("function_pseudobulk_set_locus_chain_index").get("threads", 1)
+        logdir + "/function/pseudobulk_ora_gsea_set_locus_chain_index.log"
+    threads: rule_res("pseudobulk_ora_gsea_set_locus_chain_index").get("threads", 1)
     resources:
-        mem_mb=rule_res("function_pseudobulk_set_locus_chain_index").get("mem_mb", 8000),
+        mem_mb=rule_res("pseudobulk_ora_gsea_set_locus_chain_index").get("mem_mb", 8000),
     conda:
         "../function.yaml"
     container:
-        sif("../function.yaml", "function_pseudobulk_set_locus_chain_index")
+        sif("../function.yaml", "pseudobulk_ora_gsea_set_locus_chain_index")
     params:
         python=config.get("Procedure", {}).get("python") or "python",
         script=ROOT_DIR + "/modules/function/bin/discover_chains.py",
@@ -895,7 +895,7 @@ checkpoint function_pseudobulk_set_locus_chain_index:
         log_path = str(log)
         open(log_path, "a").close()
         rule_logger = setup_logger(
-            "function_pseudobulk_set_locus_chain_index", log_file=log_path)
+            "pseudobulk_ora_gsea_set_locus_chain_index", log_file=log_path)
         start_ts = time.time()
         try:
             current_time = time.strftime("%Y%m%d_%H%M%S", time.localtime())
@@ -913,10 +913,10 @@ checkpoint function_pseudobulk_set_locus_chain_index:
             if input.designs:
                 cmd += ["--designs", *[str(x) for x in input.designs]]
             script = receipt_script(
-                f"function_pseudobulk_set_locus_chain_index_{current_time}.sh")
+                f"pseudobulk_ora_gsea_set_locus_chain_index_{current_time}.sh")
             plain_script = os.path.join(
                 os.path.dirname(out_chains),
-                "function_pseudobulk_set_locus_chain_index.sh")
+                "pseudobulk_ora_gsea_set_locus_chain_index.sh")
             with open(script, "w") as f:
                 f.write("#!/bin/bash\nset -euo pipefail\n")
                 f.write(f"export OMP_NUM_THREADS={threads}\n")
@@ -941,7 +941,7 @@ checkpoint function_pseudobulk_set_locus_chain_index:
 
         finally:
             elapsed = time.time() - start_ts
-            rule_logger.info(f"function_pseudobulk_set_focus_fig finished at "
+            rule_logger.info(f"pseudobulk_ora_gsea_set_focus_fig finished at "
                              f"{time.strftime('%Y%m%d_%H%M%S', time.localtime())} "
                              f"(elapsed {elapsed:.1f}s)")
 def set_locus_policy_inputs(wildcards):
@@ -950,7 +950,7 @@ def set_locus_policy_inputs(wildcards):
     go-kegg.r ORA tables plus GSEA gsea.csv.  Per-set set_focus ora.tsv
     files exist only for ORA-significant units (不显著不出表) and are never
     policy inputs -- ora_source reads the six tables for every unit."""
-    rows_file = (checkpoints.function_pseudobulk_set_locus_chain_index
+    rows_file = (checkpoints.pseudobulk_ora_gsea_set_locus_chain_index
                  .get(**wildcards).output.chains)
     stat_oras, stat_gseas, stat_gmts = [], [], []
     seen = set()
@@ -980,7 +980,7 @@ def set_locus_policy_inputs(wildcards):
             "stat_gseas": stat_gseas, "stat_gmts": stat_gmts}
 
 
-checkpoint function_pseudobulk_set_locus_policy:
+checkpoint pseudobulk_ora_gsea_set_locus_policy:
     """Annotate chain rows with figure selection from real statistics.
 
     Output policy: only ORA-significant sets (every contrast padj < 0.05);
@@ -992,14 +992,14 @@ checkpoint function_pseudobulk_set_locus_policy:
         chains = outdir + "/function/go_kegg/set_locus_chains.tsv",
         stats = outdir + "/function/go_kegg/set_locus_stats_manifest.tsv"
     log:
-        logdir + "/function/function_pseudobulk_set_locus_policy.log"
-    threads: rule_res("function_pseudobulk_set_locus_policy").get("threads", 1)
+        logdir + "/function/pseudobulk_ora_gsea_set_locus_policy.log"
+    threads: rule_res("pseudobulk_ora_gsea_set_locus_policy").get("threads", 1)
     resources:
-        mem_mb=rule_res("function_pseudobulk_set_locus_policy").get("mem_mb", 8000),
+        mem_mb=rule_res("pseudobulk_ora_gsea_set_locus_policy").get("mem_mb", 8000),
     conda:
         "../function.yaml"
     container:
-        sif("../function.yaml", "function_pseudobulk_set_locus_policy")
+        sif("../function.yaml", "pseudobulk_ora_gsea_set_locus_policy")
     params:
         python=config.get("Procedure", {}).get("python") or "python",
         script=ROOT_DIR + "/modules/function/bin/discover_chains.py",
@@ -1007,7 +1007,7 @@ checkpoint function_pseudobulk_set_locus_policy:
         log_path = str(log)
         open(log_path, "a").close()
         rule_logger = setup_logger(
-            "function_pseudobulk_set_locus_policy", log_file=log_path)
+            "pseudobulk_ora_gsea_set_locus_policy", log_file=log_path)
         start_ts = time.time()
         try:
             current_time = time.strftime("%Y%m%d_%H%M%S", time.localtime())
@@ -1038,10 +1038,10 @@ checkpoint function_pseudobulk_set_locus_policy:
                 "--out", out_chains,
             ]
             script = receipt_script(
-                f"function_pseudobulk_set_locus_policy_{current_time}.sh")
+                f"pseudobulk_ora_gsea_set_locus_policy_{current_time}.sh")
             plain_script = os.path.join(
                 os.path.dirname(out_chains),
-                "function_pseudobulk_set_locus_policy.sh")
+                "pseudobulk_ora_gsea_set_locus_policy.sh")
             with open(script, "w") as f:
                 f.write("#!/bin/bash\nset -euo pipefail\n")
                 f.write(f"export OMP_NUM_THREADS={threads}\n")
@@ -1064,10 +1064,10 @@ checkpoint function_pseudobulk_set_locus_policy:
 
         finally:
             elapsed = time.time() - start_ts
-            rule_logger.info(f"function_pseudobulk_set_focus_fig finished at "
+            rule_logger.info(f"pseudobulk_ora_gsea_set_focus_fig finished at "
                              f"{time.strftime('%Y%m%d_%H%M%S', time.localtime())} "
                              f"(elapsed {elapsed:.1f}s)")
-rule function_pseudobulk_set_locus:
+rule pseudobulk_ora_gsea_set_locus:
     """Set-locus figure for one design comparison chain x cell type x set.
 
     One rule serves both methods the discovery policy may assign in
@@ -1084,31 +1084,31 @@ rule function_pseudobulk_set_locus:
     output:
         plots=[outdir + "/function/go_kegg/{counter}/{mode}/{tissue}/set_locus_chain/{comparison}/{cell_type}/{set}/{stem}." + fmt for fmt in focus_formats],
     log:
-        logdir + "/function/{counter}/{mode}/{tissue}/{comparison}/{cell_type}/function_pseudobulk_set_locus_{stem}_{set}.log"
-    benchmark: logdir + "/function/{counter}/{mode}/{tissue}/{comparison}/{cell_type}/function_pseudobulk_set_locus_{stem}_{set}.benchmark.tsv"
-    threads: rule_res("function_pseudobulk_set_locus").get("threads", 1)
+        logdir + "/function/{counter}/{mode}/{tissue}/{comparison}/{cell_type}/pseudobulk_ora_gsea_set_locus_{stem}_{set}.log"
+    benchmark: logdir + "/function/{counter}/{mode}/{tissue}/{comparison}/{cell_type}/pseudobulk_ora_gsea_set_locus_{stem}_{set}.benchmark.tsv"
+    threads: rule_res("pseudobulk_ora_gsea_set_locus").get("threads", 1)
     resources:
-        mem_mb=rule_res("function_pseudobulk_set_locus").get("mem_mb", 8000),
+        mem_mb=rule_res("pseudobulk_ora_gsea_set_locus").get("mem_mb", 8000),
     conda:
         "../function.yaml"
     container:
-        sif("../function.yaml", "function_pseudobulk_set_locus")
+        sif("../function.yaml", "pseudobulk_ora_gsea_set_locus")
     params:
         set_name=lambda wildcards: wildcards.set,
         python=config.get("Procedure", {}).get("python") or "python",
         script=ROOT_DIR + "/modules/function/bin/set_locus_chain.py",
-        legend=config.get("Params", {}).get("function", {}).get("pseudobulk_go", {}).get("set_focus", {}).get("legend") or "Gene-set",
+        legend=config.get("Params", {}).get("function", {}).get("pseudobulk_ora_gsea", {}).get("set_focus", {}).get("legend") or "Gene-set",
         value_col=gsea_value_col,
         max_labels=set_focus_chain_max_labels,
         formats=focus_formats,
-        dpi=config.get("Params", {}).get("function", {}).get("pseudobulk_go", {}).get("set_focus", {}).get("dpi", 300),
+        dpi=config.get("Params", {}).get("function", {}).get("pseudobulk_ora_gsea", {}).get("set_focus", {}).get("dpi", 300),
         figure=lambda wildcards: ("set_locus" if wildcards.stem == "set_locus_chain"
                                   else "concordance"),
     run:
         log_path = str(log)
         open(log_path, "a").close()
         rule_logger = setup_logger(
-            "function_pseudobulk_set_locus", log_file=log_path)
+            "pseudobulk_ora_gsea_set_locus", log_file=log_path)
         unit = (f"{wildcards.counter}/{wildcards.mode}/{wildcards.tissue}"
                 f"/{wildcards.comparison}/{wildcards.cell_type}"
                 f"/{wildcards.set}")
@@ -1145,14 +1145,14 @@ rule function_pseudobulk_set_locus:
                 cmd += ["-f", str(fmt)]
             cmd += ["--dpi", str(params.dpi)]
             script = receipt_script(
-                f"function_pseudobulk_set_locus_{wildcards.stem}_"
+                f"pseudobulk_ora_gsea_set_locus_{wildcards.stem}_"
                 f"{wildcards.counter}_{wildcards.mode}_{wildcards.tissue}_"
                 f"{wildcards.comparison}_{wildcards.cell_type}_"
                 f"{wildcards.set}_{current_time}.sh")
             plain_script = os.path.join(
                 unit_outdir,
                 receipt_basename(
-                    f"function_pseudobulk_set_locus_{wildcards.stem}_"
+                    f"pseudobulk_ora_gsea_set_locus_{wildcards.stem}_"
                     f"{wildcards.counter}_{wildcards.mode}_{wildcards.tissue}_"
                     f"{wildcards.comparison}_{wildcards.cell_type}_"
                     f"{wildcards.set}.sh"))
@@ -1180,12 +1180,12 @@ rule function_pseudobulk_set_locus:
 
         finally:
             elapsed = time.time() - start_ts
-            rule_logger.info(f"function_pseudobulk_set_locus finished at "
+            rule_logger.info(f"pseudobulk_ora_gsea_set_locus finished at "
                              f"{time.strftime('%Y%m%d_%H%M%S', time.localtime())} "
                              f"(elapsed {elapsed:.1f}s)")
 def set_locus_overview_inputs(wildcards):
     """Selected chain rows' stats of one comparison x set (overview figures)."""
-    policy = checkpoints.function_pseudobulk_set_locus_policy.get(**wildcards)
+    policy = checkpoints.pseudobulk_ora_gsea_set_locus_policy.get(**wildcards)
     chains_file = policy.output.chains
     manifest = policy.output.stats
     design = os.path.join(root, wildcards.tissue, wildcards.counter,
@@ -1220,7 +1220,7 @@ def set_locus_overview_inputs(wildcards):
             "stat_gmts": stat_gmts}
 
 
-rule function_pseudobulk_set_locus_overview:
+rule pseudobulk_ora_gsea_set_locus_overview:
     """Chain response-pattern overview of one gene set across cell types.
 
     NES trajectory slope panel + ORA padj matrix (nes_slope_matrix) over
@@ -1234,26 +1234,26 @@ rule function_pseudobulk_set_locus_overview:
                for fmt in focus_formats],
         summary=outdir + "/function/go_kegg/{counter}/{mode}/{tissue}/set_locus_chain/{comparison}/_overview/{set}/summary.tsv",
     log:
-        logdir + "/function/{counter}/{mode}/{tissue}/{comparison}/function_pseudobulk_set_locus_overview_{set}.log"
-    benchmark: logdir + "/function/{counter}/{mode}/{tissue}/{comparison}/function_pseudobulk_set_locus_overview_{set}.benchmark.tsv"
-    threads: rule_res("function_pseudobulk_set_locus_overview").get("threads", 1)
+        logdir + "/function/{counter}/{mode}/{tissue}/{comparison}/pseudobulk_ora_gsea_set_locus_overview_{set}.log"
+    benchmark: logdir + "/function/{counter}/{mode}/{tissue}/{comparison}/pseudobulk_ora_gsea_set_locus_overview_{set}.benchmark.tsv"
+    threads: rule_res("pseudobulk_ora_gsea_set_locus_overview").get("threads", 1)
     resources:
-        mem_mb=rule_res("function_pseudobulk_set_locus_overview").get("mem_mb", 8000),
+        mem_mb=rule_res("pseudobulk_ora_gsea_set_locus_overview").get("mem_mb", 8000),
     conda:
         "../function.yaml"
     container:
-        sif("../function.yaml", "function_pseudobulk_set_locus_overview")
+        sif("../function.yaml", "pseudobulk_ora_gsea_set_locus_overview")
     params:
         python=config.get("Procedure", {}).get("python") or "python",
         script=ROOT_DIR + "/modules/function/bin/overview_patterns.py",
         set_name=lambda wildcards: wildcards.set,
         formats=focus_formats,
-        dpi=config.get("Params", {}).get("function", {}).get("pseudobulk_go", {}).get("set_focus", {}).get("dpi", 300),
+        dpi=config.get("Params", {}).get("function", {}).get("pseudobulk_ora_gsea", {}).get("set_focus", {}).get("dpi", 300),
     run:
         log_path = str(log)
         open(log_path, "a").close()
         rule_logger = setup_logger(
-            "function_pseudobulk_set_locus_overview", log_file=log_path)
+            "pseudobulk_ora_gsea_set_locus_overview", log_file=log_path)
         unit = (f"{wildcards.counter}/{wildcards.mode}/{wildcards.tissue}"
                 f"/{wildcards.comparison}/{wildcards.set}")
         start_ts = time.time()
@@ -1280,13 +1280,13 @@ rule function_pseudobulk_set_locus_overview:
             for fmt in params.formats:
                 cmd += ["--format", str(fmt)]
             script = receipt_script(
-                f"function_pseudobulk_set_locus_overview_"
+                f"pseudobulk_ora_gsea_set_locus_overview_"
                 f"{wildcards.counter}_{wildcards.mode}_{wildcards.tissue}_"
                 f"{wildcards.comparison}_{wildcards.set}_{current_time}.sh")
             plain_script = os.path.join(
                 out_dir,
                 receipt_basename(
-                    f"function_pseudobulk_set_locus_overview_"
+                    f"pseudobulk_ora_gsea_set_locus_overview_"
                 f"{wildcards.counter}_{wildcards.mode}_{wildcards.tissue}_"
                 f"{wildcards.comparison}_{wildcards.set}.sh"))
             with open(script, "w") as f:
@@ -1314,7 +1314,7 @@ rule function_pseudobulk_set_locus_overview:
 
         finally:
             elapsed = time.time() - start_ts
-            rule_logger.info(f"function_pseudobulk_set_locus_overview finished at "
+            rule_logger.info(f"pseudobulk_ora_gsea_set_locus_overview finished at "
                              f"{time.strftime('%Y%m%d_%H%M%S', time.localtime())} "
                              f"(elapsed {elapsed:.1f}s)")
 def cross_cell_inputs(wildcards):
@@ -1325,7 +1325,7 @@ def cross_cell_inputs(wildcards):
     unit); per-set set_focus ora.tsv files exist only for ORA-significant
     units (不显著不出表) and are never inputs here.
     """
-    units_file = (checkpoints.function_pseudobulk_go_index
+    units_file = (checkpoints.pseudobulk_ora_gsea_index
                   .get(**wildcards).output.units)
     prefix = (f"{wildcards.counter}/{wildcards.mode}/{wildcards.tissue}"
               f"/{wildcards.contrast}/")
@@ -1348,7 +1348,7 @@ def cross_cell_inputs(wildcards):
     return {"gsea": gsea, "ora": ora, "gmt": gmts}
 
 
-rule function_pseudobulk_cross_cell:
+rule pseudobulk_ora_gsea_cross_cell:
     """Cross-cell NES overview of one gene set (gene-level units only).
 
     Cell types of one contrast x one set: ORA up/down padj heat strips plus
@@ -1365,28 +1365,28 @@ rule function_pseudobulk_cross_cell:
         plots=[outdir + "/function/go_kegg/{counter}/{mode}/{tissue}/{contrast}/cross_cell/{set}/cross_cell_NES_overview." + fmt for fmt in cross_formats],
         tsv=outdir + "/function/go_kegg/{counter}/{mode}/{tissue}/{contrast}/cross_cell/{set}/cross_cell_NES_overview.tsv",
     log:
-        logdir + "/function/{counter}/{mode}/{tissue}/{contrast}/function_pseudobulk_cross_cell_{set}.log",
-    benchmark: logdir + "/function/{counter}/{mode}/{tissue}/{contrast}/function_pseudobulk_cross_cell_{set}.benchmark.tsv",
-    threads: rule_res("function_pseudobulk_cross_cell").get("threads", 1),
+        logdir + "/function/{counter}/{mode}/{tissue}/{contrast}/pseudobulk_ora_gsea_cross_cell_{set}.log",
+    benchmark: logdir + "/function/{counter}/{mode}/{tissue}/{contrast}/pseudobulk_ora_gsea_cross_cell_{set}.benchmark.tsv",
+    threads: rule_res("pseudobulk_ora_gsea_cross_cell").get("threads", 1),
     resources:
-        mem_mb=rule_res("function_pseudobulk_cross_cell").get("mem_mb", 8000),
+        mem_mb=rule_res("pseudobulk_ora_gsea_cross_cell").get("mem_mb", 8000),
     conda:
         "../function.yaml",
     container:
-        sif("../function.yaml", "function_pseudobulk_cross_cell"),
+        sif("../function.yaml", "pseudobulk_ora_gsea_cross_cell"),
     params:
         python=config.get("Procedure", {}).get("python") or "python",
         script=ROOT_DIR + "/modules/function/bin/cross_cell_overview.py",
         set_name=lambda wildcards: wildcards.set,
         formats=cross_formats,
-        dpi=config.get("Params", {}).get("function", {}).get("pseudobulk_go", {}).get("cross_cell", {}).get("dpi", 300),
+        dpi=config.get("Params", {}).get("function", {}).get("pseudobulk_ora_gsea", {}).get("cross_cell", {}).get("dpi", 300),
         row_gate=cross_row_gate,
         sig=cross_sig,
     run:
         log_path = str(log)
         open(log_path, "a").close()
         rule_logger = setup_logger(
-            "function_pseudobulk_cross_cell", log_file=log_path)
+            "pseudobulk_ora_gsea_cross_cell", log_file=log_path)
         unit = (f"{wildcards.counter}/{wildcards.mode}/{wildcards.tissue}"
                 f"/{wildcards.contrast}")
         start_ts = time.time()
@@ -1412,13 +1412,13 @@ rule function_pseudobulk_cross_cell:
                 cmd += ["-f", str(fmt)]
             cmd += ["--dpi", str(params.dpi)]
             script = receipt_script(
-                f"function_pseudobulk_cross_cell_{wildcards.counter}_"
+                f"pseudobulk_ora_gsea_cross_cell_{wildcards.counter}_"
                 f"{wildcards.mode}_{wildcards.tissue}_{wildcards.contrast}_"
                 f"{wildcards.set}_{current_time}.sh")
             plain_script = os.path.join(
                 out_dir,
                 receipt_basename(
-                    f"function_pseudobulk_cross_cell_{wildcards.counter}_"
+                    f"pseudobulk_ora_gsea_cross_cell_{wildcards.counter}_"
                 f"{wildcards.mode}_{wildcards.tissue}_{wildcards.contrast}_"
                 f"{wildcards.set}.sh"))
             with open(script, "w") as f:
@@ -1447,7 +1447,7 @@ rule function_pseudobulk_cross_cell:
 
         finally:
             elapsed = time.time() - start_ts
-            rule_logger.info(f"function_pseudobulk_cross_cell finished at "
+            rule_logger.info(f"pseudobulk_ora_gsea_cross_cell finished at "
                              f"{time.strftime('%Y%m%d_%H%M%S', time.localtime())} "
                              f"(elapsed {elapsed:.1f}s)")
 def cross_cell_index_inputs(wildcards):
@@ -1459,9 +1459,9 @@ def cross_cell_index_inputs(wildcards):
     (不显著不出表) and are never inputs here, so no table job is pulled.
     A set with no membership in the unit is untestable there and comes back
     padded (padj=1), failing the row gate like any ns set."""
-    units_file = (checkpoints.function_pseudobulk_go_index
+    units_file = (checkpoints.pseudobulk_ora_gsea_index
                   .get(**wildcards).output.units)
-    sig_file = (checkpoints.function_pseudobulk_sig_sets
+    sig_file = (checkpoints.pseudobulk_ora_gsea_sig_sets
                 .get(**wildcards).output.sig_sets)
     gsea, ora, gmts = [], [], []
     with open(units_file) as fh:
@@ -1484,7 +1484,7 @@ def cross_cell_index_inputs(wildcards):
             "sig_sets": sig_file}
 
 
-checkpoint function_pseudobulk_cross_cell_index:
+checkpoint pseudobulk_ora_gsea_cross_cell_index:
     """Decide figure vs skipped for every contrast x gene set."""
     input:
         unpack(cross_cell_index_inputs)
@@ -1495,15 +1495,15 @@ checkpoint function_pseudobulk_cross_cell_index:
         ora_list = (outdir + "/function/go_kegg/"
                     "cross_cell_index_ora_tables.txt"),
     log:
-        logdir + "/function/function_pseudobulk_cross_cell_index.log"
-    benchmark: logdir + "/function/function_pseudobulk_cross_cell_index.benchmark.tsv"
-    threads: rule_res("function_pseudobulk_cross_cell_index").get("threads", 1)
+        logdir + "/function/pseudobulk_ora_gsea_cross_cell_index.log"
+    benchmark: logdir + "/function/pseudobulk_ora_gsea_cross_cell_index.benchmark.tsv"
+    threads: rule_res("pseudobulk_ora_gsea_cross_cell_index").get("threads", 1)
     resources:
-        mem_mb=rule_res("function_pseudobulk_cross_cell_index").get("mem_mb", 8000),
+        mem_mb=rule_res("pseudobulk_ora_gsea_cross_cell_index").get("mem_mb", 8000),
     conda:
         "../function.yaml"
     container:
-        sif("../function.yaml", "function_pseudobulk_cross_cell_index")
+        sif("../function.yaml", "pseudobulk_ora_gsea_cross_cell_index")
     params:
         python=config.get("Procedure", {}).get("python") or "python",
         script=ROOT_DIR + "/modules/function/bin/discover_cross_cell.py",
@@ -1513,7 +1513,7 @@ checkpoint function_pseudobulk_cross_cell_index:
         log_path = str(log)
         open(log_path, "a").close()
         rule_logger = setup_logger(
-            "function_pseudobulk_cross_cell_index", log_file=log_path)
+            "pseudobulk_ora_gsea_cross_cell_index", log_file=log_path)
         start_ts = time.time()
         try:
             current_time = time.strftime("%Y%m%d_%H%M%S", time.localtime())
@@ -1547,10 +1547,10 @@ checkpoint function_pseudobulk_cross_cell_index:
                 "--sig-sets", str(input.sig_sets),
             ]
             script = receipt_script(
-                f"function_pseudobulk_cross_cell_index_{current_time}.sh")
+                f"pseudobulk_ora_gsea_cross_cell_index_{current_time}.sh")
             plain_script = os.path.join(
                 os.path.dirname(out_index),
-                "function_pseudobulk_cross_cell_index.sh")
+                "pseudobulk_ora_gsea_cross_cell_index.sh")
             with open(script, "w") as f:
                 f.write("#!/bin/bash\nset -euo pipefail\n")
                 f.write(f"export OMP_NUM_THREADS={threads}\n")
@@ -1575,7 +1575,7 @@ checkpoint function_pseudobulk_cross_cell_index:
 
         finally:
             elapsed = time.time() - start_ts
-            rule_logger.info(f"function_pseudobulk_cross_cell finished at "
+            rule_logger.info(f"pseudobulk_ora_gsea_cross_cell finished at "
                              f"{time.strftime('%Y%m%d_%H%M%S', time.localtime())} "
                              f"(elapsed {elapsed:.1f}s)")
 def cross_cell_targets(wildcards):
@@ -1588,7 +1588,7 @@ def cross_cell_targets(wildcards):
     (never in an input function).  Unconfigured modules self-guard through
     the empty index the checkpoint writes.
     """
-    index_file = (checkpoints.function_pseudobulk_cross_cell_index
+    index_file = (checkpoints.pseudobulk_ora_gsea_cross_cell_index
                   .get(**wildcards).output.index)
     targets = []
     with open(index_file) as fh:
@@ -1612,7 +1612,7 @@ def cross_cell_targets(wildcards):
 def go_kegg_targets(wildcards):
     """go_up.csv, the GO/KEGG set GMT and both back-to-back figures of every
     discovered unit (resolved after the checkpoint; all go_kegg formats)."""
-    units_file = checkpoints.function_pseudobulk_go_index.get(**wildcards).output.units
+    units_file = checkpoints.pseudobulk_ora_gsea_index.get(**wildcards).output.units
     with open(units_file) as fh:
         lines = [ln.strip() for ln in fh if ln.strip()]
     return ([outdir + f"/function/go_kegg/{u}/go_up.csv" for u in lines]
@@ -1627,7 +1627,7 @@ def gsea_targets(wildcards):
     """gsea.csv plus the waterfall figures of every discovered unit within the
     configured modes (all gsea formats). Gene sets are data-driven (the
     unit's go_kegg_sets.gmt), so no GMT guard is needed here."""
-    units_file = checkpoints.function_pseudobulk_go_index.get(**wildcards).output.units
+    units_file = checkpoints.pseudobulk_ora_gsea_index.get(**wildcards).output.units
     with open(units_file) as fh:
         lines = [ln.strip() for ln in fh if ln.strip()]
     return [outdir + f"/function/go_kegg/{u}/{name}"
@@ -1639,8 +1639,8 @@ def gsea_targets(wildcards):
 def set_focus_targets(wildcards):
     """Focus figures of every significant unit x set x figure x format within
     the configured modes (roster sig_cells gate; 不显著不出图)."""
-    units_file = checkpoints.function_pseudobulk_go_index.get(**wildcards).output.units
-    sig_file = (checkpoints.function_pseudobulk_sig_sets
+    units_file = checkpoints.pseudobulk_ora_gsea_index.get(**wildcards).output.units
+    sig_file = (checkpoints.pseudobulk_ora_gsea_sig_sets
                 .get(**wildcards).output.sig_sets)
     pairs = roster_sig_pairs(sig_file)
     targets = []
@@ -1662,7 +1662,7 @@ def set_locus_chain_targets(wildcards):
     """Chain figure of every discovered chain row (empty = unconfigured)."""
     if not set_focus_chain:
         return []
-    chains_file = (checkpoints.function_pseudobulk_set_locus_policy
+    chains_file = (checkpoints.pseudobulk_ora_gsea_set_locus_policy
                    .get(**wildcards).output.chains)
     with open(chains_file) as fh:
         fh.readline()
@@ -1687,7 +1687,7 @@ def set_locus_overview_targets(wildcards):
     record, no marker files)."""
     if not set_focus_chain:
         return []
-    chains_file = (checkpoints.function_pseudobulk_set_locus_policy
+    chains_file = (checkpoints.pseudobulk_ora_gsea_set_locus_policy
                    .get(**wildcards).output.chains)
     cells = {}
     with open(chains_file) as fh:
@@ -1707,7 +1707,7 @@ def set_locus_overview_targets(wildcards):
             for fmt in focus_formats]
 
 
-rule function_pseudobulk_go_done:
+rule pseudobulk_ora_gsea_done:
     """Write the sentinel node.py registers once every unit finished."""
     input:
         go_kegg_targets,
@@ -1719,35 +1719,35 @@ rule function_pseudobulk_go_done:
     output:
         done = outdir + "/function/go_kegg/enrichment.done"
     log:
-        logdir + "/function/function_pseudobulk_go_done.log"
+        logdir + "/function/pseudobulk_ora_gsea_done.log"
     conda:
         "../function.yaml"
     container:
-        sif("../function.yaml", "function_pseudobulk_go_done")
+        sif("../function.yaml", "pseudobulk_ora_gsea_done")
     run:
         log_path = str(log)
         open(log_path, "a").close()
-        rule_logger = setup_logger("function_pseudobulk_go_done", log_file=log_path)
+        rule_logger = setup_logger("pseudobulk_ora_gsea_done", log_file=log_path)
         start_ts = time.time()
         try:
             open(log_path, "a").close()
-            rule_logger = setup_logger("function_pseudobulk_go_done", log_file=log_path)
+            rule_logger = setup_logger("pseudobulk_ora_gsea_done", log_file=log_path)
             current_time = time.strftime("%Y%m%d_%H%M%S", time.localtime())
-            rule_logger.info(f"Start function_pseudobulk_go_done at {current_time}")
+            rule_logger.info(f"Start pseudobulk_ora_gsea_done at {current_time}")
             with open(str(output.done), "w") as fh:
                 fh.write(current_time + "\n")
             rule_logger.info(f"pseudobulk GO/KEGG enrichment completed at {current_time}")
 
 
         except Exception as e:
-            rule_logger.error(f"Error occurred during function_pseudobulk_go_done: {e}\n")
-            raise RuntimeError(f"Error occurred during function_pseudobulk_go_done: {e}, you can check the log file {log_path} for more details.\n")
+            rule_logger.error(f"Error occurred during pseudobulk_ora_gsea_done: {e}\n")
+            raise RuntimeError(f"Error occurred during pseudobulk_ora_gsea_done: {e}, you can check the log file {log_path} for more details.\n")
         finally:
             elapsed = time.time() - start_ts
-            rule_logger.info(f"function_pseudobulk_go_done finished at "
+            rule_logger.info(f"pseudobulk_ora_gsea_done finished at "
                              f"{time.strftime('%Y%m%d_%H%M%S', time.localtime())} "
                              f"(elapsed {elapsed:.1f}s)")
-rule function_pseudobulk_go_result:
+rule pseudobulk_ora_gsea_result:
     """Panel rule: every discovered unit's enrichment table plus the sentinel."""
     input:
         units=go_kegg_targets,

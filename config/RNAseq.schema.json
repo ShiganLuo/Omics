@@ -1325,6 +1325,129 @@
                 }
               }
             },
+            "rnaseq_ora_gsea": {
+              "type": "dict",
+              "nullable": true,
+              "required": false,
+              "description": "RNAseq ORA/GSEA 子模块(modules/function/rnaseq_ora_gsea);完整契约见模块 schema/README",
+              "properties": {
+                "enabled": {
+                  "type": "bool",
+                  "required": false,
+                  "description": "该 genome 启用;任一 genome 启用即注册 function/rnaseq_ora_gsea/enrichment.done"
+                },
+                "go_kegg": {
+                  "type": "dict",
+                  "required": false,
+                  "properties": {
+                    "species": {
+                      "type": "enum",
+                      "values": ["human", "mouse", "macaque"],
+                      "required": false,
+                      "description": "GO/KEGG 物种;node.py 按 genome 推导补齐,显式值矛盾时报错"
+                    },
+                    "lfc_cut": {
+                      "type": "float",
+                      "required": false
+                    },
+                    "p_cut": {
+                      "type": "float",
+                      "required": false
+                    },
+                    "top": {
+                      "type": "int",
+                      "required": false
+                    },
+                    "formats": {
+                      "type": "list",
+                      "required": false,
+                      "description": "图格式;所有启用 genome 必须一致(输出 parse 期展开)"
+                    },
+                    "dpi": {
+                      "type": "int",
+                      "required": false
+                    },
+                    "gsets": {
+                      "type": "list",
+                      "nullable": true,
+                      "required": false,
+                      "description": "自定义基因集 GMT 列表;与 GO/KEGG 的关系由 gsets_mode 决定"
+                    },
+                    "gsets_mode": {
+                      "type": "enum",
+                      "values": ["override", "additive"],
+                      "nullable": true,
+                      "required": false,
+                      "description": "override=只跑自定义基因集;additive=叠加。gsets 为空时无效;所有启用 genome 的 override 状态必须一致"
+                    }
+                  }
+                },
+                "gsea": {
+                  "type": "dict",
+                  "required": false,
+                  "properties": {
+                    "value_col": {
+                      "type": "enum",
+                      "values": ["stat", "log2FC"],
+                      "required": false,
+                      "description": "GSEA 排序列;stat=DESeq2 Wald 统计量(推荐)"
+                    },
+                    "min_size": {
+                      "type": "int",
+                      "required": false
+                    },
+                    "max_size": {
+                      "type": "int",
+                      "required": false
+                    },
+                    "formats": {
+                      "type": "list",
+                      "required": false,
+                      "description": "GSEA 瀑布图格式;所有启用 genome 必须一致"
+                    },
+                    "dpi": {
+                      "type": "int",
+                      "required": false
+                    }
+                  }
+                },
+                "set_focus": {
+                  "type": "dict",
+                  "required": false,
+                  "properties": {
+                    "figures": {
+                      "type": "enum",
+                      "values": ["ora_vs_gsea", "single_panel", "rank_aligned"],
+                      "required": false,
+                      "description": "焦点图型列表(空列表=仅出表);所有启用 genome 必须一致"
+                    },
+                    "legend": {
+                      "type": "str",
+                      "required": false
+                    },
+                    "formats": {
+                      "type": "list",
+                      "required": false,
+                      "description": "焦点图/链图格式;所有启用 genome 必须一致"
+                    },
+                    "dpi": {
+                      "type": "int",
+                      "required": false
+                    },
+                    "chain_max_labels": {
+                      "type": "int",
+                      "required": false
+                    }
+                  }
+                },
+                "chains": {
+                  "type": "list",
+                  "nullable": true,
+                  "required": false,
+                  "description": "链定义 [{name, contrasts: [...]}];contrasts 为 >=2 个连续对比的有序列表,配置非空即启用链图/模式总览"
+                }
+              }
+            },
             "function_gsea": {
               "type": "dict",
               "nullable": true,

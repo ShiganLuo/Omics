@@ -19,7 +19,7 @@
   },
   "Params": {
     "function": {
-      "pseudobulk_go": {
+      "pseudobulk_ora_gsea": {
         "root": {
           "type": "str",
           "nullable": true,

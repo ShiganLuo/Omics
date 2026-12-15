@@ -352,8 +352,8 @@ def _warn_gsets_species_mismatch(gsets: List[str], species: str, workflow: str) 
                 f"verbatim so these sets will match almost nothing")
 
 
-def _fill_pseudobulk_go_species(datajson: Dict[str, Any], workflow: str) -> None:
-    """Derive Params.function.pseudobulk_go.go_kegg.species from genome.default.
+def _fill_pseudobulk_ora_gsea_species(datajson: Dict[str, Any], workflow: str) -> None:
+    """Derive Params.function.pseudobulk_ora_gsea.go_kegg.species from genome.default.
 
     GO/KEGG annotation must match the DEG gene symbols, so the species is a
     genome property, not a per-run choice (same derivation as sv_go_kegg).
@@ -362,26 +362,60 @@ def _fill_pseudobulk_go_species(datajson: Dict[str, Any], workflow: str) -> None
     stale value surfaces at generation time.
     """
     go_kegg = (datajson.setdefault("Params", {}).setdefault("function", {})
-               .setdefault("pseudobulk_go", {}).setdefault("go_kegg", {}))
+               .setdefault("pseudobulk_ora_gsea", {}).setdefault("go_kegg", {}))
     genome_key = str(datajson.get("genome", {}).get("default"))
     species = resolve_genome(genome_key, "alias")
     if species not in ("human", "mouse", "macaque"):
         raise ValueError(
             f"{workflow}: genome '{genome_key}' resolves to {species!r}, not one "
             f"of human/mouse/macaque; set "
-            f"'Params.function.pseudobulk_go.go_kegg.species' in the config JSON.")
+            f"'Params.function.pseudobulk_ora_gsea.go_kegg.species' in the config JSON.")
     cfg_species = go_kegg.get("species")
     if cfg_species and cfg_species != species:
         raise ValueError(
-            f"{workflow}: Params.function.pseudobulk_go.go_kegg.species="
+            f"{workflow}: Params.function.pseudobulk_ora_gsea.go_kegg.species="
             f"'{cfg_species}' contradicts genome '{genome_key}' (species "
             f"'{species}'); fix the config value or drop it to derive from "
             f"the genome")
     if not cfg_species:
         go_kegg["species"] = species
         logger.info(
-            f"{workflow}: Params.function.pseudobulk_go.go_kegg.species := "
+            f"{workflow}: Params.function.pseudobulk_ora_gsea.go_kegg.species := "
             f"'{species}' (genome '{genome_key}')")
+    _warn_gsets_species_mismatch(go_kegg.get("gsets") or [], species, workflow)
+
+
+def _fill_rnaseq_ora_gsea_species(datajson: Dict[str, Any], organism: str,
+                                  workflow: str) -> None:
+    """Derive Params.function.<organism>.rnaseq_ora_gsea.go_kegg.species.
+
+    Same policy as _fill_pseudobulk_ora_gsea_species: GO/KEGG annotation
+    must match the DEG gene symbols, so the species is a genome property;
+    an explicit config value is accepted only when it agrees with the
+    genome derivation, a mismatch raises instead of being replaced.
+    """
+    go_kegg = (datajson.setdefault("Params", {}).setdefault("function", {})
+               .setdefault(organism, {}).setdefault("rnaseq_ora_gsea", {})
+               .setdefault("go_kegg", {}))
+    species = resolve_genome(organism, "alias")
+    if species not in ("human", "mouse", "macaque"):
+        raise ValueError(
+            f"{workflow}: genome '{organism}' resolves to {species!r}, not one "
+            f"of human/mouse/macaque; set "
+            f"'Params.function.{organism}.rnaseq_ora_gsea.go_kegg.species' "
+            f"in the config JSON.")
+    cfg_species = go_kegg.get("species")
+    if cfg_species and cfg_species != species:
+        raise ValueError(
+            f"{workflow}: Params.function.{organism}.rnaseq_ora_gsea.go_kegg."
+            f"species='{cfg_species}' contradicts genome '{organism}' (species "
+            f"'{species}'); fix the config value or drop it to derive from "
+            f"the genome")
+    if not cfg_species:
+        go_kegg["species"] = species
+        logger.info(
+            f"{workflow}: Params.function.{organism}.rnaseq_ora_gsea.go_kegg."
+            f"species := '{species}' (genome '{organism}')")
     _warn_gsets_species_mismatch(go_kegg.get("gsets") or [], species, workflow)
 
 
@@ -2270,6 +2304,7 @@ def runRNAseq(
     datajson["Params"]["XenofilteR"]["sample_contamination"] = sample_contamination
     datajson["genome"]["default"] = ""
     datajson["Params"].setdefault("report", {}).setdefault("generate_report", {})["genome"] = ""
+    rnaseq_ora_gsea_enabled = False
     for organism in Organisms:
         try:
             organism = resolve_genome(organism)
@@ -2287,6 +2322,11 @@ def runRNAseq(
         _fn_org = datajson["Params"].setdefault("function", {}).setdefault(organism, {})
         for _fn_rule in ("function_go_kegg", "function_gsva"):
             _fn_org.setdefault(_fn_rule, {})["species"] = _fn_species
+        if (_fn_org.get("rnaseq_ora_gsea", {}) or {}).get("enabled"):
+            _fill_rnaseq_ora_gsea_species(datajson, organism, "RNAseq")
+            rnaseq_ora_gsea_enabled = True
+    if rnaseq_ora_gsea_enabled:
+        outfiles.append(f"{outdir}/function/rnaseq_ora_gsea/enrichment.done")
     datajson["Params"].setdefault("report", {}).setdefault("generate_report", {})["date"] = time.strftime("%Y-%m-%d", time.localtime())
     for organism in Organisms:
         if enable_fusion:
@@ -2599,11 +2639,11 @@ def runscRNAseq(
             if tissue in ca:
                 outfiles.append(f"{outdir}/common/5_combine_h5ad/{tissue}/{tissue}_{counter}_auto.h5ad.reannotated")
     datajson["sample_params"]["tissue_samples"] = tissue_samples
-    pbgo_cfg = (datajson["Params"].get("function", {}) or {}).get("pseudobulk_go", {}) or {}
+    pbgo_cfg = (datajson["Params"].get("function", {}) or {}).get("pseudobulk_ora_gsea", {}) or {}
     if pbgo_cfg.get("enabled"):
-        _fill_pseudobulk_go_species(datajson, "scRNAseq")
+        _fill_pseudobulk_ora_gsea_species(datajson, "scRNAseq")
         outfiles.append(f"{outdir}/function/go_kegg/enrichment.done")
-        # cross_cell panel: scheduled like every pseudobulk_go product once
+        # cross_cell panel: scheduled like every pseudobulk_ora_gsea product once
         # gsea.gmt + set_focus.sets are configured; gene mode only.
         if ((pbgo_cfg.get("gsea") or {}).get("gmt")
                 and (pbgo_cfg.get("set_focus") or {}).get("sets")

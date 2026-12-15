@@ -7,7 +7,7 @@ set_locus|concordance):
   nes_slope_matrix NES trajectory slope panel + ORA padj matrix panel
 
 plus summary.tsv with the plotted statistics. Group labels follow the
-dominant-direction rule documented in modules/function/pseudobulk_go/README.md.
+dominant-direction rule documented in modules/function/pseudobulk_ora_gsea/README.md.
 """
 import argparse
 import json

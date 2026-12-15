@@ -9,7 +9,7 @@
   },
   "Params": {
     "function": {
-      "pseudobulk_go": {
+      "pseudobulk_ora_gsea": {
         "root": "",
         "modes": ["gene"],
         "counters": ["scTE"],

@@ -358,6 +358,30 @@ use rule function_go_kegg from function as RNAseq_function_go_kegg
 use rule function_gsea from function as RNAseq_function_gsea
 use rule function_gsva from function as RNAseq_function_gsva
 
+rnaseq_ora_gsea_config = {
+    "ROOT_DIR": ROOT_DIR,
+    "OUTDIR_ROOT": outdir,
+    "env": config.get("env", {}),
+    "indir": DESeq2_config["outdir"],
+    "outdir": outdir,
+    "logdir": os.path.join(logdir, "group"),
+    "comparisons": comparisons_view,
+    "prerequisites": [
+        f"{DESeq2_config['outdir']}/{genome}/{contrast}/TEcount/DESeq2.done"
+        for genome, contrasts in comparisons_view.items()
+        for contrast in contrasts
+    ],
+    "Params": {
+        "function": config.get("Params", {}).get("function", {})
+    },
+    "resources": config.get("resources", {}),
+}
+module rnaseq_ora_gsea:
+    snakefile: "../modules/function/rnaseq_ora_gsea/rnaseq_ora_gsea.smk"
+    config: rnaseq_ora_gsea_config
+logger.debug(f"rnaseq_ora_gsea_config: {rnaseq_ora_gsea_config}")
+use rule * from rnaseq_ora_gsea as RNAseq_*
+
 
 # 跨比较集合交集(Venn/UpSet)。venn_outdir 是多消费方目录,只在此处定义一次。
 venn_outdir = f"{outdir}/venn"

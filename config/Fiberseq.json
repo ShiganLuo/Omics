@@ -1283,11 +1283,11 @@
       "threads": 1,
       "mem_mb": 8000
     },
-    "function_pseudobulk_go": {
+    "pseudobulk_ora_gsea_go_kegg": {
       "threads": 1,
       "mem_mb": 8000
     },
-    "function_pseudobulk_go_index": {
+    "pseudobulk_ora_gsea_index": {
       "threads": 1
     },
     "genome_index": {

@@ -5,7 +5,7 @@ GO/KEGG enrichment over the gene list carried by a VEP-annotated SV tab
 Engine is `bin/sv_go-kegg.r` (clusterProfiler + `org.Hs/Mm/Mmu.eg.db`),
 so **macaque is a first-class species** (`-s macaque`, KEGG organism `mcc`).
 
-Mirrors `modules/function/pseudobulk_go` (same module family, same wiring
+Mirrors `modules/function/pseudobulk_ora_gsea` (same module family, same wiring
 shape): the parent subworkflow registers one `sv_go_kegg` job per SV
 comparison and gates it behind `Params.function.sv_go`.
 

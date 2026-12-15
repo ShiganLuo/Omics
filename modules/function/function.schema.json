@@ -181,7 +181,7 @@
               }
             }
           },
-          "function_pseudobulk_go": {
+          "pseudobulk_ora_gsea_go_kegg": {
             "type": "dict",
             "nullable": true,
             "required": false,

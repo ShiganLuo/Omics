@@ -424,7 +424,9 @@ def render_concordance(deg_paths, up_lists, down_lists, ora_tables,
                        members_tables, chain, set_name: str,
                        legend_prefix: str, out_base: str,
                        formats: _t.List[str], dpi: int, max_labels: int,
-                       logger, value_col: str = "log2FC") -> None:
+                       logger, value_col: str = "log2FC",
+                       gene_col: str = "gene", logfc_col: str = "log2FC",
+                       padj_col: str = "pval_adj") -> None:
     """Concordance chain figure for ORA-only pathways (single coordinate
     system): x = log2FC of the first contrast, y = log2FC of the second;
     rescue behaviour lands in the anti-diagonal quadrants. Marginal density
@@ -433,8 +435,12 @@ def render_concordance(deg_paths, up_lists, down_lists, ora_tables,
     marker shape (circle = first contrast, triangle = second, star = both).
     """
     frames = []
+    rename = {logfc_col: "log2FC", padj_col: "pval_adj", gene_col: "gene"}
+    value_col = rename.get(value_col, value_col)
     for path in deg_paths:
-        d = pd.read_csv(path)
+        d = (pd.read_csv(path, sep="\t") if str(path).endswith(".tsv")
+             else pd.read_csv(path))
+        d = d.rename(columns={k: v for k, v in rename.items() if k != v})
         frames.append(d.dropna(subset=[value_col, "pval_adj"]))
     members = set()
     for mt in members_tables:
@@ -668,11 +674,18 @@ def render_single(ranked: pd.DataFrame, running: np.ndarray,
 
 def parse_args(argv: _t.List[str]) -> argparse.Namespace:
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--design", required=True,
-                        help="compare_design.json of the tissue/counter")
-    parser.add_argument("--tissue", required=True)
-    parser.add_argument("--comparison", required=True,
+    parser.add_argument("--design", required=False, default="",
+                        help="compare_design.json of the tissue/counter "
+                             "(pseudobulk layout; alternative to --chain-json)")
+    parser.add_argument("--tissue", required=False, default="")
+    parser.add_argument("--comparison", required=False, default="",
                         help="design comparison name (contrast prefix)")
+    parser.add_argument("--chain-json", required=False, default="",
+                        help='JSON list of chain items '
+                             '[{"contrast": ..., "control": ..., '
+                             '"experimental": ...}, ...] in chain order; '
+                             'when given, --design/--tissue/--comparison '
+                             'are unused (RNAseq layout)')
     parser.add_argument("--set", required=True, dest="set_name")
     parser.add_argument("--legend-prefix", default="Gene-set")
     parser.add_argument("--members", nargs="+", required=True,
@@ -681,6 +694,16 @@ def parse_args(argv: _t.List[str]) -> argparse.Namespace:
     parser.add_argument("--ora-tables", nargs="+", required=True)
     parser.add_argument("--gsea-tables", nargs="+", required=True)
     parser.add_argument("--value-col", default="log2FC")
+    parser.add_argument("--gene-col", default="gene",
+                        help="gene column of the DEG tables (concordance); "
+                             "renamed to gene internally (default: gene)")
+    parser.add_argument("--logfc-col", default="log2FC",
+                        help="log2 fold-change column of the DEG tables; "
+                             "renamed to log2FC internally (default: log2FC)")
+    parser.add_argument("--padj-col", default="pval_adj",
+                        help="adjusted p-value column of the DEG tables; "
+                             "renamed to pval_adj internally "
+                             "(default: pval_adj)")
     parser.add_argument("--pattern", default="auto",
                         choices=["auto", "A_up_B_down", "A_down_B_up"],
                         help="reversal direction; auto = first panel's "
@@ -760,13 +783,22 @@ def main() -> None:
         logger.addHandler(handler)
     logger.setLevel(logging.INFO)
 
-    with open(args.design) as fh:
-        design = json.load(fh)
-    chain = chain_from_design(design, args.tissue, args.comparison)
-    if not chain:
-        raise ValueError(
-            f"comparison {args.comparison!r} not found in {args.design} "
-            f"tissue {args.tissue!r}")
+    if args.chain_json:
+        chain = json.loads(args.chain_json)
+        for item in chain:
+            item.setdefault("unit_contrast", item["contrast"])
+    else:
+        if not (args.design and args.tissue and args.comparison):
+            raise ValueError(
+                "either --chain-json or all of --design/--tissue/--comparison "
+                "must be given")
+        with open(args.design) as fh:
+            design = json.load(fh)
+        chain = chain_from_design(design, args.tissue, args.comparison)
+        if not chain:
+            raise ValueError(
+                f"comparison {args.comparison!r} not found in {args.design} "
+                f"tissue {args.tissue!r}")
     n = len(chain)
     if not (len(args.members) == len(args.es_curves)
             == len(args.ora_tables) == len(args.gsea_tables) == n):
@@ -823,7 +855,8 @@ def main() -> None:
                 panels[-1]["ora"], args.set_name, len(panels[-1]["ranked"]),
                 last_dir)
         core, direction = reversal_core(panels, args.max_labels, pattern_dir)
-        logger.info(f"comparison {args.comparison}: {n} panels "
+        logger.info(f"comparison {args.comparison or chain[0]['contrast']}: "
+                    f"{n} panels "
                     f"({[c['contrast'] for c in chain]}), first-dominant "
                     f"direction {direction}, reversal core {len(core)} genes")
         render_set_locus(panels, args.legend_prefix, args.out,
@@ -846,7 +879,10 @@ def main() -> None:
                            args.concordance_out,
                            args.formats or ["png"], args.dpi,
                            args.max_labels, logger,
-                           value_col=args.value_col)
+                           value_col=args.value_col,
+                           gene_col=args.gene_col,
+                           logfc_col=args.logfc_col,
+                           padj_col=args.padj_col)
 
 
 if __name__ == "__main__":

@@ -1,4 +1,4 @@
-# pseudobulk_go — scRNAseq pseudobulk 结果的 GO/KEGG 富集子模块
+# pseudobulk_ora_gsea — scRNAseq pseudobulk 结果的 GO/KEGG 富集子模块
 
 `modules/function` 的布局 C 子工具。扫描 scRNAseq pseudobulk 输出树，对每个
 `(counter, mode, tissue, contrast, cell_type)` 单元的 DEG 表做 up/down 分开的
@@ -60,9 +60,9 @@ comparison 含 >= 2 个连续对比(experimental[i] == control[i+1])的链,每
 `<outdir>/function/go_kegg/{counter}/{mode}/{tissue}/set_locus_chain/
 {comparison}/{cell_type}/{set}/set_locus_chain.<fmt>` + 同目录回执 `.sh`。
 链清单 `<outdir>/function/go_kegg/set_locus_chains.tsv` 由
-`modules/function/bin/discover_chains.py` 在 `function_pseudobulk_set_locus_chain_index`
+`modules/function/bin/discover_chains.py` 在 `pseudobulk_ora_gsea_set_locus_chain_index`
 checkpoint 里产出。单对比 comparison 不产链图(rank_aligned 单图已覆盖)。
-跨细胞 NES 总览图 `function_pseudobulk_cross_cell` 另产
+跨细胞 NES 总览图 `pseudobulk_ora_gsea_cross_cell` 另产
 `<contrast>/cross_cell/<set>/cross_cell_NES_overview.{fmt}` + 同名 TSV;无可画
 组合不产任何文件（原因留档在索引），组合归属由索引 `cross_cell_index.tsv` 决定（见 §1.7）。
 
@@ -72,7 +72,7 @@ checkpoint 里产出。单对比 comparison 不产链图(rank_aligned 单图已�
 `<outdir>/function/go_kegg/enrichment.done`（node.py 注册的面板产物）落在
 `go_kegg/` 根目录。
 
-### 1.3 参数（Params.function.pseudobulk_go）
+### 1.3 参数（Params.function.pseudobulk_ora_gsea）
 
 | 键 | 说明 | 默认 |
 |---|---|---|
@@ -84,7 +84,7 @@ checkpoint 里产出。单对比 comparison 不产链图(rank_aligned 单图已�
 按规则分段(每段独立出图,各带 `formats`/`dpi`;参照 modules.md
 「嵌套参数段」与 decoil 的 structure/plot/compare):
 
-`go_kegg`(function_pseudobulk_go,GO/KEGG 超几何 ORA):
+`go_kegg`(pseudobulk_ora_gsea_go_kegg,GO/KEGG 超几何 ORA):
 
 | 键 | 说明 | 默认 |
 |---|---|---|
@@ -96,7 +96,7 @@ checkpoint 里产出。单对比 comparison 不产链图(rank_aligned 单图已�
 | `gsets` | 自定义基因集 GMT 路径列表(可多个,与 GO/KEGG 的关系由 `gsets_mode` 决定):每个 GMT 经 `enricher()`(TERM2GENE=集→成员 SYMBOL,TERM2NAME=集名)对 up/down 基因各跑一次,产出 `gset_up.csv`/`gset_down.csv`(与 go/kegg 四表同 schema);term ID 口径=GMT 第二列非空用它、否则用集名本身;成员按 SYMBOL 硬匹配不做物种映射;自定义集并入 `go_kegg_sets.gmt`(并入范围随 `gsets_mode`),名称进碰撞普查(叠加模式查全注释 GO+KEGG+自定义、覆盖模式只查自定义集内部;描述被 ≥2 个 ID 共享则加碰撞后缀:GO/KEGG 为 " (ID)",自定义集为固定标记 " (gset)"、同名自定义集按注册序递增 " (gset:2)"…;自定义集不用 " (ID)" 形,因其 term ID 可为 URL,`norm_set` 的封闭词表剥不掉)。集合成员(基因内容)不因后缀改变;" (gset)" 系命名为保留字,自定义集名请勿自带。GMT 需要同源映射时用独立脚本 `modules/function/bin/map_gmt_orthologs.py` 预处理(不接线);node.py 生成期对 GMT 成符 SYMBOL 大小写口径做启发式物种检查,疑似跨物种只警告不拦截 | `null` |
 | `gsets_mode` | gsets 与 GO/KEGG 的关系:`override`(默认)=覆盖,只执行自定义基因集——GO/KEGG 四表出空表(同 schema,消费端按"未检验"padj=1 补齐)、不产 go/kegg back-to-back 图、`go_kegg_sets.gmt` 只含自定义集(GSEA 只测自定义集);`additive`=叠加,GO/KEGG 四表照旧 + gset 表、全库合并进 gmt。gsets 为空时本参数无效,始终跑 GO/KEGG | `"override"` |
 
-`gsea`(function_pseudobulk_gsea,fgsea;基因集数据驱动=该单元
+`gsea`(pseudobulk_ora_gsea_gsea,fgsea;基因集数据驱动=该单元
 `go_kegg_sets.gmt`(GO+KEGG+自定义全库),ORA 显著性拼接自该单元六表;
 `set_focus` 复用该单元 `go_kegg_sets.gmt` 与本段 `value_col`,单一事实源,
 配置层不再提供基因集路径):
@@ -108,7 +108,7 @@ checkpoint 里产出。单对比 comparison 不产链图(rank_aligned 单图已�
 | `formats` | 瀑布图格式(gsea.r,ggsave 设备集) | `["png"]` |
 | `dpi` | 位图 DPI | 300 |
 
-`set_focus`(function_pseudobulk_set_focus,ORA-vs-GSEA 焦点图):
+`set_focus`(pseudobulk_ora_gsea_set_focus,ORA-vs-GSEA 焦点图):
 
 | 键 | 说明 | 默认 |
 |---|---|---|
@@ -139,7 +139,7 @@ python modules/function/bin/discover_units.py \
 ```
 
 ORA-vs-GSEA 焦点图引擎(NES/padj 读自该单元 `GSEA/gsea.csv`,须先跑
-`function_pseudobulk_gsea`;`--value-col` 必须与其 `gsea.value_col` 一致):
+`pseudobulk_ora_gsea_gsea`;`--value-col` 必须与其 `gsea.value_col` 一致):
 
 ```bash
 python modules/function/bin/ora_vs_gsea.py \
@@ -161,28 +161,28 @@ python modules/function/bin/ora_vs_gsea.py \
 te 行(`reason` 注明)。GO/KEGG 不受此限制。
 
 pipeline 配置(`config/scRNAseq.json` 的
-`Params.function.pseudobulk_go`)已接线:`set_focus.chain`(true)与
+`Params.function.pseudobulk_ora_gsea`)已接线:`set_focus.chain`(true)与
 `set_focus.chain_max_labels`(14)控制链式图流程;`resources.` 下含
-`function_pseudobulk_gsea`/`function_pseudobulk_set_focus`/
-`function_pseudobulk_set_locus_chain_index`/
-`function_pseudobulk_set_locus_policy`/
-`function_pseudobulk_set_locus_chain`/
-`function_pseudobulk_set_locus_concordance` 的 threads/mem_mb 资源位。
+`pseudobulk_ora_gsea_gsea`/`pseudobulk_ora_gsea_set_focus`/
+`pseudobulk_ora_gsea_set_locus_chain_index`/
+`pseudobulk_ora_gsea_set_locus_policy`/
+`pseudobulk_ora_gsea_set_locus_chain`/
+`pseudobulk_ora_gsea_set_locus_concordance` 的 threads/mem_mb 资源位。
 
 ### 1.5 规则与运行
 
-规则：`function_pseudobulk_go_index`（checkpoint，发现单元）→
-`function_pseudobulk_go`（每单元富集）→ `function_pseudobulk_gsea`
-（每单元 GSEA，恒定调度）→ `function_pseudobulk_set_focus`
+规则：`pseudobulk_ora_gsea_index`（checkpoint，发现单元）→
+`pseudobulk_ora_gsea_go_kegg`（每单元富集）→ `pseudobulk_ora_gsea_gsea`
+（每单元 GSEA，恒定调度）→ `pseudobulk_ora_gsea_set_focus`
 （每单元每显著集 ORA-vs-GSEA 表/图，名单由 `sig_sets.tsv` 数据驱动）→
-`function_pseudobulk_set_locus_chain_index`（checkpoint，发现设计链，读
-`compare_design.json`）→ `function_pseudobulk_set_locus_chain`（每链每细胞
+`pseudobulk_ora_gsea_set_locus_chain_index`（checkpoint，发现设计链，读
+`compare_design.json`）→ `pseudobulk_ora_gsea_set_locus_chain`（每链每细胞
 类型每集合的堆叠 set-locus 图，仅 `chain` 为 true 时
-调度）→ `function_pseudobulk_go_done`（哨兵）→ `function_pseudobulk_go_result`
-（面板聚合点，仅 input）。跨细胞规则 `function_pseudobulk_cross_cell_index`
-（checkpoint，判定每组合 figure/skip）→ `function_pseudobulk_cross_cell`
+调度）→ `pseudobulk_ora_gsea_done`（哨兵）→ `pseudobulk_ora_gsea_result`
+（面板聚合点，仅 input）。跨细胞规则 `pseudobulk_ora_gsea_cross_cell_index`
+（checkpoint，判定每组合 figure/skip）→ `pseudobulk_ora_gsea_cross_cell`
 （§1.7）同样聚合进哨兵与
-`function_pseudobulk_go_result`（`cross_cell_targets` 按索引分派，仅 gene 模式）。
+`pseudobulk_ora_gsea_result`（`cross_cell_targets` 按索引分派，仅 gene 模式）。
 
 set-locus 图（rank_aligned 单图与 set_locus_chain 链图共用
 `modules/function/bin/set_locus_chain.py` 一套渲染）风格约定：注释文字一律无底衬(透明)、
@@ -195,11 +195,11 @@ MissingRuleException)。
 直接 snakemake（脚本化调用推荐，配置不经 run_module 物化）：
 
 ```bash
-snakemake -s workflow/Omics/modules/function/pseudobulk_go/pseudobulk_go.smk \
-  --configfile /path/to/pseudobulk_go.config.json \
+snakemake -s workflow/Omics/modules/function/pseudobulk_ora_gsea/pseudobulk_ora_gsea.smk \
+  --configfile /path/to/pseudobulk_ora_gsea.config.json \
   --cores 24 --resources mem_mb=900000 \
   --sdm=apptainer --apptainer-args "--bind /data/16T" \
-  function_pseudobulk_go_result
+  pseudobulk_ora_gsea_result
 ```
 
 run_module（需要显式 target；`--config` 会被同目录模板物化覆盖，参数请用
@@ -207,11 +207,11 @@ run_module（需要显式 target；`--config` 会被同目录模板物化覆盖�
 
 ```bash
 python workflow/Omics/run_module.py \
-  --snakefile modules/function/pseudobulk_go/pseudobulk_go.smk \
-  --Params.function.pseudobulk_go.root=/path/to/pseudobulk_root \
-  --Params.function.pseudobulk_go.species=macaque \
+  --snakefile modules/function/pseudobulk_ora_gsea/pseudobulk_ora_gsea.smk \
+  --Params.function.pseudobulk_ora_gsea.root=/path/to/pseudobulk_root \
+  --Params.function.pseudobulk_ora_gsea.species=macaque \
   -o /path/to/out -t 8 --sdm apptainer \
-  --target function_pseudobulk_go_result
+  --target pseudobulk_ora_gsea_result
 ```
 
 真实运行配置示例（luanchao 项目，macaque；输出落在
@@ -229,7 +229,7 @@ python workflow/Omics/run_module.py \
   },
   "Params": {
     "function": {
-      "pseudobulk_go": {
+      "pseudobulk_ora_gsea": {
         "modes": [],
         "counters": [],
         "include_subclusters": false,
@@ -252,12 +252,12 @@ python workflow/Omics/run_module.py \
 
 | 规则 | 每作业单位 | 目标数 | 过滤生效层 |
 |---|---|---|---|
-| `function_pseudobulk_go` | 1 单元 | \|units.txt\| | 单元发现层(modes/counters/include_subclusters) |
-| `function_pseudobulk_gsea` | 1 单元 | \|units.txt\|(gsea_targets 再过滤一次) | 同上 |
-| `function_pseudobulk_set_focus`(表) | 1 (单元×集合),产 ora.tsv + 两张数据表 | 名册 sig_cells 组合数 $S$(不显著不出表,2026-12-08 起) | set_focus_targets 的 sig_cells 门控;链策略/cross_cell 输入改读每单元六表(`ora_source`),不再拉起表作业 |
-| `function_pseudobulk_set_focus_fig` | 1 (单元×集合),一次产出 figures×formats 个文件 | 名册 sig_cells 组合数 | set_focus_targets:modes/counters + sig_cells 门控(不显著不出图) |
-| `function_pseudobulk_set_locus_chain` | 1 (对比×细胞×集合),堆叠链图 | set_locus_chains.tsv 行数×stem×格式 | 链形裁剪(set_locus_policy) |
-| `function_pseudobulk_cross_cell` | 1 (对比×集合×图型×格式) | cross_cell_index.tsv 行×图型×格式 | discover_cross_cell(连续对比经 --designs 排除) |
+| `pseudobulk_ora_gsea_go_kegg` | 1 单元 | \|units.txt\| | 单元发现层(modes/counters/include_subclusters) |
+| `pseudobulk_ora_gsea_gsea` | 1 单元 | \|units.txt\|(gsea_targets 再过滤一次) | 同上 |
+| `pseudobulk_ora_gsea_set_focus`(表) | 1 (单元×集合),产 ora.tsv + 两张数据表 | 名册 sig_cells 组合数 $S$(不显著不出表,2026-12-08 起) | set_focus_targets 的 sig_cells 门控;链策略/cross_cell 输入改读每单元六表(`ora_source`),不再拉起表作业 |
+| `pseudobulk_ora_gsea_set_focus_fig` | 1 (单元×集合),一次产出 figures×formats 个文件 | 名册 sig_cells 组合数 | set_focus_targets:modes/counters + sig_cells 门控(不显著不出图) |
+| `pseudobulk_ora_gsea_set_locus_chain` | 1 (对比×细胞×集合),堆叠链图 | set_locus_chains.tsv 行数×stem×格式 | 链形裁剪(set_locus_policy) |
+| `pseudobulk_ora_gsea_cross_cell` | 1 (对比×集合×图型×格式) | cross_cell_index.tsv 行×图型×格式 | discover_cross_cell(连续对比经 --designs 排除) |
 | 收尾 | go_done / go_result / set_locus_policy | 各 1 | — |
 
 数量级的乘法链在上游:
@@ -268,7 +268,7 @@ python workflow/Omics/run_module.py \
 
 checkpoint 产物(`units.txt`、`unit_alias.tsv`、`sig_sets.tsv`、`set_locus_chains.tsv`、`cross_cell_index.tsv`)按
 `--rerun-triggers mtime` **不随代码改动重算**:改过发现/过滤逻辑后须删这些文件
-(或 `--forcerun scRNAseq_function_pseudobulk_go_index` 级联)才会按新代码重建。
+(或 `--forcerun scRNAseq_pseudobulk_ora_gsea_index` 级联)才会按新代码重建。
 目标函数层的 modes/counters 过滤对图/链/cross_cell 目标即时生效;表目标口径由链索引
 支配,以重建后的索引为准。
 
@@ -326,9 +326,9 @@ $$
 `padj < 0.05`(up/down 两方向取最小;即链内 max(padj) < 0.05)。不满足
 的行保留在 `set_locus_chains.tsv`(`figure = skip`,附 `reason`),不产图。
 
-方法选型分两级 checkpoint:`function_pseudobulk_set_locus_chain_index`
+方法选型分两级 checkpoint:`pseudobulk_ora_gsea_set_locus_chain_index`
 产出 `set_locus_chains_raw.tsv`(纯链发现,7 列);
-`function_pseudobulk_set_locus_policy` 只对链行涉及的基因级单元收集
+`pseudobulk_ora_gsea_set_locus_policy` 只对链行涉及的基因级单元收集
 每单元六张 go-kegg.r ORA 表(`go_up/go_down/kegg_up/kegg_down/gset_up/gset_down`)、
 `go_kegg_sets.gmt` 与 `GSEA/gsea.csv`(清单留档
 `set_locus_stats_manifest.tsv`,按单元一行),由
@@ -349,10 +349,10 @@ $$
   这一 GSEA 不显著的成因;注释只写 over-representation (ORA)。
 
 两类方法共享同一引擎(`modules/function/bin/set_locus_chain.py`, `--figures
-set_locus|concordance`),由同一规则 `function_pseudobulk_set_locus` 产出:输出文件名 {stem}
+set_locus|concordance`),由同一规则 `pseudobulk_ora_gsea_set_locus` 产出:输出文件名 {stem}
 (`set_locus_chain` / `set_locus_concordance`)即方法,chains.tsv `figure`
-列决定哪个 stem 被产出,引擎按 `--figures` 渲染;`function_pseudobulk_go_result`
-汇总输出。`function_pseudobulk_set_locus_overview` 按 (comparison x set)
+列决定哪个 stem 被产出,引擎按 `--figures` 渲染;`pseudobulk_ora_gsea_result`
+汇总输出。`pseudobulk_ora_gsea_set_locus_overview` 按 (comparison x set)
 产模式总览(`nes_slope_matrix` 轨迹+矩阵 + `summary.tsv`),行集 = chains.tsv 中选型非 skip 且覆盖
 >= 2 个 cell_type 的行(单细胞组合不注册目标、不产任何文件,与 cross_cell
 `single_significant_cell` 同口径);对比标签取
@@ -462,7 +462,7 @@ TSV `note` 列记原因（`drawn=False`）；ORA 列恒有值——不可测集�
 `row_gate = all` 时全部单元都画。
 
 **索引**：每组合（contrast x set）的产物归属由 checkpoint
-`function_pseudobulk_cross_cell_index` 判定，索引
+`pseudobulk_ora_gsea_cross_cell_index` 判定，索引
 `<outdir>/function/go_kegg/cross_cell_index.tsv`（列 `counter, mode, tissue,
 contrast, set, n_units, n_drawn, product, reason`）：该 set 在所有单元
 `gsea.csv` 均无行 → `product=skipped`（`reason=gsea_not_tested`）；`n_drawn==0`
@@ -473,7 +473,7 @@ contrast, set, n_units, n_drawn, product, reason`）：该 set 在所有单元
 逐组合统计只留档在索引行。引擎侧同用 `decide_product` 自检：实际过门控细胞数
 不足 2 直接报错拒图（索引与引擎不一致时先重建 `cross_cell_index.tsv`）。
 
-**参数（Params.function.pseudobulk_go.cross_cell）**：
+**参数（Params.function.pseudobulk_ora_gsea.cross_cell）**：
 
 | 键 | 说明 | 默认 |
 |---|---|---|

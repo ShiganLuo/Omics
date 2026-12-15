@@ -3,12 +3,12 @@
 
 Combines three products for a configured focus gene set:
   1. ORA (hypergeometric) of the set against the unit's up/down gene lists
-     (lists produced by go-kegg.r via function_pseudobulk_go), tested for
+     (lists produced by go-kegg.r via pseudobulk_ora_gsea_go_kegg), tested for
      every GMT set with BH per direction;
   2. a gsea.r/gseapy-style GSEA stack (running weighted-KS ES, hit barcode,
      gradient bar, sign-graded rank metric) drawn in the SAME ranking
      convention as gsea.r/--value-col, annotated with the NES/padj read
-     from the unit's fgsea table (gsea.csv of function_pseudobulk_gsea);
+     from the unit's fgsea table (gsea.csv of pseudobulk_ora_gsea_gsea);
   3. a volcano highlighting the set members, with the significantly
      up/down set members (ORA hits) name-labelled via a collision-free
      ladder in a right-side gutter.
@@ -179,7 +179,7 @@ def parse_args(argv: List[str]) -> argparse.Namespace:
                         help="focus gene-set name inside the GMT")
     parser.add_argument("-c", "--gsea-csv", required=True,
                         help="fgsea result table (GSEA/gsea.csv of "
-                             "function_pseudobulk_gsea) for NES/padj")
+                             "pseudobulk_ora_gsea_gsea) for NES/padj")
     parser.add_argument("--ora-up", action="append", dest="ora_up",
                         default=None, metavar="ORA_CSV",
                         help="go-kegg.r up-side ORA table (go_up.csv / "
@@ -195,6 +195,19 @@ def parse_args(argv: List[str]) -> argparse.Namespace:
     parser.add_argument("--value-col", default="stat",
                         help="ranking column; must match the fgsea run's "
                              "gsea.value_col (default: stat)")
+    parser.add_argument("--logfc-col", default="log2FC",
+                        help="log2 fold-change column of the DEG table; "
+                             "renamed to log2FC internally (default: log2FC)")
+    parser.add_argument("--stat-col", default="stat",
+                        help="test-statistic column of the DEG table; "
+                             "renamed to stat internally (default: stat)")
+    parser.add_argument("--p-col", default="pval",
+                        help="raw p-value column of the DEG table; renamed "
+                             "to pval internally (default: pval)")
+    parser.add_argument("--padj-col", default="pval_adj",
+                        help="adjusted p-value column of the DEG table; "
+                             "renamed to pval_adj internally "
+                             "(default: pval_adj)")
     parser.add_argument("--legend-prefix", default="Gene-set",
                         help="legend wording for set members, e.g. "
                              "'Senescence' (default: Gene-set)")
@@ -814,11 +827,23 @@ def load_unit_inputs(args: argparse.Namespace):
     tuple of (pd.DataFrame, set, set, dict)
         DEG table, up list, down list and the parsed GMT.
     """
-    deg = pd.read_csv(args.deg)
-    required = {args.gene_col, "log2FC", "stat", "pval", "pval_adj"}
+    deg = (pd.read_csv(args.deg, sep="\t")
+           if str(args.deg).endswith(".tsv") else pd.read_csv(args.deg))
+    required = {args.gene_col, args.logfc_col, args.stat_col,
+                args.p_col, args.padj_col}
     missing = required - set(deg.columns)
     if missing:
         raise ValueError(f"DEG table {args.deg} lacks columns: {sorted(missing)}")
+    # Boundary rename to the canonical internal schema (gene/log2FC/stat/
+    # pval/pval_adj): the data tables always carry canonical names, so
+    # downstream chain engines are schema-agnostic.  Identity mappings
+    # (pseudobulk DEG.csv) are a no-op.
+    rename = {args.logfc_col: "log2FC", args.stat_col: "stat",
+              args.p_col: "pval", args.padj_col: "pval_adj",
+              args.gene_col: "gene"}
+    deg = deg.rename(columns={k: v for k, v in rename.items() if k != v})
+    args.gene_col = "gene"
+    args.value_col = rename.get(args.value_col, args.value_col)
     up = load_gene_list(args.up)
     down = load_gene_list(args.down)
     gmt = load_gmt(args.gmt)

@@ -112,7 +112,7 @@ def parse_args(argv: List[str] | None = None) -> argparse.Namespace:
         help="force re-run specific rules or files; a bare RULE name runs ALL "
              "jobs of that rule (wildcards filled automatically when no "
              "--target is given), format: RULE, RULE:wildcard=value, or "
-             "/path/to/file, e.g. --forcerun function_pseudobulk_set_locus_overview")
+             "/path/to/file, e.g. --forcerun pseudobulk_ora_gsea_set_locus_overview")
     parser.add_argument("--forcerun-downstream", type=str, nargs="+",
         default=None,
         help="force re-run these rules/files AND continue through their "

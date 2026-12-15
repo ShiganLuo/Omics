@@ -258,7 +258,7 @@
           }
         }
       },
-      "function_pseudobulk_go": {
+      "pseudobulk_ora_gsea_go_kegg": {
         "type": "dict",
         "required": false,
         "properties": {
@@ -272,7 +272,7 @@
           }
         }
       },
-      "function_pseudobulk_go_index": {
+      "pseudobulk_ora_gsea_index": {
         "type": "dict",
         "required": false,
         "properties": {
@@ -1397,7 +1397,7 @@
     "function": {
       "type": "dict",
       "required": false,
-      "pseudobulk_go": {
+      "pseudobulk_ora_gsea": {
         "type": "dict",
         "required": false,
         "enabled": {

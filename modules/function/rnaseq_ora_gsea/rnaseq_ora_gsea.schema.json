@@ -1,0 +1,281 @@
+{
+  "indir": {
+    "type": "str",
+    "nullable": true,
+    "required": false,
+    "description": "diff_expression 根目录(每 genome 一个子目录);DEG 契约 <indir>/<genome>/<contrast>/TEcount/<contrast>.TEcount_Gene.name.tsv"
+  },
+  "outdir": {
+    "type": "str",
+    "required": true
+  },
+  "logdir": {
+    "type": "str",
+    "nullable": true,
+    "required": false
+  },
+  "ROOT_DIR": {
+    "type": "str",
+    "path": "dir",
+    "required": true
+  },
+  "OUTDIR_ROOT": {
+    "type": "str",
+    "path": "dir",
+    "nullable": true,
+    "required": false,
+    "description": "回执 .sh 时间戳备份池 <OUTDIR_ROOT>/log/cmd/ 的根;必须显式给出(common.smk 缺省回退字面量 output 会让回执散落)"
+  },
+  "comparisons": {
+    "type": "dict",
+    "nullable": true,
+    "required": false,
+    "description": "workflow 一等字段:genome -> contrast -> {control_group_name, experimental_group_name};链配置与图面 'control vs experimental' 标签的唯一来源"
+  },
+  "Params": {
+    "function": {
+      "GRCm39": {
+        "rnaseq_ora_gsea": {
+          "enabled": {
+            "type": "bool",
+            "required": false,
+            "description": "该 genome 启用本模块(单位发现只扫启用的 genome;node.py 任一 genome 启用即注册 enrichment.done 哨兵)"
+          },
+          "go_kegg": {
+            "type": "dict",
+            "required": false,
+            "species": {
+              "type": "enum",
+              "values": ["human", "mouse", "macaque"],
+              "required": false,
+              "description": "GO/KEGG 物种;run_module 单独运行需显式给出,空值在规则内 fail-fast 报出配置键"
+            },
+            "lfc_cut": {
+              "type": "float",
+              "required": false
+            },
+            "p_cut": {
+              "type": "float",
+              "required": false
+            },
+            "top": {
+              "type": "int",
+              "required": false
+            },
+            "formats": {
+              "type": "list",
+              "nullable": true,
+              "required": false,
+              "description": "图格式(多种同时输出);所有启用 genome 必须一致(规则输出 parse 期展开)。go-kegg.r 为 R 脚本,ggsave 设备集: png pdf svg ps eps tif tiff jpg jpeg"
+            },
+            "dpi": {
+              "type": "int",
+              "required": false
+            },
+            "gsets": {
+              "type": "list",
+              "nullable": true,
+              "required": false,
+              "description": "自定义基因集 GMT 路径列表(可多个);每个 GMT 经 enricher() 对 up/down 基因各跑一次,产出 gset_up.csv/gset_down.csv(与 go/kegg 四表同 schema),自定义集全量并入 go_kegg_sets.gmt(成员=GMT 原成员,SYMBOL 硬匹配,不做物种映射);默认 null = 不启用,gset_* 为空表。与 GO/KEGG 的合并方式由 gsets_mode 决定"
+            },
+            "gsets_mode": {
+              "type": "enum",
+              "values": ["override", "additive"],
+              "required": false,
+              "nullable": true,
+              "description": "gsets 与 GO/KEGG 的关系:override(默认)=覆盖,只执行自定义基因集(GO/KEGG 四表出空表、不产 back-to-back 图,go_kegg_sets.gmt 只含自定义集);additive=叠加(GO/KEGG 四表照旧 + gset 表,全量并入 gmt)。gsets 为空时本参数无效,始终跑 GO/KEGG。所有启用 genome 的 override 状态必须一致(输出列表 parse 期展开)"
+            }
+          },
+          "gsea": {
+            "type": "dict",
+            "required": false,
+            "value_col": {
+              "type": "enum",
+              "values": ["stat", "log2FC"],
+              "required": false,
+              "description": "GSEA 排序列;stat 为 DESeq2 Wald 统计量(推荐),log2FC 为效应量。set_focus 与链图复用同一取值"
+            },
+            "min_size": {
+              "type": "int",
+              "required": false,
+              "description": "GSEA 基因集与排序列表最小交集大小(fgsea minSize)"
+            },
+            "max_size": {
+              "type": "int",
+              "required": false,
+              "description": "GSEA 基因集与排序列表最大交集大小(fgsea maxSize)"
+            },
+            "formats": {
+              "type": "list",
+              "nullable": true,
+              "required": false,
+              "description": "GSEA 瀑布图格式(所有启用 genome 必须一致;gsea.r 为 R 脚本,ggsave 设备集)"
+            },
+            "dpi": {
+              "type": "int",
+              "required": false
+            }
+          },
+          "set_focus": {
+            "type": "dict",
+            "required": false,
+            "figures": {
+              "type": "enum",
+              "values": ["ora_vs_gsea", "single_panel", "rank_aligned"],
+              "required": false,
+              "default": ["ora_vs_gsea", "single_panel", "rank_aligned"],
+              "description": "焦点图型列表(可多选,空列表 = 仅出表不画焦点图):ora_vs_gsea = GSEA 三联 + 火山图(含 NES/padj 标注);single_panel = 火山图 + 成员 barcode + log2FC 密度单面板;rank_aligned = rank 对齐 metric landscape + barcode。每图型产出 <figure>.<fmt>;所有启用 genome 必须一致"
+            },
+            "legend": {
+              "type": "str",
+              "required": false,
+              "description": "焦点图图例中基因集的称呼(如 Senescence),默认 Gene-set"
+            },
+            "formats": {
+              "type": "list",
+              "nullable": true,
+              "required": false,
+              "description": "焦点图/链图格式(matplotlib savefig 全集);所有启用 genome 必须一致"
+            },
+            "dpi": {
+              "type": "int",
+              "required": false
+            },
+            "chain_max_labels": {
+              "type": "int",
+              "required": false,
+              "description": "链图与 rank_aligned 单图中引线标签的基因数上限(按首面板 |秩次指标| 取最大的若干个),默认 14"
+            }
+          },
+          "chains": {
+            "type": "list",
+            "nullable": true,
+            "required": false,
+            "description": "链定义列表,每项 {name, contrasts: [...]}:contrasts 是 >=2 个连续对比的有序列表(experimental[i] == control[i+1],声明顺序即链顺序,不做重排);name 为链名(输出路径段消毒后使用)。配置非空即启用链图/模式总览;配置有误(缺对比、不连续、重名)在链发现期 fail-fast"
+          }
+        }
+      },
+      "GRCh38": {
+        "rnaseq_ora_gsea": {
+          "enabled": {
+            "type": "bool",
+            "required": false,
+            "description": "该 genome 启用本模块(单位发现只扫启用的 genome;node.py 任一 genome 启用即注册 enrichment.done 哨兵)"
+          },
+          "go_kegg": {
+            "type": "dict",
+            "required": false,
+            "species": {
+              "type": "enum",
+              "values": ["human", "mouse", "macaque"],
+              "required": false,
+              "description": "GO/KEGG 物种;run_module 单独运行需显式给出,空值在规则内 fail-fast 报出配置键"
+            },
+            "lfc_cut": {
+              "type": "float",
+              "required": false
+            },
+            "p_cut": {
+              "type": "float",
+              "required": false
+            },
+            "top": {
+              "type": "int",
+              "required": false
+            },
+            "formats": {
+              "type": "list",
+              "nullable": true,
+              "required": false,
+              "description": "图格式(多种同时输出);所有启用 genome 必须一致(规则输出 parse 期展开)。go-kegg.r 为 R 脚本,ggsave 设备集: png pdf svg ps eps tif tiff jpg jpeg"
+            },
+            "dpi": {
+              "type": "int",
+              "required": false
+            },
+            "gsets": {
+              "type": "list",
+              "nullable": true,
+              "required": false,
+              "description": "自定义基因集 GMT 路径列表(可多个);每个 GMT 经 enricher() 对 up/down 基因各跑一次,产出 gset_up.csv/gset_down.csv(与 go/kegg 四表同 schema),自定义集全量并入 go_kegg_sets.gmt(成员=GMT 原成员,SYMBOL 硬匹配,不做物种映射);默认 null = 不启用,gset_* 为空表。与 GO/KEGG 的合并方式由 gsets_mode 决定"
+            },
+            "gsets_mode": {
+              "type": "enum",
+              "values": ["override", "additive"],
+              "required": false,
+              "nullable": true,
+              "description": "gsets 与 GO/KEGG 的关系:override(默认)=覆盖,只执行自定义基因集(GO/KEGG 四表出空表、不产 back-to-back 图,go_kegg_sets.gmt 只含自定义集);additive=叠加(GO/KEGG 四表照旧 + gset 表,全量并入 gmt)。gsets 为空时本参数无效,始终跑 GO/KEGG。所有启用 genome 的 override 状态必须一致(输出列表 parse 期展开)"
+            }
+          },
+          "gsea": {
+            "type": "dict",
+            "required": false,
+            "value_col": {
+              "type": "enum",
+              "values": ["stat", "log2FC"],
+              "required": false,
+              "description": "GSEA 排序列;stat 为 DESeq2 Wald 统计量(推荐),log2FC 为效应量。set_focus 与链图复用同一取值"
+            },
+            "min_size": {
+              "type": "int",
+              "required": false,
+              "description": "GSEA 基因集与排序列表最小交集大小(fgsea minSize)"
+            },
+            "max_size": {
+              "type": "int",
+              "required": false,
+              "description": "GSEA 基因集与排序列表最大交集大小(fgsea maxSize)"
+            },
+            "formats": {
+              "type": "list",
+              "nullable": true,
+              "required": false,
+              "description": "GSEA 瀑布图格式(所有启用 genome 必须一致;gsea.r 为 R 脚本,ggsave 设备集)"
+            },
+            "dpi": {
+              "type": "int",
+              "required": false
+            }
+          },
+          "set_focus": {
+            "type": "dict",
+            "required": false,
+            "figures": {
+              "type": "enum",
+              "values": ["ora_vs_gsea", "single_panel", "rank_aligned"],
+              "required": false,
+              "default": ["ora_vs_gsea", "single_panel", "rank_aligned"],
+              "description": "焦点图型列表(可多选,空列表 = 仅出表不画焦点图):ora_vs_gsea = GSEA 三联 + 火山图(含 NES/padj 标注);single_panel = 火山图 + 成员 barcode + log2FC 密度单面板;rank_aligned = rank 对齐 metric landscape + barcode。每图型产出 <figure>.<fmt>;所有启用 genome 必须一致"
+            },
+            "legend": {
+              "type": "str",
+              "required": false,
+              "description": "焦点图图例中基因集的称呼(如 Senescence),默认 Gene-set"
+            },
+            "formats": {
+              "type": "list",
+              "nullable": true,
+              "required": false,
+              "description": "焦点图/链图格式(matplotlib savefig 全集);所有启用 genome 必须一致"
+            },
+            "dpi": {
+              "type": "int",
+              "required": false
+            },
+            "chain_max_labels": {
+              "type": "int",
+              "required": false,
+              "description": "链图与 rank_aligned 单图中引线标签的基因数上限(按首面板 |秩次指标| 取最大的若干个),默认 14"
+            }
+          },
+          "chains": {
+            "type": "list",
+            "nullable": true,
+            "required": false,
+            "description": "链定义列表,每项 {name, contrasts: [...]}:contrasts 是 >=2 个连续对比的有序列表(experimental[i] == control[i+1],声明顺序即链顺序,不做重排);name 为链名(输出路径段消毒后使用)。配置非空即启用链图/模式总览;配置有误(缺对比、不连续、重名)在链发现期 fail-fast"
+          }
+        }
+      }
+    }
+  }
+}

@@ -242,7 +242,7 @@
       }
     },
     "function": {
-      "pseudobulk_go": {
+      "pseudobulk_ora_gsea": {
         "enabled": true,
         "modes": ["gene"],
         "counters": ["scTE"],
@@ -449,11 +449,11 @@
       "threads": 1,
       "mem_mb": 8000
     },
-    "function_pseudobulk_go": {
+    "pseudobulk_ora_gsea_go_kegg": {
       "threads": 1,
       "mem_mb": 8000
     },
-    "function_pseudobulk_go_index": {
+    "pseudobulk_ora_gsea_index": {
       "threads": 1
     },
     "scTE_build_index": {
@@ -532,27 +532,27 @@
       "threads": 1,
       "mem_mb": 8000
     },
-    "function_pseudobulk_gsea": {
+    "pseudobulk_ora_gsea_gsea": {
       "threads": 1,
       "mem_mb": 8000
     },
-    "function_pseudobulk_set_focus": {
+    "pseudobulk_ora_gsea_set_focus": {
       "threads": 1,
       "mem_mb": 8000
     },
-    "function_pseudobulk_set_locus_chain_index": {
+    "pseudobulk_ora_gsea_set_locus_chain_index": {
       "threads": 1,
       "mem_mb": 8000
     },
-    "function_pseudobulk_set_locus_policy": {
+    "pseudobulk_ora_gsea_set_locus_policy": {
       "threads": 1,
       "mem_mb": 8000
     },
-    "function_pseudobulk_set_locus": {
+    "pseudobulk_ora_gsea_set_locus": {
       "threads": 1,
       "mem_mb": 8000
     },
-    "function_pseudobulk_set_locus_overview": {
+    "pseudobulk_ora_gsea_set_locus_overview": {
       "threads": 1,
       "mem_mb": 8000
     },

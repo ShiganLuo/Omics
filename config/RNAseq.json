@@ -23,9 +23,8 @@
     },
     "ReplicationStress": {
       "enabled": true,
-      "exclude": ["TLSC2"],
-      "column_order": ["mFibroblast", "mESC", "TLSC", "ciTotiSC",
-                       "hFibroblast", "hESC", "prEpiSC", "ci8CLC", "hTBLC"],
+      "exclude": [],
+      "column_order": [],
       "font_size": 15.0,
       "geneset_mouse": "/data/16T/Database/Reference/geneset/replication_stress_mouse.gmt",
       "geneset_human": "/data/16T/Database/Reference/geneset/replication_stress_human.gmt",
@@ -228,6 +227,34 @@
     "function": {
       "GRCh38": {
         "enabled": true,
+        "rnaseq_ora_gsea": {
+          "enabled": true,
+          "go_kegg": {
+            "species": "human",
+            "gsets": null,
+            "gsets_mode": "override",
+            "lfc_cut": 1,
+            "p_cut": 0.05,
+            "top": 10,
+            "formats": ["png"],
+            "dpi": 300
+          },
+          "gsea": {
+            "value_col": "stat",
+            "min_size": 15,
+            "max_size": 500,
+            "formats": ["png"],
+            "dpi": 300
+          },
+          "set_focus": {
+            "figures": ["ora_vs_gsea", "single_panel", "rank_aligned"],
+            "legend": "Gene-set",
+            "chain_max_labels": 14,
+            "formats": ["png"],
+            "dpi": 300
+          },
+          "chains": []
+        },
         "function_go_kegg": {
           "lfc_cut": 1,
           "p_cut": 0.05,
@@ -278,6 +305,34 @@
       },
       "GRCm39": {
         "enabled": true,
+        "rnaseq_ora_gsea": {
+          "enabled": true,
+          "go_kegg": {
+            "species": "mouse",
+            "gsets": null,
+            "gsets_mode": "override",
+            "lfc_cut": 1,
+            "p_cut": 0.05,
+            "top": 10,
+            "formats": ["png"],
+            "dpi": 300
+          },
+          "gsea": {
+            "value_col": "stat",
+            "min_size": 15,
+            "max_size": 500,
+            "formats": ["png"],
+            "dpi": 300
+          },
+          "set_focus": {
+            "figures": ["ora_vs_gsea", "single_panel", "rank_aligned"],
+            "legend": "Gene-set",
+            "chain_max_labels": 14,
+            "formats": ["png"],
+            "dpi": 300
+          },
+          "chains": []
+        },
         "function_go_kegg": {
           "lfc_cut": 1,
           "p_cut": 0.05,
@@ -665,12 +720,51 @@
       "threads": 1,
       "mem_mb": 5600
     },
-    "function_pseudobulk_go": {
+    "pseudobulk_ora_gsea_go_kegg": {
       "threads": 1,
       "mem_mb": 8000
     },
-    "function_pseudobulk_go_index": {
+    "pseudobulk_ora_gsea_index": {
       "threads": 1
+    },
+    "rnaseq_ora_gsea_index": {
+      "threads": 1
+    },
+    "rnaseq_ora_gsea_go_kegg": {
+      "threads": 1,
+      "mem_mb": 8000
+    },
+    "rnaseq_ora_gsea_gsea": {
+      "threads": 1,
+      "mem_mb": 8000
+    },
+    "rnaseq_ora_gsea_sig_sets": {
+      "threads": 1,
+      "mem_mb": 8000
+    },
+    "rnaseq_ora_gsea_set_focus": {
+      "threads": 1,
+      "mem_mb": 8000
+    },
+    "rnaseq_ora_gsea_set_focus_fig": {
+      "threads": 1,
+      "mem_mb": 8000
+    },
+    "rnaseq_ora_gsea_set_locus_chain_index": {
+      "threads": 1,
+      "mem_mb": 8000
+    },
+    "rnaseq_ora_gsea_set_locus_policy": {
+      "threads": 1,
+      "mem_mb": 8000
+    },
+    "rnaseq_ora_gsea_set_locus": {
+      "threads": 1,
+      "mem_mb": 8000
+    },
+    "rnaseq_ora_gsea_set_locus_overview": {
+      "threads": 1,
+      "mem_mb": 8000
     },
     "gatk_index": {
       "threads": 4,

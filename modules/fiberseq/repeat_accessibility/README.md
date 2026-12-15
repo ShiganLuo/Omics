@@ -73,7 +73,7 @@ element 数）、`n_elements_m6a_<s>` / `n_elements_mcpg_<s>`（池内 ≥1 个�
 `wilcoxon_p_comparable`、`dir_youth_gt_aged / dir_n`、`dir_comp_youth_gt_aged / dir_comp_n`、
 `pooled_youth_per_mb / pooled_aged_per_mb / pooled_log2fc / pooled_rate_ratio_p`、`note`。
 
-**读法要点**：`log2fc` 正值 = 对照侧更高（即第二组 aged 更低）；显著性只看
+**读法要点**：`log2fc` 负值 = 第二组 aged 更低（即对照侧更高）；显著性只看
 `wilcoxon_p_comparable`（大单元）与 `pooled_rate_ratio_p`（TE 池）；两个均值口径并存时
 （如 alphaSat mCpG），以 `*_comparable` 口径下结论；`v_not_measurable` /
 `v_not_audited` 的类不入结论。
@@ -83,7 +83,7 @@ element 数）、`n_elements_m6a_<s>` / `n_elements_mcpg_<s>`（池内 ≥1 个�
 | config 键 | 引擎 CLI | 默认 | 说明 |
 |---|---|---|---|
 | `Params.repeat_accessibility.enabled` | — | `true` | node.py 门控；false 时不注册 outfiles、不进 DAG |
-| `Params.repeat_accessibility.groups` | `--groups`（JSON，规则传入） | `{}` | 恰好 2 组，第一组=对照（log2FC 分子） |
+| `Params.repeat_accessibility.groups` | `--groups`（JSON，规则传入） | `{}` | 恰好 2 组，第一组=对照（log2FC 分母） |
 | `Params.repeat_accessibility.threads` | `--threads` | `8` | 引擎 worker 进程数（I/O 受限，4–8 打满一块 HDD）；规则 `threads:` 同源 `rule_res` |
 | `Params.repeat_accessibility.random_windows_n` | `--windows` | `200` | 随机窗个数（长度加权抽样，窗间不重叠） |
 | `Params.repeat_accessibility.random_seed` | `--seed` | `20261213` | 随机窗抽样种子，同种子复现同一窗集 |
@@ -260,7 +260,7 @@ MM 解析规则（`mm_positions_fast`，与 telocen_norm 逐字节等价）：�
 **步骤 6 — 汇总、判定、写表**
 
 - verdict 优先级见 §2.4;密度 = marks/aligned×1e6(aligned = 0 → `NA`);
-  log2FC = log2(a/b),任一 ≤ 0 → `NA`(**NA 不画、不入结论、不给替代值**);
+  log2FC = log2(mean_aged / mean_youth),任一 ≤ 0 → `NA`(**NA 不画、不入结论、不给替代值**);
 - 写表全部临时文件 + `os.replace` 原子替换;密度 4 位小数、p 值 6 位有效数字;
   p 打印 `0` = 下溢 < 1e-300,不是"未算";
 - 日志逐 (sample, contig) 回报读段数、m6A/mCpG 标记数与耗时。
@@ -307,13 +307,13 @@ Bioinformatics 34:3094–3096）。重复区读段多重比对严重，MAPQ 是�
 
 ### 2.5 统计量与检验
 
-- **log2FC** = `log2(mean_youth / mean_aged)`，对照在前，**正值 = 第二组更低**。
+- **log2FC** = `log2(mean_aged / mean_youth)`（第二组/对照），**负值 = 第二组更低**。
 - **大单元**（区域/阵列/窗）：先算每单元 `marks/aligned_bp×1e6`，再对两样本
   `aligned_bp>0`（quantifiable）的单元取算术平均得 `mean_*`/`log2fc`；
   **配对 Wilcoxon signed-rank 只在 comparable 单元上算**（`wilcoxon_p_comparable`），
   `*_comparable` 同时给出 comparable 口径的均值与 log2FC 供核对；
   `dir_youth_gt_aged / dir_n` = quantifiable 单元中对照更高的个数（`dir_comp_*` 为 comparable 子集）。
-- **TE 池**：池化率比 `rate_ratio = (marks_y/aligned_y)/(marks_a/aligned_a)`，
+- **TE 池**：池化率比 `rate_ratio = (marks_a/aligned_a)/(marks_y/aligned_y)`（= 2^log2FC），
   暴露量 = 比对 bp；显著性为条件二项精确检验（= 精确 Poisson 率比检验）：给定总标记数
   `T`，`marks_y ~ Binomial(T, E_y/(E_y+E_a))`。`rate_ratio_p` 打印 `0` 表示
   p < 1e-300（下溢），不是"未算"。
@@ -342,9 +342,9 @@ Bioinformatics 34:3094–3096）。重复区读段多重比对严重，MAPQ 是�
   `fiberseq_analysis/telocen_norm/region_normalized.tsv` 逐字段相同（924 字段 0 处不一致）。
   本次接入只新增 CLI 旋钮，默认值与原常量逐一核对一致（`--help` 默认：
   200 / 20261213 / 20 / 10 / 10 / 0.9 / 1），测量语义未动。
-- 锚点复现（引擎交付 README §7，容差 0.02，实测最大偏差 0.0005）：m6A cen_core
-  +0.2477、cen_flank +0.1928、subtelomere +0.1294、telomere_core +0.6075；
-  mCpG −0.0049 / −0.0220 / +0.0047 / +1.0564（telomere_core 覆盖稀疏判 not_measurable）。
+- 锚点复现（引擎交付 README §7，telocen_norm 原锚点为 youth/aged 口径、此处按本定义换算取反，容差 0.02，实测最大偏差 0.0005）：m6A cen_core
+  −0.2477、cen_flank −0.1928、subtelomere −0.1294、telomere_core −0.6075；
+  mCpG +0.0049 / +0.0220 / −0.0047 / −1.0564（telomere_core 覆盖稀疏判 not_measurable）。
 
 ### 2.7 生物学意义
 
@@ -352,9 +352,9 @@ Bioinformatics 34:3094–3096）。重复区读段多重比对严重，MAPQ 是�
 Q1 前提。6mA（Hia5 沉积）在重复组单元上的密度 = 该处染色质的可及性足迹，因此
 `class_summary.tsv` 的 log2FC 直接对应"两个体之间重复区开放程度的组水平差异"：
 在可比较范围内，端粒/着丝粒四类区域、5 个卫星类中的 4 个、随机窗与 108 个 TE 池
-的绝大多数，m6A 均为 aged 侧更低（cen_flank +0.193、subtelomere +0.129、
-otherSat +0.110、LINE +0.140、200 随机窗 +0.138），而内源 mCpG 对照 ≈0
-（−0.022 ~ +0.005），说明该方向不是深度或归一化假象——与"重复区可及性随年龄下降"
+的绝大多数，m6A 均为 aged 侧更低（cen_flank −0.193、subtelomere −0.129、
+otherSat −0.110、LINE −0.140、200 随机窗 −0.138），而内源 mCpG 对照 ≈0
+（−0.005 ~ +0.022），说明该方向不是深度或归一化假象——与"重复区可及性随年龄下降"
 的普遍预期同向、量级一致。由于 n=1/组，这一步只能作为**个体间描述性趋势**；
 它同时给出边界：telomere_core 覆盖稀疏、cen_core 可比对性最差，两者的"梯度最深"
 候选措辞须等逐区域 MAPQ 全量审计（roadmap T1/T2）通过后才能升级为结论。

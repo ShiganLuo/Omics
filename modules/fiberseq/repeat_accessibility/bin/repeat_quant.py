@@ -48,8 +48,8 @@ much shorter than a fiber are both handled; the raw fibercluster rule
 overlap/unit_len >= 0.8 is recovered for units <= fiber length).
 
 Statistics (see README):
-  log2FC       = log2(mean_youth / mean_aged)   (reference group first,
-                positive = lower in aged)
+  log2FC       = log2(mean_aged / mean_youth)   (second group over reference,
+                positive = higher in aged)
   big units    paired Wilcoxon over comparable units only
   TE families  pooled rate-ratio test with exposure = aligned bp
                (conditional binomial == exact Poisson rate ratio)
@@ -965,11 +965,11 @@ def fmt_g(v: Optional[float]) -> str:
     return "NA" if v is None else f"{v:.6g}"
 
 
-def log2fc(a: Optional[float], b: Optional[float]) -> Optional[float]:
-    """log2(reference / other); positive = lower in the second group."""
-    if a is None or b is None or a <= 0 or b <= 0:
+def log2fc(ref: Optional[float], other: Optional[float]) -> Optional[float]:
+    """log2(other / reference) = log2(mean_aged / mean_youth); positive = higher in aged."""
+    if ref is None or other is None or ref <= 0 or other <= 0:
         return None
-    return math.log2(a / b)
+    return math.log2(other / ref)
 
 
 def paired_wilcoxon(y: Sequence[float], a: Sequence[float]) -> Optional[float]:
@@ -1440,8 +1440,8 @@ def write_family_table(path: str, rep: RepeatUniverse, accs: Dict[str, Any],
                                     int(a0["fam_mapq"][p]), int(a1["fam_mapq"][p]))
         d6 = [dens(m6a[0], aln[0]), dens(m6a[1], aln[1])]
         dc = [dens(mcpg[0], aln[0]), dens(mcpg[1], aln[1])]
-        rr6 = (d6[0] / d6[1]) if d6[0] and d6[1] else None
-        rrc = (dc[0] / dc[1]) if dc[0] and dc[1] else None
+        rr6 = (d6[1] / d6[0]) if d6[0] and d6[1] else None
+        rrc = (dc[1] / dc[0]) if dc[0] and dc[1] else None
         row += [fmt_g(log2fc(d6[0], d6[1])), fmt_g(log2fc(dc[0], dc[1])),
                 fmt_g(rr6), fmt_g(rrc),
                 fmt_g(rate_ratio_test(m6a[0], aln[0], m6a[1], aln[1])),

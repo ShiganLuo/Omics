@@ -8,6 +8,13 @@ ROOT_DIR = config.get("ROOT_DIR") or "."
 comparisons = config.get("comparisons", {})
 genome = config.get("genome", {})
 
+# {genome}/{contrast} 不得跨段吞斜杠:function/ 子树里有其它模块的
+# 子目录(如 rnaseq_ora_gsea/),无约束时 {genome} 会把 "rnaseq_ora_gsea/
+# GRCm39" 整段吞下,与子模块规则争抢同名产物(AmbiguousRuleException)。
+wildcard_constraints:
+    genome="[^/]+",
+    contrast="[^/]+"
+
 # 参数精确到 rule:参数挂在消费它的 rule 名下
 # (Params.function.<genome>.<rule_name>.<key>;原 go_kegg/gsea/gsva 嵌套组名
 # 拍平为 rule 名,叶子名作 key;无 module 级共享,读点写 config 全量路径字面链)。

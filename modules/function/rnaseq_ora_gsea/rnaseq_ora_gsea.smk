@@ -280,6 +280,8 @@ def chain_labels_json(wildcards):
 
 
 wildcard_constraints:
+    genome="[^/]+",
+    contrast="[^/]+",
     set="[^/]+",
     chain="[^/]+",
     stem="(set_locus_chain|set_locus_concordance)"

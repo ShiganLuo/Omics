@@ -1,0 +1,165 @@
+{
+  "indir": {
+    "type": "str",
+    "nullable": true,
+    "required": false
+  },
+  "outdir": {
+    "type": "str",
+    "nullable": true,
+    "required": true
+  },
+  "logdir": {
+    "type": "str",
+    "nullable": true,
+    "required": true
+  },
+  "samples": {
+    "type": "list",
+    "nullable": true,
+    "required": false
+  },
+  "ROOT_DIR": {
+    "type": "str",
+    "nullable": true,
+    "required": false
+  },
+  "inputs": {
+    "type": "dict",
+    "nullable": true,
+    "required": false,
+    "properties": {
+      "mods_relationship": {
+        "type": "dict",
+        "nullable": true,
+        "required": false,
+        "properties": {
+          "bam": {
+            "type": "dict",
+            "nullable": true,
+            "required": false
+          }
+        }
+      }
+    }
+  },
+  "Procedure": {
+    "type": "dict",
+    "nullable": true,
+    "required": false,
+    "properties": {}
+  },
+  "Params": {
+    "type": "dict",
+    "nullable": true,
+    "required": false,
+    "properties": {
+      "mods_relationship": {
+        "type": "dict",
+        "nullable": true,
+        "required": false,
+        "properties": {
+          "enabled": {
+            "type": "bool",
+            "nullable": true,
+            "required": false
+          },
+          "groups": {
+            "type": "dict",
+            "nullable": true,
+            "required": false
+          },
+          "threads": {
+            "type": "int",
+            "nullable": true,
+            "required": false
+          },
+          "tau": {
+            "type": "float",
+            "nullable": true,
+            "required": false
+          },
+          "min_mapq": {
+            "type": "int",
+            "nullable": true,
+            "required": false
+          },
+          "win": {
+            "type": "int",
+            "nullable": true,
+            "required": false
+          },
+          "min_obs": {
+            "type": "int",
+            "nullable": true,
+            "required": false
+          },
+          "min_fibers": {
+            "type": "int",
+            "nullable": true,
+            "required": false
+          },
+          "formats": {
+            "type": "list",
+            "nullable": true,
+            "required": false
+          },
+          "dpi": {
+            "type": "int",
+            "nullable": true,
+            "required": false
+          },
+          "force_rerun": {
+            "type": "bool",
+            "nullable": true,
+            "required": false
+          }
+        }
+      }
+    }
+  },
+  "genome": {
+    "type": "dict",
+    "nullable": true,
+    "required": false,
+    "properties": {
+      "fasta": {
+        "type": "str",
+        "nullable": true,
+        "required": false,
+        "path": "file"
+      },
+      "fai_index": {
+        "type": "str",
+        "nullable": true,
+        "required": false,
+        "path": "file"
+      },
+      "tss_bed": {
+        "type": "str",
+        "nullable": true,
+        "required": false,
+        "path": "file"
+      },
+      "repeat_bed": {
+        "type": "str",
+        "nullable": true,
+        "required": false,
+        "path": "file"
+      }
+    }
+  },
+  "env": {
+    "type": "dict",
+    "nullable": true,
+    "required": false,
+    "properties": {
+      "env_dir": {
+        "type": "str",
+        "path": "dir",
+        "nullable": true,
+        "required": false
+      }
+    }
+  }
+}

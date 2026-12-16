@@ -539,6 +539,38 @@ module fiberseq_epi_drift:
 logger.debug(f"fiberseq_epi_drift config: {fiberseq_epi_drift_config}")
 use rule epi_drift from fiberseq_epi_drift as Fiberseq_epi_drift
 
+fiberseq_mods_relationship_config = {
+    "ROOT_DIR": ROOT_DIR,
+    "OUTDIR_ROOT": outdir,
+    "env": config.get("env", {}),
+    "indir": aligned_dir,
+    "outdir": f"{analysis_outdir}/mods_relationship",
+    "logdir": f"{logdir}/group",
+    "samples": samples,
+    "inputs": {
+        "mods_relationship": {
+            "bam": {s: f"{aligned_dir}/{s}/{s}.fiberseq.fire.sorted.bam"
+                    for s in samples},
+        },
+    },
+    "Params": {
+        "mods_relationship": params.get("mods_relationship", {})
+    },
+    "genome": {
+        "fasta": fasta,
+        "fai_index": genome_ref.get("fai_index"),
+        "tss_bed": genome_ref.get("genes_bed"),
+        "repeat_bed": genome_ref.get("repeat_bed"),
+    },
+    "resources": config.get("resources", {}),
+}
+module fiberseq_mods_relationship:
+    snakefile: "../modules/fiberseq/mods_relationship/mods_relationship.smk"
+    config: fiberseq_mods_relationship_config
+logger.debug(f"fiberseq_mods_relationship config: {fiberseq_mods_relationship_config}")
+use rule mods_relationship_run from fiberseq_mods_relationship as Fiberseq_mods_relationship_run
+use rule mods_relationship_fig from fiberseq_mods_relationship as Fiberseq_mods_relationship_fig
+
 fiberseq_cen_read_level_config = {
     "ROOT_DIR": ROOT_DIR,
     "OUTDIR_ROOT": outdir,

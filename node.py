@@ -3059,7 +3059,7 @@ def runFiberseq(
 
     _run_compare = {}
     for _step in ("telocen_norm", "epi_drift", "cen_read_level",
-                  "repeat_accessibility"):
+                  "repeat_accessibility", "mods_relationship"):
         if not _enabled(datajson, _step):
             _run_compare[_step] = False
             continue
@@ -3103,6 +3103,26 @@ def runFiberseq(
         outfiles.append(f"{outdir}/fiberseq_analysis/epi_drift/epigenetic_drift.json")
         outfiles += _figs(f"{outdir}/fiberseq_analysis/epi_drift/epigenetic_drift",
                           _ed_fmts)
+    if _run_compare.get("mods_relationship"):
+        _mr_fmts = (datajson.get("Params", {}).get("mods_relationship", {})
+                    .get("formats") or ["png"])
+        if isinstance(_mr_fmts, str):
+            _mr_fmts = [_mr_fmts]
+        _mr_base = f"{outdir}/fiberseq_analysis/mods_relationship"
+        outfiles.append(f"{_mr_base}/summary/global_stats.tsv")
+        outfiles.append(f"{_mr_base}/summary/window_rates.tsv")
+        outfiles.append(f"{_mr_base}/summary/context_stats_long.tsv")
+        outfiles.append(f"{_mr_base}/summary/stats_summary.tsv")
+        outfiles.append(f"{_mr_base}/data_manifest.tsv")
+        _mr_ref = ((datajson.get("genome", {}) or {}).get("references", {}) or {}).get(
+            (datajson.get("genome", {}) or {}).get("default", ""), {}) or {}
+        _mr_stems = ["fig1_global_composition", "fig2_m5c_5hmc_relationship",
+                     "fig3_aging_delta", "fig6_single_molecule"]
+        if _mr_ref.get("genes_bed") and _mr_ref.get("repeat_bed"):
+            _mr_stems += ["fig4_context_5mc", "fig5_context_5hmc"]
+        for _mr_stem in _mr_stems:
+            outfiles += _figs(f"{_mr_base}/conclusion_figures/{_mr_stem}",
+                              _mr_fmts)
     if _run_compare.get("cen_read_level"):
         _cl_fmts = (datajson.get("Params", {}).get("cen_read_level", {})
                     .get("formats") or ["png"])

@@ -2449,6 +2449,74 @@
         "description": "Force the cached region computation to rerun even when the input fingerprint matches (stamp cache default replays region_normalized.tsv + class_diff_normalized.tsv and only re-renders plots)."
       }
     },
+    "mods_relationship": {
+      "enabled": {
+        "type": "bool",
+        "required": false,
+        "default": true,
+        "description": "Gate for mods_relationship (per-CpG-dyad 5mC/5hmC relationship + youth-vs-aged comparison). Default ON; skipped with a warning when no groups can be determined (Params.mods_relationship.groups unset and the meta design yields no single contrast)."
+      },
+      "groups": {
+        "type": "dict",
+        "required": false,
+        "default": {},
+        "description": "Two-group design {label: [samples]}, control group first; auto-derived from the single meta contrast when empty."
+      },
+      "threads": {
+        "type": "int",
+        "required": false,
+        "default": 8,
+        "description": "Parallel (sample, chromosome) extraction workers for mods_relationship_run."
+      },
+      "tau": {
+        "type": "float",
+        "required": false,
+        "default": 0.5,
+        "description": "Per-modification call threshold on the ML probability (independent per channel, modkit convention)."
+      },
+      "min_mapq": {
+        "type": "int",
+        "required": false,
+        "default": 20,
+        "description": "Minimum alignment MAPQ; secondary alignments are always skipped."
+      },
+      "win": {
+        "type": "int",
+        "required": false,
+        "default": 10000,
+        "description": "Single-molecule window size in bp."
+      },
+      "min_obs": {
+        "type": "int",
+        "required": false,
+        "default": 50,
+        "description": "Minimum own-strand observations per window for the window-level analysis."
+      },
+      "min_fibers": {
+        "type": "int",
+        "required": false,
+        "default": 20,
+        "description": "Minimum fibers per window for single-molecule statistics."
+      },
+      "formats": {
+        "type": "list",
+        "required": false,
+        "default": ["png"],
+        "description": "Figure output formats (repeated --format flags)."
+      },
+      "dpi": {
+        "type": "int",
+        "required": false,
+        "default": 200,
+        "description": "Figure dpi."
+      },
+      "force_rerun": {
+        "type": "bool",
+        "required": false,
+        "default": false,
+        "description": "Re-extract even when the per-chromosome npz products already exist."
+      }
+    },
     "epi_drift": {
       "enabled": {
         "type": "bool",

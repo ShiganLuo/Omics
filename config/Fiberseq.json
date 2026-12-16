@@ -711,6 +711,19 @@
       "dpi": 300,
       "force_rerun": false
     },
+    "mods_relationship": {
+      "enabled": true,
+      "groups": {},
+      "threads": 8,
+      "tau": 0.5,
+      "min_mapq": 20,
+      "win": 10000,
+      "min_obs": 50,
+      "min_fibers": 20,
+      "formats": ["png", "pdf"],
+      "dpi": 200,
+      "force_rerun": false
+    },
     "epi_drift": {
       "enabled": true,
       "groups": {},
@@ -1041,6 +1054,8 @@
     "fibertools": "/data/16T/Database/env/fibertools/fibertools.sif",
     "pbmm2": "/data/16T/Database/env/pbmm2/pbmm2.sif",
     "fiberseq": "/data/16T/Database/env/fiberseq/fiberseq.sif",
+    "mods_relationship_run": "/data/16T/Database/env/fiberseq/fiberseq.sif",
+    "mods_relationship_fig": "/data/16T/Database/env/fiberseq/fiberseq.sif",
     "epi_drift": "/data/16T/Database/env/fiberseq/fiberseq.sif",
     "replication": "/data/16T/Database/env/scanpy/scanpy.sif",
     "rnap": "/data/16T/Database/env/scanpy/scanpy.sif",
@@ -1203,6 +1218,14 @@
         "min_mem_mb": 16000,
         "max_mem_mb": 200000
       }
+    },
+    "mods_relationship_run": {
+      "threads": 8,
+      "mem_mb": 16000
+    },
+    "mods_relationship_fig": {
+      "threads": 2,
+      "mem_mb": 8000
     },
     "epi_drift": {
       "threads": 4,

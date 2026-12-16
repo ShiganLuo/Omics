@@ -1,0 +1,13 @@
+name: TEsenescence
+channels:
+  - conda-forge
+  - bioconda
+dependencies:
+  - python=3.11
+  - numpy
+  - scipy
+  - pandas
+  - matplotlib
+  - scanpy
+  - gseapy
+  - pyyaml

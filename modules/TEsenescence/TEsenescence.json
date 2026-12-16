@@ -1,0 +1,57 @@
+{
+  "outdir": "tesenescence_analysis",
+  "logdir": "log",
+  "ROOT_DIR": ".",
+  "h5ad_counts": {
+    "Uterus": "path/to/Uterus_scTE_merged.h5ad"
+  },
+  "h5ad_annot": {
+    "Uterus": "path/to/Uterus_scTE_auto.h5ad"
+  },
+  "deg_te": {
+    "Uterus": "path/to/Uterus/all_pseudobulk_DEG.csv"
+  },
+  "deg_gene": {
+    "Uterus": "path/to/Uterus/all_pseudobulk_DEG.gene.csv"
+  },
+  "rmsk_gtf": null,
+  "gmts": [],
+  "Procedure": {
+    "python3": "python3"
+  },
+  "Params": {
+    "TEsenescence": {
+      "shared": {
+        "panels": {
+          "SASP_cytokine": ["IL6", "IL1A", "IL1B", "IL1RN", "CXCL1", "CXCL2", "CXCL3", "CXCL8", "CXCL10", "CCL2", "CCL20", "TNF", "LIF", "OSM", "CSF2"],
+          "SASP_ECM_remodelling": ["MMP1", "MMP3", "MMP9", "MMP10", "MMP14", "TIMP1", "TIMP2", "SERPINE1", "PLAU", "PLAUR", "PTGS2"],
+          "SASP_other": ["ICAM1", "VCAM1", "TNFRSF11B", "GDF15", "AREG", "HBEGF", "TGFB1", "IGFBP3", "IGFBP7"],
+          "senescence_arrest": ["CDKN1A", "CDKN2A", "CDKN1B", "TP53", "GADD45A", "GADD45B", "MKI67"],
+          "cGAS_STING_core": ["MB21D1", "TMEM173", "TBK1", "IKBKB", "RELA", "IRF3", "NFKBIA", "TANK"],
+          "IFN_effectors": ["IFNB1", "IFIT1", "IFIT2", "IFIT3", "ISG15", "MX1", "MX2", "IFI6", "IFI44", "IFI44L", "OAS1", "OAS2", "OAS3", "DDX58", "IFIH1", "STAT1", "STAT2", "IRF7"]
+        },
+        "te_candidates": null,
+        "focus_cell_types": {},
+        "strict_padj": 0.05,
+        "strict_lfc": 1.0,
+        "nominal_padj": 0.05,
+        "depth_control": true
+      },
+      "tesen_gsea": {
+        "permutation_num": 1000,
+        "min_set_size": 15,
+        "max_set_size": 500,
+        "seed": 0
+      },
+      "tesen_figures": {
+        "formats": ["png"],
+        "dpi": 300,
+        "max_rows": 30,
+        "capable_families": ["ERVK"]
+      }
+    }
+  },
+  "env": {
+    "TEsenescence": "path/to/TEsenescence.sif"
+  }
+}

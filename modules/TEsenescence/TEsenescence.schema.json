@@ -1,0 +1,205 @@
+{
+  "outdir": {
+    "type": "str",
+    "nullable": true,
+    "required": true,
+    "path": "dir"
+  },
+  "logdir": {
+    "type": "str",
+    "nullable": true,
+    "required": true,
+    "path": "dir"
+  },
+  "ROOT_DIR": {
+    "type": "str",
+    "nullable": true,
+    "required": false
+  },
+  "h5ad_counts": {
+    "type": "dict",
+    "nullable": false,
+    "required": true,
+    "properties": {
+      "Uterus": {
+        "type": "str",
+        "nullable": true,
+        "required": false,
+        "path": "file"
+      }
+    }
+  },
+  "h5ad_annot": {
+    "type": "dict",
+    "nullable": false,
+    "required": true,
+    "properties": {
+      "Uterus": {
+        "type": "str",
+        "nullable": true,
+        "required": false,
+        "path": "file"
+      }
+    }
+  },
+  "deg_te": {
+    "type": "dict",
+    "nullable": false,
+    "required": true,
+    "properties": {
+      "Uterus": {
+        "type": "str",
+        "nullable": true,
+        "required": false,
+        "path": "file"
+      }
+    }
+  },
+  "deg_gene": {
+    "type": "dict",
+    "nullable": false,
+    "required": true,
+    "properties": {
+      "Uterus": {
+        "type": "str",
+        "nullable": true,
+        "required": false,
+        "path": "file"
+      }
+    }
+  },
+  "rmsk_gtf": {
+    "type": "str",
+    "nullable": true,
+    "required": false,
+    "path": "file"
+  },
+  "gmts": {
+    "type": "list",
+    "nullable": true,
+    "required": false,
+    "path": "file"
+  },
+  "Procedure": {
+    "type": "dict",
+    "nullable": true,
+    "required": false,
+    "properties": {}
+  },
+  "Params": {
+    "type": "dict",
+    "nullable": true,
+    "required": false,
+    "properties": {
+      "TEsenescence": {
+        "type": "dict",
+        "nullable": true,
+        "required": false,
+        "properties": {
+          "shared": {
+            "type": "dict",
+            "nullable": true,
+            "required": false,
+            "properties": {
+              "panels": {
+                "type": "dict",
+                "nullable": false,
+                "required": true
+              },
+              "te_candidates": {
+                "type": "list",
+                "nullable": true,
+                "required": false
+              },
+              "focus_cell_types": {
+                "type": "dict",
+                "nullable": true,
+                "required": false
+              },
+              "strict_padj": {
+                "type": "float",
+                "nullable": true,
+                "required": false
+              },
+              "strict_lfc": {
+                "type": "float",
+                "nullable": true,
+                "required": false
+              },
+              "nominal_padj": {
+                "type": "float",
+                "nullable": true,
+                "required": false
+              },
+              "depth_control": {
+                "type": "bool",
+                "nullable": true,
+                "required": false
+              }
+            }
+          },
+          "tesen_gsea": {
+            "type": "dict",
+            "nullable": true,
+            "required": false,
+            "properties": {
+              "permutation_num": {
+                "type": "int",
+                "nullable": true,
+                "required": false
+              },
+              "min_set_size": {
+                "type": "int",
+                "nullable": true,
+                "required": false
+              },
+              "max_set_size": {
+                "type": "int",
+                "nullable": true,
+                "required": false
+              },
+              "seed": {
+                "type": "int",
+                "nullable": true,
+                "required": false
+              }
+            }
+          },
+          "tesen_figures": {
+            "type": "dict",
+            "nullable": true,
+            "required": false,
+            "properties": {
+              "formats": {
+                "type": "list",
+                "nullable": true,
+                "required": false
+              },
+              "dpi": {
+                "type": "int",
+                "nullable": true,
+                "required": false
+              },
+              "max_rows": {
+                "type": "int",
+                "nullable": true,
+                "required": false
+              },
+              "capable_families": {
+                "type": "list",
+                "nullable": true,
+                "required": false
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  "env": {
+    "type": "dict",
+    "nullable": true,
+    "required": false,
+    "properties": {}
+  }
+}

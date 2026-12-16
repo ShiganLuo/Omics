@@ -7,14 +7,10 @@ logdir = config.get("logdir") or "log"
 root = config.get("Params", {}).get("function", {}).get("pseudobulk_ora_gsea", {}).get("root") or indir
 modes = config.get("Params", {}).get("function", {}).get("pseudobulk_ora_gsea", {}).get("modes") or ["gene"]
 counters = config.get("Params", {}).get("function", {}).get("pseudobulk_ora_gsea", {}).get("counters") or []
-# modes defaults to the legal universe (all/te are rejected at schema level);
-# counters == [] means no restriction: consume every counter scanpy produced
 
 go_formats = config.get("Params", {}).get("function", {}).get("pseudobulk_ora_gsea", {}).get("go_kegg", {}).get("formats", ["png"])
 gsets_list = config.get("Params", {}).get("function", {}).get("pseudobulk_ora_gsea", {}).get("go_kegg", {}).get("gsets") or []
 gsets_mode = config.get("Params", {}).get("function", {}).get("pseudobulk_ora_gsea", {}).get("go_kegg", {}).get("gsets_mode") or "override"
-# gsets_mode=override runs ONLY the custom gene sets: the GO/KEGG
-# back-to-back figures are not produced and must not be declared outputs.
 gsets_override = bool(gsets_list) and gsets_mode == "override"
 gsea_formats = config.get("Params", {}).get("function", {}).get("pseudobulk_ora_gsea", {}).get("gsea", {}).get("formats", ["png"])
 focus_formats = config.get("Params", {}).get("function", {}).get("pseudobulk_ora_gsea", {}).get("set_focus", {}).get("formats", ["png"])

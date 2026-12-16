@@ -13,16 +13,16 @@ SCRIPT_DIR=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
 #     -o /data/16T/luosg/results/46 \
 #     --log /data/16T/luosg/log/RNAseq_Totipotency.log \
 #     --sdm
-python ${SCRIPT_DIR}/run.py \
-    -m /data/16T/luosg/data/meta_RNAseq_P06.tsv \
-    -w RNAseq \
-    -o /data/16T/luosg/output/PlaB_P6 \
-    -t 48 \
-    --log /data/16T/luosg/log/RNAseq_PlaB_P6.log \
-    --sdm \
-    --rerun-triggers mtime \
-    --Params.function.GRCm39.function_gsea.gmt /data/16T/luosg/data/liukai/mouse.gmt \
-    --forcerun rnaseq_ora_gsea_result \
+# python ${SCRIPT_DIR}/run.py \
+#     -m /data/16T/luosg/data/meta_RNAseq_P06.tsv \
+#     -w RNAseq \
+#     -o /data/16T/luosg/output/PlaB_P6 \
+#     -t 48 \
+#     --log /data/16T/luosg/log/RNAseq_PlaB_P6.log \
+#     --sdm \
+#     --rerun-triggers mtime \
+#     --Params.function.GRCm39.function_gsea.gmt /data/16T/luosg/data/liukai/mouse.gmt \
+#     --forcerun rnaseq_ora_gsea_result \
     # --dry-run
 
 # python ${SCRIPT_DIR}/run.py \
@@ -148,14 +148,15 @@ python ${SCRIPT_DIR}/run.py \
 #   --genome.default T2T_mhaESC_v1.5 \
 #   --dry-run
 
-# python ${SCRIPT_DIR}/run.py \
-#   -m /data/16T/luosg/data/meta_Fiberseq_luanchao.tsv \
-#   -w Fiberseq \
-#   -o /data/16T/luosg/output/luanchao_mulatta \
-#   --log /data/16T/luosg/log/luanchao_Fiberseq.log \
-#   --sdm apptainer \
-#   --rerun-triggers mtime \
-#   --genome.default Mmul_T2T \
-#   --forcerun telocen_norm
+python ${SCRIPT_DIR}/run.py \
+  -m /data/16T/luosg/data/meta_Fiberseq_luanchao.tsv \
+  -w Fiberseq \
+  -o /data/16T/luosg/output/luanchao_mulatta \
+  --log /data/16T/luosg/log/luanchao_Fiberseq.log \
+  --sdm apptainer \
+  --rerun-triggers mtime \
+  --genome.default Mmul_T2T \
+  --forcerun mods_relationship_result \
+  --dry-run
 
 ##########################

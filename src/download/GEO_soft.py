@@ -195,7 +195,7 @@ def test_proxy(
     timeout: int = 10,
 ) -> None:
     """Test proxy connectivity."""
-    logger.info(f"[INFO] Testing proxy: {proxy}")
+    logger.info(f"Testing proxy: {proxy}")
 
     session = create_session(proxy)
 
@@ -206,7 +206,7 @@ def test_proxy(
         )
 
         logger.info(
-            f"[INFO] Proxy test successful: "
+            f"Proxy test successful: "
             f"HTTP {response.status_code}"
         )
 
@@ -1616,17 +1616,17 @@ def main() -> int:
         )
 
     logger.info(
-        f"[INFO] Accessions: "
+        f"Accessions: "
         f"{len(accessions)}"
     )
 
     logger.info(
-        f"[INFO] Threads: "
+        f"Threads: "
         f"{args.threads}"
     )
 
     logger.info(
-        f"[INFO] SRA: "
+        f"SRA: "
         f"{'disabled' if args.no_sra else 'enabled'}"
     )
 
@@ -1681,18 +1681,18 @@ def main() -> int:
                 )
 
     logger.info(
-        f"[INFO] Success: "
+        f"Success: "
         f"{len(accessions) - len(failures)}"
     )
 
     logger.info(
-        f"[INFO] Failed: "
+        f"Failed: "
         f"{len(failures)}"
     )
 
     if failures:
         logger.info(
-            "[INFO] Failed accessions:"
+            "Failed accessions:"
         )
 
         for accession in failures:

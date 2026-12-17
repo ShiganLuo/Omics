@@ -25,11 +25,8 @@ from typing import Any, Callable, Dict, List, Literal, Optional
 import pandas as pd
 
 _SCRIPT_DIR = Path(__file__).resolve().parent
-_PARENT_DIR = _SCRIPT_DIR.parent
-if str(_PARENT_DIR) not in sys.path:
-    sys.path.insert(0, str(_PARENT_DIR))
-if str(_PARENT_DIR.parent) not in sys.path:
-    sys.path.insert(0, str(_PARENT_DIR.parent))
+if str(_SCRIPT_DIR.parent.parent) not in sys.path:
+    sys.path.insert(0, str(_SCRIPT_DIR.parent.parent))
 
 from src.download.LogUtil import setup_logger
 

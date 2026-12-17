@@ -19,7 +19,7 @@ Cell Rep Methods 2024 [1]、Genome Res 2024 [2]、Nat Genet 2025 [3]。
 | `haplotype/` | haplotype_diff | haplotype_diff.tsv |
 | `censat/` | censat_run | censat_*.tsv + PDF |
 | `telocen_norm/` | telocen_norm | region_normalized.tsv / class_diff_normalized.tsv + telocen_normalized.{fmt}（两组端粒-着丝粒区域深度归一化比较，fig2） |
-| `epi_drift/` | epi_drift | epigenetic_drift_windows.tsv / epigenetic_drift.json + epigenetic_drift.{fmt}（两组单纤维 m5CpG 方差漂移检验，fig9） |
+| `epi_drift/` | epi_drift | 每个 `Params.epi_drift.mod` 条目（5mC 默认 / 5hmC / 5mC+5hmC）一套 epigenetic_drift{tag}_windows.tsv / .json + .{fmt}（两组单纤维 CpG 修饰方差漂移检验，fig9；tag 恒为 _5mC/_5hmC/_5mC_5hmC） |
 | `cen_read_level/` | cen_read_level_known_aligned, cen_read_level_scan, cen_read_level_compare | {sample_id}_known_aligned_names.txt / {sample_id}_alphasat_reads.tsv / {sample_id}_scan_summary.json / cen_read_level_stats.tsv + fig1-3（无比对 alphaSat 单分子筛查与两组比较） |
 | `track/` | track_run | *.bw + trackDb.txt |
 | `idli/` | idli_run, idli_fig | idli_{footprints,type_summary,horizon,enrichment,triplets,qc}.tsv + idli_{horizon,umap,enrichment}.{fmt}（IDLI 核小体形变分型，Yang 2026） |
@@ -45,7 +45,7 @@ raw rgba`（matplotlib savefig 全集），非法值在解析期即报错。dpi 
 | `Params.fiberseq_diff.formats` | `-f/--format`（可重复） | pdf | `volcano_{contrast}` |
 | `Params.fiberseq_censat.formats` | `--format`（可重复） | pdf | `{sample_id}.censat_profile` |
 | `Params.telocen_norm.formats` | `--format`（可重复） | png | `telocen_normalized` |
-| `Params.epi_drift.formats` | `--format`（可重复） | png | `epigenetic_drift` |
+| `Params.epi_drift.formats` | `--format`（可重复） | png | `epigenetic_drift{tag}`（tag=_5mC/_5hmC/_5mC_5hmC） |
 | `Params.cen_read_level.formats` | `--format`（可重复） | png | `fig1_attrition_abundance` / `fig2_accessibility` / `fig3_mcpg` |
 
 注：`censat_profile.py`/`footprint_profile.py`/`motif_profile.py` 的 `-f`

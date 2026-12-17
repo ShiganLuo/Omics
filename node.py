@@ -3107,10 +3107,19 @@ def runFiberseq(
                     .get("formats") or ["png"])
         if isinstance(_ed_fmts, str):
             _ed_fmts = [_ed_fmts]
-        outfiles.append(f"{outdir}/fiberseq_analysis/epi_drift/epigenetic_drift_windows.tsv")
-        outfiles.append(f"{outdir}/fiberseq_analysis/epi_drift/epigenetic_drift.json")
-        outfiles += _figs(f"{outdir}/fiberseq_analysis/epi_drift/epigenetic_drift",
-                          _ed_fmts)
+        _ed_mods = (datajson.get("Params", {}).get("epi_drift", {})
+                    .get("mod") or ["5mC"])
+        if isinstance(_ed_mods, str):
+            _ed_mods = [_ed_mods]
+        _ed_tags = [{"5mC": "_5mC", "5hmC": "_5hmC", "5mC+5hmC": "_5mC_5hmC"}.get(
+            m, "_" + m) for m in _ed_mods]
+        for _ed_tag in _ed_tags:
+            outfiles.append(f"{outdir}/fiberseq_analysis/epi_drift/"
+                            f"epigenetic_drift{_ed_tag}_windows.tsv")
+            outfiles.append(f"{outdir}/fiberseq_analysis/epi_drift/"
+                            f"epigenetic_drift{_ed_tag}.json")
+            outfiles += _figs(f"{outdir}/fiberseq_analysis/epi_drift/"
+                              f"epigenetic_drift{_ed_tag}", _ed_fmts)
     if _run_compare.get("mods_relationship"):
         _mr_fmts = (datajson.get("Params", {}).get("mods_relationship", {})
                     .get("formats") or ["png"])

@@ -727,6 +727,7 @@
     "epi_drift": {
       "enabled": true,
       "groups": {},
+      "mod": ["5mC", "5hmC"],
       "threads": 4,
       "win": 5000,
       "min_fibers": 20,

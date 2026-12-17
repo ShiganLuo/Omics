@@ -1,27 +1,34 @@
 #!/usr/bin/env python3
-"""Epigenetic drift analysis (fig9): per-fiber m5CpG fraction variance between
-two groups over random windows, plus the fig9-style two-panel plot.
+"""Epigenetic drift analysis (fig9): per-fiber CpG-modification fraction
+variance between two groups over random windows, plus the fig9-style
+two-panel plot.
+
+The modification counted is selected by --mod: ``5mC`` (default),
+``5hmC`` or ``5mC+5hmC`` (both combined, matching telocen_norm's
+C+m/C+h, G-m/G-h "mCpG" convention).  The pipeline passes one value per
+invocation; run it per mod to produce one result set per modification.
 
 Port of conclusion_figures/plot_fig9_drift.py (data half) and
 plot_fig9_replot.py (plot half) to a single reusable module script; group
 labels come from --groups JSON instead of hardcoded youth/aged.
 
-Per window: fibers covering >=50% of the window give a m5CpG fraction
-(m5CpG marks / covered bp); groups with >= --min-fibers fibers are kept and
-subsampled to --subsample fibers per side; per-group mean and variance are
-reported.  Drift = variance of the per-fiber m5CpG fraction.
+Per window: fibers covering >=50% of the window give a CpG-modification
+fraction (marks of the selected mod code / covered bp); groups with
+>= --min-fibers fibers are kept and subsampled to --subsample fibers per
+side; per-group mean and variance are reported.  Drift = variance of the
+per-fiber CpG-modification fraction.
 
 RNG: window draws use one global RNG from --seed; the per-window fiber
 subsample uses a window-keyed RNG so results do not depend on iteration
 order (the original script shuffled with a global RNG — same method,
 order-independent reproducibility).
 
-The window computation is cached in a stamp file next to the outputs (input
-file stats + compute parameters + the window rows themselves — Snakemake
-removes declared outputs before re-running a job, so the cache carries the
-data).  A matching stamp replays the outputs instead of recomputing;
-plotting re-renders on every run.  --force-rerun recomputes even when the
-stamp matches.
+The window computation is cached in a per-mod stamp file next to the outputs
+(input file stats + compute parameters + the window rows themselves —
+Snakemake removes declared outputs before re-running a job, so the cache
+carries the data).  A matching stamp replays the outputs instead of
+recomputing; plotting re-renders on every run.  --force-rerun recomputes
+even when the stamp matches.
 
 Outputs:
   <windows-out>     chrom start end mean_<A> mean_<B> var_<A> var_<B>
@@ -33,10 +40,11 @@ Usage:
   python epi_drift.py \
       --bams '{"S1": "S1.fiberseq.fire.sorted.bam", "S2": "S2.fiberseq.fire.sorted.bam"}' \
       --groups '{"group_a": ["S1"], "group_b": ["S2"]}' \
+      --mod 5mC \
       --fai genome.fa.fai \
-      --windows-out out/epigenetic_drift_windows.tsv \
-      --summary-out out/epigenetic_drift.json \
-      --out-base out/epigenetic_drift --format png
+      --windows-out out/epigenetic_drift_5mC_windows.tsv \
+      --summary-out out/epigenetic_drift_5mC.json \
+      --out-base out/epigenetic_drift_5mC --format png
 """
 import argparse
 import csv
@@ -67,6 +75,11 @@ PlotFormat = str
 
 VALID_FORMATS = ("png", "pdf", "svg", "ps", "eps", "tif", "tiff", "jpg",
                  "jpeg", "pgf", "raw", "rgba")
+
+MODS = ("5mC", "5hmC", "5mC+5hmC")
+MOD_MM_CODES = {"5mC": "m", "5hmC": "h", "5mC+5hmC": "mh"}
+MOD_LABELS = {"5mC": "m5CpG", "5hmC": "5hmCpG", "5mC+5hmC": "mCpG"}
+MOD_TAGS = {"5mC": "_5mC", "5hmC": "_5hmC", "5mC+5hmC": "_5mC_5hmC"}
 
 Row = Tuple[str, int, int, float, float, float, float]
 
@@ -205,12 +218,17 @@ def sample_windows(chroms: List[str], fai: Dict[str, int], win: int,
     return windows
 
 
-def fiber_fracs(bams: List[str], chrom: str, s: int, e: int) -> List[float]:
-    """Per-fiber m5CpG fraction over [s, e), pooled over the group's BAMs.
+def fiber_fracs(bams: List[str], chrom: str, s: int, e: int,
+                mod: str = "5mC") -> List[float]:
+    """Per-fiber CpG-modification fraction over [s, e), pooled over the
+    group's BAMs.
 
-    Fibers covering <50% of the window are dropped.
+    Fibers covering <50% of the window are dropped.  Only MM entries whose
+    modification code maps to ``mod`` count as marks (C+<code> /
+    G-<code>, matching telocen_norm's C+m/C+h, G-m/G-h convention).
     """
     out = []
+    mod_codes = MOD_MM_CODES[mod]
     for path in bams:
         af = pysam.AlignmentFile(path, "rb")
         for r in af.fetch(chrom, s, e):
@@ -237,7 +255,8 @@ def fiber_fracs(bams: List[str], chrom: str, s: int, e: int) -> List[float]:
             seq = r.query_sequence or ""
             if r.has_tag("MM"):
                 for part in str(r.get_tag("MM")).split(";"):
-                    if part[:2] in ("C+", "G-"):
+                    if (len(part) > 2 and part[:2] in ("C+", "G-")
+                            and part[2] in mod_codes):
                         for p in mm_positions(part, seq):
                             x = ref_of_read.get(p)
                             if x is not None and s <= x < e:
@@ -249,7 +268,8 @@ def fiber_fracs(bams: List[str], chrom: str, s: int, e: int) -> List[float]:
 
 def compute_drift(group_bams: Dict[str, List[str]], label_a: str, label_b: str,
                   windows: List[Tuple[str, int, int]], args: argparse.Namespace) -> List[Row]:
-    """Per-window group means and variances of the per-fiber m5CpG fraction.
+    """Per-window group means and variances of the per-fiber
+    CpG-modification fraction.
 
     Windows where either group has < --min-fibers fibers (before subsampling)
     or both variances are zero are dropped.  Fiber subsampling is keyed by
@@ -257,8 +277,8 @@ def compute_drift(group_bams: Dict[str, List[str]], label_a: str, label_b: str,
     """
     rows = []
     for chrom, s, e in windows:
-        fa = fiber_fracs(group_bams[label_a], chrom, s, e)
-        fb = fiber_fracs(group_bams[label_b], chrom, s, e)
+        fa = fiber_fracs(group_bams[label_a], chrom, s, e, args.mod)
+        fb = fiber_fracs(group_bams[label_b], chrom, s, e, args.mod)
         if len(fa) < args.min_fibers or len(fb) < args.min_fibers:
             continue
         wrng = random.Random(f"{args.seed}:{chrom}:{s}")
@@ -311,7 +331,8 @@ def summarize_drift(rows: List[Row], labels: List[str],
         "sign_test_p": p,
         "median_var_ratio": statistics.median(ratios),
         "params": {
-            "win": args.win, "min_fibers": args.min_fibers,
+            "mod": args.mod, "win": args.win,
+            "min_fibers": args.min_fibers,
             "subsample": args.subsample, "n_windows": args.n_windows,
             "seed": args.seed, "min_chrom_len": args.min_chrom_len,
             "chrom_prefix": args.chrom_prefix,
@@ -353,7 +374,7 @@ def run_fingerprint(args: argparse.Namespace, bams: Dict[str, str],
     st = os.stat(args.fai)
     parts.append(f"fai={os.path.abspath(args.fai)}|{st.st_size}|{st.st_mtime_ns}")
     parts.append(f"groups={json.dumps(groups, sort_keys=True)}")
-    for key in ("win", "min_fibers", "subsample", "n_windows", "seed",
+    for key in ("mod", "win", "min_fibers", "subsample", "n_windows", "seed",
                 "min_chrom_len", "chrom_prefix"):
         parts.append(f"{key}={getattr(args, key)}")
     return hashlib.sha1("\n".join(parts).encode()).hexdigest()
@@ -400,13 +421,26 @@ def validate_formats(formats: List[str]) -> None:
                          f"valid: {', '.join(VALID_FORMATS)}")
 
 
+def validate_mod(mod: str) -> None:
+    """Reject mod selections outside 5mC / 5hmC / 5mC+5hmC.
+
+    Raises
+    ------
+    SystemExit
+        If mod is not one of MODS.
+    """
+    if mod not in MODS:
+        raise SystemExit(f"unknown mod {mod!r}; valid: {', '.join(MODS)}")
+
+
 def draw_drift_plot(windows_path: str, summary_path: str, out_base: str,
                     image_formats: Optional[List[PlotFormat]] = None,
                     dpi: int = 300) -> None:
     """Render the fig9-style panel pair (title-free) from the outputs.
 
     Left: histogram of the log2 variance ratio (second / first group) of the
-    per-fiber m5CpG fraction across windows, with the median marked.  Right:
+    per-fiber CpG-modification fraction across windows, with the median
+    marked.  Right:
     drift vs mean-shift scatter.  Group labels come from the summary JSON.
 
     Parameters
@@ -457,12 +491,15 @@ def draw_drift_plot(windows_path: str, summary_path: str, out_base: str,
 def parse_cli() -> argparse.Namespace:
     """Parse and validate the command line."""
     ap = argparse.ArgumentParser(
-        description="Per-fiber m5CpG epigenetic drift over random windows "
-                    "(two groups) + fig9-style plot.")
+        description="Per-fiber CpG-modification epigenetic drift over random "
+                    "windows (two groups) + fig9-style plot.")
     ap.add_argument("--bams", required=True,
                     help="JSON object: sample -> aligned fiberseq BAM path")
     ap.add_argument("--groups", required=True,
                     help="JSON object: label -> [samples]; exactly 2 groups")
+    ap.add_argument("--mod", default="5mC",
+                    help="modification to count: 5mC (default), 5hmC, or "
+                         "5mC+5hmC combined")
     ap.add_argument("--fai", required=True, help="reference .fai index")
     ap.add_argument("--windows-out", required=True)
     ap.add_argument("--summary-out", required=True)
@@ -485,6 +522,7 @@ def parse_cli() -> argparse.Namespace:
                     help="recompute the windows even when the cache stamp matches")
     args = ap.parse_args()
     validate_formats(args.format or ["png"])
+    validate_mod(args.mod)
     return args
 
 
@@ -496,13 +534,14 @@ def main() -> None:
         logger = setup_logger("epi_drift", log_file=str(args.log),
                               stream=sys.stdout)
     logger.info(f"Command: {' '.join(sys.argv)}")
+    logger.info(f"mod={args.mod} ({MOD_LABELS[args.mod]} per-fiber fraction)")
     bams = parse_json_map(args.bams, "bams")
     groups = parse_groups(args.groups)
     group_bams = resolve_group_bams(bams, groups)
     label_a, label_b = list(groups)
     fingerprint = run_fingerprint(args, bams, groups)
     cache_path = os.path.join(os.path.dirname(args.windows_out) or ".",
-                              ".epi_drift_stamp.json")
+                              f".epi_drift{MOD_TAGS[args.mod]}_stamp.json")
     rows = None if args.force_rerun else load_cache(cache_path, fingerprint)
     if rows is not None:
         logger.info(f"cache hit ({fingerprint[:12]}), replaying {len(rows)} windows")

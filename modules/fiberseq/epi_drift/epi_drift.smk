@@ -7,6 +7,11 @@ logdir = config.get("logdir") or "log"
 ROOT_DIR = config.get("ROOT_DIR") or "."
 env = config.get("env", {})
 formats = config.get("Params", {}).get("epi_drift", {}).get("formats") or ["png"]
+mods = config.get("Params", {}).get("epi_drift", {}).get("mod") or ["5mC"]
+if isinstance(mods, str):
+    mods = [mods]
+MOD_TAGS = {"5mC": "_5mC", "5hmC": "_5hmC", "5mC+5hmC": "_5mC_5hmC"}
+mod_tags = [MOD_TAGS.get(m, "_" + m) for m in mods]
 
 
 def _group_bam_list(wildcards):
@@ -23,18 +28,21 @@ def _group_bam_list(wildcards):
 
 
 rule epi_drift:
-    """Per-fiber m5CpG fraction variance over random windows for two groups
-    (fig9 data + plot): epigenetic_drift_windows.tsv + epigenetic_drift.json +
-    epigenetic_drift.<fmt>."""
+    """Per-fiber CpG-modification fraction variance over random windows for
+    two groups (fig9 data + plot), one result set per entry of
+    Params.epi_drift.mod (5mC default / 5hmC / 5mC+5hmC):
+    epigenetic_drift{tag}_windows.tsv + epigenetic_drift{tag}.json +
+    epigenetic_drift{tag}.<fmt> (tag _5mC / _5hmC / _5mC_5hmC — every
+    mod is labelled in the output basenames)."""
     input:
         fai = lambda wildcards: _require(config.get("genome", {}).get("fai_index"),
                                          "genome.fai_index",
                                          "epi_drift"),
         bams = _group_bam_list,
     output:
-        windows_tsv = outdir + "/epigenetic_drift_windows.tsv",
-        summary_json = outdir + "/epigenetic_drift.json",
-        plots = [outdir + "/epigenetic_drift." + fmt for fmt in formats],
+        windows_tsv = [outdir + f"/epigenetic_drift{t}_windows.tsv" for t in mod_tags],
+        summary_json = [outdir + f"/epigenetic_drift{t}.json" for t in mod_tags],
+        plots = [outdir + f"/epigenetic_drift{t}.{fmt}" for t in mod_tags for fmt in formats],
     log:
         logdir + "/epi_drift/epi_drift.log"
     threads: rule_res("epi_drift").get("threads", 4)
@@ -51,6 +59,7 @@ rule epi_drift:
         script = ROOT_DIR + "/modules/fiberseq/epi_drift/bin/epi_drift.py",
         groups = config.get("Params", {}).get("epi_drift", {}).get("groups") or {},
         bams = config.get("inputs", {}).get("epi_drift", {}).get("bam") or {},
+        mods = mods,
         win = config.get("Params", {}).get("epi_drift", {}).get("win", 5000),
         min_fibers = config.get("Params", {}).get("epi_drift", {}).get("min_fibers", 20),
         subsample = config.get("Params", {}).get("epi_drift", {}).get("subsample", 20),
@@ -69,33 +78,39 @@ rule epi_drift:
         try:
             current_time = time.strftime("%Y%m%d_%H%M%S", time.localtime())
             rule_logger.info(f"Start epi_drift at {current_time}")
-            sample_outdir = os.path.dirname(str(output.windows_tsv))
+            sample_outdir = os.path.dirname(str(output.windows_tsv[0]))
             os.makedirs(sample_outdir, exist_ok=True)
             script = receipt_script(f"epi_drift_{current_time}.sh")
             os.makedirs(os.path.dirname(script), exist_ok=True)
             plain_script = os.path.join(sample_outdir, "epi_drift.sh")
-            cmd = [
-                "python", str(params.script),
-                "--fai", str(input.fai),
-                "--windows-out", str(output.windows_tsv),
-                "--summary-out", str(output.summary_json),
-                "--out-base", outdir + "/epigenetic_drift",
-                "--win", str(params.win),
-                "--min-fibers", str(params.min_fibers),
-                "--subsample", str(params.subsample),
-                "--n-windows", str(params.n_windows),
-                "--seed", str(params.seed),
-                "--min-chrom-len", str(params.min_chrom_len),
-                "--chrom-prefix", str(params.chrom_prefix),
-                "--dpi", str(params.dpi),
-                "--log", log_path,
-                "--groups", json.dumps(params.groups),
-                "--bams", json.dumps(params.bams),
-            ]
-            for fmt in params.formats:
-                cmd += ["--format", str(fmt)]
-            if params.force_rerun:
-                cmd += ["--force-rerun"]
+            cmds = []
+            for mod, windows_out, summary_out in zip(
+                    params.mods, output.windows_tsv, output.summary_json):
+                tag = MOD_TAGS.get(mod, "_" + mod)
+                cmd = [
+                    "python", str(params.script),
+                    "--fai", str(input.fai),
+                    "--windows-out", str(windows_out),
+                    "--summary-out", str(summary_out),
+                    "--out-base", outdir + "/epigenetic_drift" + tag,
+                    "--mod", str(mod),
+                    "--win", str(params.win),
+                    "--min-fibers", str(params.min_fibers),
+                    "--subsample", str(params.subsample),
+                    "--n-windows", str(params.n_windows),
+                    "--seed", str(params.seed),
+                    "--min-chrom-len", str(params.min_chrom_len),
+                    "--chrom-prefix", str(params.chrom_prefix),
+                    "--dpi", str(params.dpi),
+                    "--log", log_path,
+                    "--groups", json.dumps(params.groups),
+                    "--bams", json.dumps(params.bams),
+                ]
+                for fmt in params.formats:
+                    cmd += ["--format", str(fmt)]
+                if params.force_rerun:
+                    cmd += ["--force-rerun"]
+                cmds.append(cmd)
             with open(script, "w") as f:
                 f.write("#!/bin/bash\n")
                 f.write("set -euo pipefail\n")
@@ -104,8 +119,9 @@ rule epi_drift:
                 f.write(f"export MKL_NUM_THREADS={threads}\n")
                 f.write(f"export NUMBA_NUM_THREADS={threads}\n")
                 f.write(f"export VECLIB_MAXIMUM_THREADS={threads}\n")
-                f.write(" ".join(shlex.quote(str(x)) for x in cmd) + "\n")
-            rule_logger.info("Executing: " + " ".join(cmd))
+                for cmd in cmds:
+                    f.write(" ".join(shlex.quote(str(x)) for x in cmd) + "\n")
+            rule_logger.info("Executing: " + " && ".join(" ".join(c) for c in cmds))
             shutil.copyfile(script, plain_script)
             if SCRIPT_ONLY:
                 script_only_touch(output)
@@ -123,6 +139,6 @@ rule epi_drift:
 
 rule epi_drift_result:
     input:
-        windows_tsv = outdir + "/epigenetic_drift_windows.tsv",
-        summary_json = outdir + "/epigenetic_drift.json",
-        plots = [outdir + "/epigenetic_drift." + fmt for fmt in formats],
+        windows_tsv = [outdir + f"/epigenetic_drift{t}_windows.tsv" for t in mod_tags],
+        summary_json = [outdir + f"/epigenetic_drift{t}.json" for t in mod_tags],
+        plots = [outdir + f"/epigenetic_drift{t}.{fmt}" for t in mod_tags for fmt in formats],

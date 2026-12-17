@@ -156,7 +156,5 @@ python ${SCRIPT_DIR}/run.py \
   --sdm apptainer \
   --rerun-triggers mtime \
   --genome.default Mmul_T2T \
-  --forcerun mods_relationship_result \
-  --dry-run
-
+  --forcerun mods_relationship_result
 ##########################

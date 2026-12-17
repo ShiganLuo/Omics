@@ -392,6 +392,27 @@ logger.debug(f"Using tedominant for TE-dominant cluster identification. config: 
 
 use rule * from tedominant as scRNAseq_*
 
+markerexpr_config = {
+    "ROOT_DIR": ROOT_DIR,
+    "OUTDIR_ROOT": outdir,
+    "env": config.get("env", {}),
+    "resources": config.get("resources", {}),
+    "outdir": f"{outdir}/diff/markerexpr",
+    "logdir": f"{logdir}/group",
+    "Params": {
+        "markerexpr": config.get("Params", {}).get("markerexpr", {}),
+    },
+    "Procedure": {
+        "python": config.get("Procedure", {}).get("python") or "python",
+    },
+}
+module markerexpr:
+    snakefile: "../modules/markerexpr/markerexpr.smk"
+    config: markerexpr_config
+logger.debug(f"Using markerexpr for marker-expression dotplots. config: {markerexpr_config}")
+
+use rule * from markerexpr as scRNAseq_*
+
 teprofile_config = {
     "ROOT_DIR": ROOT_DIR,
     "OUTDIR_ROOT": outdir,

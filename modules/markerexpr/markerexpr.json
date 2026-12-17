@@ -1,0 +1,18 @@
+{
+  "outdir": "output",
+  "logdir": "logs",
+  "ROOT_DIR": ".",
+  "Procedure": {
+    "python": "python"
+  },
+  "Params": {
+    "markerexpr": {
+      "enabled": false,
+      "formats": ["png"],
+      "queries": {}
+    }
+  },
+  "env": {
+    "markerexpr": "/data/16T/Database/env/scanpy/scanpy.sif"
+  }
+}

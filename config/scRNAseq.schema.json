@@ -36,6 +36,10 @@
         "type": "str",
         "required": false
       },
+      "markerexpr": {
+        "type": "str",
+        "required": false
+      },
       "star": {
         "type": "str",
         "required": false
@@ -1661,6 +1665,29 @@
           "required": false,
           "default": false,
           "description": "启用脚本级缓存指纹(te_profile.stamp.json),命中且产物齐全即跳过重算;默认关闭,每次运行都重算"
+        }
+      }
+    },
+    "markerexpr": {
+      "type": "dict",
+      "required": false,
+      "properties": {
+        "enabled": {
+          "type": "bool",
+          "required": false,
+          "default": false,
+          "description": "true 时 node.py 注册各 query 产物,markerexpr_run 进入 DAG"
+        },
+        "formats": {
+          "type": "list",
+          "required": false,
+          "default": ["png"],
+          "description": "出图格式列表(逐项展开为 --format);全部 query 共用同一格式集"
+        },
+        "queries": {
+          "type": "dict",
+          "required": false,
+          "description": "表达查看任务表 {query: {h5ad, cluster?, cluster_col?, cells?, cells_file?, markers?, marker_file?, marker_category?, label?, vmin?, vmax?}};query 名用作输出子目录名(文件名安全);cluster 与 cells/cells_file 二选一,均缺省 = 整个 h5ad;详见 modules/markerexpr/README.md"
         }
       }
     },

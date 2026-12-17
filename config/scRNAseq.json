@@ -280,6 +280,11 @@
       "gate_frac": 0.5,
       "skip_dotplot": false
     },
+    "markerexpr": {
+      "enabled": false,
+      "formats": ["png"],
+      "queries": {}
+    },
     "teprofile": {
       "enabled": false,
       "fe_cut": 1.5,
@@ -404,6 +409,7 @@
     "env_dir": "/data/16T/Database/env",
     "function": "/data/16T/Database/env/function/function.sif",
     "tedominant": "/data/16T/Database/env/scanpy/scanpy.sif",
+    "markerexpr": "/data/16T/Database/env/scanpy/scanpy.sif",
     "teprofile": "/data/16T/Database/env/scanpy/scanpy.sif",
     "star": "/data/16T/Database/env/star/star.sif",
     "scTE": "/data/16T/Database/env/scTE/scTE.sif",
@@ -417,6 +423,10 @@
     "default": {
       "threads": 2,
       "mem_mb": 8000
+    },
+    "markerexpr_run": {
+      "threads": 4,
+      "mem_mb": 16000
     },
     "cellranger_count": {
       "threads": 8,

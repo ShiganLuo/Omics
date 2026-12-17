@@ -1,0 +1,70 @@
+{
+  "outdir": {
+    "type": "str",
+    "nullable": true,
+    "required": true,
+    "default": "output"
+  },
+  "logdir": {
+    "type": "str",
+    "nullable": true,
+    "required": true,
+    "default": "logs"
+  },
+  "ROOT_DIR": {
+    "type": "str",
+    "nullable": true,
+    "required": false
+  },
+  "Procedure": {
+    "type": "dict",
+    "nullable": true,
+    "required": false,
+    "properties": {
+      "python": {
+        "type": "str",
+        "nullable": true,
+        "required": false,
+        "default": "python"
+      }
+    }
+  },
+  "Params": {
+    "type": "dict",
+    "nullable": true,
+    "required": false,
+    "properties": {
+      "markerexpr": {
+        "type": "dict",
+        "nullable": true,
+        "required": false,
+        "properties": {
+          "enabled": {
+            "type": "bool",
+            "nullable": true,
+            "required": false,
+            "default": false,
+            "description": "true 时 node.py 注册各 query 产物,markerexpr_run 进入 DAG"
+          },
+          "formats": {
+            "type": "list",
+            "nullable": true,
+            "required": false,
+            "default": ["png"],
+            "description": "出图格式列表(--format,逐项展开):png pdf svg ps eps tif tiff jpg jpeg pgf raw rgba;全部 query 共用同一格式集"
+          },
+          "queries": {
+            "type": "dict",
+            "required": false,
+            "description": "表达查看任务表 {query_name: {h5ad, cluster?, cluster_col?, cells?, cells_file?, markers?, marker_file?, marker_category?, label?, vmin?, vmax?}};query 名用作输出子目录名,需文件名安全(不含 /);h5ad 为 scanpy auto h5ad 路径;cluster 与 cells/cells_file 二选一,均缺省 = 整个 h5ad;markers 为基因列表,marker_file 为 category<TAB>gene TSV(示例见模块 README「模块输入输出与参数」)"
+          }
+        }
+      }
+    }
+  },
+  "env": {
+    "type": "dict",
+    "nullable": true,
+    "required": false
+  }
+}

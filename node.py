@@ -2661,6 +2661,14 @@ def runscRNAseq(
         for tissue in tissue_samples.keys():
             outfiles.append(f"{outdir}/diff/figures_te/cluster_burden_{tissue}.png")
             outfiles.append(f"{outdir}/diff/figures_te/umap_te_{tissue}.png")
+    me_cfg = datajson["Params"].get("markerexpr", {}) or {}
+    if me_cfg.get("enabled"):
+        me_formats = me_cfg.get("formats") or ["png"]
+        for me_query in (me_cfg.get("queries") or {}):
+            outfiles.append(f"{outdir}/diff/markerexpr/{me_query}/{me_query}_expression.tsv")
+            outfiles.append(f"{outdir}/diff/markerexpr/{me_query}/README.md")
+            for me_fmt in me_formats:
+                outfiles.append(f"{outdir}/diff/markerexpr/{me_query}/{me_query}_dotplot.{me_fmt}")
     tep_cfg = datajson["Params"].get("teprofile", {}) or {}
     if tep_cfg.get("enabled"):
         tep_formats = tep_cfg.get("formats")

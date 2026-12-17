@@ -568,8 +568,7 @@ module fiberseq_mods_relationship:
     snakefile: "../modules/fiberseq/mods_relationship/mods_relationship.smk"
     config: fiberseq_mods_relationship_config
 logger.debug(f"fiberseq_mods_relationship config: {fiberseq_mods_relationship_config}")
-use rule mods_relationship_run from fiberseq_mods_relationship as Fiberseq_mods_relationship_run
-use rule mods_relationship_fig from fiberseq_mods_relationship as Fiberseq_mods_relationship_fig
+use rule * from fiberseq_mods_relationship as Fiberseq_*
 
 fiberseq_cen_read_level_config = {
     "ROOT_DIR": ROOT_DIR,

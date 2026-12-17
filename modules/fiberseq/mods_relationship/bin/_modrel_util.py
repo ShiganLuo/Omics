@@ -1,6 +1,6 @@
 """Shared helpers for mods_relationship engine scripts.
 
-`setup_logger` is copied verbatim from `src/common/util/LogUtil.py`
+`setup_logger` is copied verbatim from `src/download/LogUtil.py`
 (module bin scripts are self-contained per modules.md 脚本撰写规范 #0).
 """
 

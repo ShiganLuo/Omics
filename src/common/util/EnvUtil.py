@@ -30,9 +30,9 @@ from urllib.parse import urlparse
 from urllib.request import Request, urlopen
 from urllib.error import HTTPError, URLError
 try:
-    from LogUtil import setup_logger
+    from src.download.LogUtil import setup_logger
 except ImportError:
-    from .LogUtil import setup_logger
+    from ...download.LogUtil import setup_logger
 
 logger = setup_logger(__name__, level=logging.INFO)
 

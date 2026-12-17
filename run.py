@@ -12,7 +12,7 @@ import sys
 import tempfile
 import time
 from src.common.util.MetaUtil import MetadataUtils, normalize_design, load_json_no_dup_keys
-from src.common.util.LogUtil import setup_logger
+from src.download.LogUtil import setup_logger
 from src.common.util.CmdUtil import _run_cmd, _run_cmds_parallel
 from src.common.util.ProcessUtil import SignalExit, terminate_all_children
 from src.common.util.SchemaValidatorUtil import SchemaValidator, smart_cast

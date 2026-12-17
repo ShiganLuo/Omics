@@ -66,7 +66,7 @@ from run import (  # noqa: E402
 )
 from src.common.util.CmdUtil import _run_cmd  # noqa: E402
 from src.common.util.SchemaValidatorUtil import SchemaValidator  # noqa: E402
-from src.common.util.LogUtil import setup_logger  # noqa: E402
+from src.download.LogUtil import setup_logger  # noqa: E402
 from src.common.util.SchemaValidatorUtil import smart_cast  # noqa: E402
 
 logger = setup_logger("run_module", level=logging.DEBUG)

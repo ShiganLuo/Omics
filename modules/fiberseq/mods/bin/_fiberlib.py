@@ -6,7 +6,7 @@ module directory, helpers are copied in with provenance). Contains only
 the pieces the mods scripts use: BED/BED12 parsing, the ChromSweep
 position-sweep join, and the shared logger factory.
 
-- setup_logger            <- src/common/util/LogUtil.py
+- setup_logger            <- src/download/LogUtil.py
 - BedRecord, open_maybe_gzip, read_bed, stream_bed_records, ChromSweep
                           <- src/common/util/FiberlibUtil.py
 """

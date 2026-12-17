@@ -42,7 +42,7 @@ import logging
 import sys
 from typing import Dict, List, Optional, TextIO, Tuple
 
-# setup_logger copied verbatim from src/common/util/LogUtil.py (module bin
+# setup_logger copied verbatim from src/download/LogUtil.py (module bin
 # scripts are self-contained; see modules.md 脚本撰写规范 #0).
 def setup_logger(
     logger_name: str,

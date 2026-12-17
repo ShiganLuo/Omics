@@ -25,7 +25,7 @@ import os
 import sys
 ROOT_DIR = os.path.dirname(os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))))
 sys.path.append(ROOT_DIR)
-from src.common.util.LogUtil import setup_logger
+from src.download.LogUtil import setup_logger
 from collections import Counter, defaultdict
 from pathlib import Path
 from typing import Dict, List, Optional, Set, Tuple

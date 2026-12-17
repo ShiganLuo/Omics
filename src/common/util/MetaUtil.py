@@ -11,11 +11,11 @@ import argparse
 import math
 try:
     from type import FastqMode, Layout, SampleInfo, DesignPair, CompareGroupPair, CellrangerInput
-    from LogUtil import setup_logger
+    from src.download.LogUtil import setup_logger
     from SmkUtil import resolve_genome
 except Exception:
     from .type import FastqMode, Layout, SampleInfo, DesignPair, CompareGroupPair, CellrangerInput
-    from .LogUtil import setup_logger
+    from ...download.LogUtil import setup_logger
     from .SmkUtil import resolve_genome
 
 logger = setup_logger(__name__, level=logging.INFO)

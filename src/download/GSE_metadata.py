@@ -31,7 +31,7 @@ if str(_PARENT_DIR) not in sys.path:
 if str(_PARENT_DIR.parent) not in sys.path:
     sys.path.insert(0, str(_PARENT_DIR.parent))
 
-from common.util.LogUtil import setup_logger
+from src.download.LogUtil import setup_logger
 
 _GSM_metadata = None
 _generate_meta_input = None

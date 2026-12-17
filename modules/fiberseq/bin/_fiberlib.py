@@ -3,7 +3,7 @@
 
 Verbatim copies from src/common/util/FiberlibUtil.py (BED/BED12 parsing,
 interval indexing, signal aggregation, stats and TSV IO) and
-src/common/util/LogUtil.py (setup_logger): modules.md rule #0 forbids module
+src/download/LogUtil.py (setup_logger): modules.md rule #0 forbids module
 scripts from importing src.common, so the copies live here and the module
 directory runs when copied elsewhere. PlotFormat and VALID_FORMATS carry the
 multi-format figure convention (modules.md rule #9). Two additions beyond

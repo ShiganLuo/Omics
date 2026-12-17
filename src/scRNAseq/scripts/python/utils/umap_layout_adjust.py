@@ -72,7 +72,7 @@ assert (_PROJECT_ROOT / "src" / "common" / "util").is_dir(), \
 if str(_PROJECT_ROOT) not in sys.path:
     sys.path.insert(0, str(_PROJECT_ROOT))
 
-from src.common.util.LogUtil import setup_logger
+from src.download.LogUtil import setup_logger
 
 logger = setup_logger("UmapLayoutAdjust", stream=sys.stdout)
 

@@ -24,7 +24,7 @@ import anndata as ad
 import pandas as pd
 import scipy.sparse as sp
 
-from src.common.util.LogUtil import setup_logger
+from src.download.LogUtil import setup_logger
 
 
 def _count_reads(bam, threads=1):

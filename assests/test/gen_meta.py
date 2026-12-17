@@ -40,7 +40,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
 try:
-    from src.common.util.LogUtil import setup_logger
+    from src.download.LogUtil import setup_logger
     logger = setup_logger(__name__)
 except Exception:
     import logging

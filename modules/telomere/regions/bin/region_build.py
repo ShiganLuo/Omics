@@ -32,7 +32,7 @@ _BIN_DIR = Path(__file__).resolve().parent
 _ROOT_DIR = _BIN_DIR.parent.parent.parent.parent
 if str(_ROOT_DIR) not in sys.path:
     sys.path.insert(0, str(_ROOT_DIR))
-from src.common.util.LogUtil import setup_logger  # noqa: E402
+from src.download.LogUtil import setup_logger  # noqa: E402
 
 
 def _get_logger(log_file: Optional[Path] = None) -> logging.Logger:

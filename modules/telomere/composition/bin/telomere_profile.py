@@ -34,7 +34,7 @@ _BIN_DIR = Path(__file__).resolve().parent
 _SRC_DIR = _BIN_DIR.parent.parent.parent.parent
 if str(_SRC_DIR) not in sys.path:
     sys.path.insert(0, str(_SRC_DIR))
-from src.common.util.LogUtil import setup_logger  # noqa: E402
+from src.download.LogUtil import setup_logger  # noqa: E402
 def write_tsv(path, header, rows):
     with open(path, "w") as fh:
         fh.write("\t".join(header) + "\n")

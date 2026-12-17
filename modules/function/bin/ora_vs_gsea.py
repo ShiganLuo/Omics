@@ -34,7 +34,7 @@ every real point; label collisions, text-vs-curve overlap and edge
 clipping are checked programmatically after drawing.
 
 The ``setup_logger`` below is copied verbatim from
-``src/common/util/LogUtil`` (module bin scripts are self-contained,
+``src/download/LogUtil`` (module bin scripts are self-contained,
 modules/modules.md 脚本撰写规范 #0).
 
 Usage:

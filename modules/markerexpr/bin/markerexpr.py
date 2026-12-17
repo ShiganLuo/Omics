@@ -12,7 +12,7 @@ Outputs (written under --out-dir):
   README.md                 methods note for this run (口径, parameters, gene
                             resolution log)
 
-setup_logger() is copied verbatim from src/common/util/LogUtil.py and the
+setup_logger() is copied verbatim from src/download/LogUtil.py and the
 VALID_FORMATS/PlotFormat table follows the same module self-containment
 rule (modules/modules.md 脚本撰写规范 #0).
 

@@ -116,14 +116,14 @@ if _src_dir not in sys.path:
     sys.path.insert(0, _src_dir)
 
 try:
-    from common.util.LogUtil import setup_logger
+    from download.LogUtil import setup_logger
 except ImportError as e:
     raise ImportError(
-        f"Failed to import common.LogUtil.setup_logger. "
+        f"Failed to import download.LogUtil.setup_logger. "
         f"Please ensure:\n"
         f"1. ROOT_DIR is set correctly in config (current: {ROOT_DIR})\n"
         f"2. Directory exists: {_src_dir}\n"
-        f"3. File exists: {os.path.join(_src_dir, 'common', 'LogUtil.py')}\n"
+        f"3. File exists: {os.path.join(_src_dir, 'download', 'LogUtil.py')}\n"
         f"Original error: {e}"
     )
 

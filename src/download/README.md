@@ -9,7 +9,7 @@ Parameterized FTP batch downloader (refactored from the old hard-coded
 three input modes, then downloads them in parallel with retries, atomic
 writes (`*.part` then rename) and skip-existing support.
 
-Logging uses `src/common/util/LogUtil.py`:
+Logging uses `src/download/LogUtil.py`:
 `<time> | <level> | FTPDownloader | <message>`, written to stdout and, when
 `-l/--log` is given, additionally to that log file.
 

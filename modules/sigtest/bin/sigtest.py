@@ -98,7 +98,7 @@ VALID_FORMATS: Tuple[str, ...] = ("png", "pdf", "svg", "ps", "eps", "tif",
 BAR_WIDTH = 0.36
 
 
-# Copied verbatim from src/common/util/LogUtil.py (module bin scripts are
+# Copied verbatim from src/download/LogUtil.py (module bin scripts are
 # self-contained — see modules.md 脚本自包含规范).
 def setup_logger(
     logger_name: str,

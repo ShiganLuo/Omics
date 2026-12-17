@@ -7,9 +7,9 @@ if str(_SRC_DIR) not in sys.path:
     sys.path.insert(0, str(_SRC_DIR))
 import csv
 from src.common.util.SepUtil import detect_delimiter
-import logging
+from src.download.LogUtil import setup_logger
 
-logger = logging.getLogger(__name__)
+logger = setup_logger(__name__)
 
 _ACCESSION_PREFIXES = {
     "GSM": "geo", "GSE": "geo", "GPL": "geo",

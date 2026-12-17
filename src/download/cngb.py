@@ -5,8 +5,9 @@ import glob
 from typing import Optional
 sys.path.append(os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))))
 from src.common.util.SepUtil import detect_delimiter
-import logging
-logger = logging.getLogger(__name__)
+from src.download.LogUtil import setup_logger
+
+logger = setup_logger(__name__)
 def export_md5(
         input_file:str, 
         output_file:str,

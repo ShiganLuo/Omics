@@ -19,7 +19,7 @@ _SRC_DIR = Path(__file__).resolve().parent.parent.parent
 if str(_SRC_DIR) not in sys.path:
     sys.path.insert(0, str(_SRC_DIR))
 from src.common.util.SepUtil import detect_delimiter
-from src.common.util.LogUtil import setup_logger
+from src.download.LogUtil import setup_logger
 
 logger: logging.Logger = logging.getLogger("SRA_DOWNLOAD")
 
@@ -378,14 +378,14 @@ def get_globus_client(client_id: str, token: Optional[str]) -> "globus_sdk.Trans
         )
         
         authorize_url = client.oauth2_get_authorize_url()
-        print(f"\n================ Globus 认证 ================\n"
-              f"请在浏览器中打开此URL并登录:\n\n{authorize_url}\n")
+        logger.info(f"================ Globus 认证 ================\n"
+                    f"请在浏览器中打开此URL并登录:\n\n{authorize_url}")
         auth_code = input("请输入获取到的 Authorization Code: ").strip()
         token_response = client.oauth2_exchange_code_for_tokens(auth_code)
-        
+
         transfer_token = token_response.by_resource_server["transfer.api.globus.org"]["access_token"]
         authorizer = globus_sdk.AccessTokenAuthorizer(transfer_token)
-        print("Globus 鉴权成功！\n===========================================\n")
+        logger.info("Globus 鉴权成功！===========================================")
 
     return globus_sdk.TransferClient(authorizer=authorizer)
 

@@ -17,7 +17,7 @@ import urllib.request
 
 ROOT_DIR = os.path.dirname(os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))))
 sys.path.append(ROOT_DIR)
-from src.common.util.LogUtil import setup_logger
+from src.download.LogUtil import setup_logger
 
 logger = setup_logger(__name__, logging.INFO)
 

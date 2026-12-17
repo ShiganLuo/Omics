@@ -12,7 +12,7 @@ marker-QC figures.
 Self-contained by design: works unchanged under modules/Deconvolution/bin/
 (modules.md 脚本撰写规范 #0 — a module bin script imports nothing from
 outside its own module directory). setup_logger below is copied verbatim from
-src/common/util/LogUtil.py.
+src/download/LogUtil.py.
 
 Usage:
     python expression_deconvolution.py -c counts.tsv -G proliferation_states_mouse.gmt \\
@@ -33,7 +33,7 @@ import numpy as np
 import pandas as pd
 from scipy.optimize import nnls
 
-# Copied verbatim from src/common/util/LogUtil.py — module bin scripts are
+# Copied verbatim from src/download/LogUtil.py — module bin scripts are
 # self-contained (modules.md 脚本撰写规范 #0), so no src.common import.
 def setup_logger(
     logger_name: str,

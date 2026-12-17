@@ -88,7 +88,7 @@ _SRC_DIR = _SCRIPT_DIR.parent.parent
 if str(_SRC_DIR) not in sys.path:
     sys.path.insert(0, str(_SRC_DIR))
 
-from src.common.util.LogUtil import setup_logger
+from src.download.LogUtil import setup_logger
 from src.common.util.SepUtil import detect_delimiter
 from AccessionResolver import AccessionResolver
 

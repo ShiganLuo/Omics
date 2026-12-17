@@ -1,6 +1,6 @@
 """Private shared helpers for modules/cell_communication/bin scripts.
 
-The body below is copied VERBATIM from src/common/util/LogUtil.py (repo rev
+The body below is copied VERBATIM from src/download/LogUtil.py (repo rev
 2026-12-14); re-sync by ast-diffing against LogUtil on touch. flatten_multi
 normalizes multi-value CLI arguments (nargs list or comma-joined string)
 into a flat list per modules.md 功能化 #5.

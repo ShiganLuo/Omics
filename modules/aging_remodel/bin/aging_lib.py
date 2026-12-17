@@ -2,7 +2,7 @@
 """Self-contained helpers for the aging_remodel module engines.
 
 Verbatim copies of the house utilities (provenance:
-src/common/util/LogUtil.py setup_logger, FiberlibUtil.py atomic_write/
+src/download/LogUtil.py setup_logger, FiberlibUtil.py atomic_write/
 write_tsv/bh_fdr) per modules.md rule #0.
 """
 from __future__ import annotations

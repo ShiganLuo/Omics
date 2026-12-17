@@ -1,6 +1,6 @@
 """Logging helper for the telomere module.
 
-Verbatim copy of ``setup_logger`` from ``src/common/util/LogUtil.py`` so this
+Verbatim copy of ``setup_logger`` from ``src/download/LogUtil.py`` so this
 module stays self-contained (modules must run when copied wholesale; see
 modules.md 脚本撰写规范 #0). Kept behaviourally identical to the source.
 """

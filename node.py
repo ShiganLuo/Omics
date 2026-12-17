@@ -9,7 +9,7 @@ from typing import Any, Dict, List, Optional, Sequence
 import logging
 import json
 from src.common.util.type import DesignPair, CompareGroupPair, SampleInfo, CellrangerInput
-from src.common.util.LogUtil import setup_logger
+from src.download.LogUtil import setup_logger
 from src.common.util.SmkUtil import resolve_genome
 from src.common.util.EnvUtil import is_path_like
 logger = setup_logger(__name__, level=logging.DEBUG)

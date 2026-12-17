@@ -1,6 +1,15 @@
 import gzip
-import numpy as np
+import sys
+from pathlib import Path
 from typing import List, Dict, Union
+
+import numpy as np
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
+
+from src.download.LogUtil import setup_logger  # noqa: E402
+
+logger = setup_logger(__name__, stream=sys.stdout)
 
 def detect_phred_encoding(fastq_files: Union[str, List[str]]) -> Dict[str, str]:
     """
@@ -68,7 +77,7 @@ def detect_phred_encoding(fastq_files: Union[str, List[str]]) -> Dict[str, str]:
                 results[fq_file] = 'phred64'
             else:
                 results[fq_file] = 'unknown'
-    print(results)
+    logger.info(f"Detected phred encodings: {results}")
     return results
 
 if __name__ == "__main__":

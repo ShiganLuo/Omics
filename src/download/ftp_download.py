@@ -36,7 +36,7 @@ Common options: -j/--jobs, -r/--retries, -T/--timeout, -w/--overwrite,
 -n/--dry-run, -u/--username, -P/--password. Logs go to stdout unless a
 log file is given via -l/--log.
 
-Logging follows src/common/util/LogUtil.py:
+Logging follows src/download/LogUtil.py:
     "<time> | <level> | FTPDownloader | <message>"
 """
 from __future__ import annotations
@@ -61,7 +61,7 @@ import pandas as pd
 _SRC_DIR = Path(__file__).resolve().parent.parent.parent
 if str(_SRC_DIR) not in sys.path:
     sys.path.insert(0, str(_SRC_DIR))
-from src.common.util.LogUtil import setup_logger
+from src.download.LogUtil import setup_logger
 from src.common.util.SepUtil import detect_delimiter
 from src.common.util.MatchUtil import run_accession_match
 

@@ -62,7 +62,7 @@ from matplotlib.patches import Circle, Ellipse
 from matplotlib.text import Text
 from matplotlib.path import Path
 
-# setup_logger / PlotFormat copied verbatim from src/common/util/LogUtil.py
+# setup_logger / PlotFormat copied verbatim from src/download/LogUtil.py
 from typing import Literal, TextIO
 
 PlotFormat = Literal["png", "pdf", "svg", "ps", "eps", "tif", "tiff", "jpg",
@@ -116,7 +116,7 @@ def setup_logger(
     return logger
 
 
-# Same single-source table as src/common/util/LogUtil.py::PlotFormat /
+# Same single-source table as src/download/LogUtil.py::PlotFormat /
 # modules/DESeq2/bin/te_subfamily_bar.py::VALID_FORMATS (module scripts are
 # self-contained, so the tuple is copied here).
 PlotFormat = str

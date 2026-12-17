@@ -14,7 +14,7 @@ one intersection figure per panel:
 Self-contained by design: works unchanged under Omics/src/ AND under
 modules/<tool>/bin/ (modules.md 脚本撰写规范 #0 — a module bin script
 imports nothing from outside its own module directory). setup_logger
-below is copied verbatim from src/common/util/LogUtil.py; venn.py is the
+below is copied verbatim from src/download/LogUtil.py; venn.py is the
 bundled copy of src/common/statistics_plot/Python/venn.py.
 
 Usage:
@@ -60,7 +60,7 @@ except ImportError:
     venn_lib = None
 
 
-# Copied verbatim from src/common/util/LogUtil.py — module bin scripts are
+# Copied verbatim from src/download/LogUtil.py — module bin scripts are
 # self-contained (modules.md 脚本撰写规范 #0), so no src.common import.
 def setup_logger(
     logger_name: str,

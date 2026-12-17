@@ -22,7 +22,7 @@
 
 | 接口 | 签名 | 说明 |
 |---|---|---|
-| `setup_logger` | `setup_logger(name, log_file=...)` | 自 `ROOT_DIR/src/common/util/LogUtil.py` 导入的记录器工厂(ROOT_DIR 不对时报带修复指引的 ImportError) |
+| `setup_logger` | `setup_logger(name, log_file=...)` | 自 `ROOT_DIR/src/download/LogUtil.py` 导入的记录器工厂(ROOT_DIR 不对时报带修复指引的 ImportError) |
 | `rule_res` | `rule_res(name) -> dict` | 规则资源解析:`resources.default` 与 `resources[name]` 合并(后者覆盖前者);规则内 `threads: rule_res("x").get("threads", 8)` |
 | `sif` | `sif(yaml_filename, rule_name="") -> str` | conda YAML → SIF 容器路径解析(见 2.2 四级优先) |
 | `_require` | `_require(value, key, tool="")` | 必填 config 输入校验;缺失时抛 `ValueError` 并指名要填的 JSON 键 |
@@ -72,4 +72,4 @@ reporter 质量峰(未标记数据仅有随机质量巧合,~0.1 峰/谱)。返�
 1. Snakemake 官方文档(include / conda / container 机制)——
    https://snakemake.readthedocs.io/
 2. 本文件:`modules/common/common.smk`;`setup_logger` 来源
-   `src/common/util/LogUtil.py`
+   `src/download/LogUtil.py`

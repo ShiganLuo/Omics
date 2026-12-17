@@ -13,6 +13,12 @@ import requests
 from requests.adapters import HTTPAdapter
 from urllib3.util.retry import Retry
 
+sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
+
+from src.download.LogUtil import setup_logger  # noqa: E402
+
+logger = setup_logger(__name__, stream=sys.stdout)
+
 
 USER_AGENT = (
     "Mozilla/5.0 "
@@ -117,7 +123,7 @@ def download_file(
 ) -> Path:
     """Download a file with proxy, retries, and local caching."""
     if output_path.exists() and not overwrite:
-        print(f"[CACHE] {output_path}")
+        logger.info(f"[CACHE] {output_path}")
         return output_path
 
     output_path.parent.mkdir(
@@ -135,10 +141,10 @@ def download_file(
     )
 
     try:
-        print(f"[DOWNLOAD] {url}")
+        logger.info(f"[DOWNLOAD] {url}")
 
         if proxy:
-            print(f"[PROXY] {proxy}")
+            logger.info(f"[PROXY] {proxy}")
 
         with session.get(
             url,
@@ -169,24 +175,6 @@ def download_file(
                     handle.write(chunk)
                     downloaded += len(chunk)
 
-                    if total_size:
-                        percent = (
-                            downloaded
-                            / total_size
-                            * 100
-                        )
-
-                        print(
-                            f"\r[DOWNLOAD] "
-                            f"{downloaded / 1024**2:.1f} / "
-                            f"{total_size / 1024**2:.1f} MB "
-                            f"({percent:.1f}%)",
-                            end="",
-                            flush=True,
-                        )
-
-            if total_size:
-                print()
 
         temp_path.replace(output_path)
 
@@ -207,7 +195,7 @@ def test_proxy(
     timeout: int = 10,
 ) -> None:
     """Test proxy connectivity."""
-    print(f"[INFO] Testing proxy: {proxy}")
+    logger.info(f"[INFO] Testing proxy: {proxy}")
 
     session = create_session(proxy)
 
@@ -217,7 +205,7 @@ def test_proxy(
             timeout=timeout,
         )
 
-        print(
+        logger.info(
             f"[INFO] Proxy test successful: "
             f"HTTP {response.status_code}"
         )
@@ -982,7 +970,7 @@ def query_sra_runinfo(
     GEO GSM -> SRA Experiment (SRX) -> SRA RunInfo -> SRR
     """
     if output_path.exists() and not overwrite:
-        print(f"[CACHE] {output_path}")
+        logger.info(f"[CACHE] {output_path}")
 
         rows = read_csv(
             output_path
@@ -1002,7 +990,7 @@ def query_sra_runinfo(
     )
 
     if not unique_srx:
-        print(
+        logger.info(
             "[SRA] No GEO-linked SRX accessions"
         )
 
@@ -1018,7 +1006,7 @@ def query_sra_runinfo(
 
         return []
 
-    print(
+    logger.info(
         f"[SRA] Query {len(unique_srx)} "
         f"SRA experiments"
     )
@@ -1057,7 +1045,7 @@ def query_sra_runinfo(
                 start:start + SRA_BATCH_SIZE
             ]
 
-            print(
+            logger.info(
                 f"[SRA] Fetch batch "
                 f"{batch_index}/{total_batches}: "
                 f"{len(batch)} SRX"
@@ -1094,13 +1082,13 @@ def query_sra_runinfo(
                 output_path
             )
 
-            print(
+            logger.info(
                 f"[SRA] Retrieved "
                 f"{len(all_rows)} runs"
             )
 
         else:
-            print(
+            logger.info(
                 "[SRA] No RunInfo returned"
             )
 
@@ -1427,7 +1415,7 @@ def process_one(
                 )
             )
 
-            print(
+            logger.info(
                 f"[SRA] {accession}: "
                 f"{len(gsm_records)} GSM, "
                 f"{len(srx_accessions)} SRX"
@@ -1627,17 +1615,17 @@ def main() -> int:
             "No GEO accession provided."
         )
 
-    print(
+    logger.info(
         f"[INFO] Accessions: "
         f"{len(accessions)}"
     )
 
-    print(
+    logger.info(
         f"[INFO] Threads: "
         f"{args.threads}"
     )
 
-    print(
+    logger.info(
         f"[INFO] SRA: "
         f"{'disabled' if args.no_sra else 'enabled'}"
     )
@@ -1678,38 +1666,37 @@ def main() -> int:
                 error = str(exc)
 
             if success:
-                print(
+                logger.info(
                     f"[OK] {accession}"
                 )
 
             else:
-                print(
+                logger.error(
                     f"[ERROR] {accession}: "
                     f"{error}",
-                    file=sys.stderr,
                 )
 
                 failures.append(
                     accession
                 )
 
-    print(
+    logger.info(
         f"[INFO] Success: "
         f"{len(accessions) - len(failures)}"
     )
 
-    print(
+    logger.info(
         f"[INFO] Failed: "
         f"{len(failures)}"
     )
 
     if failures:
-        print(
+        logger.info(
             "[INFO] Failed accessions:"
         )
 
         for accession in failures:
-            print(accession)
+            logger.info(accession)
 
     return 1 if failures else 0
 

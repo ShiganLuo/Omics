@@ -30,7 +30,7 @@ Bismark 亚硫酸氢盐测序（bisulfite sequencing, BS-Seq）比对模块：�
 
 | config 字段 | CLI 旗标 | 默认值 | 说明 |
 |---|---|---|---|
-| `Procedure.bismark_genome_preparation` | `bismark-genome-preparation` | `bismark-genome-preparation` | 基因组准备可执行路径 |
+| `Procedure.bismark_genome_preparation` | `bismark_genome_preparation` | `bismark_genome_preparation` | 基因组准备可执行路径（镜像内为下划线命名） |
 | `Procedure.bismark` | `bismark` | `bismark` | 比对可执行路径 |
 | `Procedure.samtools` | `samtools` | `samtools` | 索引可执行路径 |
 | `Params.bismark.bismark_align.extra_args` | 追加到 `bismark` | `null` | 额外 CLI 参数（空格分隔字符串） |
@@ -38,7 +38,7 @@ Bismark 亚硫酸氢盐测序（bisulfite sequencing, BS-Seq）比对模块：�
 直接调用示例：
 
 ```bash
-bismark-genome-preparation --bowtie2 /path/to/genome_dir
+bismark_genome_preparation --bowtie2 /path/to/genome_dir
 bismark --bowtie2 --genome /path/to/genome_dir --multicore 8 \
     --output_dir outdir/sample1 --basename sample1 -1 sample1_1.fq.gz -2 sample1_2.fq.gz
 ```

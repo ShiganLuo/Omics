@@ -76,7 +76,7 @@ rule bismark_genome_preparation:
     container:
         sif("bismark.yaml", "bismark_genome_preparation")
     params:
-        bismark_genome_preparation = config.get("Procedure", {}).get("bismark_genome_preparation") or "bismark-genome-preparation",
+        bismark_genome_preparation = config.get("Procedure", {}).get("bismark_genome_preparation") or "bismark_genome_preparation",
         genome_dir = os.path.dirname(fasta),
     run:
         log_path = str(log)

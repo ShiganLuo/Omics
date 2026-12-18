@@ -68,7 +68,7 @@
         "type": "null",
         "nullable": true,
         "required": false,
-        "description": "bismark-genome-preparation executable path; null -> 'bismark-genome-preparation' from PATH."
+        "description": "bismark_genome_preparation executable path; null -> 'bismark_genome_preparation' from PATH."
       },
       "samtools": {
         "type": "null",

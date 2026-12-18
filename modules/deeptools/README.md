@@ -73,6 +73,13 @@ computeMatrix + plotHeatmap 一步完成。
 
 **原则：BED 每行是有方向的独立区间 → TSS/TES 适用；无 strand → 不适用。**
 
+## 输入 bigwig
+
+- `sample_ip_input_map` 非空(IP/Input 设计,如 PeakCalling/RIPseq):`bigwig_ratio`
+  先用 bigwigCompare 生成 `{sample}_IP_over_Input.bigwig`,热图吃比值。
+- `sample_ip_input_map` 为空(无 IP/Input 设计,如 ATACseq):直接用
+  `bigwig_dir/{sample}/{sample}.bigwig`,不建比值。
+
 ---
 
 ## merge 行为

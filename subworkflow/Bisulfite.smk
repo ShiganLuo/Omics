@@ -242,6 +242,10 @@ sexcheck_config = {
         s: f"{bismark_config['outdir']}/{s}/{s}.bam"
         for s in samples
     },
+    "sample_bais": {
+        s: f"{bismark_config['outdir']}/{s}/{s}.bam.bai"
+        for s in samples
+    },
     "Procedure": {
         "samtools": config.get("Procedure", {}).get("samtools")
     },

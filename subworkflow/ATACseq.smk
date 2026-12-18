@@ -163,6 +163,7 @@ module bam_filter:
     config: bam_filter_config
 logger.debug(f"bam_filter_config: {bam_filter_config}")
 use rule bam_filter from bam_filter as ATACseq_bam_filter
+use rule bam_filter_result from bam_filter as ATACseq_bam_filter_result
 
 igv_config = {
     "resources": config.get("resources", {}),
@@ -374,6 +375,10 @@ sexcheck_config = {
     "samples": samples,
     "sample_bams": {
         s: f"{bam_filter_config['outdir']}/{s}/{s}.filtered.bam"
+        for s in samples
+    },
+    "sample_bais": {
+        s: f"{bam_filter_config['outdir']}/{s}/{s}.filtered.bam.bai"
         for s in samples
     },
     "Procedure": {

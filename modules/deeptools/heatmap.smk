@@ -130,6 +130,8 @@ rule bigwig_ratio_result:
     input:
         ratio_bigwig = outdir + "/{sample_id}/{sample_id}_IP_over_Input.bigwig",
 def get_ratio_bigwig(wildcards):
+    if not sample_ip_input_map:
+        return get_bigwig(wildcards)
     return os.path.join(outdir, wildcards.sample_id, wildcards.sample_id + "_IP_over_Input.bigwig")
 
 

@@ -177,6 +177,8 @@ python workflow/Omics/run.py -m data/meta/fastq -w scRNAseq -o output \
 | 表观/修饰 | `tRNAseq` | tRNA 修饰诱导错配测序分析（mim-tRNAseq） | 覆盖度、修饰定量、CCA 分析、DESeq2 差异表达 |
 | 表观/修饰 | `Fiberseq` | Fiber-seq 表观遗传分析 | 甲基化检测、核小体定位、FIRE 活性区域、数据提取、SV 比较分析（exp-specific SV、富集、circos、OncoPrint） |
 | 表观/修饰 | `PeakCalling` | ChIP-seq / ChIRP-seq / DIP-seq peak calling 分析 | fastqc、trim_galore、bowtie2 比对、gatk dedup、IGV/wig 可视化、MACS3 peak calling、FRiP score、deeptools 热图、Homer 注释、peak-TE overlap、汇总报告 |
+| 表观/修饰 | `ATACseq` | ATAC-seq 开放染色质分析（无 IP/Input 配对，每样本独立 call peak） | fastqc、trim_galore、bowtie2 比对（ENCODE 参数）、GATK MarkDuplicates、BAM 过滤（MAPQ/chrM）、MACS3 ATAC 模式 call peak、FRiP、插入片段分布、TSS enrichment、deeptools 热图、Homer 注释、sexcheck、汇总报告 |
+| 表观/修饰 | `Bisulfite` | WGBS / RRBS 甲基化分析（`Params.workflow.assay` 选分支） | fastqc、trim_galore（RRBS 加 `--rrbs`）、Bismark 比对（WGBS dedup）、甲基化提取、methyl_qc 覆盖度 QC、DSS/methylKit DMC/DMR、sexcheck、汇总报告 |
 | 表观/修饰 | `RIPseq` | RIP-seq RNA-蛋白结合位点分析（IP vs Input） | fastqc、trim_galore、hisat2 比对、gatk dedup、IGV/wig 可视化、MACS3 peak calling、FRiP score、deeptools 热图、Homer 注释、peak-TE overlap、汇总报告（PPT + Excel） |
 | 变异/基因组 | `Mutation` | 体细胞/胚系突变分析（tumor vs normal）及 cfDNA 分析 | fastqc、cutadapt、bwa-mem2、GATK（Mutect2 体细胞 + 胚系）、突变频谱、cfDNA 片段长度、manta SV、cnvkit CNV |
 | 变异/基因组 | `PacVar` | PacBio 长读长变异检测 | 结构变异 VCF、SNP VCF、phasing 结果、端粒长度（4种方法）、着丝粒统计、SV 比较分析（exp-specific SV、富集、circos、OncoPrint）、可选 eccDNA 重建（DECOIL）及可视化（统计图 + 跨样本对比 + IGV 交互 HTML） |
@@ -463,7 +465,7 @@ MODE 只有两个值（其它一律非法）：
 
 - `-m, --meta`：元信息文件或 fastq 目录。
 - `--design`（别名 `--design-file`）：实验对比设计 JSON（形状同 `sample_params.design`，逐组织 `groups` + `comparisons`，支持 `coding` 多组序列展开）。指定后不读 meta design 列，派生 group_pairs / 逐样本对；格式与样例见 `assests/test/meta_tsv_filling.md`「design JSON」一节和 `assests/test/design_example.json`。
-- `-w, --workflow_name`：工作流名称，可选 `CoCulture`、`MERIP`、`RNAseq`、`ncRNAseq`、`scRNAseq`、`tRNAseq`、`CLIP`、`Mutation`、`PacVar`、`KARRseq`、`PeakCalling`、`QuantMS`、`Fiberseq`、`LRtranscriptome`（`Population_genomics`、`spatial_transcriptomics` 见「支持的工作流」脚注），或 `all` 选全部；可多个并行。
+- `-w, --workflow_name`：工作流名称，可选 `CoCulture`、`MERIP`、`RNAseq`、`ncRNAseq`、`scRNAseq`、`tRNAseq`、`CLIP`、`Mutation`、`PacVar`、`KARRseq`、`PeakCalling`、`ATACseq`、`Bisulfite`、`QuantMS`、`Fiberseq`、`LRtranscriptome`（`Population_genomics`、`spatial_transcriptomics` 见「支持的工作流」脚注），或 `all` 选全部；可多个并行。
 - `-o, --output_dir`：输出目录。
 - `-t, --threads`：Snakemake 线程数。
 - `--dry-run`：只生成计划，不执行。

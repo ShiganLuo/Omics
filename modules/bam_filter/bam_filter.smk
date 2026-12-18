@@ -99,3 +99,9 @@ rule bam_filter_result:
     input:
         bams = expand(outdir + "/{sample_id}/{sample_id}" + config.get("Params", {}).get("bam_filter", {}).get("bam_filter", {}).get("out_suffix", ".filtered") + ".bam", sample_id=samples),
         bais = expand(outdir + "/{sample_id}/{sample_id}" + config.get("Params", {}).get("bam_filter", {}).get("bam_filter", {}).get("out_suffix", ".filtered") + ".bam.bai", sample_id=samples),
+    output:
+        stats = outdir + "/filter_stats.tsv",
+    run:
+        if not os.path.exists(output.stats) or os.path.getsize(output.stats) == 0:
+            with open(output.stats, "w") as fh:
+                fh.write("sample_id\tmapped_before\tmapped_after\n")

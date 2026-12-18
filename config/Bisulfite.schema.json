@@ -64,7 +64,7 @@
       "single_samples": {
         "type": "list",
         "nullable": true,
-        "required": true
+        "required": false
       },
       "comparisons": {
         "type": "dict",

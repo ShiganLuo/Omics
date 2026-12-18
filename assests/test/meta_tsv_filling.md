@@ -119,10 +119,16 @@ H3K4me3_WT      exp_WT              ← 交集={WT} → 匹配
 | 双端 RNA-seq（mRNA） | `RNAseq` |
 | 双端 small RNA / ncRNA | `ncRNAseq` |
 | 双端 ChIP-seq / CUT&Tag | `PeakCalling` |
+| 双端 ATAC-seq | `ATACseq` |
+| 双端 WGBS / RRBS(甲基化) | `Bisulfite` |
 | 双端 WGS / Exome | `Mutation` |
 | PacBio HiFi 长读长 | `PacVar` |
 | CLIP / iCLIP / eCLIP | `CLIP` |
 | MeRIP / m6A-seq | `MERIP` |
+
+ATACseq 无 ip/input 配对(design 列留空,每样本独立跑 MACS3);Bisulfite 的
+WGBS/RRBS 由 config `Params.workflow.assay` 指定(不是 meta 列),group/design
+列用于派生 DMC/DMR 对比。
 
 ### Step 5: 组装并验证
 

@@ -17,6 +17,9 @@ src/common/util/MetaUtil.py (fastq / bam+pbi / ms_file):
   - assay column (Mutation, DR): WGS / Exome / Panel — node.py derives CNVkit
     --seq-method and the exome capture targets BED from it; DR fills it on DNA
     rows only (RNA rows empty) via --assay / --assay-map
+  - ATACseq has no ip/input design (design/group stay empty; MACS3 runs per
+    sample); Bisulfite group/design feed the DMC/DMR comparisons, and the
+    WGBS/RRBS branch is Params.workflow.assay (config), not a meta column
 
 Rules:
   - data_id identifies one unique sequencing file (read pair / single file / bam / ms file)
@@ -50,6 +53,9 @@ except Exception:
 FASTQ_COLS = ["sample_id", "data_id", "design", "fastq_1", "fastq_2"]
 
 WORKFLOWS = {
+    "ATACseq":        {"kind": "fastq", "columns": FASTQ_COLS + ["organism"]},
+    "Bisulfite":      {"kind": "fastq", "columns": ["sample_id", "organism", "group", "data_id",
+                                                    "design", "fastq_1", "fastq_2"]},
     "CoCulture":       {"kind": "fastq", "columns": FASTQ_COLS},
     "DR":              {"kind": "fastq", "columns": ["sample_id", "organism", "group", "data_id",
                                                      "design", "data_type", "assay", "fastq_1", "fastq_2",
@@ -176,7 +182,7 @@ def main():
     ap.add_argument("--organism", default="", help="fill organism column (workflows that have it); "
                     "when empty, defaults per workflow (PacVar/Fiberseq -> T2T_mhaESC_v1.5)")
     ap.add_argument("--contaminated-organism", default="", help="fill contaminated_organism (RNAseq)")
-    ap.add_argument("--group", default="", help="fill group column (RNAseq, Mutation)")
+    ap.add_argument("--group", default="", help="fill group column (RNAseq, Mutation, Bisulfite)")
     ap.add_argument("--assay", default="", help="fill assay column, e.g. WGS / Exome / Panel "
                                                "(Mutation, DR DNA rows; drives CNVkit --seq-method "
                                                "and exome capture targets)")

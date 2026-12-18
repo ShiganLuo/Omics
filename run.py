@@ -300,7 +300,7 @@ def parse_args() -> argparse.Namespace:
              'groups/ref/coding 语义不变), loaded into sample_params.design '
              'and derived into group_pairs / designPairs')
     parser.add_argument('-w','--workflow_name', type=str, nargs='+',
-        choices=["all", "CoCulture", "MERIP", "RNAseq", "ncRNAseq", "scRNAseq", "tRNAseq", "CLIP", "Mutation", "PacVar", "KARRseq", "PeakCalling", "QuantMS", "Fiberseq", "LRtranscriptome", "DR", "RIPseq", "Population_genomics", "spatial_transcriptomics"],
+        choices=["all", "ATACseq", "Bisulfite", "CoCulture", "MERIP", "RNAseq", "ncRNAseq", "scRNAseq", "tRNAseq", "CLIP", "Mutation", "PacVar", "KARRseq", "PeakCalling", "QuantMS", "Fiberseq", "LRtranscriptome", "DR", "RIPseq", "Population_genomics", "spatial_transcriptomics"],
         default=['CoCulture'], help='workflow name(s), multiple for parallel execution; "all" = every registered workflow')
     parser.add_argument('-o','--output_dir','--output-dir', dest='output_dir', type=str, default=None, help='output dir')
     parser.add_argument('-t','--threads', type=int, default=None,
@@ -1372,6 +1372,13 @@ def execute_workflows(args: argparse.Namespace, root_dir: str, logger: logging.L
                                     f">{_s}_ctg1\n" + "TTAGGG" * 300
                                     + "ACGT" * 5000 + "CCCTAA" * 300 + "\n")
                         return str(asm_root)
+                    if key == "bisulfite_index":
+                        d = Path(test_data) / "index" / "bisulfite"
+                        for conv in ("CT_conversion", "GA_conversion"):
+                            f = d / "Bisulfite_Genome" / conv / f"BS_{conv[:2]}.1.bt2"
+                            f.parent.mkdir(parents=True, exist_ok=True)
+                            f.touch(exist_ok=True)
+                        return str(d)
                     if key.endswith(("_dir", "_index")):
                         d = Path(test_data) / "index" / key.replace("_dir", "").replace("_index", "")
                         d.mkdir(parents=True, exist_ok=True)

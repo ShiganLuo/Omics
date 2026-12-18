@@ -13,15 +13,15 @@ SCRIPT_DIR=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
 #     -o /data/16T/luosg/results/46 \
 #     --log /data/16T/luosg/log/RNAseq_Totipotency.log \
 #     --sdm
-# python ${SCRIPT_DIR}/run.py \
-#     -m /data/16T/luosg/data/meta_RNAseq_P06.tsv \
-#     -w RNAseq \
-#     -o /data/16T/luosg/output/PlaB_P6 \
-#     -t 48 \
-#     --log /data/16T/luosg/log/RNAseq_PlaB_P6.log \
-#     --sdm \
-#     --rerun-triggers mtime \
-#     --Params.function.GRCm39.function_gsea.gmt /data/16T/luosg/data/liukai/mouse.gmt \
+
+python ${SCRIPT_DIR}/run.py \
+    -m /data/16T/luosg/data/meta_ATACseq_mESC.tsv \
+    -w RNAseq \
+    -o /data/16T/luosg/output/PlaB_P6 \
+    --log /data/16T/luosg/log/RNAseq_PlaB_P6.log \
+    --sdm \
+    --rerun-triggers mtime \
+    --Params.function.GRCm39.function_gsea.gmt /data/16T/luosg/data/liukai/mouse.gmt \
 #     --forcerun rnaseq_ora_gsea_result \
     # --dry-run
 
@@ -110,17 +110,19 @@ SCRIPT_DIR=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
 #     --sdm \
 #     --dry-run
 
-python ${SCRIPT_DIR}/run.py \
-    -m /data/16T/luosg/data/meta_scRNAseq_luancao.tsv \
-    -w scRNAseq \
-    -o /data/16T/luosg/output/luanchao_mulatta \
-    --log /data/16T/luosg/log/mulatta_scRNAseq.log \
-    --sdm \
-    --counters scTE cellranger \
-    --aligner cellranger \
-    --rerun-triggers mtime \
-    --design /data/16T/luosg/data/scRNAseq/design_scRNAseq_luancao.json \
-    --forcerun cellranger_count
+# python ${SCRIPT_DIR}/run.py \
+#     -m /data/16T/luosg/data/meta_scRNAseq_luancao.tsv \
+#     -w scRNAseq \
+#     -o /data/16T/luosg/output/luanchao_mulatta \
+#     --log /data/16T/luosg/log/mulatta_scRNAseq.log \
+#     --sdm \
+#     --counters scTE cellranger \
+#     --aligner cellranger \
+#     --rerun-triggers mtime \
+#     --design /data/16T/luosg/data/scRNAseq/design_scRNAseq_luancao.json \
+#     --touch
+    # --forcerun sccoda_result \
+    # --dry-run
         #         scanpy_auto:tissue=Uterus,counter=scTE \
         # scanpy_auto:tissue=Uterus,counter=cellranger
 
@@ -134,7 +136,7 @@ python ${SCRIPT_DIR}/run.py \
 #     --aligner cellranger \
 #     --rerun-triggers mtime \
 #     --design /data/16T/luosg/data/scRNAseq/design_scRNAseq_mouse.json \
-#     --dry-run
+#     --forcerun sccoda_result
 
 # python ${SCRIPT_DIR}/run.py \
 #   -m /data/16T/luosg/data/meta_Fiberseq_Totipotency.tsv \

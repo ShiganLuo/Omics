@@ -32,7 +32,8 @@ mapped reads 计数追加到共享统计表。适用于 ATAC-seq 等需要剔除
 mapped reads)、`mapped_after`(过滤后 BAM 的 mapped reads)。
 
 回执:`{outdir}/{sample_id}/bam_filter_{sample_id}.sh`。
-`bam_filter_result` 为聚合规则。
+`bam_filter_result` 为聚合规则,把 `filter_stats.tsv` 注册为 DAG 产出
+(所有样本 bam 就绪后执行;文件为空时补表头)。
 
 ### 1.3 参数
 

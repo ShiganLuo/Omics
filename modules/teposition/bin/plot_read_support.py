@@ -301,9 +301,11 @@ def draw_panel_b(
             color = sample_color(s, samples)
             ax.scatter(px, py, s=20, color=color, alpha=1.0,
                        edgecolors="#333333", linewidths=0.6, zorder=4)
+            xlo, xhi = sorted(ax.get_xlim())
+            to_left = px > (xlo + xhi) / 2
             ax.annotate(cid, (px, py), fontsize=6,
-                        ha="left" if k == 0 else "right",
-                        va="bottom", xytext=(10 if k == 0 else -10, 8),
+                        ha="right" if to_left else "left",
+                        va="bottom", xytext=(-10 if to_left else 10, 8),
                         textcoords="offset points",
                         arrowprops=dict(arrowstyle="-", color="#555555",
                                         lw=0.5, shrinkA=1.0, shrinkB=3.0))
@@ -315,9 +317,9 @@ def draw_panel_b(
                      % len(b_points), fontsize=10, fontweight="normal")
         for s in samples:
             ax.scatter([], [], s=14, color=sample_color(s, samples), label=s)
-        ax.legend(loc="upper center", fontsize=8, frameon=False,
-                  handlelength=1.2, handleheight=0.9, ncol=2,
-                  columnspacing=1.0)
+        ax.legend(loc="upper center", bbox_to_anchor=(0.5, -0.10),
+                  fontsize=8, frameon=False, handlelength=1.2,
+                  handleheight=0.9, ncol=2, columnspacing=1.0)
     else:
         rng = random.Random(42)
         cat_idx = {c: i for i, c in enumerate(CAT_ORDER)}
@@ -556,7 +558,7 @@ def main(argv: Optional[Sequence[str]] = None) -> None:
                                                   "hspace": 0.55})
     draw_panel_a(ax_a, cat_data, unit)
     draw_panel_b(ax_b, rows, b_points, samples)
-    fig.subplots_adjust(left=0.16, right=0.95, top=0.92, bottom=0.10, hspace=0.55)
+    fig.subplots_adjust(left=0.16, right=0.95, top=0.92, bottom=0.12, hspace=0.55)
 
     fig.canvas.draw()
     report_probes(fig, [ax_a, ax_b])

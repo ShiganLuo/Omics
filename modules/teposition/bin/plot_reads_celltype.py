@@ -39,7 +39,6 @@ UNASSIGNED: str = "unassigned"
 OTHER: str = "other"
 PALETTE: List[str] = ["#2c5f8a", "#5b8db8", "#d9a066", "#8a6d3b", "#a8c0d6"]
 OTHER_COLOR: str = "#c9c9c9"
-LEGEND_ROWS: float = 4.5
 CMAP_MOL = LinearSegmentedColormap.from_list(
     "mols", [(0.85, 0.88, 0.93), (0.17, 0.37, 0.54)])
 TOP_N_CT: int = 5
@@ -170,7 +169,7 @@ def draw_panel_a(
                     color="white" if shade > 0.55 else "#222222")
     n = len(samples)
     ax.set_xlim(-0.6, n - 1 + 0.6)
-    ax.set_ylim(-0.7 - LEGEND_ROWS, m - 0.3)
+    ax.set_ylim(-0.7, m - 0.3)
     ax.set_xticks(list(range(n)))
     ax.set_xticklabels(
         [f"{s}\n({sample_labels[s]})" if s in sample_labels else s
@@ -216,7 +215,7 @@ def draw_panel_b(
         if total > 0:
             ax.text(left + row_rate_max * 0.01, y, f"{total:.0f}",
                     va="center", ha="left", fontsize=8.5)
-    ax.set_ylim(-0.7 - LEGEND_ROWS, m - 0.3)
+    ax.set_ylim(-0.7, m - 0.3)
     ax.set_yticks([m - 1 - i for i in range(m)])
     ax.set_yticklabels([""] * m)
     if row_rate_max > 0:
@@ -228,11 +227,6 @@ def draw_panel_b(
         ax.spines[sp].set_visible(False)
     ax.text(0.0, 1.02, "B", transform=ax.transAxes, fontsize=14,
             fontweight="bold", va="bottom", ha="left")
-    handles = [Rectangle((0, 0), 1, 1, facecolor=ct_color[ct])
-               for ct in list(top_ct) + [OTHER]]
-    ax.legend(handles, list(top_ct) + [OTHER], loc="lower right",
-              fontsize=8.5, frameon=False, handlelength=1.2,
-              handleheight=0.8)
 
 
 def add_colorbar(fig: Any, ax_a: Any) -> Any:
@@ -250,6 +244,22 @@ def add_colorbar(fig: Any, ax_a: Any) -> Any:
                  ">=1,000 saturates)", fontsize=8.5)
     cb.outline.set_visible(False)
     return cax
+
+
+
+def add_legend(fig: Any, ax: Any, top_ct: Sequence[str]) -> None:
+    """Place the cell-type legend below the panel, clear of the axis labels."""
+    ct_color = {ct: PALETTE[k] for k, ct in enumerate(top_ct)}
+    ct_color[OTHER] = OTHER_COLOR
+    handles = [Rectangle((0, 0), 1, 1, facecolor=ct_color[ct])
+               for ct in list(top_ct) + [OTHER]]
+    pos = ax.get_position()
+    axes_h_in = (pos.y1 - pos.y0) * fig.get_size_inches()[1]
+    y = -(0.62 / axes_h_in)
+    ax.legend(handles, list(top_ct) + [OTHER], loc="upper left",
+              bbox_to_anchor=(0.02, y), ncol=3, fontsize=8.5,
+              frameon=False, handlelength=1.2, handleheight=0.8,
+              columnspacing=1.2)
 
 
 def collect_text_artists(fig: Any, axes_list: Sequence[Any]) -> List[Tuple[str, Any, Any]]:
@@ -411,7 +421,7 @@ def main(argv: Optional[Sequence[str]] = None) -> None:
     top_ct = pick_top_celltypes(copies, rate)
 
     m = len(copies)
-    height = max(4.5, 1.6 + 0.35 * (m + LEGEND_ROWS))
+    height = max(4.5, 1.6 + 0.35 * m)
     fig, (ax_a, ax_b) = plt.subplots(
         1, 2, figsize=(12.5, height),
         gridspec_kw={"width_ratios": [1, 1.5], "wspace": 0.32})
@@ -420,6 +430,7 @@ def main(argv: Optional[Sequence[str]] = None) -> None:
     cax = add_colorbar(fig, ax_a)
     fig.subplots_adjust(left=0.16, right=0.98, top=0.92,
                         bottom=max(0.20, 1.6 / height))
+    add_legend(fig, ax_b, top_ct)
 
     fig.canvas.draw()
     report_probes(fig, [ax_a, ax_b, cax])

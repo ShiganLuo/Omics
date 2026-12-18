@@ -220,7 +220,7 @@ def draw_panel_b(
     ax.set_yticklabels([""] * m)
     if row_rate_max > 0:
         ax.set_xlim(0, row_rate_max * 1.1)
-    ax.set_xlabel("RNA molecules per 100 cells of each cell type "
+    ax.set_xlabel("RNA molecules per 100 cells of each cell type\n"
                   "(cell-number normalized, per 100 cells;\n"
                   "both samples, attributed segments only)", fontsize=9.5)
     for sp in ("top", "right"):
@@ -255,7 +255,7 @@ def add_legend(fig: Any, ax: Any, top_ct: Sequence[str]) -> None:
                for ct in list(top_ct) + [OTHER]]
     pos = ax.get_position()
     axes_h_in = (pos.y1 - pos.y0) * fig.get_size_inches()[1]
-    y = -(0.62 / axes_h_in)
+    y = -(0.75 / axes_h_in)
     ax.legend(handles, list(top_ct) + [OTHER], loc="upper left",
               bbox_to_anchor=(0.02, y), ncol=3, fontsize=8.5,
               frameon=False, handlelength=1.2, handleheight=0.8,
@@ -326,7 +326,7 @@ def probe_overlaps(fig: Any, axes_list: Sequence[Any]) -> List[Tuple[str, str, s
     return overlaps
 
 
-def probe_off_canvas(fig: Any, axes_list: Sequence[Any], inset: int = 3) -> List[Tuple[str, str, Tuple[float, float, float, float]]]:
+def probe_off_canvas(fig: Any, axes_list: Sequence[Any], inset: int = 8) -> List[Tuple[str, str, Tuple[float, float, float, float]]]:
     """Return text bboxes that fall outside the figure canvas."""
     artists = collect_text_artists(fig, axes_list)
     fig_bb = fig.get_window_extent()

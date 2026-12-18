@@ -510,6 +510,37 @@ def parse_gtf_genes(gtf_path: str, chrom: str, start: int, end: int,
         g["exons"] = merged
     return sorted(genes.values(), key=lambda g: (g["start"], g["end"]))
 
+
+def parse_bed_elements(bed_path: str, chrom: str, start: int, end: int
+                       ) -> List[dict]:
+    """Annotation elements overlapping [start, end) from a BED/BED.gz.
+
+    One model per row (no merging): name = column 4, strand = column 6 when
+    '+/-'; BED start is 0-based half-open and converted to the 1-based
+    inclusive coordinates used by the track drawing.  Returns the same
+    shape as parse_gtf_genes, sorted by start.
+    """
+    import gzip
+    opener = gzip.open if bed_path.endswith(".gz") else open
+    out: List[dict] = []
+    with opener(bed_path, "rt") as fh:
+        for line in fh:
+            if not line or line[0] == "#" or line.startswith(("track",
+                                                               "browser")):
+                continue
+            f = line.rstrip("\n").split("\t")
+            if len(f) < 3 or f[0] != chrom:
+                continue
+            a, b = int(f[1]) + 1, int(f[2])
+            if b <= start or a >= end:
+                continue
+            name = f[3] if len(f) > 3 and f[3] else f"{chrom}:{a}-{b}"
+            strand = f[5] if len(f) > 5 and f[5] in "+-" else "."
+            out.append({"name": name, "strand": strand, "start": a,
+                        "end": b, "exons": [(a, b)]})
+    return sorted(out, key=lambda g: (g["start"], g["end"]))
+
+
 def draw_gene_track(ax, genes: List[dict], start: int, end: int, span: int,
                     track_label: str = "gene"
                     ) -> None:
@@ -561,8 +592,11 @@ def plot_locus(locus, samples, out_base, image_formats=None,
     formats = image_formats or ["png"]
     span = end - start
     n = len(samples)
-    genes = parse_gtf_genes(gtf, chrom, start, end,
-                            te=(gtf_format == "te")) if gtf else []
+    if gtf and gtf.endswith((".bed", ".bed.gz")):
+        genes = parse_bed_elements(gtf, chrom, start, end)
+    else:
+        genes = parse_gtf_genes(gtf, chrom, start, end,
+                                te=(gtf_format == "te")) if gtf else []
     n_gene_rows = max(1, len(genes))
     gene_ratio = 0.5 + 0.35 * n_gene_rows
     if zoom:
@@ -900,10 +934,12 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
                    help="width of the zoomed region in bp (the light-blue "
                         "box; the grey key shadow is 1/3 of it)")
     p.add_argument("--gtf", default=None,
-                   help="optional GTF/GTF.gz: adds a gene-structure track "
-                        "(exon boxes, strand arrows, names) at the bottom of "
-                        "every figure; the zoom's grey key shadow extends "
-                        "across it")
+                   help="optional GTF/GTF.gz or BED/BED.gz annotation: adds "
+                        "an annotation track (exon boxes/element blocks, "
+                        "strand arrows, names) at the bottom of every "
+                        "figure; BED input draws one block per row labeled "
+                        "by the name column; the zoom's grey key shadow "
+                        "extends across it")
     p.add_argument("--gtf-format", default="gene", choices=["gene", "te"],
                    help="annotation dialect of --gtf: 'gene' = standard gene "
                         "models (rows merged per gene_id); 'te' = "

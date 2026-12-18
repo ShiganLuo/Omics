@@ -730,7 +730,17 @@ def plot_locus(locus, samples, out_base, image_formats=None,
         ratios = ([0.8] * n + [0.7, 0.7, 3.2] * n
                   + ([gene_ratio] if gtf else []))
     if cluster:
-        row_term = sum(len(fl) for _lbl, fl in samples)
+        row_term = 0
+        for _lbl, fl in samples:
+            sizes: Dict[int, int] = {}
+            for r in fl:
+                c = r.get("cluster")
+                if c is not None:
+                    sizes[c] = sizes.get(c, 0) + 1
+            if sizes:
+                row_term += sum(min(v, max_fibers) for v in sizes.values())
+            else:
+                row_term += min(len(fl), max_fibers)
     else:
         row_term = min(max_fibers, 90)
     fig, axes = plt.subplots(
@@ -806,10 +816,18 @@ def plot_locus(locus, samples, out_base, image_formats=None,
             return sum(min(b, end) - max(a, start)
                        for a, b in rec["segs"] if a < end and b > start)
         fib_all = sorted(fibers, key=inwin, reverse=True)
+        cluster_totals: Dict[int, int] = {}
         if cluster and fib_all and "cluster" in fib_all[0]:
-            fib_all = sorted(fib_all,
-                             key=lambda r: (r["cluster"], -inwin(r)))
-            fib_list = fib_all
+            for r in fib_all:
+                cluster_totals[r["cluster"]] = \
+                    cluster_totals.get(r["cluster"], 0) + 1
+            by_cluster: Dict[int, List[dict]] = {}
+            for r in fib_all:
+                by_cluster.setdefault(r["cluster"], []).append(r)
+            fib_list = []
+            for c in sorted(by_cluster):
+                fib_list.extend(sorted(by_cluster[c], key=inwin,
+                                       reverse=True)[:max_fibers])
         else:
             fib_list = fib_all[:max_fibers]
 
@@ -821,11 +839,11 @@ def plot_locus(locus, samples, out_base, image_formats=None,
             if c is not None:
                 if spans and spans[-1][0] == c:
                     spans[-1][2] = y
-                    spans[-1][3] += 1
                 else:
                     if spans:
                         y += 0.55
-                    spans.append([c, y, y, 1])
+                    spans.append([c, y, y,
+                                  cluster_totals.get(c, 1)])
             positions.append(y)
             y += 1.0
         total = y
@@ -872,16 +890,16 @@ def plot_locus(locus, samples, out_base, image_formats=None,
             ytf = ax.get_yaxis_transform()
             for cid, y0, y1, n in spans:
                 col = plt.cm.tab10((cid - 1) % 10)
-                ax.plot([-0.006, -0.006], [y0 - 0.3, y1 + 0.3],
+                ax.plot([1.004, 1.004], [y0 - 0.3, y1 + 0.3],
                         transform=ytf, color=col, lw=2.2,
                         solid_capstyle="butt", clip_on=False, zorder=6)
-                ax.plot([-0.006, -0.0025], [y0 - 0.3, y0 - 0.3],
+                ax.plot([1.001, 1.004], [y0 - 0.3, y0 - 0.3],
                         transform=ytf, color=col, lw=1.2, clip_on=False,
                         zorder=6)
-                ax.plot([-0.006, -0.0025], [y1 + 0.3, y1 + 0.3],
+                ax.plot([1.001, 1.004], [y1 + 0.3, y1 + 0.3],
                         transform=ytf, color=col, lw=1.2, clip_on=False,
                         zorder=6)
-                ax.text(-0.009, (y0 + y1) / 2, f"c{cid} n{n}",
+                ax.text(1.016, (y0 + y1) / 2, f"c{cid} n{n}",
                         transform=ytf, rotation=90, fontsize=6.5,
                         ha="center", va="center", color=col, zorder=6,
                         clip_on=False)
@@ -1137,9 +1155,10 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
                    help="cluster the fiber rows by their per-bin "
                         "accessibility pattern (MSP, pooled across all "
                         "samples); rows are regrouped per cluster with "
-                        "tinted brackets and counts on the left margin. "
-                        "This mode draws every fiber at the locus "
-                        "(--max-fibers is ignored)")
+                        "tinted brackets and full-cluster counts on the "
+                        "right margin, drawing up to --max-fibers "
+                        "representative fibers (most aligned bases) per "
+                        "cluster")
     p.add_argument("--cluster-k", type=int, default=0,
                    help="number of clusters for --cluster; 0 = automatic "
                         "(highest silhouette over 2..6)")
@@ -1178,8 +1197,9 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
         cluster_info = assign_clusters(samples, locus[1], locus[2],
                                        args.cluster_bin, args.cluster_k)
         if cluster_info:
-            logger.info("cluster: drawing every fiber at the locus "
-                        "(--max-fibers ignored)")
+            logger.info("cluster: drawing up to %d representative fibers "
+                        "per cluster (bracket counts are full cluster "
+                        "sizes)", args.max_fibers)
     variants = args.variant or ["plain"]
     out_dir = Path(args.out_dir)
     name = locus[3]

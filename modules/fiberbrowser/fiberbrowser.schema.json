@@ -93,7 +93,7 @@
             "type": "bool",
             "nullable": true,
             "required": false,
-            "description": "Opt-in: cluster the fiber rows by per-bin MSP accessibility pooled across all samples (average-linkage hierarchical on Hamming distance); rows regroup per cluster with tinted brackets and counts on the left margin."
+            "description": "Opt-in: cluster the fiber rows by per-bin MSP accessibility pooled across all samples (average-linkage hierarchical on Hamming distance); rows regroup per cluster with tinted brackets and full-cluster counts on the right margin, drawing up to max_fibers representative fibers (most aligned bases) per cluster."
           },
           "cluster_k": {
             "type": "int",

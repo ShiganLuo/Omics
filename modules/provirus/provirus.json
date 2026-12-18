@@ -1,0 +1,42 @@
+{
+  "outdir": "output/provirus",
+  "logdir": "log/group",
+  "ROOT_DIR": ".",
+  "samples": [],
+  "sample_bams": {},
+  "rmsk_gtf": null,
+  "mm10_fasta": null,
+  "t2t_fasta": null,
+  "lifted_bed": null,
+  "te_lib": null,
+  "Params": {
+    "provirus": {
+      "enabled": false,
+      "rmsk_gtf": null,
+      "annotation_fasta": null,
+      "ltr_family": null,
+      "int_family": null,
+      "min_int_bp": 5000,
+      "cluster_gap": 1000,
+      "solo_copies": [],
+      "per_copy_tsv": null,
+      "sample_notes": null,
+      "sample_order": null,
+      "sample_label": null,
+      "figure_annotations": null,
+      "flank_pad": 500,
+      "fetch_pad": 2000,
+      "consensus_id": null,
+      "formats": [
+        "png",
+        "svg"
+      ],
+      "dpi": 300
+    }
+  },
+  "resources": {},
+  "env": {
+    "provirus": "/data/16T/Database/env/fiberseq/fiberseq.sif",
+    "provirus_blast": "/data/16T/Database/env/centromere/centromere.sif"
+  }
+}

@@ -1,0 +1,179 @@
+{
+  "outdir": {
+    "type": "str",
+    "nullable": true,
+    "required": true
+  },
+  "logdir": {
+    "type": "str",
+    "nullable": true,
+    "required": true
+  },
+  "ROOT_DIR": {
+    "type": "str",
+    "nullable": true,
+    "required": false
+  },
+  "samples": {
+    "type": "list",
+    "nullable": true,
+    "required": false
+  },
+  "sample_bams": {
+    "type": "dict",
+    "nullable": true,
+    "required": true,
+    "description": "sample_id -> fiber-seq FIRE BAM path (form B: values built from the upstream alignment config outdir so DAG dependency tracking follows the producing rule; keys must be plain sample_ids)."
+  },
+  "rmsk_gtf": {
+    "type": "str",
+    "nullable": true,
+    "required": true,
+    "description": "RepeatMasker TE GTF on the annotation-side assembly (loci are derived here; chrom naming = annotation assembly)."
+  },
+  "mm10_fasta": {
+    "type": "str",
+    "nullable": true,
+    "required": true,
+    "description": "Annotation-side genome FASTA (flank sequence extraction)."
+  },
+  "t2t_fasta": {
+    "type": "str",
+    "nullable": true,
+    "required": true,
+    "description": "Fiber-alignment-side genome FASTA (flank megablast target; coordinates of this assembly drive the fiber validation)."
+  },
+  "lifted_bed": {
+    "type": "str",
+    "nullable": true,
+    "required": false,
+    "description": "Optional TE element BED projected onto the fiber-alignment assembly (e.g. the genome reference repeat_bed); used only as a cross-check column in provirus_loci_t2t.tsv."
+  },
+  "te_lib": {
+    "type": "str",
+    "nullable": true,
+    "required": true,
+    "description": "famdb TE library FASTA carrying the provirus family consensus (ORF-block grading reference)."
+  },
+  "Params": {
+    "type": "dict",
+    "nullable": true,
+    "required": false,
+    "properties": {
+      "provirus": {
+        "type": "dict",
+        "nullable": true,
+        "required": false,
+        "properties": {
+          "enabled": {
+            "type": "bool",
+            "nullable": true,
+            "required": false,
+            "description": "Opt-in gate (node.py registration; default false = wired but produces nothing)."
+          },
+          "ltr_family": {
+            "type": "str",
+            "nullable": true,
+            "required": false,
+            "description": "LTR family of the provirus pair (e.g. LTR5B). Required when enabled."
+          },
+          "int_family": {
+            "type": "str",
+            "nullable": true,
+            "required": false,
+            "description": "Internal-region family (e.g. HERVK-int). Required when enabled."
+          },
+          "min_int_bp": {
+            "type": "int",
+            "nullable": true,
+            "required": false,
+            "description": "Near-complete provirus criterion: summed int length within the cluster, bp (default 5000)."
+          },
+          "cluster_gap": {
+            "type": "int",
+            "nullable": true,
+            "required": false,
+            "description": "Chain elements into one cluster when the adjacent gap is <= this many bp (default 1000)."
+          },
+          "solo_copies": {
+            "type": "list",
+            "nullable": true,
+            "required": false,
+            "description": "Optional int copy ids to append as solo (no-LTR) loci."
+          },
+          "per_copy_tsv": {
+            "type": "str",
+            "nullable": true,
+            "required": false,
+            "description": "Optional per-copy annotation table (copy_id + primary_category columns) filling the locus category column; absent = NA."
+          },
+          "sample_notes": {
+            "type": "dict",
+            "nullable": true,
+            "required": false,
+            "description": "Optional sample_id -> note string shown in the fiber-reads table."
+          },
+          "sample_order": {
+            "type": "list",
+            "nullable": true,
+            "required": false,
+            "description": "Sample display order for the fiber-validation figure."
+          },
+          "sample_label": {
+            "type": "dict",
+            "nullable": true,
+            "required": false,
+            "description": "Optional sample_id -> display label for the fiber-validation figure."
+          },
+          "figure_annotations": {
+            "type": "dict",
+            "nullable": true,
+            "required": false,
+            "description": "Optional locus_id -> annotation text drawn on the fiber-validation figure (JSON dict)."
+          },
+          "flank_pad": {
+            "type": "int",
+            "nullable": true,
+            "required": false,
+            "description": "Bases each side of the locus a molecule must cover to count as spanning (default 500)."
+          },
+          "fetch_pad": {
+            "type": "int",
+            "nullable": true,
+            "required": false,
+            "description": "Fetch window around the locus when reading BAMs (default 2000)."
+          },
+          "consensus_id": {
+            "type": "str",
+            "nullable": true,
+            "required": false,
+            "description": "Consensus record id in te_lib for ORF grading (e.g. 'HERVK#LTR/ERVK'). Required when enabled."
+          },
+          "formats": {
+            "type": "list",
+            "nullable": true,
+            "required": false,
+            "description": "Figure formats (png pdf svg ps eps tif tiff jpg jpeg pgf raw rgba)."
+          },
+          "dpi": {
+            "type": "int",
+            "nullable": true,
+            "required": false,
+            "description": "Raster figure resolution; vector formats ignore it."
+          }
+        }
+      }
+    }
+  },
+  "resources": {
+    "type": "dict",
+    "nullable": true,
+    "required": false
+  },
+  "env": {
+    "type": "dict",
+    "nullable": true,
+    "required": false,
+    "description": "SIF mapping: 'provirus' = engine environment (python/matplotlib/pysam), 'provirus_blast' = blast-capable environment for makeblastdb/blastn."
+  }
+}

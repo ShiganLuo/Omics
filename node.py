@@ -798,6 +798,136 @@ def _register_fibercluster(
     return out
 
 
+def _register_provirus(
+        datajson: Dict[str, Any],
+        outdir: str,
+        workflow: str,
+) -> List[str]:
+    """Register provirus outputs under the Params.provirus gate.
+
+    Analysis deliverable, opt-in (default OFF). When enabled, requires the
+    family pair (ltr_family/int_family), the annotation-side rmsk_gtf, both
+    assembly FASTAs, the famdb te_lib and a consensus_id; failures name the
+    missing key HERE instead of mid-run. Returns the table/figure paths
+    under {outdir}/provirus (figures expanded over the configured formats).
+    """
+    if not (datajson.get("Params", {}).get("provirus", {}) or {}).get("enabled"):
+        return []
+    p = datajson.get("Params", {}).get("provirus", {}) or {}
+    p = dict(p)
+    p.setdefault("rmsk_gtf", datajson.get("provirus_rmsk_gtf"))
+    base = f"{outdir}/provirus"
+    for key in ("ltr_family", "int_family", "consensus_id"):
+        if not p.get(key):
+            raise ValueError(
+                f"{workflow}: Params.provirus.enabled=true requires "
+                f"Params.provirus.{key}; set it in the workflow config JSON, "
+                "then rerun.")
+    refs = (datajson.get("genome", {}).get("references", {}) or {})
+    ann = refs.get(p.get("annotation_genome") or "Mmul_10", {}) or {}
+    aln = refs.get(p.get("alignment_genome") or "Mmul_T2T", {}) or {}
+    for label, path in (
+            ("rmsk_gtf", p.get("rmsk_gtf")),
+            ("mm10_fasta", ann.get("fasta")),
+            ("t2t_fasta", aln.get("fasta")),
+            ("te_lib", ann.get("te_lib"))):
+        if not path:
+            raise ValueError(
+                f"{workflow}: Params.provirus.enabled=true requires the "
+                f"{label} input (genome reference or explicit config path); "
+                "set it in the workflow config JSON, then rerun.")
+    if not (datajson.get("sample_params", {}).get("samples") or []):
+        raise ValueError(
+            f"{workflow}: Params.provirus.enabled=true requires non-empty "
+            "samples (the fiber BAMs are derived from the workflow's "
+            "alignment outputs per sample).")
+    formats = p.get("formats") or ["png", "svg"]
+    if isinstance(formats, str):
+        formats = [formats]
+    out = [
+        f"{base}/provirus_loci.tsv",
+        f"{base}/provirus_locus_names.tsv",
+        f"{base}/provirus_flanks.bed",
+        f"{base}/provirus_loci_t2t.tsv",
+        f"{base}/provirus_fiber_reads.tsv",
+        f"{base}/provirus_spanning_molecules.tsv",
+        f"{base}/provirus_orf_completeness.tsv",
+        f"{base}/provirus_gene_damage.tsv",
+        f"{base}/provirus_element_structure.tsv",
+    ]
+    for fmt in formats:
+        out += [
+            f"{base}/provirus_fiber_validation.{fmt}",
+            f"{base}/provirus_gene_damage.{fmt}",
+            f"{base}/provirus_element_structure.{fmt}",
+        ]
+    return out
+
+
+def _register_teposition(
+        datajson: Dict[str, Any],
+        outdir: str,
+        workflow: str,
+) -> List[str]:
+    """Register teposition outputs under the Params.teposition gate.
+
+    Analysis deliverable, opt-in (default OFF). When enabled, requires the
+    units list, count_unit, rmsk_gtf and gene GTF. The celltype group
+    (te_reads_by_celltype*, te_reads_celltype figure) registers only when
+    cell_map_tsv is set — outputs decide flow.
+    """
+    if not (datajson.get("Params", {}).get("teposition", {}) or {}).get("enabled"):
+        return []
+    p = datajson.get("Params", {}).get("teposition", {}) or {}
+    for key in ("units", "count_unit"):
+        if not p.get(key):
+            raise ValueError(
+                f"{workflow}: Params.teposition.enabled=true requires "
+                f"Params.teposition.{key}; set it in the workflow config JSON, "
+                "then rerun.")
+    if not p.get("rmsk_gtf"):
+        raise ValueError(
+            f"{workflow}: Params.teposition.enabled=true requires "
+            "Params.teposition.rmsk_gtf (the annotation-side RepeatMasker TE "
+            "GTF); set it in the workflow config JSON, then rerun.")
+    genome = datajson.get("genome", {}).get("default")
+    gene_gtf = ((datajson.get("genome", {}).get("references", {}) or {})
+                .get(genome, {}) or {}).get("gtf")
+    if not gene_gtf:
+        raise ValueError(
+            f"{workflow}: Params.teposition.enabled=true requires a gene GTF "
+            f"under genome.references.{genome}.gtf; set it in the workflow "
+            "config JSON, then rerun.")
+    formats = p.get("formats") or ["png", "svg"]
+    if isinstance(formats, str):
+        formats = [formats]
+    base = f"{outdir}/diff/te_gene_position"
+    out = [
+        f"{base}/te_position_per_copy.tsv",
+        f"{base}/te_position_summary.tsv",
+        f"{base}/te_bam_read_support_per_copy.tsv",
+        f"{base}/te_bam_read_support_summary.tsv",
+        f"{base}/te_mapq_distribution.tsv",
+        f"{base}/te_overlap_sensitivity.tsv",
+        f"{base}/te_overlap_histogram.tsv",
+    ]
+    for fmt in formats:
+        out += [
+            f"{base}/te_gene_position.{fmt}",
+            f"{base}/te_bam_read_support.{fmt}",
+        ]
+    if p.get("cell_map_tsv"):
+        out += [
+            f"{base}/te_reads_by_celltype.tsv",
+            f"{base}/te_reads_top_loci_by_celltype.tsv",
+            f"{base}/te_reads_by_celltype_checkpoint.tsv",
+            f"{base}/te_reads_by_celltype_per100.tsv",
+        ]
+        for fmt in formats:
+            out.append(f"{base}/te_reads_celltype.{fmt}")
+    return out
+
+
 def _resolve_genome_ref(
         datajson: Dict[str, Any],
         samples_info_dict: Dict[str, SampleInfo],
@@ -2978,6 +3108,7 @@ def runscRNAseq(
                 outfiles.append(f"{pbo_base}/region_members.tsv")
                 for fmt in pbo_formats:
                     outfiles.append(f"{pbo_base}/venn.{fmt}")
+    outfiles += _register_teposition(datajson, outdir, "scRNAseq")
     datajson["outfiles"] = outfiles
     return _write_raw_json(datajson, outdir)
 
@@ -3719,6 +3850,7 @@ def runFiberseq(
     outfiles += _register_regionplot(datajson, samples_info_dict, samples, outdir, "Fiberseq")
     outfiles += _register_fiberbrowser(datajson, samples_info_dict, samples, outdir, "Fiberseq")
     outfiles += _register_fibercluster(datajson, outdir, "Fiberseq")
+    outfiles += _register_provirus(datajson, outdir, "Fiberseq")
     outfiles.append(f"{outdir}/QC/sexcheck/sexcheck.tsv")
     outfiles.append(f"{outdir}/QC/qc_summary/qc_summary.tsv")
     outfiles.append(f"{outdir}/QC/qc_summary/qc_summary.html")

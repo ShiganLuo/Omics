@@ -177,6 +177,127 @@
     }
   },
   "Params": {
+    "provirus": {
+      "type": "dict",
+      "nullable": true,
+      "required": false,
+      "properties": {
+        "enabled": {
+          "type": "bool",
+          "required": false,
+          "default": false,
+          "description": "Opt-in gate for the provirus module (ERV provirus locus derivation + fiber validation + ORF grading + structure figures). default false = wired but not invoked."
+        },
+        "annotation_genome": {
+          "type": "str",
+          "nullable": true,
+          "required": false,
+          "description": "Genome reference key carrying the annotation-side rmsk GTF / FASTA / te_lib (default Mmul_10)."
+        },
+        "alignment_genome": {
+          "type": "str",
+          "nullable": true,
+          "required": false,
+          "description": "Genome reference key the fiber BAMs are aligned to (default Mmul_T2T; carries fasta + repeat_bed)."
+        },
+        "rmsk_gtf": {
+          "type": "str",
+          "nullable": true,
+          "required": false,
+          "description": "RepeatMasker TE GTF on the annotation assembly (required when enabled)."
+        },
+        "ltr_family": {
+          "type": "str",
+          "nullable": true,
+          "required": false,
+          "description": "LTR family of the provirus pair (e.g. LTR5B; required when enabled)."
+        },
+        "int_family": {
+          "type": "str",
+          "nullable": true,
+          "required": false,
+          "description": "Internal-region family (e.g. HERVK-int; required when enabled)."
+        },
+        "min_int_bp": {
+          "type": "int",
+          "nullable": true,
+          "required": false,
+          "description": "Near-complete criterion: summed int length within the cluster, bp (default 5000)."
+        },
+        "cluster_gap": {
+          "type": "int",
+          "nullable": true,
+          "required": false,
+          "description": "Chain elements into one cluster when the adjacent gap is <= this many bp (default 1000)."
+        },
+        "solo_copies": {
+          "type": "list",
+          "nullable": true,
+          "required": false,
+          "description": "Optional int copy ids appended as solo (no-LTR) loci."
+        },
+        "per_copy_tsv": {
+          "type": "str",
+          "nullable": true,
+          "required": false,
+          "description": "Optional per-copy annotation table (copy_id + primary_category) filling the locus category column."
+        },
+        "sample_notes": {
+          "type": "dict",
+          "nullable": true,
+          "required": false,
+          "description": "sample_id -> note string in the fiber-reads table."
+        },
+        "sample_order": {
+          "type": "list",
+          "nullable": true,
+          "required": false,
+          "description": "Sample display order for the fiber-validation figure."
+        },
+        "sample_label": {
+          "type": "dict",
+          "nullable": true,
+          "required": false,
+          "description": "sample_id -> display label for the fiber-validation figure."
+        },
+        "figure_annotations": {
+          "type": "dict",
+          "nullable": true,
+          "required": false,
+          "description": "Optional locus_id -> annotation text drawn on the fiber-validation figure (JSON dict)."
+        },
+        "flank_pad": {
+          "type": "int",
+          "nullable": true,
+          "required": false,
+          "description": "Bases each side a molecule must cover to count as spanning (default 500)."
+        },
+        "fetch_pad": {
+          "type": "int",
+          "nullable": true,
+          "required": false,
+          "description": "Fetch window around the locus when reading BAMs (default 2000)."
+        },
+        "consensus_id": {
+          "type": "str",
+          "nullable": true,
+          "required": false,
+          "description": "Consensus record id in te_lib for ORF grading (e.g. HERVK#LTR/ERVK; required when enabled)."
+        },
+        "formats": {
+          "type": "list",
+          "nullable": true,
+          "required": false,
+          "description": "Figure formats (png pdf svg ps eps tif tiff jpg jpeg pgf raw rgba)."
+        },
+        "dpi": {
+          "type": "int",
+          "nullable": true,
+          "required": false,
+          "description": "Raster figure resolution; vector formats ignore it."
+        }
+      }
+    },
     "regionplot": {
       "enabled": {
         "type": "bool",

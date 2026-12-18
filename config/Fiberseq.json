@@ -682,6 +682,27 @@
       },
       "fiber_report": {}
     },
+    "provirus": {
+      "enabled": false,
+      "annotation_genome": "Mmul_10",
+      "alignment_genome": "Mmul_T2T",
+      "rmsk_gtf": null,
+      "ltr_family": null,
+      "int_family": null,
+      "min_int_bp": 5000,
+      "cluster_gap": 1000,
+      "solo_copies": [],
+      "per_copy_tsv": null,
+      "sample_notes": null,
+      "sample_order": null,
+      "sample_label": null,
+      "figure_annotations": null,
+      "flank_pad": 500,
+      "fetch_pad": 2000,
+      "consensus_id": null,
+      "formats": ["png", "svg"],
+      "dpi": 300
+    },
     "sexcheck": {
       "ratio_xy_threshold": null,
       "y_min_frac": null
@@ -1077,6 +1098,8 @@
     "samtools": "/data/16T/Database/env/samtools/samtools.sif",
     "tabix": "/data/16T/Database/env/tabix/tabix.sif",
     "fiberbrowser": "/data/16T/Database/env/regionplot/regionplot.sif",
+    "provirus": "/data/16T/Database/env/fiberseq/fiberseq.sif",
+    "provirus_blast": "/data/16T/Database/env/centromere/centromere.sif",
     "regionplot": "/data/16T/Database/env/regionplot/regionplot.sif",
     "sexcheck": "/data/16T/Database/env/fragment_size/fragment_size.sif",
     "qc_summary": "/data/16T/Database/env/report/report.sif",

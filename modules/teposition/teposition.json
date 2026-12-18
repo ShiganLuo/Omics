@@ -1,0 +1,31 @@
+{
+  "outdir": "output/teposition",
+  "logdir": "log/group",
+  "ROOT_DIR": ".",
+  "sample_bams": {},
+  "rmsk_gtf": null,
+  "gene_gtf": null,
+  "Params": {
+    "teposition": {
+      "enabled": false,
+      "rmsk_gtf": null,
+      "units": [],
+      "count_unit": null,
+      "mapq_unique": 250,
+      "cats": null,
+      "cell_map_tsv": null,
+      "top_n": null,
+      "fig_unit": null,
+      "sample_label": null,
+      "formats": [
+        "png",
+        "svg"
+      ],
+      "dpi": 300
+    }
+  },
+  "resources": {},
+  "env": {
+    "teposition": "/data/16T/Database/env/fiberseq/fiberseq.sif"
+  }
+}

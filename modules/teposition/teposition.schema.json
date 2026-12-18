@@ -1,0 +1,132 @@
+{
+  "outdir": {
+    "type": "str",
+    "nullable": true,
+    "required": true
+  },
+  "logdir": {
+    "type": "str",
+    "nullable": true,
+    "required": true
+  },
+  "ROOT_DIR": {
+    "type": "str",
+    "nullable": true,
+    "required": false
+  },
+  "sample_bams": {
+    "type": "dict",
+    "nullable": true,
+    "required": true,
+    "description": "sample_id -> scTE BAM path (form B: values built from the upstream raw-bam config outdir via f-string so DAG dependency tracking follows the producing rule; keys must be plain sample_ids)."
+  },
+  "rmsk_gtf": {
+    "type": "str",
+    "nullable": true,
+    "required": true,
+    "description": "RepeatMasker TE GTF on the scRNA annotation assembly (chrom naming must match the gene GTF and the BAM reference)."
+  },
+  "gene_gtf": {
+    "type": "str",
+    "nullable": true,
+    "required": true,
+    "description": "Gene-model GTF/GTF.gz (bgzip+tabix preferred) on the same assembly."
+  },
+  "Params": {
+    "type": "dict",
+    "nullable": true,
+    "required": false,
+    "properties": {
+      "teposition": {
+        "type": "dict",
+        "nullable": true,
+        "required": false,
+        "properties": {
+          "enabled": {
+            "type": "bool",
+            "nullable": true,
+            "required": false,
+            "description": "Opt-in gate (node.py registration; default false = wired but produces nothing)."
+          },
+          "rmsk_gtf": {
+            "type": "str",
+            "nullable": true,
+            "required": false,
+            "description": "Workflow-level override of the top-level rmsk_gtf."
+          },
+          "units": {
+            "type": "list",
+            "nullable": true,
+            "required": false,
+            "description": "TE subfamily names to annotate (analysis scope; required when enabled)."
+          },
+          "count_unit": {
+            "type": "str",
+            "nullable": true,
+            "required": false,
+            "description": "The TE unit whose copies get unique-read support counting (e.g. HERVK-int; required when enabled)."
+          },
+          "mapq_unique": {
+            "type": "int",
+            "nullable": true,
+            "required": false,
+            "description": "MAPQ threshold for unique alignments (default 250, scTE convention)."
+          },
+          "cats": {
+            "type": "list",
+            "nullable": true,
+            "required": false,
+            "description": "Read-through-incompatible categories counted in the support table (default promoter_proximal,upstream_5kb,downstream_5kb,intergenic)."
+          },
+          "cell_map_tsv": {
+            "type": "str",
+            "nullable": true,
+            "required": false,
+            "description": "Barcode -> celltype map TSV; when set the celltype rules + figure are registered, otherwise they stay out of the DAG (outputs decide flow)."
+          },
+          "top_n": {
+            "type": "int",
+            "nullable": true,
+            "required": false,
+            "description": "Top loci rows kept in the per-celltype top-loci table."
+          },
+          "fig_unit": {
+            "type": "str",
+            "nullable": true,
+            "required": false,
+            "description": "TE unit shown in the position figure (default = first unit in the summary table)."
+          },
+          "sample_label": {
+            "type": "dict",
+            "nullable": true,
+            "required": false,
+            "description": "Optional sample_id -> display label for the celltype figure."
+          },
+          "formats": {
+            "type": "list",
+            "nullable": true,
+            "required": false,
+            "description": "Figure formats (png pdf svg ps eps tif tiff jpg jpeg pgf raw rgba)."
+          },
+          "dpi": {
+            "type": "int",
+            "nullable": true,
+            "required": false,
+            "description": "Raster figure resolution; vector formats ignore it."
+          }
+        }
+      }
+    }
+  },
+  "resources": {
+    "type": "dict",
+    "nullable": true,
+    "required": false
+  },
+  "env": {
+    "type": "dict",
+    "nullable": true,
+    "required": false,
+    "description": "SIF mapping: 'teposition' = engine environment (python/matplotlib/pysam)."
+  }
+}

@@ -470,6 +470,7 @@ logger.debug(f"Using overlap/pseudobulk_overlap for pseudobulk DEG-set overlap. 
 
 if _pbo_deg_inputs:
     use rule * from pseudobulk_overlap as scRNAseq_*
+
 else:
     logger.warning(
         "pseudobulk_overlap skipped: set Params.pseudobulk_overlap.enabled=true "
@@ -477,3 +478,30 @@ else:
         "needs a pseudobulk DEG table source (Params.scanpy.<counter>."
         "scanpy_pseudobulk.enabled with the unit's deg_mode). See node.py "
         "warnings for the failing member.")
+
+teposition_params = config.get("Params", {}).get("teposition", {})
+teposition_config = {
+    "ROOT_DIR": ROOT_DIR,
+    "OUTDIR_ROOT": outdir,
+    "env": config.get("env", {}),
+    "resources": config.get("resources", {}),
+    "outdir": f"{outdir}/diff/te_gene_position",
+    "logdir": f"{logdir}/group",
+    "sample_bams": {
+        s: f"{raw_bam_outdir}/{s}/{s}.bam"
+        for s in (list(paired_samples) + list(single_samples))
+    },
+    "rmsk_gtf": teposition_params.get("rmsk_gtf"),
+    "gene_gtf": (config.get("genome", {}).get("references", {}) or {}).get(genome, {}).get("gtf"),
+    "Params": {
+        "teposition": teposition_params
+    },
+    "Procedure": {
+        "python": config.get("Procedure", {}).get("python") or "python",
+    },
+}
+module teposition:
+    snakefile: "../modules/teposition/teposition.smk"
+    config: teposition_config
+logger.debug(f"teposition_config: {teposition_config}")
+use rule * from teposition as scRNAseq_*

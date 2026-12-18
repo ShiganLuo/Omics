@@ -1166,6 +1166,44 @@ use rule fiber_cluster from fibercluster as Fiberseq_fiber_cluster
 use rule fiber_report from fibercluster as Fiberseq_fiber_report
 use rule fibercluster_result from fibercluster as Fiberseq_fibercluster_result
 
+provirus_params = config.get("Params", {}).get("provirus", {})
+_provirus_refs = config.get("genome", {}).get("references", {}) or {}
+_provirus_ann = _provirus_refs.get(provirus_params.get("annotation_genome") or "Mmul_10", {}) or {}
+_provirus_aln = _provirus_refs.get(provirus_params.get("alignment_genome") or "Mmul_T2T", {}) or {}
+provirus_config = {
+    "ROOT_DIR": ROOT_DIR,
+    "OUTDIR_ROOT": outdir,
+    "env": config.get("env", {}),
+    "resources": config.get("resources", {}),
+    "outdir": f"{outdir}/provirus",
+    "logdir": f"{logdir}/group",
+    "samples": samples,
+    "sample_bams": {
+        s: f"{pbmm2_config['outdir']}/{s}/{s}.fiberseq.fire.sorted.bam"
+        for s in samples
+    },
+    "rmsk_gtf": provirus_params.get("rmsk_gtf"),
+    "mm10_fasta": _provirus_ann.get("fasta"),
+    "t2t_fasta": _provirus_aln.get("fasta"),
+    "lifted_bed": _provirus_aln.get("repeat_bed"),
+    "te_lib": _provirus_ann.get("te_lib"),
+    "Params": {
+        "provirus": provirus_params
+    },
+}
+module provirus:
+    snakefile: "../modules/provirus/provirus.smk"
+    config: provirus_config
+logger.debug(f"provirus_config: {provirus_config}")
+use rule provirus_loci from provirus as Fiberseq_provirus_loci
+use rule provirus_bridge from provirus as Fiberseq_provirus_bridge
+use rule provirus_reads from provirus as Fiberseq_provirus_reads
+use rule provirus_fiber from provirus as Fiberseq_provirus_fiber
+use rule provirus_orf from provirus as Fiberseq_provirus_orf
+use rule provirus_damage from provirus as Fiberseq_provirus_damage
+use rule provirus_elements from provirus as Fiberseq_provirus_elements
+use rule provirus_result from provirus as Fiberseq_provirus_result
+
 decoil_config = {
     "resources": config.get("resources", {}),
     "ROOT_DIR": ROOT_DIR,

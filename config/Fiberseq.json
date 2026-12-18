@@ -693,6 +693,7 @@
       "cluster_gap": 1000,
       "solo_copies": [],
       "per_copy_tsv": null,
+      "gene_map": null,
       "sample_notes": null,
       "sample_order": null,
       "sample_label": null,

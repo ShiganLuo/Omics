@@ -901,7 +901,7 @@ def _register_teposition(
     formats = p.get("formats") or ["png", "svg"]
     if isinstance(formats, str):
         formats = [formats]
-    base = f"{outdir}/diff/te_gene_position"
+    base = f"{outdir}/te/auto_trans"
     out = [
         f"{base}/te_position_per_copy.tsv",
         f"{base}/te_position_summary.tsv",

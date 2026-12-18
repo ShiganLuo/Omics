@@ -3,81 +3,26 @@ include: "../common/common.smk"
 outdir = config.get("outdir") or "output"
 logdir = config.get("logdir") or "log"
 ROOT_DIR = config.get("ROOT_DIR") or "."
-samples = config.get("samples", [])
 sample_bams = config.get("sample_bams", {}) or {}
 
-p = config.get("Params", {}).get("provirus", {})
 rmsk_gtf = config.get("rmsk_gtf")
 mm10_fasta = config.get("mm10_fasta")
 t2t_fasta = config.get("t2t_fasta")
 lifted_bed = config.get("lifted_bed")
 te_lib = config.get("te_lib")
 
-_formats = p.get("formats") or ["png", "svg"]
-if isinstance(_formats, str):
-    _formats = [_formats]
-_solo_copies = p.get("solo_copies") or []
-if isinstance(_solo_copies, str):
-    _solo_copies = [_solo_copies]
-
-
-def _optional(path):
-    """Optional-file pattern #1: join only when configured."""
-    return [path] if path else []
-
-
-
-def _exec_provirus(rule, script, sif, log_path, outdir, outputs, cmd,
-                    threads):
-    """Standard run-block body: dual-write receipt, execute inside the
-    module SIF, SCRIPT_ONLY placeholder handling, structured logging."""
-    open(log_path, "a").close()
-    rule_logger = setup_logger(rule, log_file=log_path)
-    start_ts = time.time()
-    try:
-        current_time = time.strftime("%Y%m%d_%H%M%S", time.localtime())
-        rule_logger.info(f"Start {rule} at {current_time}")
-        os.makedirs(outdir, exist_ok=True)
-        script_path = receipt_script(f"{rule}_{current_time}.sh")
-        plain_script = os.path.join(outdir, f"{rule}.sh")
-        full_cmd = ["apptainer", "exec", "--bind", "/data/16T", sif,
-                    "python", script] + [str(c) for c in cmd]
-        with open(script_path, "w") as f:
-            f.write("#!/bin/bash\nset -euo pipefail\n")
-            f.write(f"export OMP_NUM_THREADS={threads}\n")
-            f.write(f"export OPENBLAS_NUM_THREADS={threads}\n")
-            f.write(f"export MKL_NUM_THREADS={threads}\n")
-            f.write(f"export NUMBA_NUM_THREADS={threads}\n")
-            f.write(f"export VECLIB_MAXIMUM_THREADS={threads}\n")
-            f.write(" ".join(shlex.quote(str(x)) for x in full_cmd) + "\n")
-        rule_logger.info("Executing: " + " ".join(str(x) for x in full_cmd))
-        shutil.copyfile(script_path, plain_script)
-        if SCRIPT_ONLY:
-            script_only_touch(outputs)
-        else:
-            import subprocess as _sp
-            rc = _sp.call(f"bash {shlex.quote(plain_script)} >> "
-                          f"{shlex.quote(log_path)} 2>&1", shell=True)
-            if rc != 0:
-                raise RuntimeError(f"{rule} failed with rc={rc}, "
-                                   f"see {log_path}")
-    except Exception as e:
-        rule_logger.error(f"Error occurred during {rule}: {e}\n")
-        raise RuntimeError(f"Error occurred during {rule}: {e}, you can "
-                           f"check the log file {log_path} for more "
-                           f"details.\n")
-    finally:
-        elapsed = time.time() - start_ts
-        rule_logger.info(f"{rule} finished at "
-                         f"{time.strftime('%Y%m%d_%H%M%S', time.localtime())}"
-                         f" (elapsed {elapsed:.1f}s)")
+# 指令派生名(读点写全嵌套路径, 变量名 = config 原名)
+_formats = (config.get("Params", {}).get("provirus", {}).get("formats")
+            or ["png", "svg"])
+per_copy_tsv = config.get("Params", {}).get("provirus", {}).get("per_copy_tsv")
+gene_map = config.get("Params", {}).get("provirus", {}).get("gene_map")
 
 
 rule provirus_loci:
     """Derive near-complete provirus loci from the annotation-side rmsk GTF."""
     input:
-        rmsk = _require(rmsk_gtf, "rmsk_gtf", tool="provirus"),
-        per_copy = _optional(p.get("per_copy_tsv")),
+        rmsk = lambda wildcards: _require(rmsk_gtf, "rmsk_gtf", tool="provirus"),
+        per_copy = ([per_copy_tsv] if per_copy_tsv else []),
     output:
         loci = outdir + "/provirus_loci.tsv",
         names = outdir + "/provirus_locus_names.tsv",
@@ -85,7 +30,7 @@ rule provirus_loci:
     log:
         logdir + "/provirus/provirus_loci.log"
     threads: rule_res("provirus_loci").get("threads", 1)
-    benchmark: logdir + "/provirus/provirus_loci.benchmark.tsv",
+    benchmark: logdir + "/provirus/provirus_loci.benchmark.tsv"
     resources:
         mem_mb = lambda wildcards, input, attempt: rule_res(
             "provirus_loci", attempt=attempt).get("mem_mb", 4000),
@@ -96,26 +41,64 @@ rule provirus_loci:
     params:
         script = os.path.join(ROOT_DIR, "modules", "provirus", "bin",
                               "derive_loci.py"),
-        sif_path = sif("provirus.yaml", "provirus_loci"),
+        ltr_family = config.get("Params", {}).get("provirus", {}).get("ltr_family"),
+        int_family = config.get("Params", {}).get("provirus", {}).get("int_family"),
+        min_int_bp = config.get("Params", {}).get("provirus", {}).get("min_int_bp", 5000),
+        cluster_gap = config.get("Params", {}).get("provirus", {}).get("cluster_gap", 1000),
+        solo_copies = config.get("Params", {}).get("provirus", {}).get("solo_copies") or [],
     run:
-        _exec_provirus(
-            rule="provirus_loci", script=params.script, sif=params.sif_path,
-            log_path=str(log), outdir=outdir, outputs=[output.loci,
-                                                       output.names,
-                                                       output.flanks],
-            cmd=[
+        log_path = str(log)
+        open(log_path, "a").close()
+        rule_logger = setup_logger("provirus_loci", log_file=log_path)
+        start_ts = time.time()
+        try:
+            current_time = time.strftime("%Y%m%d_%H%M%S", time.localtime())
+            rule_logger.info(f"Start provirus_loci at {current_time}")
+            script_dir = os.path.dirname(str(list(output)[0]))
+            os.makedirs(script_dir, exist_ok=True)
+            script_path = receipt_script(f"provirus_loci_{current_time}.sh")
+            plain_script = os.path.join(script_dir, "provirus_loci.sh")
+            cmd = [
+                "python", params.script,
                 "--rmsk-gtf", str(input.rmsk),
-                "--ltr-family", str(p.get("ltr_family")),
-                "--int-family", str(p.get("int_family")),
-                "--min-int-bp", str(p.get("min_int_bp", 5000)),
-                "--cluster-gap", str(p.get("cluster_gap", 1000)),
+                "--ltr-family", str(params.ltr_family),
+                "--int-family", str(params.int_family),
+                "--min-int-bp", str(params.min_int_bp),
+                "--cluster-gap", str(params.cluster_gap),
                 "--out-loci", str(output.loci),
                 "--out-names", str(output.names),
                 "--out-flanks", str(output.flanks),
-            ] + (["--per-copy-tsv", str(input.per_copy[0])]
-                 if input.per_copy else [])
-            + (["--solo-copies", ",".join(_solo_copies)] if _solo_copies
-               else []), threads=threads)
+            ]
+            if input.per_copy:
+                cmd += ["--per-copy-tsv", str(input.per_copy[0])]
+            if params.solo_copies:
+                cmd += ["--solo-copies",
+                        ",".join(str(c) for c in params.solo_copies)]
+            with open(script_path, "w") as f:
+                f.write("#!/bin/bash\nset -euo pipefail\n")
+                f.write(f"export OMP_NUM_THREADS={threads}\n")
+                f.write(f"export OPENBLAS_NUM_THREADS={threads}\n")
+                f.write(f"export MKL_NUM_THREADS={threads}\n")
+                f.write(f"export NUMBA_NUM_THREADS={threads}\n")
+                f.write(f"export VECLIB_MAXIMUM_THREADS={threads}\n")
+                f.write(" ".join(shlex.quote(str(x)) for x in cmd) + "\n")
+            rule_logger.info("Executing: " + " ".join(str(x) for x in cmd))
+            shutil.copyfile(script_path, plain_script)
+            if SCRIPT_ONLY:
+                script_only_touch(output)
+            else:
+                shell(f"bash {shlex.quote(plain_script)} >> "
+                      f"{shlex.quote(log_path)} 2>&1")
+        except Exception as e:
+            rule_logger.error(f"Error occurred during provirus_loci: {e}\n")
+            raise RuntimeError(f"Error occurred during provirus_loci: {e}, "
+                               f"you can check the log file {log_path} for more "
+                               f"details.\n")
+        finally:
+            elapsed = time.time() - start_ts
+            rule_logger.info(f"provirus_loci finished at "
+                             f"{time.strftime('%Y%m%d_%H%M%S', time.localtime())} "
+                             f"(elapsed {elapsed:.1f}s)")
 
 
 rule provirus_bridge:
@@ -124,15 +107,15 @@ rule provirus_bridge:
     input:
         flanks = outdir + "/provirus_flanks.bed",
         loci = outdir + "/provirus_loci.tsv",
-        mm10_fasta = _require(mm10_fasta, "mm10_fasta", tool="provirus"),
-        t2t_fasta = _require(t2t_fasta, "t2t_fasta", tool="provirus"),
-        lifted = _optional(lifted_bed),
+        mm10_fasta = lambda wildcards: _require(mm10_fasta, "mm10_fasta", tool="provirus"),
+        t2t_fasta = lambda wildcards: _require(t2t_fasta, "t2t_fasta", tool="provirus"),
+        lifted = ([lifted_bed] if lifted_bed else []),
     output:
         t2t = outdir + "/provirus_loci_t2t.tsv",
     log:
         logdir + "/provirus/provirus_bridge.log"
     threads: rule_res("provirus_bridge").get("threads", 8)
-    benchmark: logdir + "/provirus/provirus_bridge.benchmark.tsv",
+    benchmark: logdir + "/provirus/provirus_bridge.benchmark.tsv"
     resources:
         mem_mb = lambda wildcards, input, attempt: rule_res(
             "provirus_bridge", input_size=input_size_named(input, "loci"),
@@ -140,17 +123,27 @@ rule provirus_bridge:
     conda:
         "provirus.yaml"
     container:
-        sif("provirus.yaml", "provirus_bridge")
+        sif("provirus.yaml", "provirus_blast")
     params:
         script = os.path.join(ROOT_DIR, "modules", "provirus", "bin",
                               "resolve_t2t.py"),
-        sif_path = sif("provirus.yaml", "provirus_blast"),
         tmpdir = outdir + "/tmp/bridge",
+        ltr_family = config.get("Params", {}).get("provirus", {}).get("ltr_family"),
+        int_family = config.get("Params", {}).get("provirus", {}).get("int_family"),
     run:
-        _exec_provirus(
-            rule="provirus_bridge", script=params.script, sif=params.sif_path,
-            log_path=str(log), outdir=outdir, outputs=[output.t2t],
-            cmd=[
+        log_path = str(log)
+        open(log_path, "a").close()
+        rule_logger = setup_logger("provirus_bridge", log_file=log_path)
+        start_ts = time.time()
+        try:
+            current_time = time.strftime("%Y%m%d_%H%M%S", time.localtime())
+            rule_logger.info(f"Start provirus_bridge at {current_time}")
+            script_dir = os.path.dirname(str(list(output)[0]))
+            os.makedirs(script_dir, exist_ok=True)
+            script_path = receipt_script(f"provirus_bridge_{current_time}.sh")
+            plain_script = os.path.join(script_dir, "provirus_bridge.sh")
+            cmd = [
+                "python", params.script,
                 "--flanks-bed", str(input.flanks),
                 "--mm10-fasta", str(input.mm10_fasta),
                 "--t2t-fasta", str(input.t2t_fasta),
@@ -158,10 +151,36 @@ rule provirus_bridge:
                 "--out-tsv", str(output.t2t),
                 "--tmpdir", params.tmpdir,
                 "--blast-threads", str(threads),
-                "--ltr-family", str(p.get("ltr_family")),
-                "--int-family", str(p.get("int_family")),
-            ] + (["--lifted-bed", str(input.lifted[0])] if input.lifted
-                 else []), threads=threads)
+                "--ltr-family", str(params.ltr_family),
+                "--int-family", str(params.int_family),
+            ]
+            if input.lifted:
+                cmd += ["--lifted-bed", str(input.lifted[0])]
+            with open(script_path, "w") as f:
+                f.write("#!/bin/bash\nset -euo pipefail\n")
+                f.write(f"export OMP_NUM_THREADS={threads}\n")
+                f.write(f"export OPENBLAS_NUM_THREADS={threads}\n")
+                f.write(f"export MKL_NUM_THREADS={threads}\n")
+                f.write(f"export NUMBA_NUM_THREADS={threads}\n")
+                f.write(f"export VECLIB_MAXIMUM_THREADS={threads}\n")
+                f.write(" ".join(shlex.quote(str(x)) for x in cmd) + "\n")
+            rule_logger.info("Executing: " + " ".join(str(x) for x in cmd))
+            shutil.copyfile(script_path, plain_script)
+            if SCRIPT_ONLY:
+                script_only_touch(output)
+            else:
+                shell(f"bash {shlex.quote(plain_script)} >> "
+                      f"{shlex.quote(log_path)} 2>&1")
+        except Exception as e:
+            rule_logger.error(f"Error occurred during provirus_bridge: {e}\n")
+            raise RuntimeError(f"Error occurred during provirus_bridge: {e}, "
+                               f"you can check the log file {log_path} for more "
+                               f"details.\n")
+        finally:
+            elapsed = time.time() - start_ts
+            rule_logger.info(f"provirus_bridge finished at "
+                             f"{time.strftime('%Y%m%d_%H%M%S', time.localtime())} "
+                             f"(elapsed {elapsed:.1f}s)")
 
 
 rule provirus_reads:
@@ -175,7 +194,7 @@ rule provirus_reads:
     log:
         logdir + "/provirus/provirus_reads.log"
     threads: rule_res("provirus_reads").get("threads", 1)
-    benchmark: logdir + "/provirus/provirus_reads.benchmark.tsv",
+    benchmark: logdir + "/provirus/provirus_reads.benchmark.tsv"
     resources:
         mem_mb = lambda wildcards, input, attempt: rule_res(
             "provirus_reads", input_size=input_size_named(input, "bams"),
@@ -187,23 +206,60 @@ rule provirus_reads:
     params:
         script = os.path.join(ROOT_DIR, "modules", "provirus", "bin",
                               "assess_fiber_reads.py"),
-        sif_path = sif("provirus.yaml", "provirus_reads"),
+        sample_bams = sample_bams,
+        flank_pad = config.get("Params", {}).get("provirus", {}).get("flank_pad", 500),
+        fetch_pad = config.get("Params", {}).get("provirus", {}).get("fetch_pad", 2000),
+        sample_notes = config.get("Params", {}).get("provirus", {}).get("sample_notes"),
     run:
-        _exec_provirus(
-            rule="provirus_reads", script=params.script, sif=params.sif_path,
-            log_path=str(log), outdir=outdir,
-            outputs=[output.reads, output.molecules],
-            cmd=[
+        log_path = str(log)
+        open(log_path, "a").close()
+        rule_logger = setup_logger("provirus_reads", log_file=log_path)
+        start_ts = time.time()
+        try:
+            current_time = time.strftime("%Y%m%d_%H%M%S", time.localtime())
+            rule_logger.info(f"Start provirus_reads at {current_time}")
+            script_dir = os.path.dirname(str(list(output)[0]))
+            os.makedirs(script_dir, exist_ok=True)
+            script_path = receipt_script(f"provirus_reads_{current_time}.sh")
+            plain_script = os.path.join(script_dir, "provirus_reads.sh")
+            cmd = [
+                "python", params.script,
                 "--loci-tsv", str(input.t2t),
-                "--sample-bams", json.dumps(sample_bams),
+                "--sample-bams", json.dumps(params.sample_bams),
                 "--out-tsv", str(output.reads),
                 "--out-molecules", str(output.molecules),
-            ] + (["--flank-pad", str(p.get("flank_pad", 500))]
-                 if p.get("flank_pad") else [])
-            + (["--fetch-pad", str(p.get("fetch_pad", 2000))]
-               if p.get("fetch_pad") else [])
-            + (["--sample-notes", json.dumps(p.get("sample_notes"))]
-               if p.get("sample_notes") else []), threads=threads)
+            ]
+            if params.flank_pad:
+                cmd += ["--flank-pad", str(params.flank_pad)]
+            if params.fetch_pad:
+                cmd += ["--fetch-pad", str(params.fetch_pad)]
+            if params.sample_notes:
+                cmd += ["--sample-notes", json.dumps(params.sample_notes)]
+            with open(script_path, "w") as f:
+                f.write("#!/bin/bash\nset -euo pipefail\n")
+                f.write(f"export OMP_NUM_THREADS={threads}\n")
+                f.write(f"export OPENBLAS_NUM_THREADS={threads}\n")
+                f.write(f"export MKL_NUM_THREADS={threads}\n")
+                f.write(f"export NUMBA_NUM_THREADS={threads}\n")
+                f.write(f"export VECLIB_MAXIMUM_THREADS={threads}\n")
+                f.write(" ".join(shlex.quote(str(x)) for x in cmd) + "\n")
+            rule_logger.info("Executing: " + " ".join(str(x) for x in cmd))
+            shutil.copyfile(script_path, plain_script)
+            if SCRIPT_ONLY:
+                script_only_touch(output)
+            else:
+                shell(f"bash {shlex.quote(plain_script)} >> "
+                      f"{shlex.quote(log_path)} 2>&1")
+        except Exception as e:
+            rule_logger.error(f"Error occurred during provirus_reads: {e}\n")
+            raise RuntimeError(f"Error occurred during provirus_reads: {e}, "
+                               f"you can check the log file {log_path} for more "
+                               f"details.\n")
+        finally:
+            elapsed = time.time() - start_ts
+            rule_logger.info(f"provirus_reads finished at "
+                             f"{time.strftime('%Y%m%d_%H%M%S', time.localtime())} "
+                             f"(elapsed {elapsed:.1f}s)")
 
 
 rule provirus_fiber:
@@ -219,7 +275,7 @@ rule provirus_fiber:
     log:
         logdir + "/provirus/provirus_fiber.log"
     threads: rule_res("provirus_fiber").get("threads", 1)
-    benchmark: logdir + "/provirus/provirus_fiber.benchmark.tsv",
+    benchmark: logdir + "/provirus/provirus_fiber.benchmark.tsv"
     resources:
         mem_mb = lambda wildcards, input, attempt: rule_res(
             "provirus_fiber", attempt=attempt).get("mem_mb", 4000),
@@ -230,26 +286,65 @@ rule provirus_fiber:
     params:
         script = os.path.join(ROOT_DIR, "modules", "provirus", "bin",
                               "plot_fiber_validation.py"),
-        sif_path = sif("provirus.yaml", "provirus_fiber"),
+        dpi = config.get("Params", {}).get("provirus", {}).get("dpi", 300),
+        sample_order = config.get("Params", {}).get("provirus", {}).get("sample_order"),
+        sample_label = config.get("Params", {}).get("provirus", {}).get("sample_label"),
+        figure_annotations = config.get("Params", {}).get("provirus", {}).get("figure_annotations"),
+        formats = _formats,
     run:
-        cmd = [
-            "--reads-tsv", str(input.reads),
-            "--molecules-tsv", str(input.molecules),
-            "--out-prefix", outdir + "/provirus_fiber_validation",
-            "--names-tsv", str(input.names),
-            "--dpi", str(p.get("dpi", 300)),
-        ]
-        if p.get("sample_order"):
-            cmd += ["--sample-order", ",".join(p.get("sample_order"))]
-        if p.get("sample_label"):
-            cmd += ["--sample-label", json.dumps(p.get("sample_label"))]
-        if p.get("figure_annotations"):
-            cmd += ["--annotate", json.dumps(p.get("figure_annotations"))]
-        for fmt in _formats:
-            cmd += ["--format", fmt]
-        _exec_provirus(rule="provirus_fiber", script=params.script,
-                       sif=params.sif_path, log_path=str(log),
-                       outdir=outdir, outputs=list(output.figures), cmd=cmd, threads=threads)
+        log_path = str(log)
+        open(log_path, "a").close()
+        rule_logger = setup_logger("provirus_fiber", log_file=log_path)
+        start_ts = time.time()
+        try:
+            current_time = time.strftime("%Y%m%d_%H%M%S", time.localtime())
+            rule_logger.info(f"Start provirus_fiber at {current_time}")
+            script_dir = os.path.dirname(str(list(output)[0]))
+            os.makedirs(script_dir, exist_ok=True)
+            script_path = receipt_script(f"provirus_fiber_{current_time}.sh")
+            plain_script = os.path.join(script_dir, "provirus_fiber.sh")
+            cmd = [
+                "python", params.script,
+                "--reads-tsv", str(input.reads),
+                "--molecules-tsv", str(input.molecules),
+                "--out-prefix", script_dir + "/provirus_fiber_validation",
+                "--names-tsv", str(input.names),
+                "--dpi", str(params.dpi),
+            ]
+            if params.sample_order:
+                cmd += ["--sample-order",
+                        ",".join(str(s) for s in params.sample_order)]
+            if params.sample_label:
+                cmd += ["--sample-label", json.dumps(params.sample_label)]
+            if params.figure_annotations:
+                cmd += ["--annotate", json.dumps(params.figure_annotations)]
+            for fmt in params.formats:
+                cmd += ["--format", fmt]
+            with open(script_path, "w") as f:
+                f.write("#!/bin/bash\nset -euo pipefail\n")
+                f.write(f"export OMP_NUM_THREADS={threads}\n")
+                f.write(f"export OPENBLAS_NUM_THREADS={threads}\n")
+                f.write(f"export MKL_NUM_THREADS={threads}\n")
+                f.write(f"export NUMBA_NUM_THREADS={threads}\n")
+                f.write(f"export VECLIB_MAXIMUM_THREADS={threads}\n")
+                f.write(" ".join(shlex.quote(str(x)) for x in cmd) + "\n")
+            rule_logger.info("Executing: " + " ".join(str(x) for x in cmd))
+            shutil.copyfile(script_path, plain_script)
+            if SCRIPT_ONLY:
+                script_only_touch(output)
+            else:
+                shell(f"bash {shlex.quote(plain_script)} >> "
+                      f"{shlex.quote(log_path)} 2>&1")
+        except Exception as e:
+            rule_logger.error(f"Error occurred during provirus_fiber: {e}\n")
+            raise RuntimeError(f"Error occurred during provirus_fiber: {e}, "
+                               f"you can check the log file {log_path} for more "
+                               f"details.\n")
+        finally:
+            elapsed = time.time() - start_ts
+            rule_logger.info(f"provirus_fiber finished at "
+                             f"{time.strftime('%Y%m%d_%H%M%S', time.localtime())} "
+                             f"(elapsed {elapsed:.1f}s)")
 
 
 rule provirus_orf:
@@ -257,15 +352,15 @@ rule provirus_orf:
     blastn inside the blast SIF)."""
     input:
         loci = outdir + "/provirus_loci.tsv",
-        rmsk = _require(rmsk_gtf, "rmsk_gtf", tool="provirus"),
-        te_lib = _require(te_lib, "te_lib", tool="provirus"),
-        mm10_fasta = _require(mm10_fasta, "mm10_fasta", tool="provirus"),
+        rmsk = lambda wildcards: _require(rmsk_gtf, "rmsk_gtf", tool="provirus"),
+        te_lib = lambda wildcards: _require(te_lib, "te_lib", tool="provirus"),
+        mm10_fasta = lambda wildcards: _require(mm10_fasta, "mm10_fasta", tool="provirus"),
     output:
         orf = outdir + "/provirus_orf_completeness.tsv",
     log:
         logdir + "/provirus/provirus_orf.log"
     threads: rule_res("provirus_orf").get("threads", 8)
-    benchmark: logdir + "/provirus/provirus_orf.benchmark.tsv",
+    benchmark: logdir + "/provirus/provirus_orf.benchmark.tsv"
     resources:
         mem_mb = lambda wildcards, input, attempt: rule_res(
             "provirus_orf", input_size=input_size_named(input, "loci"),
@@ -273,26 +368,61 @@ rule provirus_orf:
     conda:
         "provirus.yaml"
     container:
-        sif("provirus.yaml", "provirus_orf")
+        sif("provirus.yaml", "provirus_blast")
     params:
         script = os.path.join(ROOT_DIR, "modules", "provirus", "bin",
                               "assess_orf.py"),
-        sif_path = sif("provirus.yaml", "provirus_blast"),
         tmpdir = outdir + "/tmp/orf",
+        consensus_id = config.get("Params", {}).get("provirus", {}).get("consensus_id"),
+        int_family = config.get("Params", {}).get("provirus", {}).get("int_family"),
     run:
-        _exec_provirus(
-            rule="provirus_orf", script=params.script, sif=params.sif_path,
-            log_path=str(log), outdir=outdir, outputs=[output.orf],
-            cmd=[
+        log_path = str(log)
+        open(log_path, "a").close()
+        rule_logger = setup_logger("provirus_orf", log_file=log_path)
+        start_ts = time.time()
+        try:
+            current_time = time.strftime("%Y%m%d_%H%M%S", time.localtime())
+            rule_logger.info(f"Start provirus_orf at {current_time}")
+            script_dir = os.path.dirname(str(list(output)[0]))
+            os.makedirs(script_dir, exist_ok=True)
+            script_path = receipt_script(f"provirus_orf_{current_time}.sh")
+            plain_script = os.path.join(script_dir, "provirus_orf.sh")
+            cmd = [
+                "python", params.script,
                 "--loci-tsv", str(input.loci),
                 "--rmsk-gtf", str(input.rmsk),
                 "--te-lib", str(input.te_lib),
-                "--consensus-id", str(p.get("consensus_id")),
-                "--int-family", str(p.get("int_family")),
+                "--consensus-id", str(params.consensus_id),
+                "--int-family", str(params.int_family),
                 "--mm10-fasta", str(input.mm10_fasta),
                 "--out-tsv", str(output.orf),
                 "--tmpdir", params.tmpdir,
-            ], threads=threads)
+            ]
+            with open(script_path, "w") as f:
+                f.write("#!/bin/bash\nset -euo pipefail\n")
+                f.write(f"export OMP_NUM_THREADS={threads}\n")
+                f.write(f"export OPENBLAS_NUM_THREADS={threads}\n")
+                f.write(f"export MKL_NUM_THREADS={threads}\n")
+                f.write(f"export NUMBA_NUM_THREADS={threads}\n")
+                f.write(f"export VECLIB_MAXIMUM_THREADS={threads}\n")
+                f.write(" ".join(shlex.quote(str(x)) for x in cmd) + "\n")
+            rule_logger.info("Executing: " + " ".join(str(x) for x in cmd))
+            shutil.copyfile(script_path, plain_script)
+            if SCRIPT_ONLY:
+                script_only_touch(output)
+            else:
+                shell(f"bash {shlex.quote(plain_script)} >> "
+                      f"{shlex.quote(log_path)} 2>&1")
+        except Exception as e:
+            rule_logger.error(f"Error occurred during provirus_orf: {e}\n")
+            raise RuntimeError(f"Error occurred during provirus_orf: {e}, "
+                               f"you can check the log file {log_path} for more "
+                               f"details.\n")
+        finally:
+            elapsed = time.time() - start_ts
+            rule_logger.info(f"provirus_orf finished at "
+                             f"{time.strftime('%Y%m%d_%H%M%S', time.localtime())} "
+                             f"(elapsed {elapsed:.1f}s)")
 
 
 rule provirus_damage:
@@ -301,6 +431,7 @@ rule provirus_damage:
         orf = outdir + "/provirus_orf_completeness.tsv",
         loci = outdir + "/provirus_loci.tsv",
         names = outdir + "/provirus_locus_names.tsv",
+        gene_map = ([gene_map] if gene_map else []),
     output:
         table = outdir + "/provirus_gene_damage.tsv",
         figures = [outdir + "/provirus_gene_damage." + fmt
@@ -308,7 +439,7 @@ rule provirus_damage:
     log:
         logdir + "/provirus/provirus_damage.log"
     threads: rule_res("provirus_damage").get("threads", 1)
-    benchmark: logdir + "/provirus/provirus_damage.benchmark.tsv",
+    benchmark: logdir + "/provirus/provirus_damage.benchmark.tsv"
     resources:
         mem_mb = lambda wildcards, input, attempt: rule_res(
             "provirus_damage", attempt=attempt).get("mem_mb", 4000),
@@ -319,23 +450,58 @@ rule provirus_damage:
     params:
         script = os.path.join(ROOT_DIR, "modules", "provirus", "bin",
                               "map_gene_damage.py"),
-        sif_path = sif("provirus.yaml", "provirus_damage"),
+        dpi = config.get("Params", {}).get("provirus", {}).get("dpi", 300),
+        formats = _formats,
     run:
-        cmd = [
-            "--orf-tsv", str(input.orf),
-            "--loci-tsv", str(input.loci),
-            "--names-tsv", str(input.names),
-            "--out-tsv", str(output.table),
-            "--out-prefix", outdir + "/provirus_gene_damage",
-            "--dpi", str(p.get("dpi", 300)),
-        ]
-        for fmt in _formats:
-            cmd += ["--format", fmt]
-        _exec_provirus(rule="provirus_damage", script=params.script,
-                       sif=params.sif_path, log_path=str(log),
-                       outdir=outdir,
-                       outputs=[output.table] + list(output.figures),
-                       cmd=cmd, threads=threads)
+        log_path = str(log)
+        open(log_path, "a").close()
+        rule_logger = setup_logger("provirus_damage", log_file=log_path)
+        start_ts = time.time()
+        try:
+            current_time = time.strftime("%Y%m%d_%H%M%S", time.localtime())
+            rule_logger.info(f"Start provirus_damage at {current_time}")
+            script_dir = os.path.dirname(str(list(output)[0]))
+            os.makedirs(script_dir, exist_ok=True)
+            script_path = receipt_script(f"provirus_damage_{current_time}.sh")
+            plain_script = os.path.join(script_dir, "provirus_damage.sh")
+            cmd = [
+                "python", params.script,
+                "--orf-tsv", str(input.orf),
+                "--loci-tsv", str(input.loci),
+                "--names-tsv", str(input.names),
+                "--out-tsv", str(output.table),
+                "--out-prefix", script_dir + "/provirus_gene_damage",
+                "--dpi", str(params.dpi),
+            ]
+            if input.gene_map:
+                cmd += ["--gene-map", str(input.gene_map[0])]
+            for fmt in params.formats:
+                cmd += ["--format", fmt]
+            with open(script_path, "w") as f:
+                f.write("#!/bin/bash\nset -euo pipefail\n")
+                f.write(f"export OMP_NUM_THREADS={threads}\n")
+                f.write(f"export OPENBLAS_NUM_THREADS={threads}\n")
+                f.write(f"export MKL_NUM_THREADS={threads}\n")
+                f.write(f"export NUMBA_NUM_THREADS={threads}\n")
+                f.write(f"export VECLIB_MAXIMUM_THREADS={threads}\n")
+                f.write(" ".join(shlex.quote(str(x)) for x in cmd) + "\n")
+            rule_logger.info("Executing: " + " ".join(str(x) for x in cmd))
+            shutil.copyfile(script_path, plain_script)
+            if SCRIPT_ONLY:
+                script_only_touch(output)
+            else:
+                shell(f"bash {shlex.quote(plain_script)} >> "
+                      f"{shlex.quote(log_path)} 2>&1")
+        except Exception as e:
+            rule_logger.error(f"Error occurred during provirus_damage: {e}\n")
+            raise RuntimeError(f"Error occurred during provirus_damage: {e}, "
+                               f"you can check the log file {log_path} for more "
+                               f"details.\n")
+        finally:
+            elapsed = time.time() - start_ts
+            rule_logger.info(f"provirus_damage finished at "
+                             f"{time.strftime('%Y%m%d_%H%M%S', time.localtime())} "
+                             f"(elapsed {elapsed:.1f}s)")
 
 
 rule provirus_elements:
@@ -344,7 +510,7 @@ rule provirus_elements:
     input:
         loci = outdir + "/provirus_loci.tsv",
         names = outdir + "/provirus_locus_names.tsv",
-        rmsk = _require(rmsk_gtf, "rmsk_gtf", tool="provirus"),
+        rmsk = lambda wildcards: _require(rmsk_gtf, "rmsk_gtf", tool="provirus"),
     output:
         table = outdir + "/provirus_element_structure.tsv",
         figures = [outdir + "/provirus_element_structure." + fmt
@@ -352,7 +518,7 @@ rule provirus_elements:
     log:
         logdir + "/provirus/provirus_elements.log"
     threads: rule_res("provirus_elements").get("threads", 1)
-    benchmark: logdir + "/provirus/provirus_elements.benchmark.tsv",
+    benchmark: logdir + "/provirus/provirus_elements.benchmark.tsv"
     resources:
         mem_mb = lambda wildcards, input, attempt: rule_res(
             "provirus_elements", attempt=attempt).get("mem_mb", 4000),
@@ -363,25 +529,60 @@ rule provirus_elements:
     params:
         script = os.path.join(ROOT_DIR, "modules", "provirus", "bin",
                               "plot_element_structure.py"),
-        sif_path = sif("provirus.yaml", "provirus_elements"),
+        dpi = config.get("Params", {}).get("provirus", {}).get("dpi", 300),
+        ltr_family = config.get("Params", {}).get("provirus", {}).get("ltr_family"),
+        int_family = config.get("Params", {}).get("provirus", {}).get("int_family"),
+        formats = _formats,
     run:
-        cmd = [
-            "--loci-tsv", str(input.loci),
-            "--names-tsv", str(input.names),
-            "--rmsk-gtf", str(input.rmsk),
-            "--out-tsv", str(output.table),
-            "--out-prefix", outdir + "/provirus_element_structure",
-            "--ltr-family", str(p.get("ltr_family")),
-            "--int-family", str(p.get("int_family")),
-            "--dpi", str(p.get("dpi", 300)),
-        ]
-        for fmt in _formats:
-            cmd += ["--format", fmt]
-        _exec_provirus(rule="provirus_elements", script=params.script,
-                       sif=params.sif_path, log_path=str(log),
-                       outdir=outdir,
-                       outputs=[output.table] + list(output.figures),
-                       cmd=cmd, threads=threads)
+        log_path = str(log)
+        open(log_path, "a").close()
+        rule_logger = setup_logger("provirus_elements", log_file=log_path)
+        start_ts = time.time()
+        try:
+            current_time = time.strftime("%Y%m%d_%H%M%S", time.localtime())
+            rule_logger.info(f"Start provirus_elements at {current_time}")
+            script_dir = os.path.dirname(str(list(output)[0]))
+            os.makedirs(script_dir, exist_ok=True)
+            script_path = receipt_script(f"provirus_elements_{current_time}.sh")
+            plain_script = os.path.join(script_dir, "provirus_elements.sh")
+            cmd = [
+                "python", params.script,
+                "--loci-tsv", str(input.loci),
+                "--names-tsv", str(input.names),
+                "--rmsk-gtf", str(input.rmsk),
+                "--out-tsv", str(output.table),
+                "--out-prefix", script_dir + "/provirus_element_structure",
+                "--ltr-family", str(params.ltr_family),
+                "--int-family", str(params.int_family),
+                "--dpi", str(params.dpi),
+            ]
+            for fmt in params.formats:
+                cmd += ["--format", fmt]
+            with open(script_path, "w") as f:
+                f.write("#!/bin/bash\nset -euo pipefail\n")
+                f.write(f"export OMP_NUM_THREADS={threads}\n")
+                f.write(f"export OPENBLAS_NUM_THREADS={threads}\n")
+                f.write(f"export MKL_NUM_THREADS={threads}\n")
+                f.write(f"export NUMBA_NUM_THREADS={threads}\n")
+                f.write(f"export VECLIB_MAXIMUM_THREADS={threads}\n")
+                f.write(" ".join(shlex.quote(str(x)) for x in cmd) + "\n")
+            rule_logger.info("Executing: " + " ".join(str(x) for x in cmd))
+            shutil.copyfile(script_path, plain_script)
+            if SCRIPT_ONLY:
+                script_only_touch(output)
+            else:
+                shell(f"bash {shlex.quote(plain_script)} >> "
+                      f"{shlex.quote(log_path)} 2>&1")
+        except Exception as e:
+            rule_logger.error(f"Error occurred during provirus_elements: {e}\n")
+            raise RuntimeError(f"Error occurred during provirus_elements: {e}, "
+                               f"you can check the log file {log_path} for more "
+                               f"details.\n")
+        finally:
+            elapsed = time.time() - start_ts
+            rule_logger.info(f"provirus_elements finished at "
+                             f"{time.strftime('%Y%m%d_%H%M%S', time.localtime())} "
+                             f"(elapsed {elapsed:.1f}s)")
 
 
 rule provirus_result:
@@ -404,4 +605,3 @@ rule provirus_result:
         elements_table = outdir + "/provirus_element_structure.tsv",
         elements_figures = [outdir + "/provirus_element_structure." + fmt
                             for fmt in _formats],
-

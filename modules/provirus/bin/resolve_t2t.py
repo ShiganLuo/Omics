@@ -181,8 +181,10 @@ def inner_edge(hit: Hit, side: str) -> int:
 def resolve_spans(loci: List[Dict[str, str]], hits: Dict[str, List[Hit]],
                   qlens: Dict[str, int],
                   lifted: Optional[Dict[str, List[Tuple[str, int, int, str]]]],
-                  int_family: str, ltr_family: str) -> List[List[str]]:
+                  int_family: str,
+                  ltr_families: List[str]) -> List[List[str]]:
     """Resolve T2T spans per locus and cross-check lifted-bed element counts."""
+    fam_set = set(ltr_families) | {int_family}
     rows: List[List[str]] = []
     for L in loci:
         lid = L["locus_id"]
@@ -226,7 +228,7 @@ def resolve_spans(loci: List[Dict[str, str]], hits: Dict[str, List[Hit]],
         n_hk_count = 0
         if lifted is not None and t2t_span != "NA":
             for c, s, e, name in lifted.get(t2t_chrom, []):
-                if e >= span_start_i and s <= span_end_i and name in (int_family, ltr_family):
+                if e >= span_start_i and s <= span_end_i and name in fam_set:
                     n_hk_count += 1
         n_hk: object = "NA" if lifted is None else n_hk_count
         rows.append([lid, L["kind"], f"chr{L['chrom_mmul10']}", L["span_start"],
@@ -271,7 +273,8 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument("--int-family", default="HERVK-int",
                         help="Internal family name for the lifted cross-check.")
     parser.add_argument("--ltr-family", default="LTR5B",
-                        help="LTR family name for the lifted cross-check.")
+                        help="LTR family name(s) for the lifted cross-check; "
+                             "comma-joined for a family set.")
     return parser
 
 
@@ -294,7 +297,7 @@ def main(argv: Optional[List[str]] = None) -> None:
     loci = load_loci(args.loci_tsv)
     lifted = load_lifted(args.lifted_bed) if args.lifted_bed else None
     rows = resolve_spans(loci, hits, qlens, lifted,
-                         args.int_family, args.ltr_family)
+                         args.int_family, args.ltr_family.split(","))
     write_tsv(args.out_tsv, rows)
     logger.info(f"wrote {args.out_tsv}")
 

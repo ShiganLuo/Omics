@@ -12,6 +12,11 @@ Gene assignment on the HERVK consensus (7,536 bp int region):
  ORF2 (1845-2229, frame 0) = gag-pro junction block, not a canonical gene.
 Gene statuses per locus: intact / frameshifted / disrupted / partial
 (cov 0.2-0.8) / absent (cov < 0.2).
+
+Default gene map = the HERVK assignment above; --gene-map TSV overrides it
+per family (columns: gene, orf_block, cons_start, cons_end; LTR rows have
+empty orf_block/cons columns; `# key: value` comments carry family_label,
+int_len, ltr_label, ltr_len for the figure texts).
 """
 import argparse
 import csv
@@ -33,9 +38,44 @@ GENES = [("5'LTR", None), ("gag", "ORF1"), ("pro", "ORF3"),
          ("pol", "ORF4"), ("env", "ORF5"), ("3'LTR", None)]
 CONS_SPAN = {"gag": (2, 2144), "pro": (1945, 2950),
              "pol": (2910, 5664), "env": (5483, 7534)}
+DEFAULT_META = {"family_label": "HERV-K", "int_len": "7536",
+                "ltr_label": "LTR5B", "ltr_len": "1002"}
 STATUS_COLOR = {"intact": "#2c7a4b", "frameshifted": "#e8b04b",
                 "disrupted": "#c25b4e", "partial": "#e0a18c",
                 "absent": "#d9d9d9", "present": "#2c5f8a"}
+
+
+def load_gene_map(path: Optional[str]
+                  ) -> Tuple[List[Tuple[str, Optional[str]]],
+                             Dict[str, Tuple[int, int]], Dict[str, str]]:
+    """Load the per-family gene map TSV, or the HERVK defaults when absent."""
+    if not path:
+        return list(GENES), dict(CONS_SPAN), dict(DEFAULT_META)
+    meta = dict(DEFAULT_META)
+    genes: List[Tuple[str, Optional[str]]] = []
+    spans: Dict[str, Tuple[int, int]] = {}
+    with open(path) as fh:
+        for line in fh:
+            line = line.rstrip("\n")
+            if not line.strip():
+                continue
+            if line.startswith("#"):
+                body = line[1:].strip()
+                if ":" in body:
+                    k, v = body.split(":", 1)
+                    meta[k.strip()] = v.strip()
+                continue
+            if line.startswith("gene\t"):
+                continue
+            parts = line.split("\t")
+            name = parts[0].strip()
+            block = parts[1].strip() if len(parts) > 1 else ""
+            genes.append((name, block or None))
+            if len(parts) >= 4 and parts[2].strip():
+                spans[name] = (int(parts[2]), int(parts[3]))
+    if not genes:
+        raise RuntimeError(f"no gene rows in gene map {path}")
+    return genes, spans, meta
 
 
 def setup_logging() -> logging.Logger:
@@ -69,7 +109,8 @@ def gene_status(lid: str, block: Optional[str],
     return {"uncalled": "partial"}.get(g, g)
 
 
-def build_rows(orf: List[Dict[str, str]], loci: List[Dict[str, str]]
+def build_rows(orf: List[Dict[str, str]], loci: List[Dict[str, str]],
+               genes: List[Tuple[str, Optional[str]]]
                ) -> List[Dict[str, str]]:
     """Build the per-locus gene damage rows."""
     orf_g: Dict[Tuple[str, str], Dict[str, str]] = {}
@@ -80,7 +121,7 @@ def build_rows(orf: List[Dict[str, str]], loci: List[Dict[str, str]]
     rows: List[Dict[str, str]] = []
     for lid in locus_order:
         out: Dict[str, str] = {"locus_id": lid}
-        for name, block in GENES:
+        for name, block in genes:
             out[name] = gene_status(lid, block, orf_g, ltr_n)
             if block:
                 r = orf_g.get((lid, block))
@@ -95,10 +136,11 @@ def build_rows(orf: List[Dict[str, str]], loci: List[Dict[str, str]]
     return rows
 
 
-def write_tsv(path: str, rows: List[Dict[str, str]]) -> None:
+def write_tsv(path: str, rows: List[Dict[str, str]],
+              genes: List[Tuple[str, Optional[str]]]) -> None:
     """Write the gene damage TSV."""
     cols = ["locus_id"]
-    for name, _ in GENES:
+    for name, _ in genes:
         cols += [name, f"{name}_cov", f"{name}_stops", f"{name}_fs"]
     with open(path, "w") as fh:
         fh.write("\t".join(cols) + "\n")
@@ -138,36 +180,46 @@ def get_bbox(a: Any) -> Optional[Any]:
         return None
 
 
-def draw_anatomy_strip(ax_top: Axes) -> None:
+def draw_anatomy_strip(ax_top: Axes,
+                       genes: List[Tuple[str, Optional[str]]],
+                       spans: Dict[str, Tuple[int, int]],
+                       meta: Dict[str, str]) -> None:
     """Draw the consensus gene anatomy strip above the damage matrix."""
-    ax_top.set_xlim(-0.6, len(GENES) - 0.4)
+    ax_top.set_xlim(-0.6, len(genes) - 0.4)
     ax_top.set_ylim(0, 1)
     ax_top.axis("off")
-    anat = [("5'LTR", 0, "#d9a066"), ("gag", 1, "#2c5f8a"),
-            ("pro", 2, "#5b8db8"), ("pol", 3, "#2c5f8a"),
-            ("env", 4, "#5b8db8"), ("3'LTR", 5, "#d9a066")]
-    for name, x, col in anat:
+    gene_i = 0
+    for x, (name, block) in enumerate(genes):
+        if block is None:
+            col = "#d9a066"
+        else:
+            col = "#2c5f8a" if gene_i % 2 == 0 else "#5b8db8"
+            gene_i += 1
         ax_top.add_patch(Rectangle((x - 0.43, 0.35), 0.86, 0.42,
                                    facecolor=col, edgecolor="none"))
         ax_top.text(x, 0.56, name, ha="center", va="center",
                     fontsize=10.5, color="white", fontweight="bold")
-        if name in CONS_SPAN:
-            s, e = CONS_SPAN[name]
+        if name in spans:
+            s, e = spans[name]
             ax_top.text(x, 0.18, f"{s:,}-{e:,}", ha="center",
                         fontsize=8, color="#444444")
-    ax_top.text(0.0, 1.05, "HERV-K consensus gene anatomy "
-                "(int region 7,536 bp; LTRs = LTR5B consensus, 1,002 bp)",
+    ax_top.text(0.0, 1.05,
+                f"{meta['family_label']} consensus gene anatomy "
+                f"(int region {int(meta['int_len']):,} bp; LTRs = "
+                f"{meta['ltr_label']} consensus, {int(meta['ltr_len']):,} bp)",
                 fontsize=9, transform=ax_top.transAxes, va="bottom")
 
 
 def draw_damage_matrix(ax: Axes, rows: List[Dict[str, str]],
-                       names: Dict[str, str]) -> None:
+                       names: Dict[str, str],
+                       genes: List[Tuple[str, Optional[str]]],
+                       meta: Dict[str, str]) -> None:
     """Draw the per-locus gene damage matrix."""
     n = len(rows)
     cell_w, cell_h = 0.92, 0.72
     for i, r in enumerate(rows):
         y = n - 1 - i
-        for k, (name, block) in enumerate(GENES):
+        for k, (name, block) in enumerate(genes):
             st = r[name]
             ax.add_patch(Rectangle((k - cell_w / 2 + 0.03, y - cell_h / 2),
                                    cell_w - 0.06, cell_h,
@@ -179,15 +231,15 @@ def draw_damage_matrix(ax: Axes, rows: List[Dict[str, str]],
                 txt = "" if st == "present" else "none"
             ax.text(k, y, txt, ha="center", va="center", fontsize=7.5,
                     color="white" if st in ("disrupted", "present") else "#222222")
-    ax.set_xlim(-0.6, len(GENES) - 0.4)
+    ax.set_xlim(-0.6, len(genes) - 0.4)
     ax.set_ylim(-0.8, n - 0.4)
-    ax.set_xticks(range(len(GENES)))
-    ax.set_xticklabels([g for g, _ in GENES], fontsize=10.5)
+    ax.set_xticks(range(len(genes)))
+    ax.set_xticklabels([g for g, _ in genes], fontsize=10.5)
     row_y = [n - 1 - i for i in range(n)]
     ax.set_yticks(row_y)
     ax.set_yticklabels([names.get(r["locus_id"], r["locus_id"]) for r in rows],
                        fontsize=9.5)
-    ax.set_ylabel("HERV-K provirus locus", fontsize=11)
+    ax.set_ylabel(f"{meta['family_label']} provirus locus", fontsize=11)
     for sp in ("top", "right"):
         ax.spines[sp].set_visible(False)
     handles = [Rectangle((0, 0), 1, 1, facecolor=STATUS_COLOR[s])
@@ -222,6 +274,11 @@ def build_parser() -> argparse.ArgumentParser:
                         help="Loci TSV written by derive_loci.")
     parser.add_argument("--names-tsv", default=None,
                         help="Optional locus_id -> label mapping TSV.")
+    parser.add_argument("--gene-map", default=None,
+                        help="Per-family gene map TSV (gene, orf_block, "
+                             "cons_start, cons_end; '# key: value' comments "
+                             "carry family_label/int_len/ltr_label/ltr_len). "
+                             "Default: the HERVK-K113-anchored map.")
     parser.add_argument("--out-tsv", required=True,
                         help="Output gene damage TSV.")
     parser.add_argument("--out-prefix", required=True,
@@ -241,22 +298,23 @@ def main(argv: Optional[List[str]] = None) -> None:
     formats = args.formats if args.formats else ["png"]
     orf = read_tsv(args.orf_tsv)
     loci = read_tsv(args.loci_tsv)
+    genes, cons_spans, meta = load_gene_map(args.gene_map)
     names: Dict[str, str] = {}
     if args.names_tsv:
         for r in read_tsv(args.names_tsv):
             names[r["locus_id"]] = r["copy_id"]
-    rows = build_rows(orf, loci)
-    write_tsv(args.out_tsv, rows)
+    rows = build_rows(orf, loci, genes)
+    write_tsv(args.out_tsv, rows, genes)
     logger.info(f"wrote {args.out_tsv}")
-    for name, _ in GENES:
+    for name, _ in genes:
         c = Counter(r[name] for r in rows)
         logger.info(f"{name}: {dict(c)}")
     fig = plt.figure(figsize=(11, 9))
     gs = fig.add_gridspec(2, 1, height_ratios=[0.9, 5.5], hspace=0.10)
     ax_top = fig.add_subplot(gs[0])
     ax = fig.add_subplot(gs[1])
-    draw_anatomy_strip(ax_top)
-    draw_damage_matrix(ax, rows, names)
+    draw_anatomy_strip(ax_top, genes, cons_spans, meta)
+    draw_damage_matrix(ax, rows, names, genes, meta)
     fig.subplots_adjust(left=0.17, right=0.98, top=0.90, bottom=0.22)
     fig.canvas.draw()
     boxes: List[Tuple[Any, Any]] = []

@@ -75,7 +75,13 @@
             "type": "str",
             "nullable": true,
             "required": false,
-            "description": "LTR family of the provirus pair (e.g. LTR5B). Required when enabled."
+            "description": "LTR family of the provirus pair (e.g. LTR5B); comma-joined for a paired-LTR family set (e.g. LTR5B,LTR5_RM). Required when enabled."
+          },
+          "gene_map": {
+            "type": "str",
+            "nullable": true,
+            "required": false,
+            "description": "Per-family gene map TSV for the gene-damage layer (gene, orf_block, cons_start, cons_end + '# key: value' metadata). Absent = the HERVK-K113-anchored default map."
           },
           "int_family": {
             "type": "str",

@@ -180,9 +180,11 @@ def probe(fig: Figure,
 def draw_structure(ax: Axes, spans: Dict[str, Tuple[str, int, int, str]],
                    elems: Dict[str, List[Dict[str, Any]]],
                    names: Dict[str, str], locus_strand: Dict[str, str],
-                   ltr_family: str, int_family: str) -> None:
+                   ltr_families: List[str], int_family: str) -> None:
     """Draw the per-locus element structure columns."""
-    family_color = {ltr_family: "#d9a066", int_family: "#7f9db9"}
+    ltr_set = set(ltr_families)
+    family_color = {f: "#d9a066" for f in ltr_set}
+    family_color[int_family] = "#7f9db9"
     max_kb = max(le - ls for _, ls, le, _ in spans.values()) / 1000.0
     for i, lid in enumerate(sorted(spans)):
         _, ls, le, _ = spans[lid]
@@ -199,7 +201,7 @@ def draw_structure(ax: Axes, spans: Dict[str, Tuple[str, int, int, str]],
                                    facecolor=col,
                                    edgecolor="white" if elen >= 100 else "none",
                                    lw=0.4, zorder=2))
-        ltr = [r for r in elems[lid] if r["family"] == ltr_family]
+        ltr = [r for r in elems[lid] if r["family"] in ltr_set]
         if len(ltr) >= 2 and spans[lid][3] == "near_complete":
             top, bottom = ltr[0], ltr[-1]
             order = ("5'", "3'") if locus_strand.get(lid, "+") == "+" else ("3'", "5'")
@@ -215,15 +217,19 @@ def draw_structure(ax: Axes, spans: Dict[str, Tuple[str, int, int, str]],
                        fontsize=8, rotation=90, ha="center", va="top")
     ax.set_ylabel("Position within locus span (kb)", fontsize=10.5,
                   fontweight="normal")
-    ax.set_xlabel("HERV-K provirus locus", fontsize=11, fontweight="normal")
+    ax.set_xlabel(f"{int_family} provirus locus", fontsize=11,
+                  fontweight="normal")
     ax.tick_params(axis="y", labelsize=9)
     for sp in ("top", "right"):
         ax.spines[sp].set_visible(False)
-    handles = [Rectangle((0, 0), 1, 1, facecolor=family_color[ltr_family]),
+    ltr_label = "\n".join(
+        ", ".join(ltr_families[i:i + 3])
+        for i in range(0, len(ltr_families), 3))
+    handles = [Rectangle((0, 0), 1, 1, facecolor="#d9a066"),
                Rectangle((0, 0), 1, 1, facecolor=family_color[int_family]),
                Rectangle((0, 0), 1, 1, facecolor=OTHER_COLOR),
                Rectangle((0, 0), 1, 1, facecolor="#d9d9d9")]
-    ax.legend(handles, [ltr_family, int_family, "Other repeat (insertion)",
+    ax.legend(handles, [ltr_label, int_family, "Other repeat (insertion)",
                         "Unannotated spacer (no rmsk element)"],
               loc="upper center", bbox_to_anchor=(0.5, -0.26), ncol=4,
               fontsize=8.5, frameon=False, handlelength=1.2, handleheight=0.8)
@@ -253,7 +259,8 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument("--out-prefix", required=True,
                         help="Output figure path prefix (without extension).")
     parser.add_argument("--ltr-family", default="LTR5B",
-                        help="LTR family gene_id for the color map.")
+                        help="LTR family gene_id(s) for the color map; "
+                             "comma-joined for a family set.")
     parser.add_argument("--int-family", default="HERVK-int",
                         help="Internal family gene_id for the color map.")
     parser.add_argument("--format", action="append", dest="formats",
@@ -281,7 +288,7 @@ def main(argv: Optional[List[str]] = None) -> None:
     locus_strand = compute_locus_strand(spans, elems, args.int_family)
     fig, ax = plt.subplots(figsize=(14, 8.5))
     draw_structure(ax, spans, elems, names, locus_strand,
-                   args.ltr_family, args.int_family)
+                   args.ltr_family.split(","), args.int_family)
     fig.subplots_adjust(left=0.075, right=0.985, top=0.96, bottom=0.36)
     fig.canvas.draw()
     ov, off = probe(fig, [ax])

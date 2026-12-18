@@ -44,12 +44,13 @@
 | config 键 | 引擎 CLI | 默认 | 说明 |
 |---|---|---|---|
 | `enabled` | — | false | 节点门(node.py 注册;false = 接线但不出产物) |
-| `ltr_family` | `--ltr-family` | —(必填) | LTR 家族(如 LTR5B) |
+| `ltr_family` | `--ltr-family` | —(必填) | LTR 家族(如 LTR5B);逗号并列 = 配对 LTR 家族集合(如 LTR5B,LTR5_RM),近完整判据接受集合内任意 LTR 配对 |
 | `int_family` | `--int-family` | —(必填) | 内部区家族(如 HERVK-int) |
 | `min_int_bp` | `--min-int-bp` | 5000 | 近完整判据:簇内 int 合计长度 |
 | `cluster_gap` | `--cluster-gap` | 1000 | 相邻元件间隙 ≤ 此值归同簇 |
 | `solo_copies` | `--solo-copies` | [] | 追加的 solo int 拷贝号(无侧翼 LTR) |
 | `per_copy_tsv` | `--per-copy-tsv` | — | 位点类别填充表(可选) |
+| `gene_map` | `--gene-map` | — | 基因损伤层的家族基因图 TSV(可选;列 = gene/orf_block/cons_start/cons_end,LTR 行后两列留空;`# key: value` 注释携带 family_label/int_len/ltr_label/ltr_len 供图面文本;缺省 = HERVK-K113 锚定图,非 HERVK 家族必须提供) |
 | `sample_notes` | `--sample-notes` | — | JSON:sample_id → 备注串(判定主表) |
 | `sample_order` | `--sample-order` | — | 图 1 样本显示顺序(逗号) |
 | `sample_label` | `--sample-label` | — | JSON:sample_id → 图 1 显示名 |
@@ -79,6 +80,12 @@ python3 + makeblastdb/blastn)内运行、直调 blast 工具;引擎的 `--blast-
 `provirus_loci` → `provirus_orf` → `provirus_damage`;`provirus_loci` →
 `provirus_elements`;`provirus_result` 聚合(收尾规则,无工作)。
 
+运行模式:回执为裸引擎命令(`python bin/<engine>.py ...`),容器化由规则
+`container:` 指令承担——`--sdm apptainer` 时 snakemake 把 shell 执行包进
+对应 SIF(bridge/orf 为 centromere.sif,其余 fiberseq.sif);
+`--conda-prefix` 模式走本模块 yaml conda 环境(含 blast)。回执内不得再包
+一层 `apptainer exec`(镜像内无 apptainer 二进制,嵌套必死 127)。
+
 ## 2. 结果解读(三张图)
 
 - **图 1 `provirus_fiber_validation`**:Panel A = 样本 × 位点覆盖矩阵(格内
@@ -93,8 +100,9 @@ python3 + makeblastdb/blastn)内运行、直调 blast 工具;引擎的 `--blast-
 
 ## 3. 算法原理
 
-1. **位点派生**(derive_loci):rmsk GTF 的 LTR/int 两家族行按坐标排序后链式聚簇
-   (相邻间隙 ≤ cluster_gap);近完整 = 簇首尾均为 LTR 且簇内 int 合计 ≥ min_int_bp。
+1. **位点派生**(derive_loci):rmsk GTF 的 LTR/int 行按坐标排序后链式聚簇
+   (相邻间隙 ≤ cluster_gap;`ltr_family` 为逗号并列家族集时,集合内所有 LTR
+   行参与链式聚簇);近完整 = 簇首尾均为集合内 LTR 且簇内 int 合计 ≥ min_int_bp。
 2. **坐标桥接**(resolve_t2t):位点两端外侧取唯一侧翼序列(避开 300 bp 边缘),
    megablast(evalue 1e-10)到比对侧组装;接受条件:命中长度 ≥90% 侧翼长、
    bitscore 最优、唯一性 = 无其它染色体命中且同染色体无 >10 kb 远端次优;
@@ -106,9 +114,10 @@ python3 + makeblastdb/blastn)内运行、直调 blast 工具;引擎的 `--blast-
    每位点 int 段按坐标拼接后 blastn(evalue 1e-5)对共有序列;逐块计覆盖/移码
    (非 3n 缺口)/提前终止(首个移码前的共有读框终止);cov<0.80 uncalled,
    0 终止 0 移码 intact,≥1 终止 disrupted,仅移码 frameshifted。
-5. **基因损伤**(map_gene_damage):ORF 块按共有序列坐标归属 gag/pro/pol/env
-   (env 由 K113 tblastn 锚定,其余按顺序/尺寸/移码架构推定),LTR 以家族共有长度
-   记;等级取块内最差。
+5. **基因损伤**(map_gene_damage):ORF 块按共有序列坐标归属 gag/pro/pol/env,
+   归属表由 `gene_map` TSV 提供(env 可由参考蛋白 tblastn 锚定,其余按顺序/
+   尺寸/移码架构推定并在交付文档标注"推定");LTR 以家族共有长度记;
+   等级取块内最差。缺省 gene_map = HERVK-K113 锚定图,非 HERVK 家族必须提供。
 6. **元件结构**(plot_element_structure):取与位点跨度相交的全部 rmsk 注释行
    (裁到边界)按真实坐标等比绘制;5'/3' 按最大 int 拷贝链向。
 

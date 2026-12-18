@@ -485,7 +485,7 @@ teposition_config = {
     "OUTDIR_ROOT": outdir,
     "env": config.get("env", {}),
     "resources": config.get("resources", {}),
-    "outdir": f"{outdir}/diff/te_gene_position",
+    "outdir": f"{outdir}/te/auto_trans",
     "logdir": f"{logdir}/group",
     "sample_bams": {
         s: f"{raw_bam_outdir}/{s}/{s}.bam"

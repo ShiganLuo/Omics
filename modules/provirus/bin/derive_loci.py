@@ -66,21 +66,22 @@ def load_category_lookup(path: Optional[str],
     return lookup
 
 
-def load_elements(rmsk_gtf: str, ltr_family: str,
+def load_elements(rmsk_gtf: str, ltr_families: List[str],
                   int_family: str) -> List[Element]:
     """Read LTR/int elements from the rmsk GTF as (chrom, start, end, family, copy_id)."""
+    ltr_set = set(ltr_families)
     elems: List[Element] = []
     with open(rmsk_gtf) as fh:
         for line in fh:
             if line.startswith("#"):
                 continue
-            if int_family not in line and ltr_family not in line:
+            if int_family not in line and not any(f in line for f in ltr_set):
                 continue
             f = line.rstrip("\n").split("\t")
             if len(f) < 9:
                 continue
             attrs = parse_attrs(f[8])
-            if attrs.get("gene_id") not in (int_family, ltr_family):
+            if attrs.get("gene_id") not in ltr_set | {int_family}:
                 continue
             chrom = f[0][3:] if f[0].startswith("chr") else f[0]
             elems.append((chrom, int(f[3]), int(f[4]),
@@ -110,14 +111,18 @@ def cluster_elements(elems: List[Element],
 
 
 def select_near_complete(clusters: List[Tuple[str, List[Element]]],
-                         ltr_family: str, int_family: str, min_int_bp: int,
+                         ltr_families: List[str], int_family: str,
+                         min_int_bp: int,
                          cat_lookup: Optional[Dict[str, str]]
                          ) -> Tuple[List[Locus], int]:
     """Keep clusters with an LTR pair at both ends and int total >= min_int_bp.
 
+    Both outer elements must belong to the configured LTR family set (one
+    family = paired LTRs of that family; a set = any paired LTR subfamily).
     Returns the loci sorted by descending int_bp and the number of
     clusters that contained int elements but failed the criteria.
     """
+    ltr_set = set(ltr_families)
     loci: List[Locus] = []
     excluded = 0
     for chrom, cur in clusters:
@@ -125,7 +130,7 @@ def select_near_complete(clusters: List[Tuple[str, List[Element]]],
         if not ints:
             continue
         int_bp = sum(e[2] - e[1] + 1 for e in ints)
-        flanking = cur[0][3] == ltr_family and cur[-1][3] == ltr_family
+        flanking = cur[0][3] in ltr_set and cur[-1][3] in ltr_set
         if flanking and int_bp >= min_int_bp:
             cats = (["NA"] if cat_lookup is None
                     else sorted(set(cat_lookup.get(e[4], "?") for e in ints)))
@@ -142,7 +147,7 @@ def select_near_complete(clusters: List[Tuple[str, List[Element]]],
 
 def append_solo_copies(loci: List[Locus],
                        clusters: List[Tuple[str, List[Element]]],
-                       solo_copies: List[str], ltr_family: str,
+                       solo_copies: List[str], ltr_families: List[str],
                        int_family: str,
                        cat_lookup: Optional[Dict[str, str]]) -> List[Locus]:
     """Append solo loci for requested int copy ids not inside a near-complete locus."""
@@ -156,7 +161,7 @@ def append_solo_copies(loci: List[Locus],
                    for x in loci):
                 continue
             solo_elems = [e for e in cur
-                          if copy_id in e[4] or e[3] == ltr_family]
+                          if copy_id in e[4] or e[3] in set(ltr_families)]
             int_bp = sum(e[2] - e[1] + 1 for e in cur if copy_id in e[4])
             cats = (["NA"] if cat_lookup is None
                     else sorted(set(cat_lookup.get(e[4], "?")
@@ -170,15 +175,16 @@ def append_solo_copies(loci: List[Locus],
     return loci
 
 
-def write_loci_tsv(path: str, loci: List[Locus], ltr_family: str,
+def write_loci_tsv(path: str, loci: List[Locus], ltr_families: List[str],
                    int_family: str) -> None:
     """Write the loci TSV with locus ids, spans, element counts and categories."""
+    ltr_set = set(ltr_families)
     with open(path, "w") as fh:
         fh.write("locus_id\tkind\tchrom_mmul10\tspan_start\tspan_end\tspan_bp\t"
                  "int_bp\tn_int\tn_ltr\tint_cats\tn_t2t_chrom\n")
         for i, L in enumerate(loci, 1):
             n_int = sum(1 for e in L["elements"] if e[3] == int_family)
-            n_ltr = sum(1 for e in L["elements"] if e[3] == ltr_family)
+            n_ltr = sum(1 for e in L["elements"] if e[3] in ltr_set)
             fh.write("\t".join([
                 f"locus{i:02d}", L["kind"], L["chrom"], str(L["start"]),
                 str(L["end"]), str(L["end"] - L["start"] + 1),
@@ -216,7 +222,9 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument("--rmsk-gtf", required=True,
                         help="RepeatMasker TE GTF.")
     parser.add_argument("--ltr-family", required=True,
-                        help="LTR family gene_id (e.g. LTR5B).")
+                        help="LTR family gene_id (e.g. LTR5B); comma-joined "
+                             "for a paired-LTR family set (e.g. "
+                             "LTR5B,LTR5_RM).")
     parser.add_argument("--int-family", required=True,
                         help="Internal family gene_id (e.g. HERVK-int).")
     parser.add_argument("--min-int-bp", type=int, required=True,
@@ -239,15 +247,16 @@ def main(argv: Optional[List[str]] = None) -> None:
     """Command-line entry point."""
     logger = setup_logging()
     args = build_parser().parse_args(argv)
+    ltr_families = flatten_multi([args.ltr_family])
     cat_lookup = load_category_lookup(args.per_copy_tsv, args.int_family)
-    elems = load_elements(args.rmsk_gtf, args.ltr_family, args.int_family)
+    elems = load_elements(args.rmsk_gtf, ltr_families, args.int_family)
     clusters = cluster_elements(elems, args.cluster_gap)
     loci, excluded = select_near_complete(
-        clusters, args.ltr_family, args.int_family, args.min_int_bp, cat_lookup)
+        clusters, ltr_families, args.int_family, args.min_int_bp, cat_lookup)
     loci = append_solo_copies(
         loci, clusters, flatten_multi(args.solo_copies),
-        args.ltr_family, args.int_family, cat_lookup)
-    write_loci_tsv(args.out_loci, loci, args.ltr_family, args.int_family)
+        ltr_families, args.int_family, cat_lookup)
+    write_loci_tsv(args.out_loci, loci, ltr_families, args.int_family)
     write_names_tsv(args.out_names, loci, args.int_family)
     write_flanks_bed(args.out_flanks, loci)
     logger.info(f"{len(loci)} loci -> {args.out_loci}")

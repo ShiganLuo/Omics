@@ -99,7 +99,7 @@
             "type": "int",
             "nullable": true,
             "required": false,
-            "description": "Number of clusters when cluster is on; 0 = automatic (highest silhouette over 2..6)."
+            "description": "Number of clusters when cluster is on; 0 = automatic (highest silhouette over 2..k_max, k_max = max(6, min(15, fibers/20)) — scales with fiber count, keeping >= ~20 fibers per cluster on average)."
           },
           "cluster_bin": {
             "type": "int",

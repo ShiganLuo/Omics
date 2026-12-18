@@ -660,12 +660,16 @@ def assign_clusters(samples: List[Tuple[str, List[dict]]], start: int,
         logger.info("cluster: identical patterns — single cluster")
         return {"k": 1, "silhouette": None, "counts": {1: len(recs)}}
     z = linkage(condensed, "average")
+    k_max = max(6, min(15, len(recs) // 20))
+    k_max = min(k_max, len(recs) - 1)
+    logger.info("cluster: searching k in 2..%d (%d fibers)", k_max,
+                len(recs))
     if k > 0:
         labels = fcluster(z, k, criterion="maxclust")
         score = _silhouette_score(dist, labels)
     else:
         best = None
-        for kk in range(2, min(6, len(recs) - 1) + 1):
+        for kk in range(2, k_max + 1):
             labels = fcluster(z, kk, criterion="maxclust")
             if len(set(labels)) < 2:
                 continue
@@ -1161,7 +1165,9 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
                         "cluster")
     p.add_argument("--cluster-k", type=int, default=0,
                    help="number of clusters for --cluster; 0 = automatic "
-                        "(highest silhouette over 2..6)")
+                        "(highest silhouette over 2..k_max, k_max = "
+                        "max(6, min(15, fibers/20)) — scales with fiber "
+                        "count, keeps >= ~20 fibers per cluster on average)")
     p.add_argument("--cluster-bin", type=int, default=100,
                    help="bin size in bp for the --cluster accessibility "
                         "pattern")

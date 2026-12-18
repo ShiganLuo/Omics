@@ -576,10 +576,132 @@ def draw_gene_track(ax, genes: List[dict], start: int, end: int, span: int,
     ax.set_ylabel(track_label, fontsize=7, rotation=0, ha="right", va="center")
 
 
+def binarize_fiber(rec: dict, start: int, end: int, bin_size: int
+                   ) -> List[int]:
+    """Per-bin open/closed pattern of one fiber over [start, end).
+
+    A bin is open (1) when the fiber's MSP calls cover at least half of it.
+    """
+    import numpy as np
+    span = end - start
+    n_bins = -(-span // bin_size)
+    d = np.zeros(span + 1, dtype=np.int32)
+    for a, b in rec["msp"]:
+        lo = max(a, start) - start
+        hi = min(b, end) - start
+        if hi > lo:
+            d[lo] += 1
+            d[hi] -= 1
+    cov = np.cumsum(d[:span])
+    out = []
+    for i in range(n_bins):
+        lo = i * bin_size
+        hi = min(lo + bin_size, span)
+        out.append(1 if cov[lo:hi].sum() >= (hi - lo) / 2 else 0)
+    return out
+
+
+def _silhouette_score(dist, labels) -> float:
+    """Mean silhouette of a labeling given a square distance matrix."""
+    import numpy as np
+    n = len(labels)
+    uniq = sorted(set(labels))
+    if len(uniq) < 2:
+        return -1.0
+    s = np.zeros(n)
+    for i in range(n):
+        own = [j for j in range(n) if labels[j] == labels[i] and j != i]
+        a = float(np.mean([dist[i, j] for j in own])) if own else 0.0
+        b = min(float(np.mean([dist[i, j] for j in range(n)
+                               if labels[j] == c]))
+                for c in uniq if c != labels[i])
+        s[i] = 0.0 if max(a, b) == 0 else (b - a) / max(a, b)
+    return float(s.mean())
+
+
+def assign_clusters(samples: List[Tuple[str, List[dict]]], start: int,
+                    end: int, bin_size: int = 100, k: int = 0
+                    ) -> Optional[dict]:
+    """Cluster the pooled fibers by their per-bin accessibility pattern.
+
+    Binarizes every fiber (bin open when MSP covers >= half of it), pools
+    all samples' fibers, and clusters by average-linkage hierarchical
+    clustering on Hamming distance; k <= 0 selects k by highest silhouette
+    over 2..6.  Attaches rec['cluster'] (1-based, most-open cluster first)
+    to every fiber and returns {'k', 'silhouette', 'counts'}; returns None
+    when clustering does not apply (< 4 fibers or no informative bins).
+    """
+    import numpy as np
+    from scipy.cluster.hierarchy import fcluster, linkage
+    from scipy.spatial.distance import pdist, squareform
+
+    recs = []
+    rows = []
+    for _label, fibers in samples:
+        for rec in fibers:
+            rows.append(binarize_fiber(rec, start, end, bin_size))
+            recs.append(rec)
+    if len(recs) < 4:
+        logger.info("cluster: only %d fibers (need >= 4) — skipped",
+                    len(recs))
+        return None
+    mat = np.array(rows, dtype=float)
+    keep = [j for j in range(mat.shape[1])
+            if mat[:, j].min() != mat[:, j].max()]
+    mat = mat[:, keep]
+    if mat.shape[1] == 0:
+        logger.info("cluster: no informative bins — skipped")
+        return None
+    condensed = pdist(mat, "hamming")
+    dist = squareform(condensed)
+    if float(condensed.max()) == 0.0:
+        for rec in recs:
+            rec["cluster"] = 1
+        logger.info("cluster: identical patterns — single cluster")
+        return {"k": 1, "silhouette": None, "counts": {1: len(recs)}}
+    z = linkage(condensed, "average")
+    if k > 0:
+        labels = fcluster(z, k, criterion="maxclust")
+        score = _silhouette_score(dist, labels)
+    else:
+        best = None
+        for kk in range(2, min(6, len(recs) - 1) + 1):
+            labels = fcluster(z, kk, criterion="maxclust")
+            if len(set(labels)) < 2:
+                continue
+            score = _silhouette_score(dist, labels)
+            if best is None or score > best[1]:
+                best = (labels, score)
+        if best is None:
+            for rec in recs:
+                rec["cluster"] = 1
+            return {"k": 1, "silhouette": None, "counts": {1: len(recs)}}
+        labels, score = best
+    uniq = sorted(set(labels),
+                  key=lambda c: -float(mat[labels == c].sum(axis=1).mean()))
+    remap = {c: i + 1 for i, c in enumerate(uniq)}
+    for rec, lab in zip(recs, labels):
+        rec["cluster"] = remap[lab]
+    counts: Dict[int, int] = {}
+    for rec in recs:
+        counts[rec["cluster"]] = counts.get(rec["cluster"], 0) + 1
+    logger.info("cluster: k=%d, silhouette=%.3f, pooled counts %s",
+                len(uniq), score, dict(sorted(counts.items())))
+    for label, fibers in samples:
+        sc: Dict[int, int] = {}
+        for rec in fibers:
+            if "cluster" in rec:
+                sc[rec["cluster"]] = sc.get(rec["cluster"], 0) + 1
+        if sc:
+            logger.info("cluster: %s counts %s", label,
+                        dict(sorted(sc.items())))
+    return {"k": len(uniq), "silhouette": score, "counts": counts}
+
+
 def plot_locus(locus, samples, out_base, image_formats=None,
                max_fibers=12, dpi=300, zoom=False, zoom_bp=2100, gtf=None,
                gtf_format="gene", zoom_center=None, zoom_center_mode=None,
-               group_labels=None):
+               group_labels=None, cluster=False):
     """Render the paper-style locus figure (Fig 2H scheme) to disk.
 
     locus: (chrom, start, end, name); samples: [(label, fibers)] in display
@@ -607,9 +729,13 @@ def plot_locus(locus, samples, out_base, image_formats=None,
         n_rows = n + 3 * n + (1 if gtf else 0)
         ratios = ([0.8] * n + [0.7, 0.7, 3.2] * n
                   + ([gene_ratio] if gtf else []))
+    if cluster:
+        row_term = sum(len(fl) for _lbl, fl in samples)
+    else:
+        row_term = min(max_fibers, 90)
     fig, axes = plt.subplots(
         n_rows, 1,
-        figsize=(11, 1.2 + n * 1.5 + 0.12 * min(max_fibers, 90)
+        figsize=(11, 1.2 + n * 1.5 + 0.12 * min(row_term, 150)
                  + (0.35 * n_gene_rows if gtf else 0)),
         gridspec_kw={"hspace": 0.10, "height_ratios": ratios})
 
@@ -679,32 +805,56 @@ def plot_locus(locus, samples, out_base, image_formats=None,
         def inwin(rec):
             return sum(min(b, end) - max(a, start)
                        for a, b in rec["segs"] if a < end and b > start)
-        fib_list = sorted(fibers, key=inwin, reverse=True)[:max_fibers]
-        stacks.append((sname, ax, fib_list))
+        fib_all = sorted(fibers, key=inwin, reverse=True)
+        if cluster and fib_all and "cluster" in fib_all[0]:
+            fib_all = sorted(fib_all,
+                             key=lambda r: (r["cluster"], -inwin(r)))
+            fib_list = fib_all
+        else:
+            fib_list = fib_all[:max_fibers]
+
+        positions: List[float] = []
+        spans: List[list] = []
+        y = 0.0
+        for rec in fib_list:
+            c = rec.get("cluster") if cluster else None
+            if c is not None:
+                if spans and spans[-1][0] == c:
+                    spans[-1][2] = y
+                    spans[-1][3] += 1
+                else:
+                    if spans:
+                        y += 0.55
+                    spans.append([c, y, y, 1])
+            positions.append(y)
+            y += 1.0
+        total = y
+        stacks.append((sname, ax, fib_list, positions))
 
         for i, rec in enumerate(fib_list):
+            yi = positions[i]
             for a, b in bridge_segs(rec["segs"]):
                 lo, hi = max(a, start), min(b, end)
                 if hi <= lo:
                     continue
-                ax.plot([lo - start, hi - start], [i, i], lw=0.9,
+                ax.plot([lo - start, hi - start], [yi, yi], lw=0.9,
                         color=NUC_LINE, zorder=1, solid_capstyle="butt")
             linkers, fires = split_msp_by_fire(rec["msp"], rec["fire_q"])
             for a, b in linkers:
                 if b < start or a > end:
                     continue
                 ax.add_patch(Rectangle(
-                    (max(a, start) - start, i - 0.25),
+                    (max(a, start) - start, yi - 0.25),
                     min(b, end) - max(a, start), 0.50,
                     facecolor=LINKER, ec="none", zorder=2))
             for a, b, q in fires:
                 if b < start or a > end:
                     continue
                 ax.add_patch(Rectangle(
-                    (max(a, start) - start, i - 0.28),
+                    (max(a, start) - start, yi - 0.28),
                     min(b, end) - max(a, start), 0.56,
                     facecolor=fire_tier_color(q), ec="none", zorder=3))
-        ax.set_ylim(-0.6, len(fib_list) - 0.2)
+        ax.set_ylim(-0.6, total - 0.2)
         ax.set_yticks([])
         ax.spines[["top", "right", "left", "bottom"]].set_visible(False)
 
@@ -718,6 +868,23 @@ def plot_locus(locus, samples, out_base, image_formats=None,
                 fontsize=6.5, ha="right", va="center", zorder=5,
                 bbox=dict(boxstyle="round,pad=0.35", facecolor=LABEL_BOX,
                           edgecolor="#7A9A7A", lw=0.6))
+        if spans:
+            ytf = ax.get_yaxis_transform()
+            for cid, y0, y1, n in spans:
+                col = plt.cm.tab10((cid - 1) % 10)
+                ax.plot([-0.006, -0.006], [y0 - 0.3, y1 + 0.3],
+                        transform=ytf, color=col, lw=2.2,
+                        solid_capstyle="butt", clip_on=False, zorder=6)
+                ax.plot([-0.006, -0.0025], [y0 - 0.3, y0 - 0.3],
+                        transform=ytf, color=col, lw=1.2, clip_on=False,
+                        zorder=6)
+                ax.plot([-0.006, -0.0025], [y1 + 0.3, y1 + 0.3],
+                        transform=ytf, color=col, lw=1.2, clip_on=False,
+                        zorder=6)
+                ax.text(-0.009, (y0 + y1) / 2, f"c{cid} n{n}",
+                        transform=ytf, rotation=90, fontsize=6.5,
+                        ha="center", va="center", color=col, zorder=6,
+                        clip_on=False)
 
     if gtf:
         ax = axes[row]; row += 1
@@ -726,15 +893,15 @@ def plot_locus(locus, samples, out_base, image_formats=None,
 
     if zoom:
         best = None
-        for sname_s, axf, flist in stacks:
+        for sname_s, axf, flist, pos_s in stacks:
             for ridx, rec in enumerate(flist):
                 nf = sum(1 for a, b, _q in rec["fire_q"]
                          if a < end and b > start)
                 iw = sum(min(b, end) - max(a, start)
                          for a, b in rec["segs"] if a < end and b > start)
                 if best is None or (nf, iw) > best[0]:
-                    best = ((nf, iw), sname_s, axf, ridx, rec)
-        _key, sname, axf, ridx, rec = best
+                    best = ((nf, iw), sname_s, axf, pos_s[ridx], rec)
+        _key, sname, axf, ypos, rec = best
         if zoom_center is not None:
             zmid = min(max(int(zoom_center), start), end)
             if not any(a <= zmid < b for _lbl, fl in samples for rec in fl
@@ -774,7 +941,7 @@ def plot_locus(locus, samples, out_base, image_formats=None,
             facecolor="#B9B9B9", alpha=0.30, lw=0, zorder=5,
             clip_on=False))
         axf.add_patch(Rectangle(
-            (z0 - start, ridx - 0.55), z1 - z0, 1.1,
+            (z0 - start, ypos - 0.55), z1 - z0, 1.1,
             facecolor=HILITE, ec=HILITE_EC, lw=0.7, zorder=0.4))
 
         pos = axes[-1].get_position()
@@ -966,6 +1133,19 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
                         "top to bottom (e.g. 's_youth,s_aged'); samples not "
                         "listed keep their input order below the listed ones")
     p.add_argument("--dpi", type=int, default=300)
+    p.add_argument("--cluster", action="store_true",
+                   help="cluster the fiber rows by their per-bin "
+                        "accessibility pattern (MSP, pooled across all "
+                        "samples); rows are regrouped per cluster with "
+                        "tinted brackets and counts on the left margin. "
+                        "This mode draws every fiber at the locus "
+                        "(--max-fibers is ignored)")
+    p.add_argument("--cluster-k", type=int, default=0,
+                   help="number of clusters for --cluster; 0 = automatic "
+                        "(highest silhouette over 2..6)")
+    p.add_argument("--cluster-bin", type=int, default=100,
+                   help="bin size in bp for the --cluster accessibility "
+                        "pattern")
     args = p.parse_args(argv)
     m = re.match(r"(\S+):(\d+)-(\d+)\|(.+)", args.locus)
     if not m:
@@ -993,6 +1173,13 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
     ordered = order + [s for s in sams if s not in order]
     samples = [samples_map[s] for s in ordered]
     group_labels = [groups.get(s, s) for s in ordered]
+    cluster_info = None
+    if args.cluster:
+        cluster_info = assign_clusters(samples, locus[1], locus[2],
+                                       args.cluster_bin, args.cluster_k)
+        if cluster_info:
+            logger.info("cluster: drawing every fiber at the locus "
+                        "(--max-fibers ignored)")
     variants = args.variant or ["plain"]
     out_dir = Path(args.out_dir)
     name = locus[3]
@@ -1003,7 +1190,8 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
                    gtf=args.gtf, gtf_format=args.gtf_format,
                    zoom_center=args.zoom_center,
                    zoom_center_mode=args.zoom_center_mode,
-                   group_labels=group_labels)
+                   group_labels=group_labels,
+                   cluster=bool(cluster_info))
     return 0
 
 if __name__ == "__main__":

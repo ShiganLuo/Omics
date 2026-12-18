@@ -89,6 +89,24 @@
             "required": false,
             "description": "Annotation dialect of gtf: 'gene' = standard gene models (rows merged per gene_id); 'te' = RepeatMasker-style TE GTF (gene_id = family, transcript_id = copy id): one row per element, labeled by copy id, no intron backbone between elements."
           },
+          "cluster": {
+            "type": "bool",
+            "nullable": true,
+            "required": false,
+            "description": "Opt-in: cluster the fiber rows by per-bin MSP accessibility pooled across all samples (average-linkage hierarchical on Hamming distance); rows regroup per cluster with tinted brackets and counts on the left margin."
+          },
+          "cluster_k": {
+            "type": "int",
+            "nullable": true,
+            "required": false,
+            "description": "Number of clusters when cluster is on; 0 = automatic (highest silhouette over 2..6)."
+          },
+          "cluster_bin": {
+            "type": "int",
+            "nullable": true,
+            "required": false,
+            "description": "Bin size in bp for the cluster accessibility pattern (a bin is open when MSP covers at least half of it)."
+          },
           "zoom_center": {
             "type": "int",
             "nullable": true,

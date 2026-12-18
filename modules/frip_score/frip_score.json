@@ -10,5 +10,12 @@
   },
   "env": {
     "frip_score": "/data/16T/Database/env/frip_score/frip_score.sif"
+  },
+  "Params": {
+    "frip_score": {
+      "frip_score": {
+        "bam_suffix": "sorted_markdup"
+      }
+    }
   }
 }

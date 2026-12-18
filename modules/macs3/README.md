@@ -49,6 +49,16 @@ MACS3 (Model-based Analysis of ChIP-Seq) peak calling for ChIP-seq/DIP-seq data.
             "pvalue": "1e-5",
             "genome_size": "mm",
             "broad_cutoff": "0.1",
+            "macs3_callpeak": {
+                "nomodel": false,
+                "shift": null,
+                "extsize": null,
+                "format": null,
+                "keep_dup": null,
+                "call_summits": false,
+                "spmr": false,
+                "no_model_bw": false
+            },
             "formats": ["png"]
         }
     }
@@ -61,6 +71,14 @@ MACS3 (Model-based Analysis of ChIP-Seq) peak calling for ChIP-seq/DIP-seq data.
 | `pvalue` | 1e-5 | Narrow peak p-value 阈值 |
 | `genome_size` | mm | 基因组大小 (hs/mm/ce/dm 或具体数值) |
 | `broad_cutoff` | 0.1 | Broad peak q-value 阈值 |
+| `macs3_callpeak.nomodel` | false | 不构建 shifting model,直接用固定 shift/extsize 扩展 reads(`--nomodel`) |
+| `macs3_callpeak.shift` | null | 单端 reads 的 shift 大小(`--shift`);null 时不传 |
+| `macs3_callpeak.extsize` | null | reads 扩展长度(`--extsize`);null 时不传 |
+| `macs3_callpeak.format` | null | 输入文件格式(`-f`,如 BAMPE/BAM);null 时由 MACS3 自动判断 |
+| `macs3_callpeak.keep_dup` | null | 重复 reads 处理(`--keep-dup`,auto/all/整数);null 时不传 |
+| `macs3_callpeak.call_summits` | false | 在 peak 内寻找 subpeak summits(`--call-summits`) |
+| `macs3_callpeak.spmr` | false | 输出每百万 reads 归一化的信号(`--SPMR`) |
+| `macs3_callpeak.no_model_bw` | false | 与 `nomodel` 同开时抑制 `--bw` 旗标 |
 | `formats` | `["png"]` | cutoff 汇总图 `cutoff_analysis.<fmt>` 的图片格式(多种同时输出);合法值: png pdf svg ps eps tif tiff jpg jpeg pgf raw rgba(matplotlib 全集) |
 
 ## Cutoff Analysis

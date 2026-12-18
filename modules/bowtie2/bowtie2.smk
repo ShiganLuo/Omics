@@ -135,7 +135,8 @@ rule bowtie2_align_paired:
         bowtie2 = config.get('Procedure',{}).get('bowtie2') or 'bowtie2',
         index_prefix = lambda wildcards, input: input.index[0].split(".1.bt2")[0],
         unmapped_prefix = outdir + "/{sample_id}/{sample_id}_unmapped",
-        sam_append_comment = config.get("Params", {}).get("bowtie2", {}).get("bowtie2_align_paired", {}).get("sam-append-comment", False)
+        sam_append_comment = config.get("Params", {}).get("bowtie2", {}).get("bowtie2_align_paired", {}).get("sam-append-comment", False),
+        extra_args = config.get("Params", {}).get("bowtie2", {}).get("bowtie2_align_paired", {}).get("extra_args", None)
     conda:
         "bowtie2.yaml"
     container:
@@ -158,9 +159,11 @@ rule bowtie2_align_paired:
                     "--threads", str(threads),
                     "--sam-append-comment" if params.sam_append_comment else "",
                     "--met-file", output.metrics,
-                    "--un-conc-gz", params.unmapped_prefix,
-                    "|", "samtools", "view", "-@", str(threads), "-bS", "-", ">", output.bam
+                    "--un-conc-gz", params.unmapped_prefix
                     ]
+            if params.extra_args:
+                cmd1.append(params.extra_args)
+            cmd1 += ["|", "samtools", "view", "-@", str(threads), "-bS", "-", ">", output.bam]
             cmd2 = ["mv", f"{params.unmapped_prefix}.1", output.unmapped1]
             cmd3 = ["mv", f"{params.unmapped_prefix}.2", output.unmapped2]
             success_echo = f'echo "bowtie2_align_paired for sample {wildcards.sample_id} successfully completed !"'
@@ -205,7 +208,8 @@ rule bowtie2_align_single:
         bowtie2 = config.get('Procedure',{}).get('bowtie2') or 'bowtie2',
         unmapped_prefix = outdir + "/{sample_id}/{sample_id}_unmapped",
         index_prefix = lambda wildcards, input: input.index[0].split(".")[0],
-        sam_append_comment = config.get("Params", {}).get("bowtie2", {}).get("bowtie2_align_single", {}).get("sam-append-comment", False)
+        sam_append_comment = config.get("Params", {}).get("bowtie2", {}).get("bowtie2_align_single", {}).get("sam-append-comment", False),
+        extra_args = config.get("Params", {}).get("bowtie2", {}).get("bowtie2_align_single", {}).get("extra_args", None)
     conda:
         "bowtie2.yaml"
     container:
@@ -227,9 +231,11 @@ rule bowtie2_align_single:
                     "--threads", str(threads),
                     "--sam-append-comment" if params.sam_append_comment else "",
                     "--met-file", output.metrics,
-                    "--un-gz", params.unmapped_prefix,
-                    "|", "samtools", "view", "-@", str(threads), "-bS", "-", ">", output.bam
+                    "--un-gz", params.unmapped_prefix
                     ]
+            if params.extra_args:
+                cmd1.append(params.extra_args)
+            cmd1 += ["|", "samtools", "view", "-@", str(threads), "-bS", "-", ">", output.bam]
             cmd2 = ["mv", params.unmapped_prefix, output.unmapped]
             success_echo = f'echo "bowtie2_align_single for sample {wildcards.sample_id} successfully completed !"'
             with open(script, "w") as f:

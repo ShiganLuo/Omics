@@ -16,14 +16,22 @@
     },
     "trim_galore": {
       "trimming_Paired": {
-        "quality": 25
+        "quality": 25,
+        "rrbs": false
       },
       "trimming_Single": {
-        "quality": 25
+        "quality": 25,
+        "rrbs": false
       }
     },
     "bowtie2": {
-      "keep_intermediates": false
+      "keep_intermediates": false,
+      "bowtie2_align_paired": {
+        "extra_args": null
+      },
+      "bowtie2_align_single": {
+        "extra_args": null
+      }
     },
     "gatk_prepare": {
       "keep_intermediates": false
@@ -149,6 +157,16 @@
       "pvalue": "1e-5",
       "genome_size": "mm",
       "broad_cutoff": "0.1",
+      "macs3_callpeak": {
+        "nomodel": false,
+        "shift": null,
+        "extsize": null,
+        "format": null,
+        "keep_dup": null,
+        "call_summits": false,
+        "spmr": false,
+        "no_model_bw": false
+      },
       "macs3_cutoff_plot": {
         "formats": [
           "png",
@@ -237,6 +255,11 @@
     "sexcheck": {
       "ratio_xy_threshold": null,
       "y_min_frac": null
+    },
+    "frip_score": {
+      "frip_score": {
+        "bam_suffix": "sorted_markdup"
+      }
     }
   },
   "genome": {

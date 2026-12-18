@@ -45,6 +45,8 @@ config 位于 `Params.bowtie2`、`Procedure`、`genome` 下:
 | `genome.fasta` | `bowtie2-build` 输入 | — | 必填;parse 期校验 |
 | `genome.index_prefix` | `-x` | `{outdir}/index/genome` | 已有索引前缀;`<prefix>.1.bt2` 存在则复用,否则回落到本模块构建的索引 |
 | `Params.bowtie2.sam-append-comment` | `--sam-append-comment` | false(示例 config 为 true) | 在 SAM comment 保留 FASTQ 头部注释 |
+| `Params.bowtie2.bowtie2_align_paired.extra_args` | 追加到 bowtie2 命令 | null | 双端比对额外参数,原样追加到 bowtie2 命令(管道前) |
+| `Params.bowtie2.bowtie2_align_single.extra_args` | 追加到 bowtie2 命令 | null | 单端比对额外参数,原样追加到 bowtie2 命令(管道前) |
 | `Procedure.bowtie2-build` | 建库引擎 | `bowtie2-build` | — |
 | `Procedure.bowtie2` | 比对引擎 | `bowtie2` | — |
 | `Procedure.samtools` | 转 BAM | `samtools` | — |

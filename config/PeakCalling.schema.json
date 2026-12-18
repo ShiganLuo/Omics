@@ -606,6 +606,10 @@
           "quality": {
             "type": "int",
             "required": true
+          },
+          "rrbs": {
+            "type": "bool",
+            "required": false
           }
         }
       },
@@ -616,6 +620,10 @@
           "quality": {
             "type": "int",
             "required": true
+          },
+          "rrbs": {
+            "type": "bool",
+            "required": false
           }
         }
       }
@@ -624,6 +632,26 @@
       "keep_intermediates": {
         "type": "bool",
         "required": false
+      },
+      "bowtie2_align_paired": {
+        "type": "dict",
+        "required": false,
+        "properties": {
+          "extra_args": {
+            "type": "str",
+            "required": false
+          }
+        }
+      },
+      "bowtie2_align_single": {
+        "type": "dict",
+        "required": false,
+        "properties": {
+          "extra_args": {
+            "type": "str",
+            "required": false
+          }
+        }
       }
     },
     "gatk_prepare": {
@@ -1015,6 +1043,44 @@
         "type": "str",
         "required": true
       },
+      "macs3_callpeak": {
+        "type": "dict",
+        "required": false,
+        "properties": {
+          "nomodel": {
+            "type": "bool",
+            "required": false
+          },
+          "shift": {
+            "type": "int",
+            "required": false
+          },
+          "extsize": {
+            "type": "int",
+            "required": false
+          },
+          "format": {
+            "type": "str",
+            "required": false
+          },
+          "keep_dup": {
+            "type": "str|int",
+            "required": false
+          },
+          "call_summits": {
+            "type": "bool",
+            "required": false
+          },
+          "spmr": {
+            "type": "bool",
+            "required": false
+          },
+          "no_model_bw": {
+            "type": "bool",
+            "required": false
+          }
+        }
+      },
       "macs3_cutoff_plot": {
         "type": "dict",
         "required": false,
@@ -1195,6 +1261,27 @@
         "logdir": {
           "type": "str",
           "required": false
+        }
+      }
+    },
+    "properties": {
+      "frip_score": {
+        "type": "dict",
+        "nullable": true,
+        "required": false,
+        "properties": {
+          "frip_score": {
+            "type": "dict",
+            "nullable": true,
+            "required": false,
+            "properties": {
+              "bam_suffix": {
+                "type": "str",
+                "nullable": true,
+                "required": false
+              }
+            }
+          }
         }
       }
     }

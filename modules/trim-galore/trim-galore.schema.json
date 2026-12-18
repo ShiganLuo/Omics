@@ -35,6 +35,11 @@
                 "type": "null",
                 "nullable": true,
                 "required": false
+              },
+              "rrbs": {
+                "type": "bool",
+                "nullable": true,
+                "required": false
               }
             }
           },
@@ -50,6 +55,11 @@
               },
               "adapters": {
                 "type": "null",
+                "nullable": true,
+                "required": false
+              },
+              "rrbs": {
+                "type": "bool",
                 "nullable": true,
                 "required": false
               }

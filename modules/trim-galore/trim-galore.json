@@ -6,11 +6,13 @@
     "trim_galore": {
       "trimming_Paired": {
         "quality": 25,
-        "adapters": null
+        "adapters": null,
+        "rrbs": false
       },
       "trimming_Single": {
         "quality": 25,
-        "adapters": null
+        "adapters": null,
+        "rrbs": false
       }
     }
   },

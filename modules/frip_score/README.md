@@ -9,8 +9,10 @@
 
 | 输入 | 说明 |
 |---|---|
-| `indir` + 样本 ID 布局(形态 A) | `{indir}/{sample_id}/{sample_id}.sorted_markdup.bam`:markdup 后的比对 BAM |
+| `indir` + 样本 ID 布局(形态 A) | `{indir}/{sample_id}/{sample_id}.{bam_suffix}.bam`:比对 BAM(默认 `sorted_markdup`,即 markdup 后;ATAC 等过滤链传 `filtered`) |
 | `peaks_indir` + 样本 ID 布局 | `{peaks_indir}/{sample_id}/{sample_id}_peaks.narrowPeak`:该样本的峰文件(MACS2 等) |
+
+参数 `Params.frip_score.frip_score.bam_suffix`(默认 `sorted_markdup`):输入 BAM 文件名中 `.{bam_suffix}.bam` 的后缀段。
 
 ### 1.2 输出
 

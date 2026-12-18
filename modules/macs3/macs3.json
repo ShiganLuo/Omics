@@ -15,6 +15,16 @@
       "pvalue": "1e-5",
       "genome_size": "mm",
       "broad_cutoff": "0.1",
+      "macs3_callpeak": {
+        "nomodel": false,
+        "shift": null,
+        "extsize": null,
+        "format": null,
+        "keep_dup": null,
+        "call_summits": false,
+        "spmr": false,
+        "no_model_bw": false
+      },
       "macs3_cutoff_plot": {
         "formats": [
           "png"

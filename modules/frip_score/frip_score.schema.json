@@ -41,5 +41,31 @@
         "required": false
       }
     }
+  },
+  "Params": {
+    "type": "dict",
+    "nullable": true,
+    "required": false,
+    "properties": {
+      "frip_score": {
+        "type": "dict",
+        "nullable": true,
+        "required": false,
+        "properties": {
+          "frip_score": {
+            "type": "dict",
+            "nullable": true,
+            "required": false,
+            "properties": {
+              "bam_suffix": {
+                "type": "str",
+                "nullable": true,
+                "required": false
+              }
+            }
+          }
+        }
+      }
+    }
   }
 }

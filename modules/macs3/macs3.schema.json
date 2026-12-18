@@ -77,6 +77,53 @@
             "nullable": true,
             "required": false
           },
+          "macs3_callpeak": {
+            "type": "dict",
+            "nullable": true,
+            "required": false,
+            "properties": {
+              "nomodel": {
+                "type": "bool",
+                "nullable": true,
+                "required": false
+              },
+              "shift": {
+                "type": "int",
+                "nullable": true,
+                "required": false
+              },
+              "extsize": {
+                "type": "int",
+                "nullable": true,
+                "required": false
+              },
+              "format": {
+                "type": "str",
+                "nullable": true,
+                "required": false
+              },
+              "keep_dup": {
+                "type": "str|int",
+                "nullable": true,
+                "required": false
+              },
+              "call_summits": {
+                "type": "bool",
+                "nullable": true,
+                "required": false
+              },
+              "spmr": {
+                "type": "bool",
+                "nullable": true,
+                "required": false
+              },
+              "no_model_bw": {
+                "type": "bool",
+                "nullable": true,
+                "required": false
+              }
+            }
+          },
           "macs3_cutoff_plot": {
             "type": "dict",
             "required": false,

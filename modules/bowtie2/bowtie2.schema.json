@@ -77,6 +77,11 @@
                 "type": "bool",
                 "nullable": true,
                 "required": false
+              },
+              "extra_args": {
+                "type": "str",
+                "nullable": true,
+                "required": false
               }
             }
           },
@@ -86,6 +91,11 @@
             "properties": {
               "sam-append-comment": {
                 "type": "bool",
+                "nullable": true,
+                "required": false
+              },
+              "extra_args": {
+                "type": "str",
                 "nullable": true,
                 "required": false
               }

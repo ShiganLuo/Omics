@@ -32,7 +32,8 @@ rule trimming_Paired:
         outdir = outdir + "/{sample_id}",
         quality = config.get("Params", {}).get("trim_galore", {}).get("trimming_Paired", {}).get("quality") or 25,
         trim_galore = config.get('Procedure',{}).get('trim_galore') or 'trim_galore',
-        adapters = config.get("Params", {}).get("trim_galore", {}).get("trimming_Paired", {}).get("adapters", None)
+        adapters = config.get("Params", {}).get("trim_galore", {}).get("trimming_Paired", {}).get("adapters", None),
+        rrbs = config.get("Params", {}).get("trim_galore", {}).get("trimming_Paired", {}).get("rrbs", False)
     threads: rule_res("trimming_Paired").get("threads", 6)
     benchmark: logdir + "/{sample_id}/trimming.benchmark.tsv",
     resources:
@@ -63,6 +64,8 @@ rule trimming_Paired:
             ]
             if params.adapters:
                 cmd1 += ["--adapter", params.adapters]
+            if params.rrbs:
+                cmd1.append("--rrbs")
             suffix1 = os.path.basename(input[0])
             suffix2 = os.path.basename(input[1])
 
@@ -116,7 +119,8 @@ rule trimming_Single:
         outdir = outdir + "/{sample_id}",
         quality = config.get("Params", {}).get("trim_galore", {}).get("trimming_Single", {}).get("quality") or 25,
         trim_galore = config.get('Procedure',{}).get('trim_galore') or 'trim_galore',
-        adapters = config.get("Params", {}).get("trim_galore", {}).get("trimming_Single", {}).get("adapters", None)
+        adapters = config.get("Params", {}).get("trim_galore", {}).get("trimming_Single", {}).get("adapters", None),
+        rrbs = config.get("Params", {}).get("trim_galore", {}).get("trimming_Single", {}).get("rrbs", False)
     threads: rule_res("trimming_Single").get("threads", 6)
     benchmark: logdir + "/{sample_id}/trimming.benchmark.tsv",
     resources:
@@ -146,6 +150,8 @@ rule trimming_Single:
             ]
             if params.adapters:
                 cmd1 += ["--adapter", params.adapters]
+            if params.rrbs:
+                cmd1.append("--rrbs")
             cmd2 = [
                 "mv", f"{params.outdir}/{wildcards.sample_id}_trimmed.fq.gz", output.fastq
             ]

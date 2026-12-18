@@ -15,10 +15,12 @@
   "Params": {
     "bowtie2": {
       "bowtie2_align_paired": {
-        "sam-append-comment": true
+        "sam-append-comment": true,
+        "extra_args": null
       },
       "bowtie2_align_single": {
-        "sam-append-comment": true
+        "sam-append-comment": true,
+        "extra_args": null
       }
     }
   },

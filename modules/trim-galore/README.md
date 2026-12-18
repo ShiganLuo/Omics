@@ -34,6 +34,8 @@ logdir/{sample_id}/trimming.txt                     # 运行日志
 | `Procedure.trim_galore` | 可执行文件 | null(回退 `trim_galore`) | trim_galore 可执行路径 |
 | `Params.trim_galore.quality` | `--quality` | 25 | 末端质量修剪阈值(Phred) |
 | `Params.trim_galore.adapters` | `--adapter` | null | 接头序列;null 时交给 Trim Galore 自动检测 |
+| `Params.trim_galore.trimming_Paired.rrbs` | `--rrbs` | false | 双端 RRBS 模式(额外 2bp 修剪) |
+| `Params.trim_galore.trimming_Single.rrbs` | `--rrbs` | false | 单端 RRBS 模式(额外 2bp 修剪) |
 | `mode` | — | null | 设为 `UMI` 时输入换 `.umi.` 后缀文件 |
 | `indir` | — | `output/raw_fastq` | 输入目录 |
 | `outdir` | — | `output` | 输出目录 |

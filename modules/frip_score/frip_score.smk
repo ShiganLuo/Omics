@@ -7,6 +7,8 @@ peaks_indir = config.get("peaks_indir", "peaks")
 
 samples = config.get("samples", [])
 
+bam_suffix = config.get("Params", {}).get("frip_score", {}).get("frip_score", {}).get("bam_suffix", "sorted_markdup")
+
 rule frip_score:
     """
     Calculate Fraction of Reads in Peaks (FRiP) for ChIP-seq samples.
@@ -17,7 +19,7 @@ rule frip_score:
     and samtools flagstat to get total mapped reads.
     """
     input:
-        bam = indir + "/{sample_id}/{sample_id}.sorted_markdup.bam",
+        bam = indir + "/{sample_id}/{sample_id}." + bam_suffix + ".bam",
         peak = peaks_indir + "/{sample_id}/{sample_id}_peaks.narrowPeak"
     output:
         frip = outdir + "/{sample_id}/{sample_id}.FRiP.txt"

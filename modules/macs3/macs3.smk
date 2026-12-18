@@ -68,7 +68,15 @@ rule macs3_callpeak:
         pvalue = config.get("Params", {}).get("macs3", {}).get("pvalue") or "1e-5",
         genome_size = config.get("Params", {}).get("macs3", {}).get("genome_size") or "mm",
         seed = 2346,
-        broad_cutoff = config.get("Params",{}).get("macs3", {}).get("broad_cutoff") or "0.1"
+        broad_cutoff = config.get("Params",{}).get("macs3", {}).get("broad_cutoff") or "0.1",
+        nomodel = config.get("Params", {}).get("macs3", {}).get("macs3_callpeak", {}).get("nomodel", False),
+        shift = config.get("Params", {}).get("macs3", {}).get("macs3_callpeak", {}).get("shift", None),
+        extsize = config.get("Params", {}).get("macs3", {}).get("macs3_callpeak", {}).get("extsize", None),
+        format = config.get("Params", {}).get("macs3", {}).get("macs3_callpeak", {}).get("format", None),
+        keep_dup = config.get("Params", {}).get("macs3", {}).get("macs3_callpeak", {}).get("keep_dup", None),
+        call_summits = config.get("Params", {}).get("macs3", {}).get("macs3_callpeak", {}).get("call_summits", False),
+        spmr = config.get("Params", {}).get("macs3", {}).get("macs3_callpeak", {}).get("spmr", False),
+        no_model_bw = config.get("Params", {}).get("macs3", {}).get("macs3_callpeak", {}).get("no_model_bw", False)
     run:
         log_path = str(log)
         open(log_path, 'a').close()
@@ -81,9 +89,10 @@ rule macs3_callpeak:
             script = receipt_script(f"macs3_callpeak_{wildcards.sample_id}_{current_time}.sh")
             os.makedirs(os.path.dirname(script), exist_ok=True)
             plain_script = os.path.join(sample_outdir, f"macs3_callpeak.sh")
-            cmd = [
-                params.macs3, "callpeak",
-                "--bw", str(params.bw),
+            cmd = [params.macs3, "callpeak"]
+            if not (params.nomodel and params.no_model_bw):
+                cmd += ["--bw", str(params.bw)]
+            cmd += [
                 "-p", str(params.pvalue),
                 "-g", str(params.genome_size),
                 "--outdir", sample_outdir,
@@ -95,6 +104,20 @@ rule macs3_callpeak:
                 rule_logger.info(f"Using control BAM: {input.bam_control}")
                 cmd += ["-c", input.bam_control]
             cmd.append("--cutoff-analysis")
+            if params.nomodel:
+                cmd.append("--nomodel")
+            if params.shift is not None:
+                cmd += ["--shift", str(params.shift)]
+            if params.extsize is not None:
+                cmd += ["--extsize", str(params.extsize)]
+            if params.format is not None:
+                cmd += ["-f", str(params.format)]
+            if params.keep_dup is not None:
+                cmd += ["--keep-dup", str(params.keep_dup)]
+            if params.call_summits:
+                cmd.append("--call-summits")
+            if params.spmr:
+                cmd.append("--SPMR")
             broad_name = f"{params.name}_broad"
             broad_cmd = [
                 params.macs3, "callpeak",
@@ -110,6 +133,10 @@ rule macs3_callpeak:
             if hasattr(input, "bam_control") and input.bam_control:
                 broad_cmd += ["-c", input.bam_control]
             broad_cmd.append("--cutoff-analysis")
+            if params.format is not None:
+                broad_cmd += ["-f", str(params.format)]
+            if params.keep_dup is not None:
+                broad_cmd += ["--keep-dup", str(params.keep_dup)]
             with open(script, "w") as f:
                 f.write("#!/usr/bin/env bash\nset -euo pipefail\n")
                 f.write("set -e\n")

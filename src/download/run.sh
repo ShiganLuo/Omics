@@ -25,7 +25,7 @@ function download_pipeline(){
         --gsm-file ${meta} \
         --outdir ${outdir} \
         --log ${log}
-    
+
     python ${ASCP_downloader} \
         --meta ${outdir}/sra_metadata.csv \
         --srr-col-name Data_id \
@@ -33,7 +33,7 @@ function download_pipeline(){
         -m aria2c \
         --log ${log} \
         --jobs 3
-    
+
     python ${meta_input_generator} \
         -i ${outdir}/sra_metadata.csv \
         -g ${outdir}/gsm_metadata.csv \
@@ -62,11 +62,19 @@ ip=aspera01@download.cncb.ac.cn:gsa6/CRA024880
 outdir=/data/pub/zhousha/20260207_Exome/data/tRNA/fastq
 
 python ${ASCP_downloader} \
-    --meta /data/16T/luosg/data/meta_RNAseq_totipotency.tsv \
-    --srr-col-name data_id \
-    --outdir /data/16T/Data/RNAseq_totipotency_20261029 \
+    --meta /data/16T/luosg/data/meta_ATACseq_mESC.tsv \
+    --srr-col-name srr \
+    --outdir /data/Data1/Data/Genome_Stability_20261217/mESC_condition_ATACseq \
     -m aria2c \
-    --log /data/16T/luosg/log/RNAseq_totipotency_download.log \
+    --log /data/16T/luosg/log/mESC_condition_ATACseq_download.log \
     --jobs 5 \
     -t PAIRED
 
+python ${ASCP_downloader} \
+    --meta /data/16T/luosg/data/meta_RRBS_mESC.tsv \
+    --srr-col-name srr \
+    --outdir /data/Data1/Data/Genome_Stability_20261217/mESC_condition_RRBS \
+    -m aria2c \
+    --log /data/16T/luosg/log/mESC_condition_RRBS.log \
+    --jobs 5 \
+    -t PAIRED

@@ -74,14 +74,24 @@ apptainer exec --bind /data/16T <sif> \
 → `teposition_fig_celltype`(细胞类型组仅在 cell_map_tsv 配置时被注册);
 `teposition_result` 聚合。
 
+运行模式:回执为裸引擎命令(`python bin/<engine>.py ...`),容器化由规则
+`container:` 指令承担——`--sdm apptainer` 时 snakemake 把 shell 执行包进
+fiberseq.sif;`--conda-prefix` 模式走本模块 yaml 的 conda 环境。回执内
+不得再包一层 `apptainer exec`(镜像内无 apptainer 二进制,嵌套必死 127)。
+
 ## 2. 结果解读(三张图)
 
 - **图 1 `te_gene_position`**:选定 unit 的逐拷贝位置类别分布(类别 × 链向),
   展示该亚家族插入位点相对基因模型的整体构成。
 - **图 2 `te_bam_read_support`**:非读穿兼容类别(promoter/上下游/基因间区)
   拷贝的唯一读段支持,按样本分组——只有这些类别的读段才可能来自 TE 自身。
-- **图 3 `te_reads_celltype`**:可归属读段的细胞类型组成 + 每类型 top loci
-  (含每 100 细胞归一),定位"哪些细胞在哪些位点读 TE"。
+- **图 3 `te_reads_celltype`**(两面板,行 = top-loci 拷贝,按总分子数降序,
+  A/B 行对齐):**A** 每拷贝 × 样本的分子数色块——定长格、蓝色深浅按
+  log10 计数编码(≥1,000 饱和),数值写在格内,底部横色条给刻度;
+  **B** 每拷贝按细胞类型堆叠的每 100 细胞分子数横条(top-5 细胞类型 +
+  other,分母 = 该样本该类型 QC 细胞数,两样本合并),条末端标总数,
+  图例在右下。unassigned 不进 top-5 图例但计入 other;归一口径与
+  `te_reads_by_celltype_per100.tsv` 一致。定位"哪些细胞在哪些位点读 TE"。
 
 ## 3. 算法原理
 

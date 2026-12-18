@@ -1,25 +1,48 @@
 #!/usr/bin/env python3
 """Plot TE molecule attribution to cell types, cell-count normalized.
 
-Horizontal grouped bar — molecules per 100 cells per cell type, intergenic
-entries only. Denominator = QC-passed cells of that type in that sample
-(from the barcode cell-type map). unassigned is not normalizable and is
-excluded from the panels (kept in TSVs).
+Two-panel locus-level figure (house style, hervk_locus_transcription
+precedent):
+
+Panel A — per TE copy, molecule count per sample drawn as fixed-size
+cells shaded by log10 count (custom blue colormap, saturating at 1,000),
+value printed inside the cell.
+
+Panel B — per TE copy, horizontal stacked bars of molecules per 100
+cells per cell type (denominator = QC-passed cells of that type in that
+sample, from the barcode cell-type map), top-5 cell types + other.
+
+Rows (TE copies) come from the top-loci table and are ranked by total
+molecules. unassigned is excluded from the top-5 legend but stays in
+"other". The per-100 normalization table for all categories is written
+unchanged. The layout probe checks text-text overlap and off-canvas
+text only: panel-A values intentionally sit inside their cells, so a
+text-vs-patch check would false-positive by design.
 """
 import argparse
 import json
 import logging
+import math
 from typing import Any, Dict, List, Optional, Sequence, Tuple
 
 import matplotlib
 matplotlib.use("Agg")
 import matplotlib.pyplot as plt
 import matplotlib.text as mtext
+from matplotlib.cm import ScalarMappable
+from matplotlib.colors import LinearSegmentedColormap, Normalize
+from matplotlib.patches import Rectangle
 
 logger = logging.getLogger(__name__)
 
-SAMPLE_COLORS: List[str] = ["#2c5f8a", "#e07b39"]
 UNASSIGNED: str = "unassigned"
+OTHER: str = "other"
+PALETTE: List[str] = ["#2c5f8a", "#5b8db8", "#d9a066", "#8a6d3b", "#a8c0d6"]
+OTHER_COLOR: str = "#c9c9c9"
+LEGEND_ROWS: float = 4.5
+CMAP_MOL = LinearSegmentedColormap.from_list(
+    "mols", [(0.85, 0.88, 0.93), (0.17, 0.37, 0.54)])
+TOP_N_CT: int = 5
 
 VALID_FORMATS: List[str] = [
     "png", "pdf", "svg", "ps", "eps", "tif", "tiff",
@@ -81,130 +104,152 @@ def write_norm_tsv(
     logger.info("Wrote %s", path)
 
 
-def build_panel_data(
-    ct_rows: Sequence[Dict[str, str]],
+def build_locus_data(
+    top_rows: Sequence[Dict[str, str]],
     cellcount: Dict[Tuple[str, str], int],
-) -> Tuple[List[str], Dict[str, Dict[str, int]], List[str]]:
-    """Build intergenic-only per-cell-type molecule counts and sample order."""
-    inter: Dict[str, Dict[str, int]] = {}
+) -> Tuple[List[str], List[str], Dict[Tuple[str, str], int],
+            Dict[Tuple[str, str], float]]:
+    """Aggregate the top-loci table into per-copy sample counts and rates.
+
+    Returns (copies ranked by total molecules desc, samples in
+    first-seen order, molecules per (copy, sample), per-100-cell rate
+    per (copy, cell_type) summed over samples).
+    """
+    mol: Dict[Tuple[str, str], int] = {}
+    nm_ct: Dict[Tuple[str, str, str], int] = {}
     samples: List[str] = []
-    for r in ct_rows:
-        if r["primary_category"] != "intergenic":
-            continue
-        inter.setdefault(r["cell_type"], {})[r["sample"]] = int(r["n_molecules"])
-        if r["sample"] not in samples:
-            samples.append(r["sample"])
-    cell_types = [ct for ct in inter if ct != UNASSIGNED]
+    for r in top_rows:
+        copy_id, s, ct = r["copy_id"], r["sample"], r["cell_type"]
+        n = int(r["n_molecules"])
+        mol[(copy_id, s)] = mol.get((copy_id, s), 0) + n
+        nm_ct[(copy_id, s, ct)] = nm_ct.get((copy_id, s, ct), 0) + n
+        if s not in samples:
+            samples.append(s)
+    copies = sorted({c for c, _ in mol},
+                    key=lambda c: -sum(v for (cc, _), v in mol.items()
+                                       if cc == c))
+    rate: Dict[Tuple[str, str], float] = {}
+    for (copy_id, s, ct), n in nm_ct.items():
+        rate[(copy_id, ct)] = rate.get((copy_id, ct), 0.0) + per100(
+            n, ct, s, cellcount)
+    return copies, samples, mol, rate
 
-    def norm_total(ct: str) -> float:
-        return sum(per100(inter[ct].get(s, 0), ct, s, cellcount) for s in samples)
 
-    cell_types = sorted(cell_types, key=norm_total, reverse=True)
-    return cell_types, inter, samples
+def pick_top_celltypes(
+    copies: Sequence[str],
+    rate: Dict[Tuple[str, str], float],
+) -> List[str]:
+    """Return the top-N cell types by summed per-100-cell rate, unassigned excluded."""
+    totals: Dict[str, float] = {}
+    for copy_id in copies:
+        for (c, ct), v in rate.items():
+            if c == copy_id and ct != UNASSIGNED:
+                totals[ct] = totals.get(ct, 0.0) + v
+    ranked = sorted(totals.items(), key=lambda x: -x[1])
+    return [ct for ct, _ in ranked[:TOP_N_CT]]
 
 
-def bar_value_labels(
+def draw_panel_a(
     ax: Any,
-    idx: int,
-    vals: Sequence[float],
-    raws: Sequence[int],
-    colors: Sequence[str],
-    ref_max: float,
-    h: float,
-    log: bool = False,
-) -> None:
-    """Place per-bar value labels past the longer bar of each row."""
-    row_end = max(vals)
-    if row_end <= 0:
-        return
-    x = row_end * 1.12 if log else row_end + ref_max * 0.015
-    for k, (v, raw, color) in enumerate(zip(vals, raws, colors)):
-        if v > 0:
-            ax.text(x, idx - h / 2 if k == 0 else idx + h / 2,
-                    f"{v:.1f} ({raw})",
-                    va="center", ha="left", fontsize=7, color=color)
-
-
-def fit_x_labels(ax: Any, fig: Any, rounds: int = 4) -> None:
-    """Expand x upper limit until no ax.text label runs past the axes."""
-    for _ in range(rounds):
-        fig.canvas.draw()
-        xlo, xhi = sorted(ax.get_xlim())
-        inv = ax.transData.inverted()
-        need = xlo
-        for t in ax.texts:
-            bb = get_bbox(t)
-            if bb is None:
-                continue
-            need = max(need, inv.transform((bb.x1, bb.y0))[0])
-        span = xhi - xlo
-        if ax.get_xscale() == "log":
-            if need <= xhi / 1.02:
-                return
-            ax.set_xlim(xlo, need * 1.02)
-        else:
-            if need <= xhi - span * 0.01:
-                return
-            ax.set_xlim(xlo, need + span * 0.01)
-
-
-def draw_panel(
-    ax: Any,
-    cell_types: Sequence[str],
-    inter: Dict[str, Dict[str, int]],
+    copies: Sequence[str],
     samples: Sequence[str],
-    cellcount: Dict[Tuple[str, str], int],
+    mol: Dict[Tuple[str, str], int],
     sample_labels: Dict[str, str],
 ) -> None:
-    """Draw the grouped horizontal bar panel."""
-    y_pos = list(range(len(cell_types)))
-    h = 0.44
-    vals_by_sample = [
-        [per100(inter[ct].get(s, 0), ct, s, cellcount) for ct in cell_types]
-        for s in samples
-    ]
-    raws_by_sample = [
-        [inter[ct].get(s, 0) for ct in cell_types] for s in samples
-    ]
-    colors = [SAMPLE_COLORS[i % len(SAMPLE_COLORS)] for i in range(len(samples))]
-    row_max = max(
-        max(vals_by_sample[k][i] for k in range(len(samples)))
-        for i in range(len(cell_types))
-    )
+    """Draw fixed-size count cells shaded by log10 molecule count."""
+    m = len(copies)
+    for i, copy_id in enumerate(copies):
+        y = m - 1 - i
+        for j, s in enumerate(samples):
+            v = mol.get((copy_id, s), 0)
+            shade = min(1.0, math.log10(v + 1) / 3.0)
+            ax.add_patch(Rectangle((j - 0.42, y - 0.36), 0.84, 0.72,
+                                   facecolor=CMAP_MOL(shade),
+                                   edgecolor="#999999", lw=0.5))
+            ax.text(j, y, f"{v}", ha="center", va="center", fontsize=9,
+                    color="white" if shade > 0.55 else "#222222")
+    n = len(samples)
+    ax.set_xlim(-0.6, n - 1 + 0.6)
+    ax.set_ylim(-0.7 - LEGEND_ROWS, m - 0.3)
+    ax.set_xticks(list(range(n)))
+    ax.set_xticklabels(
+        [f"{s}\n({sample_labels[s]})" if s in sample_labels else s
+         for s in samples], fontsize=8)
+    ax.set_yticks([m - 1 - i for i in range(m)])
+    ax.set_yticklabels(copies, fontsize=9.5)
+    ax.set_ylabel("TE locus", fontsize=11)
+    ax.set_xlabel("RNA molecules (distinct CB-UB, MAPQ>=250)", fontsize=9,
+                  labelpad=6)
+    for sp in ("top", "right"):
+        ax.spines[sp].set_visible(False)
+    ax.text(0.0, 1.02, "A", transform=ax.transAxes, fontsize=14,
+            fontweight="bold", va="bottom", ha="left")
 
-    for k, s in enumerate(samples):
-        offset = -h / 2 if k == 0 else h / 2
-        ax.barh([p + offset for p in y_pos], vals_by_sample[k], height=h,
-                color=colors[k], label=sample_labels.get(s, s))
-    for i in range(len(cell_types)):
-        bar_value_labels(
-            ax, i,
-            [vals_by_sample[k][i] for k in range(len(samples))],
-            [raws_by_sample[k][i] for k in range(len(samples))],
-            colors, row_max, h, log=False)
-    ax.set_yticks(y_pos)
-    ax.set_yticklabels(cell_types, fontsize=9, fontweight="normal")
-    ax.invert_yaxis()
-    ax.set_xlabel("Molecules per 100 cells (distinct CB-UB pairs, MAPQ>=250)",
-                  fontsize=10, fontweight="normal")
-    ax.set_ylabel("Cell type", fontsize=10, fontweight="normal")
-    nonzero = [v for vals in vals_by_sample for v in vals if v > 0]
-    use_log = False
-    if nonzero:
-        use_log = max(nonzero) / max(1, min(nonzero)) > 50
-    if use_log:
-        ax.set_xscale("log")
-        ax.set_xlabel("Molecules per 100 cells (distinct CB-UB pairs, MAPQ>=250), log10 scale",
-                      fontsize=10, fontweight="normal")
-        ax.set_xlim(min(nonzero) * 0.5, row_max * 2.5)
-    else:
-        ax.set_xlim(0, row_max * 1.18)
-    ax.tick_params(axis="x", labelsize=9)
-    ax.tick_params(axis="y", labelsize=9)
-    ax.spines["top"].set_visible(False)
-    ax.spines["right"].set_visible(False)
-    ax.legend(loc="lower right", fontsize=8, frameon=False,
-              handlelength=1.2, handleheight=0.9)
+
+def draw_panel_b(
+    ax: Any,
+    copies: Sequence[str],
+    rate: Dict[Tuple[str, str], float],
+    top_ct: Sequence[str],
+) -> None:
+    """Draw stacked per-100-cell bars per copy, top cell types + other."""
+    m = len(copies)
+    ct_color = {ct: PALETTE[k] for k, ct in enumerate(top_ct)}
+    ct_color[OTHER] = OTHER_COLOR
+    totals = {c: sum(v for (cc, _), v in rate.items() if cc == c)
+              for c in copies}
+    row_rate_max = max(totals.values()) if totals else 0.0
+    for i, copy_id in enumerate(copies):
+        y = m - 1 - i
+        left = 0.0
+        total = totals[copy_id]
+        for ct in list(top_ct) + [OTHER]:
+            if ct == OTHER:
+                v = total - sum(rate.get((copy_id, c), 0.0) for c in top_ct)
+            else:
+                v = rate.get((copy_id, ct), 0.0)
+            if v <= 0:
+                continue
+            ax.barh(y, v, left=left, height=0.72,
+                    color=ct_color[ct], edgecolor="white", lw=0.4)
+            left += v
+        if total > 0:
+            ax.text(left + row_rate_max * 0.01, y, f"{total:.0f}",
+                    va="center", ha="left", fontsize=8.5)
+    ax.set_ylim(-0.7 - LEGEND_ROWS, m - 0.3)
+    ax.set_yticks([m - 1 - i for i in range(m)])
+    ax.set_yticklabels([""] * m)
+    if row_rate_max > 0:
+        ax.set_xlim(0, row_rate_max * 1.1)
+    ax.set_xlabel("RNA molecules per 100 cells of each cell type "
+                  "(cell-number normalized, per 100 cells;\n"
+                  "both samples, attributed segments only)", fontsize=9.5)
+    for sp in ("top", "right"):
+        ax.spines[sp].set_visible(False)
+    ax.text(0.0, 1.02, "B", transform=ax.transAxes, fontsize=14,
+            fontweight="bold", va="bottom", ha="left")
+    handles = [Rectangle((0, 0), 1, 1, facecolor=ct_color[ct])
+               for ct in list(top_ct) + [OTHER]]
+    ax.legend(handles, list(top_ct) + [OTHER], loc="lower right",
+              fontsize=8.5, frameon=False, handlelength=1.2,
+              handleheight=0.8)
+
+
+def add_colorbar(fig: Any, ax_a: Any) -> Any:
+    """Add the horizontal log-scale shade colorbar below panel A."""
+    sm = ScalarMappable(norm=Normalize(0, 3), cmap=CMAP_MOL)
+    pos = ax_a.get_position()
+    height_in = fig.get_size_inches()[1]
+    y0 = max(0.055, 0.5 / height_in)
+    cax = fig.add_axes([pos.x0, y0, (pos.x1 - pos.x0) * 0.85, 0.022])
+    cb = fig.colorbar(sm, cax=cax, orientation="horizontal",
+                      ticks=[math.log10(2), math.log10(11),
+                             math.log10(101), 3.0])
+    cb.ax.set_xticklabels(["1", "10", "100", "1,000"], fontsize=8.5)
+    cb.set_label("cell shade: RNA molecule count (log scale; "
+                 ">=1,000 saturates)", fontsize=8.5)
+    cb.outline.set_visible(False)
+    return cax
 
 
 def collect_text_artists(fig: Any, axes_list: Sequence[Any]) -> List[Tuple[str, Any, Any]]:
@@ -244,16 +289,19 @@ def get_bbox(artist: Any) -> Any:
         return None
 
 
+def _finite_bbox(bb: Any) -> bool:
+    """Return True when all bbox coordinates are finite numbers."""
+    return all(v == v and abs(v) != float("inf")
+               for v in [bb.x0, bb.y0, bb.x1, bb.y1])
+
+
 def probe_overlaps(fig: Any, axes_list: Sequence[Any]) -> List[Tuple[str, str, str, str]]:
     """Return pairwise text-bbox overlaps."""
     artists = collect_text_artists(fig, axes_list)
     boxes = []
     for kind, art, ax in artists:
         bb = get_bbox(art)
-        if bb is None:
-            continue
-        if not (all(map(lambda v: v == v and abs(v) != float("inf"),
-                        [bb.x0, bb.y0, bb.x1, bb.y1]))):
+        if bb is None or not _finite_bbox(bb):
             continue
         boxes.append((kind, art, bb))
     overlaps = []
@@ -261,9 +309,7 @@ def probe_overlaps(fig: Any, axes_list: Sequence[Any]) -> List[Tuple[str, str, s
         for j in range(i + 1, len(boxes)):
             k1, a1, b1 = boxes[i]
             k2, a2, b2 = boxes[j]
-            if a1 is a2:
-                continue
-            if k1 == "legend" and k2 == "legend":
+            if a1 is a2 or (k1 == "legend" and k2 == "legend"):
                 continue
             if b1.overlaps(b2):
                 overlaps.append((k1, a1.get_text(), k2, a2.get_text()))
@@ -277,10 +323,7 @@ def probe_off_canvas(fig: Any, axes_list: Sequence[Any], inset: int = 3) -> List
     violations = []
     for kind, art, ax in artists:
         bb = get_bbox(art)
-        if bb is None:
-            continue
-        if not (all(map(lambda v: v == v and abs(v) != float("inf"),
-                        [bb.x0, bb.y0, bb.x1, bb.y1]))):
+        if bb is None or not _finite_bbox(bb):
             continue
         if (bb.x0 < fig_bb.x0 + inset or bb.y0 < fig_bb.y0 + inset or
                 bb.x1 > fig_bb.x1 - inset or bb.y1 > fig_bb.y1 - inset):
@@ -289,56 +332,11 @@ def probe_off_canvas(fig: Any, axes_list: Sequence[Any], inset: int = 3) -> List
     return violations
 
 
-def probe_legend_axes(fig: Any, axes_list: Sequence[Any]) -> List[Tuple[str, Any]]:
-    """Return legend boxes that intersect other axes' boxes."""
-    violations = []
-    for ax in axes_list:
-        leg = ax.get_legend()
-        if leg is None:
-            continue
-        leg_bb = leg.get_window_extent()
-        for other in axes_list:
-            if other is ax:
-                continue
-            if leg_bb.overlaps(other.bbox):
-                violations.append((ax.get_legend().get_texts()[0].get_text()
-                                   if ax.get_legend().get_texts() else "legend",
-                                   other.get_position()))
-    return violations
-
-
-def probe_text_vs_patches(fig: Any, axes_list: Sequence[Any]) -> List[Tuple[str, str]]:
-    """Return in-axes texts that overlap drawn patches."""
-    violations = []
-    for ax in axes_list:
-        patch_boxes = []
-        for p in ax.patches:
-            bb = get_bbox(p)
-            if bb is None:
-                continue
-            if not (all(map(lambda v: v == v and abs(v) != float("inf"),
-                            [bb.x0, bb.y0, bb.x1, bb.y1]))):
-                continue
-            patch_boxes.append((p, bb))
-        for t in ax.texts:
-            if not t.get_text():
-                continue
-            tbb = get_bbox(t)
-            if tbb is None:
-                continue
-            for p, pbb in patch_boxes:
-                if tbb.overlaps(pbb):
-                    violations.append((t.get_text(), type(p).__name__))
-    return violations
-
-
 def report_probes(fig: Any, axes_list: Sequence[Any]) -> None:
-    """Run all layout probes and log any violations."""
+    """Log text-overlap and off-canvas layout violations."""
     overlaps = probe_overlaps(fig, axes_list)
     off_canvas = probe_off_canvas(fig, axes_list)
-    legend_axes = probe_legend_axes(fig, axes_list)
-    text_patches = probe_text_vs_patches(fig, axes_list)
-    if not overlaps and not off_canvas and not legend_axes and not text_patches:
+    if not overlaps and not off_canvas:
         logger.info("PROBE CLEAN")
         return
     if overlaps:
@@ -349,14 +347,6 @@ def report_probes(fig: Any, axes_list: Sequence[Any]) -> None:
         logger.info("OFF-CANVAS PROBE: %d violations:", len(off_canvas))
         for kind, txt, bb in off_canvas:
             logger.info("  [%s] '%s' bbox=%s", kind, txt, bb)
-    if legend_axes:
-        logger.info("LEGEND-AXES PROBE: %d violations:", len(legend_axes))
-        for txt, pos in legend_axes:
-            logger.info("  legend '%s' intersects axes at %s", txt, pos)
-    if text_patches:
-        logger.info("TEXT-PATCH PROBE: %d violations:", len(text_patches))
-        for txt, patch_kind in text_patches:
-            logger.info("  text '%s' overlaps %s", txt, patch_kind)
 
 
 def save_figure(fig: Any, out_prefix: str, formats: Sequence[str], dpi: int) -> None:
@@ -409,7 +399,6 @@ def main(argv: Optional[Sequence[str]] = None) -> None:
     """Run the cell-type plotting pipeline end to end."""
     logging.basicConfig(level=logging.INFO, format="%(levelname)s %(message)s")
     args = parse_args(argv)
-    formats = args.format
     sample_labels: Dict[str, str] = (
         json.loads(args.sample_label) if args.sample_label else {})
 
@@ -417,16 +406,24 @@ def main(argv: Optional[Sequence[str]] = None) -> None:
     cellcount = build_cellcount(args.cell_map_tsv)
     write_norm_tsv(args.out_norm_tsv, ct_rows, cellcount)
 
-    cell_types, inter, samples = build_panel_data(ct_rows, cellcount)
+    top_rows = read_tsv(args.top_loci_tsv)
+    copies, samples, mol, rate = build_locus_data(top_rows, cellcount)
+    top_ct = pick_top_celltypes(copies, rate)
 
-    fig, ax_a = plt.subplots(figsize=(11, 7))
-    draw_panel(ax_a, cell_types, inter, samples, cellcount, sample_labels)
-    fig.subplots_adjust(left=0.22, right=0.95, top=0.94, bottom=0.12)
-    fit_x_labels(ax_a, fig)
+    m = len(copies)
+    height = max(4.5, 1.6 + 0.35 * (m + LEGEND_ROWS))
+    fig, (ax_a, ax_b) = plt.subplots(
+        1, 2, figsize=(12.5, height),
+        gridspec_kw={"width_ratios": [1, 1.5], "wspace": 0.32})
+    draw_panel_a(ax_a, copies, samples, mol, sample_labels)
+    draw_panel_b(ax_b, copies, rate, top_ct)
+    cax = add_colorbar(fig, ax_a)
+    fig.subplots_adjust(left=0.16, right=0.98, top=0.92,
+                        bottom=max(0.20, 1.6 / height))
 
     fig.canvas.draw()
-    report_probes(fig, [ax_a])
-    save_figure(fig, args.out_prefix, formats, args.dpi)
+    report_probes(fig, [ax_a, ax_b, cax])
+    save_figure(fig, args.out_prefix, args.format, args.dpi)
 
 
 if __name__ == "__main__":

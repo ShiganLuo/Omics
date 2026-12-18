@@ -1,0 +1,447 @@
+{
+  "sample_params": {
+    "raw_files": [],
+    "samples": [],
+    "paired_samples": [],
+    "single_samples": []
+  },
+  "Params": {
+    "workflow": {
+      "indir": "",
+      "outdir": "",
+      "logdir": ""
+    },
+    "trim_galore": {
+      "trimming_Paired": {
+        "quality": 25,
+        "rrbs": false
+      },
+      "trimming_Single": {
+        "quality": 25,
+        "rrbs": false
+      }
+    },
+    "bowtie2": {
+      "keep_intermediates": false,
+      "bowtie2_align_paired": {
+        "extra_args": "-X2000 --mm"
+      },
+      "bowtie2_align_single": {
+        "extra_args": "-X2000 --mm"
+      }
+    },
+    "gatk_prepare": {
+      "keep_intermediates": false
+    },
+    "gatk": {
+      "gatk_index": {
+        "javaOptions": "-Xmx30g",
+        "tmp-dir": null
+      },
+      "addReadsGroup": {
+        "javaOptions": "-Xmx30g",
+        "tmp-dir": null,
+        "RGLB": "lib1",
+        "RGPL": "ILLUMINA",
+        "RGPU": "unit1"
+      },
+      "MarkDuplicates": {
+        "javaOptions": "-Xmx30g",
+        "tmp-dir": null
+      },
+      "collectHsMetrics": {
+        "javaOptions": "-Xmx30g",
+        "tmp-dir": null
+      }
+    },
+    "bamCoverage": {
+      "binSize": 50,
+      "bin_size": 50,
+      "offset": null,
+      "extendReads": false,
+      "bamCoverage": {
+        "normalizeUsing": "CPM"
+      },
+      "wig": {
+        "normalizeUsing": "CPM"
+      }
+    },
+    "computeMatrix": {
+      "regions": "tss",
+      "mode": "reference-point",
+      "referencePoint": "TSS",
+      "before": 2000,
+      "after": 2000,
+      "upstream": 2000,
+      "downstream": 2000,
+      "bodyLength": 5000,
+      "binSize": 10,
+      "sortUsing": "mean",
+      "missingDataAsZero": true,
+      "tss_flank": 1000,
+      "top_n": 500,
+      "samples": []
+    },
+    "plotHeatmap": {
+      "colorMap": "YlOrRd",
+      "heatmapHeight": 15,
+      "heatmapWidth": 8,
+      "whatToShow": "plot, heatmap and colorbar",
+      "heatmap": {
+        "formats": [
+          "png",
+          "pdf"
+        ],
+        "dpi": 300
+      },
+      "heatmap_gene": {
+        "formats": [
+          "png",
+          "pdf"
+        ],
+        "dpi": 300
+      },
+      "generate_report": {
+        "formats": [
+          "png",
+          "pdf"
+        ],
+        "dpi": 300
+      }
+    },
+    "macs3": {
+      "bw": 200,
+      "pvalue": "0.01",
+      "genome_size": "mm",
+      "broad_cutoff": "0.1",
+      "macs3_callpeak": {
+        "nomodel": true,
+        "shift": "-75",
+        "extsize": 150,
+        "format": "BAMPE",
+        "keep_dup": "all",
+        "call_summits": true,
+        "spmr": false,
+        "no_model_bw": true
+      },
+      "macs3_cutoff_plot": {
+        "formats": [
+          "png",
+          "pdf"
+        ],
+        "dpi": 300
+      }
+    },
+    "bam_filter": {
+      "bam_filter": {
+        "filters": "-F 1804 -f 2",
+        "mapq": 30,
+        "remove_chrs": [
+          "chrM",
+          "MT"
+        ],
+        "out_suffix": ".filtered"
+      }
+    },
+    "frip_score": {
+      "frip_score": {
+        "bam_suffix": "filtered"
+      }
+    },
+    "fragment_size": {
+      "plotFragmentSize": {
+        "formats": [
+          "png",
+          "pdf"
+        ],
+        "dpi": 300
+      }
+    },
+    "tssenrich": {
+      "bam_suffix": ".filtered",
+      "upstream": 2000,
+      "downstream": 2000,
+      "binSize": 10,
+      "formats": [
+        "png",
+        "svg"
+      ],
+      "dpi": 300
+    },
+    "sexcheck": {
+      "ratio_xy_threshold": null,
+      "y_min_frac": null
+    },
+    "report": {
+      "generate_report": {
+        "title": "ATAC-seq Report",
+        "subtitle": "",
+        "pipeline": "FastQC → TrimGalore → Bowtie2 → GATK MarkDuplicates → bamFilter(MAPQ/chrM) → MACS3(ATAC) → FRiP → TSS enrichment → HOMER",
+        "genome": "GRCm39 (mm39)",
+        "date": "",
+        "top_n": 5,
+        "formats": [
+          "png",
+          "pdf"
+        ],
+        "dpi": 300
+      }
+    },
+    "igv": {
+      "js": "/data/16T/Database/SoftWare/igv.min.js",
+      "id": "mm39",
+      "name": "Mouse (GRCm39/mm39)",
+      "publicPathMap": {
+        "/home/luosg/Data/genomeStability/": "/data/",
+        "/data/16T/Database/Reference/": "/ref/"
+      },
+      "fastaURL": "/data/16T/Database/Reference/mouse/GENCODE/GRCm39/GRCm39.primary_assembly.genome.fa",
+      "indexURL": "/data/16T/Database/Reference/mouse/GENCODE/GRCm39/GRCm39.primary_assembly.genome.fa.fai",
+      "cytobandURL": "/data/16T/Database/Reference/mouse/GENCODE/GRCm39/mm39.cytoBand.txt",
+      "tracks": [
+        {
+          "name": "Gencode vM38 genes",
+          "format": "gtf",
+          "url": "/data/16T/Database/Reference/mouse/GENCODE/GRCm39/gencode.vM38.primary_assembly.basic.annotation.gene_exon.sorted.gtf.gz",
+          "indexURL": "/data/16T/Database/Reference/mouse/GENCODE/GRCm39/gencode.vM38.primary_assembly.basic.annotation.gene_exon.sorted.gtf.gz.tbi"
+        },
+        {
+          "name": "Gencode rmsk repeats",
+          "format": "gtf",
+          "url": "/data/16T/Database/Reference/mouse/GENCODE/GRCm39/GRCm39_GENCODE_rmsk_TE.sorted.gtf.gz",
+          "indexURL": "/data/16T/Database/Reference/mouse/GENCODE/GRCm39/GRCm39_GENCODE_rmsk_TE.sorted.gtf.gz.tbi"
+        }
+      ]
+    }
+  },
+  "genome": {
+    "default": "GRCm39",
+    "references": {
+      "GRCm39": {
+        "fasta": "/data/16T/Database/Reference/mouse/GENCODE/GRCm39/GRCm39.primary_assembly.genome.fa",
+        "gtf": "/data/16T/Database/Reference/mouse/GENCODE/GRCm39/gencode.vM38.primary_assembly.basic.annotation.gtf",
+        "bowtie2_index_prefix": "/data/16T/Database/Reference/mouse/GENCODE/GRCm39/bowtie2/genome",
+        "te_gtf": "/data/16T/Database/Reference/mouse/GENCODE/GRCm39/GRCm39_GENCODE_rmsk_TE.gtf",
+        "tss_bed": "/data/16T/Database/Reference/mouse/GENCODE/GRCm39/tss_regions.bed",
+        "fai_index": "/data/16T/Database/Reference/mouse/GENCODE/GRCm39/GRCm39.primary_assembly.genome.fa.fai",
+        "dict_index": "/data/16T/Database/Reference/mouse/GENCODE/GRCm39/GRCm39.primary_assembly.genome.dict",
+        "sex_chroms": [
+          "chrX",
+          "chrY"
+        ],
+        "chrom_alias": null
+      },
+      "GRCh38": {
+        "fasta": "/data/16T/Database/Reference/human/GENCODE/GRCh38/GRCh38.primary_assembly.genome.fa",
+        "gtf": "/data/16T/Database/Reference/human/GENCODE/GRCh38/gencode.v49.primary_assembly.basic.annotation.gtf",
+        "bowtie2_index_prefix": null,
+        "te_gtf": "/data/16T/Database/Reference/human/GENCODE/GRCh38/GRCh38_GENCODE_rmsk_TE.gtf",
+        "tss_bed": "/data/16T/Database/Reference/human/GENCODE/GRCh38/tss_regions.bed",
+        "fai_index": "/data/16T/Database/Reference/human/GENCODE/GRCh38/GRCh38.primary_assembly.genome.fa.fai",
+        "dict_index": "/data/16T/Database/Reference/human/GENCODE/GRCh38/GRCh38.primary_assembly.genome.dict",
+        "sex_chroms": [
+          "chrX",
+          "chrY"
+        ],
+        "chrom_alias": null
+      },
+      "Mmul_10": {
+        "fasta": "/data/16T/Database/Reference/mulatta/ENSEMBL/Mmul_10/Macaca_mulatta.Mmul_10.dna.toplevel.fa",
+        "gtf": "/data/16T/Database/Reference/mulatta/ENSEMBL/Mmul_10/Macaca_mulatta.Mmul_10.116.gtf",
+        "bowtie2_index_prefix": null,
+        "te_gtf": "/data/16T/Database/Reference/mulatta/ENSEMBL/Mmul_10/rheMac10_rmsk_TE.gtf",
+        "tss_bed": "/data/16T/Database/Reference/mulatta/ENSEMBL/Mmul_10/tss_regions.bed",
+        "fai_index": "/data/16T/Database/Reference/mulatta/ENSEMBL/Mmul_10/Macaca_mulatta.Mmul_10.dna.toplevel.fa.fai",
+        "dict_index": "/data/16T/Database/Reference/mulatta/ENSEMBL/Mmul_10/Macaca_mulatta.Mmul_10.dna.toplevel.dict",
+        "sex_chroms": [
+          "X",
+          "Y"
+        ],
+        "chrom_alias": {
+          "1": "chr1",
+          "2": "chr2",
+          "3": "chr3",
+          "4": "chr4",
+          "5": "chr5",
+          "6": "chr6",
+          "7": "chr7",
+          "8": "chr8",
+          "9": "chr9",
+          "10": "chr10",
+          "11": "chr11",
+          "12": "chr12",
+          "13": "chr13",
+          "14": "chr14",
+          "15": "chr15",
+          "16": "chr16",
+          "17": "chr17",
+          "18": "chr18",
+          "19": "chr19",
+          "20": "chr20",
+          "X": "chrX",
+          "Y": "chrY",
+          "MT": "chrMT"
+        }
+      }
+    }
+  },
+  "env": {
+    "env_dir": "/data/16T/Database/env",
+    "qc_summary": "/data/16T/Database/env/report/report.sif",
+    "ATACseq_report": "/data/16T/Database/env/report/report.sif",
+    "deeptools": "/data/16T/Database/env/deeptools/deeptools.sif",
+    "bowtie2": "/data/16T/Database/env/bowtie2/bowtie2.sif",
+    "fastqc": "/data/16T/Database/env/fastqc/fastqc.sif",
+    "fragment_size": "/data/16T/Database/env/fragment_size/fragment_size.sif",
+    "frip_score": "/data/16T/Database/env/frip_score/frip_score.sif",
+    "gatk": "/data/16T/Database/env/gatk/gatk4.sif",
+    "homer": "/data/16T/Database/env/homer/homer.sif",
+    "igv": "/data/16T/Database/env/igv/hisat2.sif",
+    "macs3": "/data/16T/Database/env/macs3/macs3.sif",
+    "samtools": "/data/16T/Database/env/samtools/samtools.sif",
+    "track": "/data/16T/Database/env/track/track.sif",
+    "trim-galore": "/data/16T/Database/env/trim-galore/trim-galore.sif",
+    "sexcheck": "/data/16T/Database/env/fragment_size/fragment_size.sif"
+  },
+  "resources": {
+    "default": {
+      "threads": 2,
+      "mem_mb": 8000
+    },
+    "MarkDuplicates": {
+      "threads": 8,
+      "mem_mb": 32000
+    },
+    "addReadsGroup": {
+      "threads": 8,
+      "mem_mb": 16000
+    },
+    "bamCoverage": {
+      "threads": 8
+    },
+    "bam_filter": {
+      "threads": 4,
+      "mem_mb": 8000
+    },
+    "bowtie2_align_paired": {
+      "threads": 8,
+      "mem_mb": 16000
+    },
+    "bowtie2_align_single": {
+      "threads": 8,
+      "mem_mb": 16000
+    },
+    "bowtie2_index": {
+      "threads": 12,
+      "mem_mb": 8000
+    },
+    "fastqc": {
+      "threads": 2,
+      "mem_mb": 8000
+    },
+    "frip_score": {
+      "mem_mb": 16000
+    },
+    "generate_report": {
+      "threads": 1,
+      "mem_mb": 8000
+    },
+    "heatmap": {
+      "threads": 4,
+      "mem_mb": 16000
+    },
+    "heatmap_gene": {
+      "threads": 4,
+      "mem_mb": 16000
+    },
+    "homer_annotatepeaks": {
+      "threads": 1,
+      "mem_mb": 16000
+    },
+    "macs3_callpeak": {
+      "threads": 4,
+      "mem_mb": 16000
+    },
+    "macs3_cutoff_plot": {
+      "threads": 1,
+      "mem_mb": 8000
+    },
+    "plotFragmentSize": {
+      "threads": 1,
+      "mem_mb": 4000
+    },
+    "getFragmentSize": {
+      "threads": 1,
+      "mem_mb": 4000
+    },
+    "samtools_stats": {
+      "threads": 2,
+      "mem_mb": 8000
+    },
+    "samtools_dedup": {
+      "threads": 12,
+      "mem_mb": 16000
+    },
+    "qc_summary": {
+      "threads": 1,
+      "mem_mb": 8000
+    },
+    "sexcheck": {
+      "threads": 1,
+      "mem_mb": 8000
+    },
+    "sexcheck_idxstats": {
+      "threads": 1,
+      "mem_mb": 8000
+    },
+    "trimming_Paired": {
+      "threads": 6,
+      "mem_mb": 8000
+    },
+    "trimming_Single": {
+      "threads": 6,
+      "mem_mb": 4000
+    },
+    "tss_matrix": {
+      "threads": 4,
+      "mem_mb": 8000
+    },
+    "tss_score": {
+      "threads": 1,
+      "mem_mb": 4000
+    },
+    "wig": {
+      "threads": 12,
+      "mem_mb": 8000
+    },
+    "ucsc_track_single": {
+      "mem_mb": 8000
+    },
+    "ucsc_track_iclip": {
+      "mem_mb": 8000
+    },
+    "igv_track_single": {
+      "mem_mb": 8000
+    },
+    "igv_track_iclip": {
+      "mem_mb": 8000
+    }
+  },
+  "Procedure": {
+    "trim_galore": null,
+    "bowtie2-build": null,
+    "bowtie2": null,
+    "samtools": null,
+    "gatk": null,
+    "bamCoverage": null,
+    "macs3": null,
+    "bedtools": null,
+    "annotatePeaks": null,
+    "computeMatrix": null,
+    "plotHeatmap": null,
+    "bismark": null
+  },
+  "outfiles": [],
+  "ROOT_DIR": "",
+  "tmp_dir": null
+}

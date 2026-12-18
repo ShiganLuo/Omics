@@ -1,0 +1,97 @@
+{
+  "indir": {
+    "type": "str",
+    "nullable": true,
+    "required": true
+  },
+  "outdir": {
+    "type": "str",
+    "nullable": true,
+    "required": true
+  },
+  "logdir": {
+    "type": "str",
+    "nullable": true,
+    "required": true
+  },
+  "samples": {
+    "type": "list",
+    "nullable": true,
+    "required": false
+  },
+  "bam_suffix": {
+    "type": "str",
+    "nullable": true,
+    "required": false
+  },
+  "Procedure": {
+    "type": "dict",
+    "nullable": true,
+    "required": false,
+    "properties": {
+      "samtools": {
+        "type": "null",
+        "nullable": true,
+        "required": false
+      }
+    }
+  },
+  "Params": {
+    "type": "dict",
+    "nullable": true,
+    "required": false,
+    "properties": {
+      "bam_filter": {
+        "type": "dict",
+        "nullable": true,
+        "required": false,
+        "properties": {
+          "bam_filter": {
+            "type": "dict",
+            "nullable": true,
+            "required": false,
+            "properties": {
+              "filters": {
+                "type": "str",
+                "nullable": true,
+                "required": false,
+                "description": "samtools view 过滤旗标串,如 \"-F 1804 -f 2\""
+              },
+              "mapq": {
+                "type": "int",
+                "nullable": true,
+                "required": false,
+                "description": "最小 MAPQ 阈值(-q)"
+              },
+              "remove_chrs": {
+                "type": "list",
+                "nullable": true,
+                "required": false,
+                "description": "从保留 contig 列表中剔除的染色体名,如 chrM MT"
+              },
+              "out_suffix": {
+                "type": "str",
+                "nullable": true,
+                "required": false,
+                "description": "输出 BAM 文件名后缀段,默认 .filtered"
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  "env": {
+    "type": "dict",
+    "nullable": true,
+    "required": false,
+    "properties": {
+      "samtools": {
+        "type": "str",
+        "nullable": true,
+        "required": false,
+        "description": "samtools SIF 容器路径"
+      }
+    }
+  }
+}

@@ -1,0 +1,28 @@
+{
+  "indir": "input",
+  "outdir": "output",
+  "logdir": "logs",
+  "logdir_combine": "log",
+  "samples": [],
+  "Procedure": {
+    "bamCoverage": null,
+    "computeMatrix": null
+  },
+  "Params": {
+    "tssenrich": {
+      "bam_suffix": "",
+      "upstream": 2000,
+      "downstream": 2000,
+      "binSize": 10,
+      "formats": ["png", "svg"],
+      "dpi": 300
+    }
+  },
+  "genome": {
+    "tss_bed": null
+  },
+  "env": {
+    "deeptools": "/data/16T/Database/env/deeptools/deeptools.sif",
+    "fragment_size": "/data/16T/Database/env/fragment_size/fragment_size.sif"
+  }
+}

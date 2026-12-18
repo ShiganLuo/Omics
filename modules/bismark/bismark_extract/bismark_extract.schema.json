@@ -1,0 +1,100 @@
+{
+  "indir": {
+    "type": "str",
+    "nullable": true,
+    "required": true
+  },
+  "outdir": {
+    "type": "str",
+    "nullable": true,
+    "required": true
+  },
+  "logdir": {
+    "type": "str",
+    "nullable": true,
+    "required": true
+  },
+  "samples": {
+    "type": "list",
+    "nullable": true,
+    "required": false,
+    "description": "Sample IDs to extract."
+  },
+  "bam_dir": {
+    "type": "str",
+    "nullable": true,
+    "required": false,
+    "description": "Directory holding per-sample BAMs; falls back to indir."
+  },
+  "bam_suffix": {
+    "type": "str",
+    "nullable": true,
+    "required": false,
+    "description": "BAM name infix: {bam_dir}/{sample}/{sample}<bam_suffix>.bam; empty -> {sample}.bam."
+  },
+  "genome": {
+    "type": "dict",
+    "nullable": true,
+    "required": false,
+    "properties": {
+      "fasta": {
+        "type": "str",
+        "path": "file",
+        "nullable": true,
+        "required": false,
+        "description": "Reference genome FASTA; its parent dir is passed as --genome_folder."
+      }
+    }
+  },
+  "Procedure": {
+    "type": "dict",
+    "nullable": true,
+    "required": false,
+    "properties": {
+      "bismark": {
+        "type": "null",
+        "nullable": true,
+        "required": false,
+        "description": "bismark executable path; null -> 'bismark' from PATH."
+      }
+    }
+  },
+  "Params": {
+    "type": "dict",
+    "nullable": true,
+    "required": false,
+    "properties": {
+      "bismark_extract": {
+        "type": "dict",
+        "nullable": true,
+        "required": false,
+        "properties": {
+          "ignore": {
+            "type": "int",
+            "nullable": true,
+            "required": false,
+            "description": "--ignore N: ignore first N bp of Read 1 / single-end reads; 0 -> flag omitted."
+          },
+          "ignore_3prime": {
+            "type": "int",
+            "nullable": true,
+            "required": false,
+            "description": "--ignore_3prime N: ignore last N bp of Read 1 / single-end reads; 0 -> flag omitted."
+          },
+          "contexts": {
+            "type": "list",
+            "nullable": true,
+            "required": false,
+            "description": "Sequence contexts whose context report files are declared as outputs; default [\"CpG\"]."
+          },
+          "extra_args": {
+            "type": "null",
+            "nullable": true,
+            "required": false,
+            "description": "Extra CLI args appended to methylation_extractor (space-separated string); null -> none."
+          }
+        }
+      }
+    }
+  }
+}

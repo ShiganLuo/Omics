@@ -1,0 +1,108 @@
+{
+  "indir": {
+    "type": "str",
+    "nullable": true,
+    "required": true
+  },
+  "outdir": {
+    "type": "str",
+    "nullable": true,
+    "required": true
+  },
+  "logdir": {
+    "type": "str",
+    "nullable": true,
+    "required": true
+  },
+  "paired_samples": {
+    "type": "list",
+    "nullable": true,
+    "required": false,
+    "description": "Paired-end sample IDs; reads at {indir}/{sample}/{sample}_1.fq.gz + _2.fq.gz."
+  },
+  "single_samples": {
+    "type": "list",
+    "nullable": true,
+    "required": false,
+    "description": "Single-end sample IDs; reads at {indir}/{sample}/{sample}.single.fq.gz."
+  },
+  "genome": {
+    "type": "dict",
+    "nullable": true,
+    "required": false,
+    "properties": {
+      "fasta": {
+        "type": "str",
+        "path": "file",
+        "nullable": true,
+        "required": false,
+        "description": "Reference genome FASTA; Bisulfite_Genome is built next to it."
+      },
+      "references": {
+        "type": "dict",
+        "nullable": true,
+        "required": false,
+        "properties": {
+          "bisulfite_index": {
+            "type": "str",
+            "nullable": true,
+            "required": false,
+            "description": "Optional existing bisulfite index dir (the --genome dir containing Bisulfite_Genome); when set, the subworkflow skips bismark_genome_preparation."
+          }
+        }
+      }
+    }
+  },
+  "Procedure": {
+    "type": "dict",
+    "nullable": true,
+    "required": false,
+    "properties": {
+      "bismark": {
+        "type": "null",
+        "nullable": true,
+        "required": false,
+        "description": "bismark executable path; null -> 'bismark' from PATH."
+      },
+      "bismark_genome_preparation": {
+        "type": "null",
+        "nullable": true,
+        "required": false,
+        "description": "bismark-genome-preparation executable path; null -> 'bismark-genome-preparation' from PATH."
+      },
+      "samtools": {
+        "type": "null",
+        "nullable": true,
+        "required": false,
+        "description": "samtools executable path; null -> 'samtools' from PATH."
+      }
+    }
+  },
+  "Params": {
+    "type": "dict",
+    "nullable": true,
+    "required": false,
+    "properties": {
+      "bismark": {
+        "type": "dict",
+        "nullable": true,
+        "required": false,
+        "properties": {
+          "bismark_align": {
+            "type": "dict",
+            "nullable": true,
+            "required": false,
+            "properties": {
+              "extra_args": {
+                "type": "null",
+                "nullable": true,
+                "required": false,
+                "description": "Extra CLI args appended to bismark align (space-separated string); null -> none."
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+}

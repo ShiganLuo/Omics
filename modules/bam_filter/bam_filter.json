@@ -1,0 +1,23 @@
+{
+  "indir": "input",
+  "outdir": "output",
+  "logdir": "logs",
+  "samples": [],
+  "bam_suffix": "",
+  "Procedure": {
+    "samtools": null
+  },
+  "Params": {
+    "bam_filter": {
+      "bam_filter": {
+        "filters": "-F 1804 -f 2",
+        "mapq": 30,
+        "remove_chrs": ["chrM", "MT"],
+        "out_suffix": ".filtered"
+      }
+    }
+  },
+  "env": {
+    "samtools": "/data/16T/Database/env/samtools/samtools.sif"
+  }
+}

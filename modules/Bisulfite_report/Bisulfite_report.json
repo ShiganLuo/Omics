@@ -1,0 +1,30 @@
+{
+  "outdir": "output",
+  "logdir": "logs",
+  "samples": [],
+  "methyl_qc_dir": "QC/methyl_qc",
+  "sexcheck_dir": "QC/sexcheck",
+  "qc_summary_dir": "QC/qc_summary",
+  "dmr_dir": "results/dmr",
+  "methylation_call_dir": "results/methylation_call",
+  "ROOT_DIR": null,
+  "Params": {
+    "report": {
+      "generate_report": {
+        "title": "Bisulfite-seq Methylation Report",
+        "subtitle": "",
+        "pipeline": "Bismark -> methylQC -> DMR -> report",
+        "genome": null,
+        "date": null,
+        "top_n": 20,
+        "padj_cut": 0.05,
+        "formats": [
+          "png"
+        ]
+      }
+    }
+  },
+  "env": {
+    "Bisulfite_report": "/data/16T/Database/env/report/report.sif"
+  }
+}

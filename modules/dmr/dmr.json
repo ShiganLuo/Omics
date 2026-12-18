@@ -1,0 +1,32 @@
+{
+  "outdir": "/data/16T/luosg/workflow/Omics/module_test/dmr_dmr",
+  "logdir": "logs",
+  "cov_dir": "path/to/methylation_call",
+  "cov_suffix": ".bismark.cov.gz",
+  "samples": [],
+  "comparisons": {},
+  "ROOT_DIR": "/data/16T/luosg/workflow/Omics",
+  "Params": {
+    "dmr": {
+      "engine": "dss",
+      "min_cov": 10,
+      "padj_cut": 0.05,
+      "dss": {
+        "minlen": 100,
+        "mincpg": 3,
+        "pct_sig": 0.8
+      },
+      "methylkit": {
+        "correction": "SLIM",
+        "tiling": false
+      },
+      "formats": [
+        "png"
+      ],
+      "dpi": 300
+    }
+  },
+  "env": {
+    "dmr": "/data/16T/Database/env/dmr/dmr.sif"
+  }
+}

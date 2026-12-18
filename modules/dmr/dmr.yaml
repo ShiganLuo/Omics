@@ -1,0 +1,11 @@
+name: dmr
+channels:
+  - bioconda
+  - conda-forge
+dependencies:
+  - r-base>=4.3
+  - bioconductor-dss
+  - bioconductor-methylkit
+  - bioconductor-bsseq
+  - r-ggplot2
+  - r-optparse

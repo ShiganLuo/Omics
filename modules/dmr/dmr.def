@@ -1,0 +1,39 @@
+# Auto-generated Apptainer definition file for dmr conda environment
+# Source YAML: dmr.yaml
+# Build: apptainer build dmr.sif dmr.def
+# Or:   apptainer build <output.sif> <def_file>
+# Backend: micromamba
+# Install mode: explicit spec dmr.spec.txt
+
+Bootstrap: docker
+From: docker.1ms.run/mambaorg/micromamba:latest
+
+%files
+    dmr.spec.txt /opt/conda/dmr.spec.txt
+
+%post
+    /bin/bash << 'ENDOFSCRIPT'
+    set -euo pipefail
+    export MAMBA_ROOT_PREFIX="/opt/conda"
+    micromamba create -y -p /opt/conda/envs/dmr -f /opt/conda/dmr.spec.txt < /dev/null
+    micromamba clean -afy
+    rm /opt/conda/dmr.spec.txt
+
+    echo 'export PATH="/opt/conda/envs/dmr/bin:$PATH"' >> /etc/profile.d/conda_dmr.sh
+    echo 'export CONDA_DEFAULT_ENV=dmr' >> /etc/profile.d/conda_dmr.sh
+ENDOFSCRIPT
+
+%environment
+    export PATH="/opt/conda/envs/dmr/bin:$PATH"
+    export CONDA_DEFAULT_ENV=dmr
+
+%runscript
+    exec "$@"
+
+%labels
+    Author genomestability
+    EnvName dmr
+
+%help
+    Apptainer image for conda environment 'dmr'.
+    Generated from dmr.yaml.

@@ -1,0 +1,39 @@
+# Auto-generated Apptainer definition file for genrich conda environment
+# Source YAML: genrich.yaml
+# Build: apptainer build genrich.sif genrich.def
+# Or:   apptainer build <output.sif> <def_file>
+# Backend: micromamba
+# Install mode: explicit spec genrich.spec.txt
+
+Bootstrap: docker
+From: docker.1ms.run/mambaorg/micromamba:latest
+
+%files
+    genrich.spec.txt /opt/conda/genrich.spec.txt
+
+%post
+    /bin/bash << 'ENDOFSCRIPT'
+    set -euo pipefail
+    export MAMBA_ROOT_PREFIX="/opt/conda"
+    micromamba create -y -p /opt/conda/envs/genrich -f /opt/conda/genrich.spec.txt < /dev/null
+    micromamba clean -afy
+    rm /opt/conda/genrich.spec.txt
+
+    echo 'export PATH="/opt/conda/envs/genrich/bin:$PATH"' >> /etc/profile.d/conda_genrich.sh
+    echo 'export CONDA_DEFAULT_ENV=genrich' >> /etc/profile.d/conda_genrich.sh
+ENDOFSCRIPT
+
+%environment
+    export PATH="/opt/conda/envs/genrich/bin:$PATH"
+    export CONDA_DEFAULT_ENV=genrich
+
+%runscript
+    exec "$@"
+
+%labels
+    Author genomestability
+    EnvName genrich
+
+%help
+    Apptainer image for conda environment 'genrich'.
+    Generated from genrich.yaml.

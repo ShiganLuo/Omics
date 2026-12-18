@@ -1,0 +1,21 @@
+{
+  "outdir": "/data/16T/luosg/workflow/Omics/module_test/methyl_qc_methyl_qc",
+  "logdir": "logs",
+  "cov_dir": "path/to/methylation_call",
+  "cov_suffix": ".bismark.cov.gz",
+  "chh_suffix": "",
+  "samples": [],
+  "ROOT_DIR": "/data/16T/luosg/workflow/Omics",
+  "Params": {
+    "methyl_qc": {
+      "formats": [
+        "png"
+      ],
+      "dpi": 300
+    }
+  },
+  "env": {
+    "methyl_qc": "/data/16T/Database/env/fragment_size/fragment_size.sif",
+    "fragment_size": "/data/16T/Database/env/fragment_size/fragment_size.sif"
+  }
+}

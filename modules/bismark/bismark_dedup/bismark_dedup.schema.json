@@ -1,0 +1,48 @@
+{
+  "indir": {
+    "type": "str",
+    "nullable": true,
+    "required": true
+  },
+  "outdir": {
+    "type": "str",
+    "nullable": true,
+    "required": true
+  },
+  "logdir": {
+    "type": "str",
+    "nullable": true,
+    "required": true
+  },
+  "samples": {
+    "type": "list",
+    "nullable": true,
+    "required": false,
+    "description": "Sample IDs to deduplicate."
+  },
+  "bam_dir": {
+    "type": "str",
+    "nullable": true,
+    "required": false,
+    "description": "Directory holding per-sample BAMs; falls back to indir."
+  },
+  "bam_suffix": {
+    "type": "str",
+    "nullable": true,
+    "required": false,
+    "description": "BAM name infix: {bam_dir}/{sample}/{sample}<bam_suffix>.bam; empty -> {sample}.bam."
+  },
+  "Procedure": {
+    "type": "dict",
+    "nullable": true,
+    "required": false,
+    "properties": {
+      "bismark": {
+        "type": "null",
+        "nullable": true,
+        "required": false,
+        "description": "bismark executable path; null -> 'bismark' from PATH."
+      }
+    }
+  }
+}

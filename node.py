@@ -1939,6 +1939,231 @@ def runPeakCalling(
 
     return _write_raw_json(datajson, outdir)
 
+
+def runATACseq(
+        datajson: Dict[str, Any],
+        samples_info_dict: Dict[str, SampleInfo],
+        design_pairs: List[DesignPair],
+        indir: str,
+        outdir: str,
+        raw_files: List[str],
+    ):
+    """Prepare input JSON for the ATACseq (bulk ATAC-seq) workflow.
+
+    Workflow steps:
+    1. FastQC (raw)
+    2. Trimming (trim_galore, auto Nextera adapter detection)
+    3. FastQC (trimmed)
+    4. Bowtie2 alignment (ENCODE: -X2000 --mm)
+    5. AddReadsGroup + MarkDuplicates (GATK4)
+    6. BAM filtering (samtools: MAPQ/flags, drop chrM)
+    7. BigWig tracks (bamCoverage) + browser tracks
+    8. MACS3 peak calling (ATAC shape: --nomodel --shift -75 --extsize 150)
+    9. FRiP score (no control)
+    10. Insert-size distribution (fragment_size)
+    11. TSS enrichment (tssenrich)
+    12. deeptools TSS heatmap
+    13. HOMER peak annotation
+    14. sexcheck + qc_summary + ATACseq_report
+
+    ATAC has no IP/Input design: all samples run through the same chain.
+    """
+    root_dir = _init_raw_json(datajson, indir, outdir, raw_files)
+
+    paired_samples, single_samples = _classify_layouts(samples_info_dict)
+    samples = paired_samples + single_samples
+
+    organisms = set()
+    for sample_id, sample_info in samples_info_dict.items():
+        if sample_info.organism:
+            organisms.add(sample_info.organism)
+    if len(organisms) == 1:
+        try:
+            organism = resolve_genome(next(iter(organisms)))
+        except Exception as e:
+            logger.error(f"Failed to resolve genome for organism {next(iter(organisms))}: {e}")
+            raise ValueError(f"Failed to resolve genome for organism {next(iter(organisms))}: {e}")
+        datajson["genome"]["default"] = organism
+        datajson["Params"].setdefault("report", {}).setdefault("generate_report", {})["genome"] = organism
+    elif len(organisms) > 1:
+        logger.warning(f"Multiple organisms detected: {organisms}, using config default genome")
+    datajson["Params"].setdefault("report", {}).setdefault("generate_report", {})["date"] = time.strftime("%Y-%m-%d", time.localtime())
+
+    outfiles = []
+    for sample_id in samples:
+        outfiles.append(f"{outdir}/QC/1_raw_fastqc/{sample_id}/{sample_id}.fastqc.raw.txt")
+        outfiles.append(f"{outdir}/QC/2_trimmed_fastqc/{sample_id}/{sample_id}.fastqc.trimmed.txt")
+        outfiles.append(f"{outdir}/common/4_markdup_bam/{sample_id}/{sample_id}.sorted_markdup.bam")
+        outfiles.append(f"{outdir}/common/5_filtered_bam/{sample_id}/{sample_id}.filtered.bam")
+        outfiles.append(f"{outdir}/common/5_filtered_bam/filter_stats.tsv")
+        outfiles.append(f"{outdir}/results/tracks/{sample_id}/{sample_id}.bigwig")
+        outfiles.append(f"{outdir}/results/peaks/{sample_id}/{sample_id}_peaks.narrowPeak")
+        outfiles.append(f"{outdir}/QC/3_frip_score/{sample_id}/{sample_id}.FRiP.txt")
+
+    _fs_fmts = (datajson.get("Params", {}).get("fragment_size", {})
+                .get("plotFragmentSize", {}).get("formats") or ["png"])
+    if isinstance(_fs_fmts, str):
+        _fs_fmts = [_fs_fmts]
+    outfiles += _figs(f"{outdir}/QC/fragment_size/fragment/FragmentSize", _fs_fmts)
+    outfiles.append(f"{outdir}/QC/fragment_size/fragment/FragmentSize.txt")
+
+    _tss_fmts = (datajson.get("Params", {}).get("tssenrich", {}).get("formats") or ["png", "svg"])
+    if isinstance(_tss_fmts, str):
+        _tss_fmts = [_tss_fmts]
+    outfiles.append(f"{outdir}/QC/tssenrich/TSSenrichment.tsv")
+    outfiles.append(f"{outdir}/QC/tssenrich/TSSenrichment_profile.tsv")
+    outfiles += _figs(f"{outdir}/QC/tssenrich/TSSenrichment", _tss_fmts)
+
+    _hm_fmts = (datajson.get("Params", {}).get("plotHeatmap", {})
+                .get("heatmap", {}).get("formats") or ["png"])
+    if isinstance(_hm_fmts, str):
+        _hm_fmts = [_hm_fmts]
+    for sample_id in samples:
+        outfiles += _figs(f"{outdir}/results/heatmap/{sample_id}/{sample_id}_tss_heatmap", _hm_fmts)
+    _macs3_cutoff_fmts = (datajson.get("Params", {}).get("macs3", {})
+                          .get("macs3_cutoff_plot", {}).get("formats") or ["png"])
+    if isinstance(_macs3_cutoff_fmts, str):
+        _macs3_cutoff_fmts = [_macs3_cutoff_fmts]
+    outfiles += _figs(f"{outdir}/results/peaks/cutoff_analysis", _macs3_cutoff_fmts)
+    for sample_id in samples:
+        outfiles.append(f"{outdir}/results/annotation/{sample_id}/{sample_id}_peaks.annotatePeaks.txt")
+
+    outfiles.append(f"{outdir}/results/tracks/ucsc_track.txt")
+    outfiles.append(f"{outdir}/results/tracks/igv_track.html")
+    outfiles.append(f"{outdir}/QC/sexcheck/sexcheck.tsv")
+    outfiles.append(f"{outdir}/QC/qc_summary/qc_summary.tsv")
+    outfiles.append(f"{outdir}/QC/qc_summary/qc_summary.html")
+    if _enabled(datajson, "report"):
+        outfiles.append(f"{outdir}/ATACseq_report.pptx")
+        outfiles.append(f"{outdir}/ATACseq_report.xlsx")
+
+    datajson["sample_params"]["paired_samples"] = paired_samples
+    datajson["sample_params"]["single_samples"] = single_samples
+    datajson["sample_params"]["samples"] = samples
+    datajson["outfiles"] = outfiles
+
+    return _write_raw_json(datajson, outdir)
+
+
+def runBisulfite(
+        datajson: Dict[str, Any],
+        samples_info_dict: Dict[str, SampleInfo],
+        design_pairs: List[DesignPair],
+        group_pairs: List[CompareGroupPair],
+        indir: str,
+        outdir: str,
+        raw_files: List[str],
+    ):
+    """Prepare input JSON for the Bisulfite (WGBS/RRBS) methylation workflow.
+
+    Workflow steps:
+    1. FastQC (raw)
+    2. Trimming (trim_galore; RRBS adds --rrbs)
+    3. FastQC (trimmed)
+    4. Bismark genome preparation + alignment (bowtie2 backend)
+    5. Bismark deduplicate (WGBS only; RRBS skips — output registration drives the DAG)
+    6. Bismark methylation extraction (RRBS ignores 2 bp read ends)
+    7. methyl_qc (coverage/methylation QC summary)
+    8. DMC/DMR calling (DSS default, methylKit alternative)
+    9. sexcheck + qc_summary + Bisulfite_report
+
+    ``Params.workflow.assay`` (WGBS default / RRBS) selects the assay branch:
+    trim --rrbs, dedup on/off, extractor ignore/contexts, coverage suffix.
+    """
+    root_dir = _init_raw_json(datajson, indir, outdir, raw_files)
+
+    paired_samples, single_samples = _classify_layouts(samples_info_dict)
+    samples = paired_samples + single_samples
+
+    assay = (datajson.get("Params", {}).get("workflow", {}).get("assay")
+             or "WGBS")
+    if assay not in ("WGBS", "RRBS"):
+        raise ValueError(f"Unsupported Bisulfite assay: {assay} (expected WGBS or RRBS)")
+
+    _tg = datajson.setdefault("Params", {}).setdefault("trim_galore", {})
+    for _rule in ("trimming_Paired", "trimming_Single"):
+        _entry = _tg.setdefault(_rule, {})
+        if _entry.get("rrbs") is None:
+            _entry["rrbs"] = assay == "RRBS"
+    if assay == "RRBS":
+        _ext = datajson.setdefault("Params", {}).setdefault("bismark_extract", {})
+        if _ext.get("ignore") is None:
+            _ext["ignore"] = 2
+
+    organisms = set()
+    for sample_id, sample_info in samples_info_dict.items():
+        if sample_info.organism:
+            organisms.add(sample_info.organism)
+    if len(organisms) == 1:
+        try:
+            organism = resolve_genome(next(iter(organisms)))
+        except Exception as e:
+            logger.error(f"Failed to resolve genome for organism {next(iter(organisms))}: {e}")
+            raise ValueError(f"Failed to resolve genome for organism {next(iter(organisms))}: {e}")
+        datajson["genome"]["default"] = organism
+        datajson["Params"].setdefault("report", {}).setdefault("generate_report", {})["genome"] = organism
+    elif len(organisms) > 1:
+        logger.warning(f"Multiple organisms detected: {organisms}, using config default genome")
+    datajson["Params"].setdefault("report", {}).setdefault("generate_report", {})["date"] = time.strftime("%Y-%m-%d", time.localtime())
+
+    comparisons = {}
+    for gp in group_pairs:
+        comparisons[f"{gp.ctr_group_name}_vs_{gp.exp_group_name}"] = {
+            "control_group_name": gp.ctr_group_name,
+            "experimental_group_name": gp.exp_group_name,
+            "control_samples": gp.ctr_sample_ids,
+            "experimental_samples": gp.exp_sample_ids,
+        }
+    if not comparisons:
+        logger.warning("Bisulfite: no group comparisons found; DMC/DMR step will not run "
+                       "(declare comparisons in the design JSON (--design) or the meta design column)")
+
+    outfiles = []
+    for sample_id in samples:
+        outfiles.append(f"{outdir}/QC/1_raw_fastqc/{sample_id}/{sample_id}.fastqc.raw.txt")
+        outfiles.append(f"{outdir}/QC/2_trimmed_fastqc/{sample_id}/{sample_id}.fastqc.trimmed.txt")
+        outfiles.append(f"{outdir}/common/4_bam/{sample_id}/{sample_id}.bam")
+        outfiles.append(f"{outdir}/common/4_bam/{sample_id}/{sample_id}_bismark_report.txt")
+    if assay == "WGBS":
+        for sample_id in samples:
+            outfiles.append(f"{outdir}/common/5_dedup_bam/{sample_id}/{sample_id}.dedup.bam")
+
+    _extract_suffix = ".dedup" if assay == "WGBS" else ""
+    for sample_id in samples:
+        outfiles.append(f"{outdir}/results/methylation_call/{sample_id}/{sample_id}{_extract_suffix}.bismark.cov.gz")
+        outfiles.append(f"{outdir}/results/methylation_call/{sample_id}/{sample_id}{_extract_suffix}.CpG_report.txt.gz")
+
+    _mq_fmts = (datajson.get("Params", {}).get("methyl_qc", {}).get("formats") or ["png"])
+    if isinstance(_mq_fmts, str):
+        _mq_fmts = [_mq_fmts]
+    outfiles.append(f"{outdir}/QC/methyl_qc/methyl_qc.tsv")
+    outfiles += _figs(f"{outdir}/QC/methyl_qc/methyl_qc", _mq_fmts)
+
+    _dmr_fmts = (datajson.get("Params", {}).get("dmr", {}).get("formats") or ["png"])
+    if isinstance(_dmr_fmts, str):
+        _dmr_fmts = [_dmr_fmts]
+    for contrast in comparisons:
+        outfiles.append(f"{outdir}/results/dmr/{contrast}/dmc.tsv")
+        outfiles.append(f"{outdir}/results/dmr/{contrast}/dmr.tsv")
+        outfiles += _figs(f"{outdir}/results/dmr/{contrast}/{contrast}.volcano", _dmr_fmts)
+        outfiles += _figs(f"{outdir}/results/dmr/{contrast}/{contrast}.dmr_summary", _dmr_fmts)
+
+    outfiles.append(f"{outdir}/QC/sexcheck/sexcheck.tsv")
+    outfiles.append(f"{outdir}/QC/qc_summary/qc_summary.tsv")
+    outfiles.append(f"{outdir}/QC/qc_summary/qc_summary.html")
+    if _enabled(datajson, "report"):
+        outfiles.append(f"{outdir}/Bisulfite_report.pptx")
+        outfiles.append(f"{outdir}/Bisulfite_report.xlsx")
+
+    datajson["sample_params"]["paired_samples"] = paired_samples
+    datajson["sample_params"]["single_samples"] = single_samples
+    datajson["sample_params"]["samples"] = samples
+    datajson["sample_params"]["comparisons"] = comparisons
+    datajson["outfiles"] = outfiles
+
+    return _write_raw_json(datajson, outdir)
+
+
 def runRIPseq(
         datajson: Dict[str, Any],
         samples_info_dict: Dict[str, SampleInfo],

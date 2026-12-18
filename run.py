@@ -18,7 +18,7 @@ from src.common.util.ProcessUtil import SignalExit, terminate_all_children
 from src.common.util.SchemaValidatorUtil import SchemaValidator, smart_cast
 from src.common.util.EnvUtil import is_path_like
 from src.common.util.CallbackUtil import ExecutionCallback, DEFAULT_CALLBACK_URL
-from node import runCoCulture, runMERIP, runRNAseq, runncRNAseq, runCLIP, runMutation, runPacVar, runKARRseq, runPeakCalling, runRIPseq, runQuantMS, runtRNAseq, runscRNAseq, runFiberseq, runLRtranscriptome, runDR, runPopulation_genomics, runspatial_transcriptomics
+from node import runCoCulture, runMERIP, runRNAseq, runncRNAseq, runCLIP, runMutation, runPacVar, runKARRseq, runPeakCalling, runATACseq, runBisulfite, runRIPseq, runQuantMS, runtRNAseq, runscRNAseq, runFiberseq, runLRtranscriptome, runDR, runPopulation_genomics, runspatial_transcriptomics
 import logging
 from typing import Dict, Any, List, Optional, Tuple, Set, Union
 logger = setup_logger(__name__, level=logging.DEBUG)
@@ -830,6 +830,8 @@ WORKFLOW_DISPATCH = {
     "PacVar":     lambda cfg, sid, sp, gp, indir, outdir, meta, rf, ci: ("PacVar.smk",    runPacVar(cfg, sid, gp, indir, outdir, rf)),
     "KARRseq":    lambda cfg, sid, sp, gp, indir, outdir, meta, rf, ci: ("KARRseq.smk",   runKARRseq(cfg, sid, indir, outdir, rf)),
     "PeakCalling":lambda cfg, sid, sp, gp, indir, outdir, meta, rf, ci: ("PeakCalling.smk",runPeakCalling(cfg, sid, sp, indir, outdir, rf)),
+    "ATACseq":   lambda cfg, sid, sp, gp, indir, outdir, meta, rf, ci: ("ATACseq.smk",  runATACseq(cfg, sid, sp, indir, outdir, rf)),
+    "Bisulfite": lambda cfg, sid, sp, gp, indir, outdir, meta, rf, ci: ("Bisulfite.smk", runBisulfite(cfg, sid, sp, gp, indir, outdir, rf)),
     "RIPseq":     lambda cfg, sid, sp, gp, indir, outdir, meta, rf, ci: ("RIPseq.smk",   runRIPseq(cfg, sid, sp, indir, outdir, rf)),
     "QuantMS":    lambda cfg, sid, sp, gp, indir, outdir, meta, rf, ci: ("QuantMS.smk",   runQuantMS(cfg, sid, indir, outdir, rf)),
     "tRNAseq":    lambda cfg, sid, sp, gp, indir, outdir, meta, rf, ci: ("tRNAseq.smk",   runtRNAseq(cfg, sid, indir, outdir, meta, rf)),

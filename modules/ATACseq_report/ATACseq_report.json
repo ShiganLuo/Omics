@@ -1,0 +1,32 @@
+{
+  "outdir": "output",
+  "logdir": "logs",
+  "samples": [],
+  "outfiles": [],
+  "qc_dir": null,
+  "tssenrich_dir": null,
+  "fragment_dir": null,
+  "sexcheck_dir": null,
+  "qc_summary_dir": null,
+  "peaks_dir": null,
+  "annotation_dir": null,
+  "ROOT_DIR": null,
+  "Params": {
+    "report": {
+      "generate_report": {
+        "title": "ATAC-seq QC Report",
+        "subtitle": "",
+        "pipeline": "ATAC-seq QC -> peaks -> annotation -> report",
+        "genome": null,
+        "date": null,
+        "top_n": 20,
+        "formats": [
+          "png"
+        ]
+      }
+    }
+  },
+  "env": {
+    "ATACseq_report": "/data/16T/Database/env/report/report.sif"
+  }
+}

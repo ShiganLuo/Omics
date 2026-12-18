@@ -1,0 +1,39 @@
+# Auto-generated Apptainer definition file for idr conda environment
+# Source YAML: idr.yaml
+# Build: apptainer build idr.sif idr.def
+# Or:   apptainer build <output.sif> <def_file>
+# Backend: micromamba
+# Install mode: explicit spec idr.spec.txt
+
+Bootstrap: docker
+From: docker.1ms.run/mambaorg/micromamba:latest
+
+%files
+    idr.spec.txt /opt/conda/idr.spec.txt
+
+%post
+    /bin/bash << 'ENDOFSCRIPT'
+    set -euo pipefail
+    export MAMBA_ROOT_PREFIX="/opt/conda"
+    micromamba create -y -p /opt/conda/envs/idr -f /opt/conda/idr.spec.txt < /dev/null
+    micromamba clean -afy
+    rm /opt/conda/idr.spec.txt
+
+    echo 'export PATH="/opt/conda/envs/idr/bin:$PATH"' >> /etc/profile.d/conda_idr.sh
+    echo 'export CONDA_DEFAULT_ENV=idr' >> /etc/profile.d/conda_idr.sh
+ENDOFSCRIPT
+
+%environment
+    export PATH="/opt/conda/envs/idr/bin:$PATH"
+    export CONDA_DEFAULT_ENV=idr
+
+%runscript
+    exec "$@"
+
+%labels
+    Author genomestability
+    EnvName idr
+
+%help
+    Apptainer image for conda environment 'idr'.
+    Generated from idr.yaml.

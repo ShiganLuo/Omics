@@ -1,0 +1,27 @@
+{
+  "indir": "/data/16T/luosg/workflow/Omics/assests/test/data/bismark",
+  "outdir": "/data/16T/luosg/workflow/Omics/assests/test/data/bismark/output_extract",
+  "logdir": "/data/16T/luosg/workflow/Omics/assests/test/data/bismark/logs",
+  "OUTDIR_ROOT": "/data/16T/luosg/workflow/Omics/assests/test/data/bismark/output_extract",
+  "ROOT_DIR": "/data/16T/luosg/workflow/Omics",
+  "samples": ["sample1", "sample2"],
+  "bam_dir": "/data/16T/luosg/workflow/Omics/assests/test/data/bismark/output_dedup",
+  "bam_suffix": ".dedup",
+  "genome": {
+    "fasta": "/data/16T/luosg/workflow/Omics/assests/test/data/bismark/genome.fa"
+  },
+  "Procedure": {
+    "bismark": null
+  },
+  "Params": {
+    "bismark_extract": {
+      "ignore": 0,
+      "ignore_3prime": 0,
+      "contexts": ["CpG"],
+      "extra_args": null
+    }
+  },
+  "env": {
+    "bismark": "/data/16T/Database/env/bismark/bismark.sif"
+  }
+}

@@ -1,0 +1,6 @@
+name: idr
+channels:
+  - bioconda
+  - conda-forge
+dependencies:
+  - idr=2.0.4.2

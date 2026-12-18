@@ -1,0 +1,470 @@
+{
+  "ROOT_DIR": {
+    "type": "str",
+    "required": false
+  },
+  "tmp_dir": {
+    "type": "str",
+    "nullable": true,
+    "required": false
+  },
+  "outfiles": {
+    "type": "list",
+    "required": true
+  },
+  "env": {
+    "type": "dict",
+    "required": false
+  },
+  "Procedure": {
+    "type": "dict",
+    "required": false
+  },
+  "resources": {
+    "type": "dict",
+    "required": false,
+    "properties": {
+      "default": {
+        "type": "dict",
+        "required": false,
+        "properties": {
+          "threads": {
+            "type": "int",
+            "nullable": true,
+            "required": false
+          },
+          "mem_mb": {
+            "type": "int",
+            "nullable": true,
+            "required": false
+          }
+        }
+      }
+    }
+  },
+  "sample_params": {
+    "type": "dict",
+    "required": true,
+    "properties": {
+      "raw_files": {
+        "type": "list",
+        "nullable": true,
+        "required": false
+      },
+      "samples": {
+        "type": "list",
+        "nullable": true,
+        "required": true
+      },
+      "paired_samples": {
+        "type": "list",
+        "nullable": true,
+        "required": true
+      },
+      "single_samples": {
+        "type": "list",
+        "nullable": true,
+        "required": true
+      }
+    }
+  },
+  "Params": {
+    "type": "dict",
+    "required": true,
+    "properties": {
+      "workflow": {
+        "type": "dict",
+        "required": true,
+        "properties": {
+          "indir": {
+            "type": "str",
+            "nullable": true,
+            "required": false
+          },
+          "outdir": {
+            "type": "str",
+            "nullable": true,
+            "required": false
+          },
+          "logdir": {
+            "type": "str",
+            "nullable": true,
+            "required": false
+          }
+        }
+      },
+      "trim_galore": {
+        "type": "dict",
+        "required": false,
+        "properties": {
+          "trimming_Paired": {
+            "type": "dict",
+            "required": true,
+            "properties": {
+              "quality": {
+                "type": "int",
+                "nullable": true,
+                "required": false
+              },
+              "rrbs": {
+                "type": "bool",
+                "nullable": true,
+                "required": false
+              }
+            }
+          },
+          "trimming_Single": {
+            "type": "dict",
+            "required": true,
+            "properties": {
+              "quality": {
+                "type": "int",
+                "nullable": true,
+                "required": false
+              },
+              "rrbs": {
+                "type": "bool",
+                "nullable": true,
+                "required": false
+              }
+            }
+          }
+        }
+      },
+      "bowtie2": {
+        "type": "dict",
+        "required": false,
+        "properties": {
+          "keep_intermediates": {
+            "type": "bool",
+            "nullable": true,
+            "required": false
+          },
+          "bowtie2_align_paired": {
+            "type": "dict",
+            "required": false,
+            "properties": {
+              "extra_args": {
+                "type": "str",
+                "nullable": true,
+                "required": false
+              }
+            }
+          },
+          "bowtie2_align_single": {
+            "type": "dict",
+            "required": false,
+            "properties": {
+              "extra_args": {
+                "type": "str",
+                "nullable": true,
+                "required": false
+              }
+            }
+          }
+        }
+      },
+      "macs3": {
+        "type": "dict",
+        "required": true,
+        "properties": {
+          "bw": {
+            "type": "int",
+            "nullable": true,
+            "required": true
+          },
+          "pvalue": {
+            "type": "str",
+            "nullable": true,
+            "required": true
+          },
+          "genome_size": {
+            "type": "str",
+            "nullable": true,
+            "required": true
+          },
+          "broad_cutoff": {
+            "type": "str",
+            "nullable": true,
+            "required": true
+          },
+          "macs3_callpeak": {
+            "type": "dict",
+            "required": false,
+            "properties": {
+              "nomodel": {
+                "type": "bool",
+                "nullable": true,
+                "required": false
+              },
+              "shift": {
+                "type": "str",
+                "nullable": true,
+                "required": false
+              },
+              "extsize": {
+                "type": "int",
+                "nullable": true,
+                "required": false
+              },
+              "format": {
+                "type": "str",
+                "nullable": true,
+                "required": false
+              },
+              "keep_dup": {
+                "type": "str",
+                "nullable": true,
+                "required": false
+              },
+              "call_summits": {
+                "type": "bool",
+                "nullable": true,
+                "required": false
+              },
+              "spmr": {
+                "type": "bool",
+                "nullable": true,
+                "required": false
+              },
+              "no_model_bw": {
+                "type": "bool",
+                "nullable": true,
+                "required": false
+              }
+            }
+          },
+          "macs3_cutoff_plot": {
+            "type": "dict",
+            "nullable": true,
+            "required": false,
+            "properties": {
+              "formats": {
+                "type": "list",
+                "nullable": true,
+                "required": false
+              },
+              "dpi": {
+                "type": "int",
+                "nullable": true,
+                "required": false
+              }
+            }
+          }
+        }
+      },
+      "bam_filter": {
+        "type": "dict",
+        "required": false,
+        "properties": {
+          "bam_filter": {
+            "type": "dict",
+            "required": false,
+            "properties": {
+              "filters": {
+                "type": "str",
+                "nullable": true,
+                "required": false
+              },
+              "mapq": {
+                "type": "int",
+                "nullable": true,
+                "required": false
+              },
+              "remove_chrs": {
+                "type": "list",
+                "nullable": true,
+                "required": false
+              },
+              "out_suffix": {
+                "type": "str",
+                "nullable": true,
+                "required": false
+              }
+            }
+          }
+        }
+      },
+      "frip_score": {
+        "type": "dict",
+        "required": false,
+        "properties": {
+          "frip_score": {
+            "type": "dict",
+            "required": false,
+            "properties": {
+              "bam_suffix": {
+                "type": "str",
+                "nullable": true,
+                "required": false
+              }
+            }
+          }
+        }
+      },
+      "tssenrich": {
+        "type": "dict",
+        "required": false,
+        "properties": {
+          "bam_suffix": {
+            "type": "str",
+            "nullable": true,
+            "required": false
+          },
+          "upstream": {
+            "type": "int",
+            "nullable": true,
+            "required": false
+          },
+          "downstream": {
+            "type": "int",
+            "nullable": true,
+            "required": false
+          },
+          "binSize": {
+            "type": "int",
+            "nullable": true,
+            "required": false
+          },
+          "formats": {
+            "type": "list",
+            "nullable": true,
+            "required": false
+          },
+          "dpi": {
+            "type": "int",
+            "nullable": true,
+            "required": false
+          }
+        }
+      },
+      "fragment_size": {
+        "type": "dict",
+        "required": false,
+        "properties": {
+          "plotFragmentSize": {
+            "type": "dict",
+            "nullable": true,
+            "required": false,
+            "properties": {
+              "formats": {
+                "type": "list",
+                "nullable": true,
+                "required": false
+              },
+              "dpi": {
+                "type": "int",
+                "nullable": true,
+                "required": false
+              }
+            }
+          }
+        }
+      },
+      "computeMatrix": {
+        "type": "dict",
+        "required": false,
+        "properties": {
+          "regions": {
+            "type": "str",
+            "nullable": true,
+            "required": false
+          },
+          "mode": {
+            "type": "str",
+            "nullable": true,
+            "required": false
+          },
+          "before": {
+            "type": "int",
+            "nullable": true,
+            "required": false
+          },
+          "after": {
+            "type": "int",
+            "nullable": true,
+            "required": false
+          },
+          "binSize": {
+            "type": "int",
+            "nullable": true,
+            "required": false
+          },
+          "samples": {
+            "type": "list",
+            "nullable": true,
+            "required": false
+          }
+        }
+      },
+      "sexcheck": {
+        "type": "dict",
+        "required": false,
+        "properties": {
+          "ratio_xy_threshold": {
+            "type": "float",
+            "nullable": true,
+            "required": false
+          },
+          "y_min_frac": {
+            "type": "float",
+            "nullable": true,
+            "required": false
+          }
+        }
+      },
+      "report": {
+        "type": "dict",
+        "required": false,
+        "properties": {
+          "generate_report": {
+            "type": "dict",
+            "required": false,
+            "properties": {
+              "title": {
+                "type": "str",
+                "nullable": true,
+                "required": false
+              },
+              "genome": {
+                "type": "str",
+                "nullable": true,
+                "required": false
+              },
+              "date": {
+                "type": "str",
+                "nullable": true,
+                "required": false
+              },
+              "formats": {
+                "type": "list",
+                "nullable": true,
+                "required": false
+              },
+              "dpi": {
+                "type": "int",
+                "nullable": true,
+                "required": false
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  "genome": {
+    "type": "dict",
+    "required": false,
+    "properties": {
+      "default": {
+        "type": "str",
+        "nullable": true,
+        "required": false
+      },
+      "references": {
+        "type": "dict",
+        "required": false
+      }
+    }
+  }
+}

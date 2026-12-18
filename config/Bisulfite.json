@@ -1,0 +1,236 @@
+{
+  "sample_params": {
+    "raw_files": [],
+    "samples": [],
+    "paired_samples": [],
+    "single_samples": [],
+    "comparisons": {}
+  },
+  "Params": {
+    "workflow": {
+      "indir": "",
+      "outdir": "",
+      "logdir": "",
+      "assay": "WGBS"
+    },
+    "trim_galore": {
+      "trimming_Paired": {
+        "quality": 20,
+        "rrbs": null
+      },
+      "trimming_Single": {
+        "quality": 20,
+        "rrbs": null
+      }
+    },
+    "bismark": {
+      "bismark_align": {
+        "extra_args": null
+      }
+    },
+    "bismark_extract": {
+      "ignore": null,
+      "ignore_3prime": null,
+      "contexts": null,
+      "extra_args": null
+    },
+    "methyl_qc": {
+      "formats": [
+        "png",
+        "pdf"
+      ],
+      "dpi": 300
+    },
+    "dmr": {
+      "engine": "dss",
+      "min_cov": 10,
+      "padj_cut": 0.05,
+      "dss": {
+        "minlen": 100,
+        "mincpg": 3,
+        "pct_sig": 0.8
+      },
+      "methylkit": {
+        "correction": "slim",
+        "tiling": true
+      },
+      "formats": [
+        "png",
+        "pdf"
+      ],
+      "dpi": 300
+    },
+    "sexcheck": {
+      "ratio_xy_threshold": null,
+      "y_min_frac": null
+    },
+    "report": {
+      "generate_report": {
+        "title": "Bisulfite Methylation Report",
+        "subtitle": "",
+        "pipeline": "FastQC → TrimGalore(--rrbs) → Bismark → [dedup: WGBS] → methylation extractor → DMC/DMR (DSS/methylKit)",
+        "genome": "GRCm39 (mm39)",
+        "date": "",
+        "top_n": 5,
+        "formats": [
+          "png",
+          "pdf"
+        ],
+        "dpi": 300
+      }
+    }
+  },
+  "genome": {
+    "default": "GRCm39",
+    "references": {
+      "GRCm39": {
+        "fasta": "/data/16T/Database/Reference/mouse/GENCODE/GRCm39/GRCm39.primary_assembly.genome.fa",
+        "gtf": "/data/16T/Database/Reference/mouse/GENCODE/GRCm39/gencode.vM38.primary_assembly.basic.annotation.gtf",
+        "bowtie2_index_prefix": "/data/16T/Database/Reference/mouse/GENCODE/GRCm39/bowtie2/genome",
+        "te_gtf": "/data/16T/Database/Reference/mouse/GENCODE/GRCm39/GRCm39_GENCODE_rmsk_TE.gtf",
+        "tss_bed": "/data/16T/Database/Reference/mouse/GENCODE/GRCm39/tss_regions.bed",
+        "fai_index": "/data/16T/Database/Reference/mouse/GENCODE/GRCm39/GRCm39.primary_assembly.genome.fa.fai",
+        "dict_index": "/data/16T/Database/Reference/mouse/GENCODE/GRCm39/GRCm39.primary_assembly.genome.dict",
+        "sex_chroms": [
+          "chrX",
+          "chrY"
+        ],
+        "chrom_alias": null,
+        "bisulfite_index": null
+      },
+      "GRCh38": {
+        "fasta": "/data/16T/Database/Reference/human/GENCODE/GRCh38/GRCh38.primary_assembly.genome.fa",
+        "gtf": "/data/16T/Database/Reference/human/GENCODE/GRCh38/gencode.v49.primary_assembly.basic.annotation.gtf",
+        "bowtie2_index_prefix": null,
+        "te_gtf": "/data/16T/Database/Reference/human/GENCODE/GRCh38/GRCh38_GENCODE_rmsk_TE.gtf",
+        "tss_bed": "/data/16T/Database/Reference/human/GENCODE/GRCh38/tss_regions.bed",
+        "fai_index": "/data/16T/Database/Reference/human/GENCODE/GRCh38/GRCh38.primary_assembly.genome.fa.fai",
+        "dict_index": "/data/16T/Database/Reference/human/GENCODE/GRCh38/GRCh38.primary_assembly.genome.dict",
+        "sex_chroms": [
+          "chrX",
+          "chrY"
+        ],
+        "chrom_alias": null,
+        "bisulfite_index": null
+      },
+      "Mmul_10": {
+        "fasta": "/data/16T/Database/Reference/mulatta/ENSEMBL/Mmul_10/Macaca_mulatta.Mmul_10.dna.toplevel.fa",
+        "gtf": "/data/16T/Database/Reference/mulatta/ENSEMBL/Mmul_10/Macaca_mulatta.Mmul_10.116.gtf",
+        "bowtie2_index_prefix": null,
+        "te_gtf": "/data/16T/Database/Reference/mulatta/ENSEMBL/Mmul_10/rheMac10_rmsk_TE.gtf",
+        "tss_bed": "/data/16T/Database/Reference/mulatta/ENSEMBL/Mmul_10/tss_regions.bed",
+        "fai_index": "/data/16T/Database/Reference/mulatta/ENSEMBL/Mmul_10/Macaca_mulatta.Mmul_10.dna.toplevel.fa.fai",
+        "dict_index": "/data/16T/Database/Reference/mulatta/ENSEMBL/Mmul_10/Macaca_mulatta.Mmul_10.dna.toplevel.dict",
+        "sex_chroms": [
+          "X",
+          "Y"
+        ],
+        "chrom_alias": {
+          "1": "chr1",
+          "2": "chr2",
+          "3": "chr3",
+          "4": "chr4",
+          "5": "chr5",
+          "6": "chr6",
+          "7": "chr7",
+          "8": "chr8",
+          "9": "chr9",
+          "10": "chr10",
+          "11": "chr11",
+          "12": "chr12",
+          "13": "chr13",
+          "14": "chr14",
+          "15": "chr15",
+          "16": "chr16",
+          "17": "chr17",
+          "18": "chr18",
+          "19": "chr19",
+          "20": "chr20",
+          "X": "chrX",
+          "Y": "chrY",
+          "MT": "chrMT"
+        },
+        "bisulfite_index": null
+      }
+    }
+  },
+  "env": {
+    "env_dir": "/data/16T/Database/env",
+    "qc_summary": "/data/16T/Database/env/report/report.sif",
+    "Bisulfite_report": "/data/16T/Database/env/report/report.sif",
+    "bismark": "/data/16T/Database/env/bismark/bismark.sif",
+    "dmr": "/data/16T/Database/env/dmr/dmr.sif",
+    "fastqc": "/data/16T/Database/env/fastqc/fastqc.sif",
+    "methyl_qc": "/data/16T/Database/env/fragment_size/fragment_size.sif",
+    "samtools": "/data/16T/Database/env/samtools/samtools.sif",
+    "sexcheck": "/data/16T/Database/env/fragment_size/fragment_size.sif",
+    "trim-galore": "/data/16T/Database/env/trim-galore/trim-galore.sif"
+  },
+  "resources": {
+    "default": {
+      "threads": 2,
+      "mem_mb": 8000
+    },
+    "bismark_genome_preparation": {
+      "threads": 4,
+      "mem_mb": 8000
+    },
+    "bismark_align": {
+      "threads": 8,
+      "mem_mb": 16000
+    },
+    "bismark_dedup": {
+      "threads": 4,
+      "mem_mb": 16000
+    },
+    "bismark_extract": {
+      "threads": 4,
+      "mem_mb": 16000
+    },
+    "dmr": {
+      "threads": 4,
+      "mem_mb": 16000
+    },
+    "fastqc": {
+      "threads": 2,
+      "mem_mb": 8000
+    },
+    "generate_report": {
+      "threads": 1,
+      "mem_mb": 8000
+    },
+    "methyl_qc": {
+      "threads": 1,
+      "mem_mb": 8000
+    },
+    "qc_summary": {
+      "threads": 1,
+      "mem_mb": 8000
+    },
+    "sexcheck": {
+      "threads": 1,
+      "mem_mb": 8000
+    },
+    "sexcheck_idxstats": {
+      "threads": 1,
+      "mem_mb": 8000
+    },
+    "trimming_Paired": {
+      "threads": 6,
+      "mem_mb": 8000
+    },
+    "trimming_Single": {
+      "threads": 6,
+      "mem_mb": 4000
+    }
+  },
+  "Procedure": {
+    "trim_galore": null,
+    "samtools": null,
+    "bismark": null,
+    "fastqc": null
+  },
+  "outfiles": [],
+  "ROOT_DIR": "",
+  "tmp_dir": null
+}

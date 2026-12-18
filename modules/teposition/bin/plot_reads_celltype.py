@@ -256,8 +256,8 @@ def add_legend(fig: Any, ax: Any, top_ct: Sequence[str]) -> None:
     pos = ax.get_position()
     axes_h_in = (pos.y1 - pos.y0) * fig.get_size_inches()[1]
     y = -(0.75 / axes_h_in)
-    ax.legend(handles, list(top_ct) + [OTHER], loc="upper left",
-              bbox_to_anchor=(0.02, y), ncol=3, fontsize=8.5,
+    ax.legend(handles, list(top_ct) + [OTHER], loc="upper right",
+              bbox_to_anchor=(1.0, y), ncol=3, fontsize=8.5,
               frameon=False, handlelength=1.2, handleheight=0.8,
               columnspacing=1.2)
 

@@ -32,8 +32,11 @@ def _reannotate_marker(wildcards):
 
 rule sccoda_run:
     """scCODA differential abundance (pertpy): one job per tissue x counter,
-    running the sample_params.design comparison design scoped to its tissue
-    (multi-group entries as ordered 'groups' bars, pairwise as group_pairs).
+    running the sample_params.design comparison design scoped to its tissue.
+    Multi-group entries follow the entry's coding: explicit vs_ref = ONE
+    model with the ordered 'groups' bars (first group = baseline);
+    consecutive/all_pairs/helmert (default consecutive) = expanded into
+    pairwise group_pairs runs (one scCODA model per derived contrast).
     Consumes the scanpy_auto h5ad (obs: sample_id + cell_type); when cluster
     annotation overrides are configured for the tissue, the reannotate marker
     orders this rule after the in-place label fix."""

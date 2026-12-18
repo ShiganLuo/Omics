@@ -24,7 +24,7 @@ https://www.sc-best-practices.org/conditions/compositional/）。每个模块
 | key | 默认 | 含义 |
 |---|---|---|
 | `enabled` | `false` | 开关；仅当启用时 node.py 才注册报告目标 |
-| `compare` | `{}` | JSON 设计 `{tissue: {contrast: entry}}`。`entry` = DESeq2 `group_pairs` 的键（`control_group_name`、`experimental_group_name`、`control_samples`、`experimental_samples`），或多组对比的有序 `groups: [{name, samples}]` 列表（第一组 = scCODA 基准水平；其后每组与基准比较；堆叠图每组画一根连续的柱，该组样本累加进柱中）。contrast 键即输出文件名。**为空 = 共享 `Params.scanpy.<counter>.scanpy_pseudobulk.compare`**（裸样本名字符串条目，转成单样本 group_pairs）；手填设计优先 |
+| `compare` | `{}` | JSON 设计 `{tissue: {contrast: entry}}`。`entry` = DESeq2 `group_pairs` 的键（`control_group_name`、`experimental_group_name`、`control_samples`、`experimental_samples`），或 `sample_params.design` 的对比条目（按 `coding` 语义展开；`common.smk::comparison_design(view="native")`）。**多组条目**：显式 `coding: "vs_ref"` 时作为单模型原样交给 scCODA（有序 `groups: [{name, samples}]` 列表，第一组 = scCODA 基准水平，其后每组与基准比较；堆叠图每组画一根连续的柱，该组样本累加进柱中；对比键即输出文件名）；`coding` 为 `consecutive` / `all_pairs` / `helmert`（含缺省 `consecutive`）时按 coding 展开为两两 run，输出键为 `<对比名>.<参照>_vs_检验>`（与 pairwise 视图派生规则一致，前者为参照）。**为空 = 共享 `Params.scanpy.<counter>.scanpy_pseudobulk.compare`**（裸样本名字符串条目，转成单样本 group_pairs）；手填设计优先 |
 | `ref_celltype` | `automatic` | scCODA 参考细胞类型 |
 | `formula` | `condition` | 设计公式（必须含 `condition`） |
 | `credible_threshold` | `0.9` | `is_credible` 的后验阈值 |

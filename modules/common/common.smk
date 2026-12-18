@@ -759,8 +759,14 @@ def comparison_design(design_source, tissue, view, tissue_samples=None):
         pairwise group_pairs entries (consumed by pseudobulk-style
         differential analysis; DE has no multi-group object, so the sequence
         must be expanded); ``"native"`` — pairwise entries map to
-        group_pairs, multi-group entries keep the ordered groups shape
-        as-is (consumed by sccoda stacked bar charts, first group = baseline).
+        group_pairs; multi-group entries with an explicit
+        ``coding="vs_ref"`` keep the ordered groups shape as-is (ONE sccoda
+        model, first group = baseline; consumed by sccoda stacked bar
+        charts); multi-group entries with any other coding
+        (consecutive / all_pairs / helmert, the design default is
+        consecutive) are expanded into pairwise entries exactly like the
+        pairwise view — sccoda then runs one pairwise model per derived
+        contrast, honouring the design's coding semantics.
     tissue_samples : dict, optional
         {tissue: [sample_id, ...]}; when provided, verifies that each
         group's samples belong to that tissue.
@@ -772,17 +778,19 @@ def comparison_design(design_source, tissue, view, tissue_samples=None):
         ``"{contrast_name}.{derived_name}"`` (derived name =
         ``"{ref}_vs_{test}"`` in every coding; the helmert ref side is a
         synthetic ``prev_mean`` group with samples = the merged
-        samples of all preceding groups); in the native view the key is the
-        contrast name. The key drives output naming (da_sccoda_{key}, DEG
-        directories).
+        samples of all preceding groups); in the native view the key is
+        the contrast name (2-group entries and explicit ``vs_ref``
+        multi-group entries) or ``"{contrast_name}.{derived_name}"``
+        (multi-group entries expanded by coding). The key drives output
+        naming (da_sccoda_{key}, DEG directories).
 
     Raises
     ------
     ValueError
         Semantic errors: missing design entry, references to unregistered
         group names, samples shared between groups, samples outside the
-        tissue, a multi-group entry whose ref is not the first group
-        (native), colliding derived keys, etc.
+        tissue, a multi-group entry with coding=vs_ref whose ref is not
+        the first group (native), colliding derived keys, etc.
     """
     if view not in ("pairwise", "native"):
         raise ValueError(f"comparison_design: unknown view {view!r}")
@@ -873,18 +881,36 @@ def comparison_design(design_source, tissue, view, tissue_samples=None):
                     "control_samples": resolve([ctrl]),
                     "experimental_samples": resolve([test]),
                 }
-            else:
+            elif coding == "vs_ref":
                 if ref is not None and ref != names[0]:
                     raise ValueError(
-                        f"{where}: multi-group entry goes to sccoda as-is "
-                        f"(first column is the baseline) so ref must be the "
-                        f"first group — got ref='{ref}', first='{names[0]}'; "
-                        f"to use another group as the baseline, split it "
-                        f"into pairwise vs_ref contrasts")
+                        f"{where}: multi-group entry with coding=vs_ref "
+                        f"goes to sccoda as ONE model (first column is the "
+                        f"baseline) so ref must be the first group — got "
+                        f"ref='{ref}', first='{names[0]}'; to compare "
+                        f"against a different baseline, use consecutive / "
+                        f"all_pairs / helmert codings instead (they expand "
+                        f"into pairwise runs)")
                 result[cname] = {
                     "groups": [{"name": n, "samples": resolve([n])}
                                for n in names],
                 }
+            else:
+                for dname, ctrl, test, ctrl_names, test_names in (
+                        _pairwise_pairs(names, ref, coding)):
+                    key = f"{cname}.{dname}"
+                    if key in result:
+                        raise ValueError(
+                            f"{cpath}: derived contrast '{key}' collides "
+                            f"with an earlier entry — rename the contrast or "
+                            f"the group to resolve the duplicate derived "
+                            f"contrast")
+                    result[key] = {
+                        "control_group_name": ctrl,
+                        "experimental_group_name": test,
+                        "control_samples": resolve(ctrl_names),
+                        "experimental_samples": resolve(test_names),
+                    }
             continue
 
         pairs = _pairwise_pairs(names, ref, coding)

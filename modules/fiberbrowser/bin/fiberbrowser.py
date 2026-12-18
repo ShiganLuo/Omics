@@ -541,20 +541,46 @@ def parse_bed_elements(bed_path: str, chrom: str, start: int, end: int
     return sorted(out, key=lambda g: (g["start"], g["end"]))
 
 
+def pack_lanes(genes: List[dict], gap: int) -> int:
+    """Greedy lane packing for element tracks: longest element first, each
+    placed on the first lane whose intervals all clear it by >= gap bp (the
+    gap keeps name labels apart).  Attaches g['lane']; returns lane count.
+    """
+    lanes: List[List[Tuple[int, int]]] = []
+    order = sorted(genes, key=lambda g: (g["end"] - g["start"], g["start"]),
+                   reverse=True)
+    for g in order:
+        placed = False
+        for li, ivs in enumerate(lanes):
+            if all(g["end"] + gap <= a or g["start"] - gap >= b
+                   for a, b in ivs):
+                ivs.append((g["start"], g["end"]))
+                g["lane"] = li
+                placed = True
+                break
+        if not placed:
+            lanes.append([(g["start"], g["end"])])
+            g["lane"] = len(lanes) - 1
+    return len(lanes)
+
+
 def draw_gene_track(ax, genes: List[dict], start: int, end: int, span: int,
-                    track_label: str = "gene"
+                    track_label: str = "gene", pack: bool = False
                     ) -> None:
     """Gene-structure row(s): exon boxes on a strand-arrowed backbone line,
-    one stacked row per gene model, name above each model."""
+    one stacked row per gene model, name above each model.  With pack=True
+    rows are packed lanes (see pack_lanes) instead of one model per row."""
     ax.set_xlim(0, span)
     ax.set_xticks([])
     ax.set_yticks([])
     for s in ax.spines.values():
         s.set_visible(False)
     n_rows = max(1, len(genes))
+    if pack and genes:
+        n_rows = max(1, max(g["lane"] for g in genes) + 1)
     ax.set_ylim(-0.5, n_rows - 0.5)
     for idx, g in enumerate(genes):
-        y = n_rows - 1 - idx
+        y = n_rows - 1 - (g.get("lane", idx) if pack else idx)
         gs, ge = max(g["start"], start), min(g["end"], end)
         ax.plot([gs - start, ge - start], [y, y], lw=0.9, color=NUC_LINE,
                 solid_capstyle="butt", zorder=1)
@@ -723,7 +749,14 @@ def plot_locus(locus, samples, out_base, image_formats=None,
     else:
         genes = parse_gtf_genes(gtf, chrom, start, end,
                                 te=(gtf_format == "te")) if gtf else []
+    pack_track = bool(genes) and (gtf_format == "te"
+                                  or bool(gtf and gtf.endswith(
+                                      (".bed", ".bed.gz"))))
+    if pack_track:
+        pack_lanes(genes, max(150, int(span * 0.03)))
     n_gene_rows = max(1, len(genes))
+    if pack_track:
+        n_gene_rows = max(1, max(g["lane"] for g in genes) + 1)
     gene_ratio = 0.5 + 0.35 * n_gene_rows
     if zoom:
         n_rows = n + 3 * n + (1 if gtf else 0) + 1
@@ -911,7 +944,8 @@ def plot_locus(locus, samples, out_base, image_formats=None,
     if gtf:
         ax = axes[row]; row += 1
         draw_gene_track(ax, genes, start, end, span,
-                        "TE" if gtf_format == "te" else "gene")
+                        "TE" if gtf_format == "te" else "gene",
+                        pack=pack_track)
 
     if zoom:
         best = None
@@ -1127,8 +1161,9 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
                         "an annotation track (exon boxes/element blocks, "
                         "strand arrows, names) at the bottom of every "
                         "figure; BED input draws one block per row labeled "
-                        "by the name column; the zoom's grey key shadow "
-                        "extends across it")
+                        "by the name column, packed into lanes longest-first "
+                        "so short non-overlapping elements share rows; the "
+                        "zoom's grey key shadow extends across it")
     p.add_argument("--gtf-format", default="gene", choices=["gene", "te"],
                    help="annotation dialect of --gtf: 'gene' = standard gene "
                         "models (rows merged per gene_id); 'te' = "

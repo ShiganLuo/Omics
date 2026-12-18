@@ -43,7 +43,7 @@ config 位于 `Params.fiberbrowser` 下,与引擎 CLI 一一对应:
 | `variants` | `--variant`(可重复) | plain, zoom | `plain` 出 `<name>.<fmt>`;`zoom` 出 `<name>_zoom.<fmt>`(框选 + 放大行,元件见 §2.5) |
 | `max_fibers` | `--max-fibers` | 12 | 每样本纤维行数上限,按窗口内比对碱基数降序取 |
 | `zoom_bp` | `--zoom-bp` | 2100 | zoom 蓝框宽度(bp);灰影重点区为其 1/3 |
-| `gtf` | `--gtf` | — | 可选注释路径:GTF/GTF.gz(基因结构轨道,同 gene_id 合并一行)或 BED/BED.gz(每行一块、按第 4 列名标注);zoom 灰影延伸贯穿该轨道(元件见 §2.4) |
+| `gtf` | `--gtf` | — | 可选注释路径:GTF/GTF.gz(gene 方言 = 基因结构轨道,同 gene_id 合并一行;te 方言 = 每元件一行)或 BED/BED.gz(每行一块、按第 4 列名标注)。te/BED 元件轨道按行长贪心装箱:最长元件独占行、互不重叠(含标签间距)的短元件共享行;zoom 灰影延伸贯穿该轨道(元件见 §2.4) |
 | `gtf_format` | `--gtf-format` | gene | `--gtf` 的注释方言:gene = 标准基因模型(同 gene_id 合并一行);te = RepeatMasker 式 TE GTF(gene_id=家族、transcript_id=拷贝号):每条元件独立一行、按拷贝号标注、元件间不画内含子骨架线,轨道名显示 TE |
 | `cluster` | `--cluster` | false | 可选:对纤维行按逐 bin MSP 可及性模式聚类(全部纤维两样本池化、Hamming 距离平均链层次聚类);行按簇重排、每簇展示至多 `--max-fibers` 条代表分子(按窗口内比对碱基降序),右缘 tab10 括号 + `cK nN` 计数(计数为该簇全部纤维数) |
 | `cluster_k` | `--cluster-k` | 0 | 簇数;0 = 自动(silhouette 最优,搜索范围 2..k_max,k_max = max(6, min(15, 纤维数/20)),随覆盖深度扩展、平均每簇保底 ~20 条) |

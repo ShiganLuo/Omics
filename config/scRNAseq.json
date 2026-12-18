@@ -402,6 +402,42 @@
           "Y": "chrY",
           "MT": "chrMT"
         }
+      },
+      "Mmul_T2T": {
+        "fasta": "/data/16T/Database/Reference/mulatta/NCBI/Mmul_T2T/GCF_049350105.2_T2T-MMU8v2.0_genomic.fa",
+        "gtf": "/data/16T/Database/Reference/mulatta/NCBI/Mmul_T2T/GCF_049350105.2_T2T-MMU8v2.0_genomic.gtf",
+        "geneIDAnno":null,
+        "te_bed": null,
+        "scTE_index": null,
+        "cellranger_ref_dir": null,
+        "star_index_dir":null,
+        "fai_index": "/data/16T/Database/Reference/mulatta/NCBI/Mmul_T2T/GCF_049350105.2_T2T-MMU8v2.0_genomic.fa.fai",
+        "dict_index": "/data/16T/Database/Reference/mulatta/NCBI/Mmul_T2T/GCF_049350105.2_T2T-MMU8v2.0_genomic.dict",
+        "sex_chroms": ["NC_133426.1", "NC_133427.1"],
+        "chrom_alias": {
+          "NC_133406.1": "chr1",
+          "NC_133407.1": "chr2",
+          "NC_133408.1": "chr3",
+          "NC_133409.1": "chr4",
+          "NC_133410.1": "chr5",
+          "NC_133411.1": "chr6",
+          "NC_133412.1": "chr7",
+          "NC_133413.1": "chr8",
+          "NC_133414.1": "chr9",
+          "NC_133415.1": "chr10",
+          "NC_133416.1": "chr11",
+          "NC_133417.1": "chr12",
+          "NC_133418.1": "chr13",
+          "NC_133419.1": "chr14",
+          "NC_133420.1": "chr15",
+          "NC_133421.1": "chr16",
+          "NC_133422.1": "chr17",
+          "NC_133423.1": "chr18",
+          "NC_133424.1": "chr19",
+          "NC_133425.1": "chr20",
+          "NC_133426.1": "chrX",
+          "NC_133427.1": "chrY"
+        }
       }
     }
   },

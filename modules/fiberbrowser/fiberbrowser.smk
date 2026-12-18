@@ -50,6 +50,7 @@ rule fiberbrowser:
         max_fibers = config.get("Params", {}).get("fiberbrowser", {}).get("max_fibers", 12),
         zoom_bp = config.get("Params", {}).get("fiberbrowser", {}).get("zoom_bp", 2100),
         gtf = config.get("Params", {}).get("fiberbrowser", {}).get("gtf"),
+        gtf_format = config.get("Params", {}).get("fiberbrowser", {}).get("gtf_format", "gene"),
         zoom_center = config.get("Params", {}).get("fiberbrowser", {}).get("zoom_center"),
         zoom_center_mode = config.get("Params", {}).get("fiberbrowser", {}).get("zoom_center_mode"),
         sample_order = config.get("Params", {}).get("fiberbrowser", {}).get("sample_order"),
@@ -79,6 +80,7 @@ rule fiberbrowser:
             ]
             if params.gtf:
                 cmd += ["--gtf", str(params.gtf)]
+                cmd += ["--gtf-format", str(params.gtf_format)]
             if params.zoom_center is not None:
                 cmd += ["--zoom-center", str(params.zoom_center)]
             if params.zoom_center_mode:

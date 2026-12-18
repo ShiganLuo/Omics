@@ -17,6 +17,7 @@
       "max_fibers": 12,
       "zoom_bp": 2100,
       "gtf": null,
+      "gtf_format": "gene",
       "zoom_center": null,
       "zoom_center_mode": null,
       "sample_order": null,

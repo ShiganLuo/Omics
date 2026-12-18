@@ -83,6 +83,12 @@
             "required": false,
             "description": "Optional GTF/GTF.gz annotation path. When set, every figure gains a gene-structure track (exon boxes, strand arrows, gene names; one row per gene model overlapping the locus) below the sample blocks, and the zoom's grey key shadow extends across it."
           },
+          "gtf_format": {
+            "type": "str",
+            "nullable": true,
+            "required": false,
+            "description": "Annotation dialect of gtf: 'gene' = standard gene models (rows merged per gene_id); 'te' = RepeatMasker-style TE GTF (gene_id = family, transcript_id = copy id): one row per element, labeled by copy id, no intron backbone between elements."
+          },
           "zoom_center": {
             "type": "int",
             "nullable": true,

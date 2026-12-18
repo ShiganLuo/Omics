@@ -459,14 +459,17 @@ def fire_score_track(fibers: List[dict], start: int, end: int
     return out
 
 
-def parse_gtf_genes(gtf_path: str, chrom: str, start: int, end: int
-                    ) -> List[dict]:
+def parse_gtf_genes(gtf_path: str, chrom: str, start: int, end: int,
+                    te: bool = False) -> List[dict]:
     """Gene models overlapping [start, end) from a GTF/GTF.gz.
 
     One pass over the annotation; keeps only `gene`/`exon` features of
     `chrom` inside the locus.  Exons are merged per gene_id (union of all
-    transcripts) so the drawn model stays compact.  Returns models sorted by
-    start: {'name', 'strand', 'start', 'end', 'exons': [(a, b), ...]}.
+    transcripts) so the drawn model stays compact.  With te=True the model
+    key is transcript_id instead (RepeatMasker-style TE GTF: gene_id is the
+    family, transcript_id the copy id), so every element stays its own row
+    labeled by its copy id.  Returns models sorted by start: {'name',
+    'strand', 'start', 'end', 'exons': [(a, b), ...]}.
     """
     import gzip
     opener = gzip.open if gtf_path.endswith(".gz") else open
@@ -484,6 +487,10 @@ def parse_gtf_genes(gtf_path: str, chrom: str, start: int, end: int
             attrs = f[8]
             m = re.search(r'gene_id "([^"]+)"', attrs)
             gid = m.group(1) if m else f"{chrom}:{a}-{b}"
+            if te:
+                t = re.search(r'transcript_id "([^"]+)"', attrs)
+                if t:
+                    gid = t.group(1)
             nm = re.search(r'gene_name "([^"]+)"', attrs)
             g = genes.setdefault(gid, {"name": nm.group(1) if nm and
                                        nm.group(1) else gid,
@@ -503,7 +510,8 @@ def parse_gtf_genes(gtf_path: str, chrom: str, start: int, end: int
         g["exons"] = merged
     return sorted(genes.values(), key=lambda g: (g["start"], g["end"]))
 
-def draw_gene_track(ax, genes: List[dict], start: int, end: int, span: int
+def draw_gene_track(ax, genes: List[dict], start: int, end: int, span: int,
+                    track_label: str = "gene"
                     ) -> None:
     """Gene-structure row(s): exon boxes on a strand-arrowed backbone line,
     one stacked row per gene model, name above each model."""
@@ -534,12 +542,13 @@ def draw_gene_track(ax, genes: List[dict], start: int, end: int, span: int
             x += step
         ax.text((gs + ge) / 2 - start, y + 0.22, g["name"], ha="center",
                 va="bottom", fontsize=6.5)
-    ax.set_ylabel("gene", fontsize=7, rotation=0, ha="right", va="center")
+    ax.set_ylabel(track_label, fontsize=7, rotation=0, ha="right", va="center")
 
 
 def plot_locus(locus, samples, out_base, image_formats=None,
                max_fibers=12, dpi=300, zoom=False, zoom_bp=2100, gtf=None,
-               zoom_center=None, zoom_center_mode=None, group_labels=None):
+               gtf_format="gene", zoom_center=None, zoom_center_mode=None,
+               group_labels=None):
     """Render the paper-style locus figure (Fig 2H scheme) to disk.
 
     locus: (chrom, start, end, name); samples: [(label, fibers)] in display
@@ -552,7 +561,8 @@ def plot_locus(locus, samples, out_base, image_formats=None,
     formats = image_formats or ["png"]
     span = end - start
     n = len(samples)
-    genes = parse_gtf_genes(gtf, chrom, start, end) if gtf else []
+    genes = parse_gtf_genes(gtf, chrom, start, end,
+                            te=(gtf_format == "te")) if gtf else []
     n_gene_rows = max(1, len(genes))
     gene_ratio = 0.5 + 0.35 * n_gene_rows
     if zoom:
@@ -677,7 +687,8 @@ def plot_locus(locus, samples, out_base, image_formats=None,
 
     if gtf:
         ax = axes[row]; row += 1
-        draw_gene_track(ax, genes, start, end, span)
+        draw_gene_track(ax, genes, start, end, span,
+                        "TE" if gtf_format == "te" else "gene")
 
     if zoom:
         best = None
@@ -893,6 +904,13 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
                         "(exon boxes, strand arrows, names) at the bottom of "
                         "every figure; the zoom's grey key shadow extends "
                         "across it")
+    p.add_argument("--gtf-format", default="gene", choices=["gene", "te"],
+                   help="annotation dialect of --gtf: 'gene' = standard gene "
+                        "models (rows merged per gene_id); 'te' = "
+                        "RepeatMasker-style TE GTF (gene_id = family, "
+                        "transcript_id = copy id): one row per element, "
+                        "labeled by copy id, no intron backbone between "
+                        "elements")
     p.add_argument("--zoom-center", type=int, default=None,
                    help="genomic coordinate the blue zoom box (and its grey "
                         "key shadow) is centered on; default: the best "
@@ -946,7 +964,8 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
         out_base = str(out_dir / (name if variant == "plain" else f"{name}_zoom"))
         plot_locus(locus, samples, out_base, formats, args.max_fibers, args.dpi,
                    zoom=(variant == "zoom"), zoom_bp=args.zoom_bp,
-                   gtf=args.gtf, zoom_center=args.zoom_center,
+                   gtf=args.gtf, gtf_format=args.gtf_format,
+                   zoom_center=args.zoom_center,
                    zoom_center_mode=args.zoom_center_mode,
                    group_labels=group_labels)
     return 0

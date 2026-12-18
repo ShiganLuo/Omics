@@ -44,6 +44,7 @@ config 位于 `Params.fiberbrowser` 下,与引擎 CLI 一一对应:
 | `max_fibers` | `--max-fibers` | 12 | 每样本纤维行数上限,按窗口内比对碱基数降序取 |
 | `zoom_bp` | `--zoom-bp` | 2100 | zoom 蓝框宽度(bp);灰影重点区为其 1/3 |
 | `gtf` | `--gtf` | — | 可选 GTF/GTF.gz 注释;设置后每张图底部加基因结构轨道,zoom 灰影延伸贯穿该轨道(元件见 §2.4) |
+| `gtf_format` | `--gtf-format` | gene | `--gtf` 的注释方言:gene = 标准基因模型(同 gene_id 合并一行);te = RepeatMasker 式 TE GTF(gene_id=家族、transcript_id=拷贝号):每条元件独立一行、按拷贝号标注、元件间不画内含子骨架线,轨道名显示 TE |
 | `zoom_center` | `--zoom-center` | — | 蓝框(与灰影)中心的基因组坐标;显式指定时优先于一切自动规则。缺省自动选择(规则见 §3.7);越界值收敛到位点内,落在无读段覆盖处会告警 |
 | `zoom_center_mode` | `--zoom-center-mode` | — | `zoom_center` 为空时的自动选心规则:`diff-fire` = 两组间 FIRE score 差值最大处;`diff-cpg` = 两组间 m5CpG 差值最大处(恰好需要两个分组;算法见 §3.7) |
 | `sample_order` | `--sample-order` | — | 逗号分隔 sample_id,固定样本自上而下显示顺序(如 `s_youth,s_aged`);未列出的样本按输入序排在所列样本之后 |

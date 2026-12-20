@@ -12,13 +12,14 @@
   "Params": {
     "provirus": {
       "enabled": false,
-      "rmsk_gtf": null,
-      "annotation_fasta": null,
+      "loci_tsv": null,
       "ltr_family": null,
-      "int_family": null,
       "min_int_bp": 5000,
       "cluster_gap": 1000,
       "solo_copies": [],
+      "rmsk_gtf": null,
+      "annotation_fasta": null,
+      "int_family": null,
       "per_copy_tsv": null,
       "gene_map": null,
       "sample_notes": null,

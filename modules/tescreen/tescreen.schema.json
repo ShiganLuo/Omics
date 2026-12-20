@@ -1,0 +1,173 @@
+{
+  "outdir": {
+    "type": "str",
+    "nullable": true,
+    "required": true
+  },
+  "logdir": {
+    "type": "str",
+    "nullable": true,
+    "required": true
+  },
+  "ROOT_DIR": {
+    "type": "str",
+    "nullable": true,
+    "required": false
+  },
+  "sample_bams": {
+    "type": "dict",
+    "nullable": true,
+    "required": true,
+    "description": "sample_id -> scRNA BAM path (form B; read-level layers: strand anchor/test, element profile, exemplar profiles)."
+  },
+  "gene_gtf": {
+    "type": "str",
+    "nullable": true,
+    "required": false,
+    "description": "Gene-model GTF on the BAM assembly; required only when Params.tescreen.anchor_genes is set (strand anchoring)."
+  },
+  "Params": {
+    "type": "dict",
+    "nullable": true,
+    "required": false,
+    "properties": {
+      "tescreen": {
+        "type": "dict",
+        "nullable": true,
+        "required": false,
+        "properties": {
+          "enabled": {
+            "type": "bool",
+            "nullable": true,
+            "required": false,
+            "description": "Opt-in gate (node.py registration; default false = wired but produces nothing)."
+          },
+          "teposition_root": {
+            "type": "str",
+            "nullable": true,
+            "required": true,
+            "description": "Parent dir of the teposition family runs: <root>/<family>/te_position_per_copy.tsv etc. for every family in families + control_families."
+          },
+          "families": {
+            "type": "list",
+            "nullable": true,
+            "required": true,
+            "description": "Candidate TE subfamilies to screen (teposition units)."
+          },
+          "control_families": {
+            "type": "list",
+            "nullable": true,
+            "required": true,
+            "description": "Dead/inert control families forming the expression floor panel (mechanistically inactive, copy-count matched where possible)."
+          },
+          "anchor_genes": {
+            "type": "list",
+            "nullable": true,
+            "required": false,
+            "description": "Known single-strand expressed genes for the 10x strand-convention anchor. Absent -> the strand layer is skipped entirely and the verdict matrix degrades to the 4-layer form (README section 2.2)."
+          },
+          "exemplar_loci": {
+            "type": "list",
+            "nullable": true,
+            "required": false,
+            "description": "Optional list of {family, chrom, start, end, strand} loci for the strand-resolved profile figure; default auto-picks the strongest candidate and the most host-driven locus."
+          },
+          "merge_gap": {
+            "type": "int",
+            "nullable": true,
+            "required": false,
+            "description": "Max gap (bp) between same-strand rmsk segments merged into one locus. Default 100."
+          },
+          "mapq_dominance": {
+            "type": "float",
+            "nullable": true,
+            "required": false,
+            "description": "Min fraction of MAPQ-unique reads at a locus (n_unique/n_reads). Default 0.6."
+          },
+          "panel_quantile": {
+            "type": "float",
+            "nullable": true,
+            "required": false,
+            "description": "Floor quantile of the control panel intergenic-locus UMI distribution used as the excess threshold. Default 0.95."
+          },
+          "near_full_quantile": {
+            "type": "float",
+            "nullable": true,
+            "required": false,
+            "description": "Family-internal span quantile above which a locus is flagged near-full-length. Default 0.9."
+          },
+          "mapq_unique": {
+            "type": "int",
+            "nullable": true,
+            "required": false,
+            "description": "MAPQ threshold for unique reads (cellranger 255). Default 250."
+          },
+          "flank_kb": {
+            "type": "float",
+            "nullable": true,
+            "required": false,
+            "description": "Flank window size (kb) on both sides of the element for the read-level layers. Default 2."
+          },
+          "min_body_reads": {
+            "type": "int",
+            "nullable": true,
+            "required": false,
+            "description": "Minimum body unique reads for a locus to count as powered in read-level metrics (low_power flag otherwise). Default 50."
+          },
+          "frac_sense_min": {
+            "type": "float",
+            "nullable": true,
+            "required": false,
+            "description": "Strand-layer threshold: min fraction of body reads on the element strand (with binomial p < strand_p) to call element-sense. Default 0.9."
+          },
+          "strand_p": {
+            "type": "float",
+            "nullable": true,
+            "required": false,
+            "description": "Binomial p cutoff for the strand test. Default 0.05."
+          },
+          "front_quantile": {
+            "type": "float",
+            "nullable": true,
+            "required": false,
+            "description": "Control-panel quantile of front_half_ratio below which a locus is 3'-enriched (shape layer). Default 0.05."
+          },
+          "host_driven_p05": {
+            "type": "float",
+            "nullable": true,
+            "required": false,
+            "description": "Control-panel P05 of frac_sense below which a locus is called host-driven read-through. Default 0.06."
+          },
+          "bed_levels": {
+            "type": "list",
+            "nullable": true,
+            "required": false,
+            "description": "Verdict tiers written to the handoff BED (strong, element_sense; add host_driven for negative-control inspection)."
+          },
+          "formats": {
+            "type": "list",
+            "nullable": true,
+            "required": false,
+            "description": "Figure formats. Default [png, svg]."
+          },
+          "dpi": {
+            "type": "int",
+            "nullable": true,
+            "required": false,
+            "description": "Bitmap resolution. Default 300."
+          }
+        }
+      }
+    }
+  },
+  "resources": {
+    "type": "dict",
+    "nullable": true,
+    "required": false
+  },
+  "env": {
+    "type": "dict",
+    "nullable": true,
+    "required": false
+  }
+}

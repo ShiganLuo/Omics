@@ -179,6 +179,35 @@ def paired_test(a, b, label, out):
     return p, eff
 
 
+def claim_family(analysis):
+    """Claim-level family for Holm correction of the Wilcoxon rows."""
+    if analysis.startswith("single_molecule."):
+        return "single_molecule"
+    if ".5mC:" in analysis or analysis.startswith("global.5mC"):
+        return "5mC"
+    if (".5hmC:" in analysis or analysis.startswith("global.5hmC")
+            or "oxidation_fraction" in analysis):
+        return "5hmC"
+    return ""
+
+
+def holm_adjust(stats_out):
+    """Holm step-down adjusted p per claim family (Wilcoxon rows only)."""
+    fams = {}
+    for r in stats_out:
+        fam = claim_family(r.get("analysis", ""))
+        if (fam and str(r.get("test", "")).startswith("paired Wilcoxon")
+                and np.isfinite(r.get("p", np.nan))):
+            fams.setdefault(fam, []).append(r)
+    for fam, rows in fams.items():
+        m = len(rows)
+        prev = 0.0
+        for i, r in enumerate(sorted(rows, key=lambda r: r["p"]), 1):
+            prev = max(prev, min(1.0, (m - i + 1) * r["p"]))
+            r["holm_family"] = fam
+            r["p_holm"] = prev
+
+
 def bracket(ax, x1, x2, y, p, pad, fs=9):
     """Significance bracket inside the axes; drawn only when significant."""
     if not np.isfinite(p) or p >= 0.05:
@@ -501,7 +530,8 @@ def run_analysis(datadir, groups, min_obs, min_fibers, skip_context_figs, fmts, 
         fig_context(ctx, chroms, samples, lab, stats_out, figdir, fmts, dpi, logger)
     fig_single(win, samples, lab, ok_fib, stats_out, figdir, fmts, dpi, logger)
 
-    keys = ["analysis", "test", "n_units", "statistic", "p",
+    holm_adjust(stats_out)
+    keys = ["analysis", "test", "n_units", "statistic", "p", "holm_family", "p_holm",
             "effect_median_diff_group2_minus_group1"]
     with open(os.path.join(datadir, "summary", "stats_summary.tsv"), "w") as fh:
         fh.write("\t".join(keys) + "\n")

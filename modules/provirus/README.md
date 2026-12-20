@@ -1,8 +1,11 @@
-# provirus — ERV 前病毒位点结构 DNA 层验证
+# provirus — 候选 ERV 位点结构 DNA 层验证
 
-从注释侧 rmsk GTF 派生近完整 ERV 前病毒位点(LTR-int-LTR 簇链),侧翼 megablast 桥接到
-比对侧组装坐标,再用 Fiber-seq 长读逐位点验证结构真实性,并对共有序列 ORF 块做完整性分级,
-输出三张核心图(纤维验证、基因级损伤、逐位点真实元件结构)。
+两种入口二选一:**候选位点清单**(loci TSV,`Params.provirus.loci_tsv`,优先)或
+**家族对派生**(`ltr_family`+`int_family`,从 rmsk 全基因组派生近完整 LTR-int-LTR 簇;
+loci_tsv 省略时启用)。两条入口共用下游:侧翼 megablast 桥接到比对侧
+组装坐标,再用 Fiber-seq 长读逐位点验证结构真实性,并对共有序列 ORF 块做完整性
+分级,输出三张核心图(纤维验证、基因级损伤、逐位点真实元件结构)。
+位点清单可由 tescreen 模块产出(RNA 层证据链判别的分级候选)。
 
 模块只消费 subworkflow 传入的 config;所有逻辑在 `bin/*.py` 引擎中。
 
@@ -12,7 +15,10 @@
 
 | 输入 | 说明 |
 |---|---|
-| `rmsk_gtf` | 注释侧 RepeatMasker TE GTF(位点派生与元件结构;contig 命名 = 注释组装) |
+| `Params.provirus.loci_tsv` | **候选位点清单(唯一入口)**:TSV,表头必含 `locus_id, chrom, start, end, family`;可选 `copy_id`(代表拷贝)、`category`(类别列)。`family` 列须全等于 `int_family`(一家族一个 run);chrom 可带或不带 `chr` 前缀;坐标 1-based。 |
+| `rmsk_gtf` | 注释侧 RepeatMasker TE GTF(int 段定位与元件结构;contig 命名 = 注释组装) |
+| `te_lib`(可选) | 家族共识序列库。**省略时按 `int_family` 从 `assests/consensus_map.tsv` 解析数据库路径**(HERVK-int→rhesus_te_lib.fa;MacERV*→famdb/repbase_macerv.fa),无需逐 run 配置 |
+| `Params.provirus.gene_map`(可选) | 基因解剖图 TSV。省略时用 `assests/gene_maps/<int_family>.tsv` 内建图;解析到才会生成基因级损伤图 |
 | `mm10_fasta` | 注释侧基因组 FASTA(侧翼序列提取) |
 | `t2t_fasta` | 比对侧基因组 FASTA(侧翼 megablast 靶;BAM 必须比对到该组装) |
 | `te_lib` | famdb TE 库 FASTA(前病毒家族共有序列,ORF 分级参照) |
@@ -44,11 +50,13 @@
 | config 键 | 引擎 CLI | 默认 | 说明 |
 |---|---|---|---|
 | `enabled` | — | false | 节点门(node.py 注册;false = 接线但不出产物) |
-| `ltr_family` | `--ltr-family` | —(必填) | LTR 家族(如 LTR5B);逗号并列 = 配对 LTR 家族集合(如 LTR5B,LTR5_RM),近完整判据接受集合内任意 LTR 配对 |
-| `int_family` | `--int-family` | —(必填) | 内部区家族(如 HERVK-int) |
-| `min_int_bp` | `--min-int-bp` | 5000 | 近完整判据:簇内 int 合计长度 |
-| `cluster_gap` | `--cluster-gap` | 1000 | 相邻元件间隙 ≤ 此值归同簇 |
-| `solo_copies` | `--solo-copies` | [] | 追加的 solo int 拷贝号(无侧翼 LTR) |
+| `loci_tsv` | `--loci-tsv` | — | 候选位点清单 TSV(见 §1.1);给出时走候选入口,省略时走家族对入口 |
+| `ltr_family` | `--ltr-family` | — | 家族对入口:配对 LTR 家族(逗号并列=集合) |
+| `min_int_bp` | `--min-int-bp` | 5000 | 家族对入口:近完整判据(簇内 int 合计长度) |
+| `cluster_gap` | `--cluster-gap` | 1000 | 家族对入口:相邻元件间隙 ≤ 此值归同簇 |
+| `solo_copies` | `--solo-copies` | [] | 家族对入口:追加 solo int 拷贝号 |
+| `int_family` | `--int-family` | —(必填) | 内部区家族(如 HERVK-int);loci 表 family 列须与其一致 |
+| `consensus_id`(可选) | `--consensus-id` | 内建映射 | 共识记录 id;省略时由 `assests/consensus_map.tsv` 按 int_family 解析 |
 | `per_copy_tsv` | `--per-copy-tsv` | — | 位点类别填充表(可选) |
 | `gene_map` | `--gene-map` | — | 基因损伤层的家族基因图 TSV(可选;列 = gene/orf_block/cons_start/cons_end,LTR 行后两列留空;`# key: value` 注释携带 family_label/int_len/ltr_label/ltr_len 供图面文本;缺省 = HERVK-K113 锚定图,非 HERVK 家族必须提供) |
 | `sample_notes` | `--sample-notes` | — | JSON:sample_id → 备注串(判定主表) |
@@ -100,9 +108,40 @@ python3 + makeblastdb/blastn)内运行、直调 blast 工具;引擎的 `--blast-
 
 ## 3. 算法原理
 
-1. **位点派生**(derive_loci):rmsk GTF 的 LTR/int 行按坐标排序后链式聚簇
-   (相邻间隙 ≤ cluster_gap;`ltr_family` 为逗号并列家族集时,集合内所有 LTR
-   行参与链式聚簇);近完整 = 簇首尾均为集合内 LTR 且簇内 int 合计 ≥ min_int_bp。
+**分析单位 = 位点(聚簇),不是注释行**。rmsk 的一行不是"一个转座子",
+而往往只是"一次插入的一片":完整前病毒至少拆成 3 行(5'LTR / int /
+3'LTR),退化拷贝被后续插入与重组打得更碎(一次插入的注释残骸可由
+许多行拼成)。本模块的问题("该插入在个体长读上是否真实/完整")
+只在插入整体上可表述——所以先聚簇再分析:
+
+- 验证量在位点级:纤维判定、桥接侧翼(取 span 外 3 kb,须罩住整个
+  插入)都定义在插入跨度上;对单条片段问"完整吗"永远是"部分";
+- ORF 分级的输入是 span 内全部 int 段的拼接序列(碎片逐段评级全部
+  都是 partial,"还剩多少 int"测不出);
+- "近完整"(两端配对 LTR)只在整体上定义,单片段没有两端;
+- 不聚簇则一次插入拆成多个"位点"重复计数,且百 bp 级碎片泛滥
+  (死对照家族注释中位长仅 128-150 bp)。
+
+cluster_gap(1000 bp)量级依据:打断元件的插入/缺口多为几 bp 到几百
+bp;间隙 >1 kb 更可能是两次独立插入,不应并位。tescreen 侧
+merge_gap(100 bp)同理,为转录证据层的更紧合并。纯长度分布统计
+(如片段级"≥6 kb 拷贝数")则应按注释行统计,两个口径互不包含、
+不可直接对数。
+
+0. **内建资源解析**:模块启动时读 `assests/consensus_map.tsv`(int_family→数据库 fasta+记录 id)与 `assests/gene_maps/<int_family>.tsv`(基因解剖图)。config 显式给出的 `te_lib`/`consensus_id`/`gene_map` 优先。基因图来源:HERVK-int = K113 锚定图(gag/pro/pol/env);MacERV1/3 = 同源转移核心段——以 ERV1 参考家族(ERV24_Prim/ERV24B_Prim)翻译 ORF 为 query 对家族共识 tblastn(e≤1e-3),取 gag/pro-pol/env 的保守核心命中区间为基因 span(保守区间,非全长 ORF;gag/env 的可变末端不含在内)。
+
+1. **位点装载**(load_loci,候选入口):读入 loci 清单,校验 family 一致性;
+   扫描 rmsk GTF 取每位点 span 内的全部注释元件(跨相邻位点时按最大重叠
+   归属),统计 int 段数/合计长度与**非本家族 LTR 类元件数**(n_ltr =
+   class_id 为 LTR 且 family ≠ int_family 的行——rmsk 中 ERV int 行本身
+   class_id 也是 LTR,必须排除本家族 int 段;该数是"span 内旁邻/外来 LTR
+   残段",非完整 5'/3'LTR 判定,后者属 census 入口);写出下游三件套
+   (loci 表、名字表、3 kb 外/300 bp 内侧翼 BED)。位点 span 内无 int 段
+   → 报错点名。
+1b. **家族对派生**(derive_loci,仅当 loci_tsv 缺省 = census 入口):rmsk
+   GTF 的 LTR/int 行按坐标排序链式聚簇(相邻间隙 ≤ cluster_gap;ltr_family
+   逗号并列家族集内所有 LTR 行参与);近完整 = 簇首尾均为集合内 LTR 且簇内
+   int 合计 ≥ min_int_bp;n_ltr 按簇内集合家族 LTR 行计数(配对语义)。
 2. **坐标桥接**(resolve_t2t):位点两端外侧取唯一侧翼序列(避开 300 bp 边缘),
    megablast(evalue 1e-10)到比对侧组装;接受条件:命中长度 ≥90% 侧翼长、
    bitscore 最优、唯一性 = 无其它染色体命中且同染色体无 >10 kb 远端次优;
@@ -117,7 +156,12 @@ python3 + makeblastdb/blastn)内运行、直调 blast 工具;引擎的 `--blast-
 5. **基因损伤**(map_gene_damage):ORF 块按共有序列坐标归属 gag/pro/pol/env,
    归属表由 `gene_map` TSV 提供(env 可由参考蛋白 tblastn 锚定,其余按顺序/
    尺寸/移码架构推定并在交付文档标注"推定");LTR 以家族共有长度记;
-   等级取块内最差。缺省 gene_map = HERVK-K113 锚定图,非 HERVK 家族必须提供。
+   等级取块内最差。损伤图格内计数 = 提前终止 / 移码事件(定义同上;
+   提前终止 = 首个移码前沿共识读框走出的终止密码子,移码引入后的乱码不计),
+   NA = 该位点此基因无 ORF 行(无 HSP 或 cov<0.80);LTR 格 present =
+   LTR 计数 ≥2(census 入口按配对家族,候选入口按 span 内非本家族 LTR
+   类元件),none = 无;行序 = 按六列状态签名聚类,结构相似的位点相邻。
+   缺省 gene_map = HERVK-K113 锚定图,非 HERVK 家族必须提供。
 6. **元件结构**(plot_element_structure):取与位点跨度相交的全部 rmsk 注释行
    (裁到边界)按真实坐标等比绘制;5'/3' 按最大 int 拷贝链向。
 

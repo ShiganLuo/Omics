@@ -1,0 +1,11 @@
+# family_label: HERV-K
+# int_len: 7536
+# ltr_label: LTR5B
+# ltr_len: 1002
+gene	block	consensus_start	consensus_end
+5'LTR			
+gag	gag	2	2144
+pro	pro	1945	2950
+pol	pol	2910	5664
+env	env	5483	7534
+3'LTR			

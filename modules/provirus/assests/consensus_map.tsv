@@ -1,0 +1,6 @@
+# int_family(rmsk gene_id)	te_lib	consensus_id
+HERVK-int	/data/16T/Database/Reference/famdb/rhesus_te_lib.fa	HERVK#LTR/ERVK
+MacERV1_int-int	/data/16T/Database/Reference/famdb/repbase_macerv.fa	MacERV1_int#LTR/ERV1
+MacERV3_int-int	/data/16T/Database/Reference/famdb/repbase_macerv.fa	MacERV3_int#LTR/ERV1
+MacERV2_int-int	/data/16T/Database/Reference/famdb/repbase_macerv.fa	MacERV2_int#LTR/ERV1
+MacERV4_int-int	/data/16T/Database/Reference/famdb/repbase_macerv.fa	MacERV4_int#LTR/ERVK

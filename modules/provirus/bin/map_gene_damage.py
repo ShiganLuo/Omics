@@ -71,7 +71,8 @@ def load_gene_map(path: Optional[str]
             name = parts[0].strip()
             block = parts[1].strip() if len(parts) > 1 else ""
             genes.append((name, block or None))
-            if len(parts) >= 4 and parts[2].strip():
+            if (len(parts) >= 4 and parts[2].strip()
+                    and parts[2].strip() not in ("-", "NA")):
                 spans[name] = (int(parts[2]), int(parts[3]))
     if not genes:
         raise RuntimeError(f"no gene rows in gene map {path}")
@@ -168,6 +169,8 @@ def collect_text(fig: Figure, ax: Axes) -> List[Any]:
     leg = ax.get_legend()
     if leg:
         out.extend(leg.get_texts())
+        if leg.get_title().get_text():
+            out.append(leg.get_title())
     out.extend(fig.texts)
     return out
 
@@ -183,11 +186,14 @@ def get_bbox(a: Any) -> Optional[Any]:
 def draw_anatomy_strip(ax_top: Axes,
                        genes: List[Tuple[str, Optional[str]]],
                        spans: Dict[str, Tuple[int, int]],
-                       meta: Dict[str, str]) -> None:
+                       meta: Dict[str, str],
+                       show_header: bool = True) -> None:
     """Draw the consensus gene anatomy strip above the damage matrix."""
     ax_top.set_xlim(-0.6, len(genes) - 0.4)
     ax_top.set_ylim(0, 1)
     ax_top.axis("off")
+    ax_top.set_xticks([])
+    ax_top.set_yticks([])
     gene_i = 0
     for x, (name, block) in enumerate(genes):
         if block is None:
@@ -203,22 +209,27 @@ def draw_anatomy_strip(ax_top: Axes,
             s, e = spans[name]
             ax_top.text(x, 0.18, f"{s:,}-{e:,}", ha="center",
                         fontsize=8, color="#444444")
-    ax_top.text(0.0, 1.05,
-                f"{meta['family_label']} consensus gene anatomy "
-                f"(int region {int(meta['int_len']):,} bp; LTRs = "
-                f"{meta['ltr_label']} consensus, {int(meta['ltr_len']):,} bp)",
-                fontsize=9, transform=ax_top.transAxes, va="bottom")
+    if show_header:
+        ax_top.text(0.0, 1.05,
+                    f"{meta['family_label']} consensus gene anatomy "
+                    f"(int region {int(meta['int_len']):,} bp; LTRs = "
+                    f"{meta['ltr_label']} consensus, "
+                    f"{int(meta['ltr_len']):,} bp)",
+                    fontsize=9, transform=ax_top.transAxes, va="bottom")
 
 
 def draw_damage_matrix(ax: Axes, rows: List[Dict[str, str]],
                        names: Dict[str, str],
                        genes: List[Tuple[str, Optional[str]]],
-                       meta: Dict[str, str]) -> None:
-    """Draw the per-locus gene damage matrix."""
+                       meta: Dict[str, str], show_ylabel: bool = True,
+                       draw_legend: bool = True,
+                       row_slots: Optional[int] = None) -> None:
+    """Draw one panel of the per-locus gene damage matrix."""
     n = len(rows)
+    slots = n if row_slots is None else row_slots
     cell_w, cell_h = 0.92, 0.72
     for i, r in enumerate(rows):
-        y = n - 1 - i
+        y = slots - 1 - i
         for k, (name, block) in enumerate(genes):
             st = r[name]
             ax.add_patch(Rectangle((k - cell_w / 2 + 0.03, y - cell_h / 2),
@@ -232,27 +243,30 @@ def draw_damage_matrix(ax: Axes, rows: List[Dict[str, str]],
             ax.text(k, y, txt, ha="center", va="center", fontsize=7.5,
                     color="white" if st in ("disrupted", "present") else "#222222")
     ax.set_xlim(-0.6, len(genes) - 0.4)
-    ax.set_ylim(-0.8, n - 0.4)
+    ax.set_ylim(-0.8, slots - 0.4)
     ax.set_xticks(range(len(genes)))
     ax.set_xticklabels([g for g, _ in genes], fontsize=10.5)
-    row_y = [n - 1 - i for i in range(n)]
+    row_y = [slots - 1 - i for i in range(n)]
     ax.set_yticks(row_y)
-    ax.set_yticklabels([names.get(r["locus_id"], r["locus_id"]) for r in rows],
-                       fontsize=9.5)
-    ax.set_ylabel(f"{meta['family_label']} provirus locus", fontsize=11)
+    ax.set_yticklabels([names.get(r["locus_id"], r["locus_id"])
+                        for r in rows], fontsize=9.5)
+    if show_ylabel:
+        ax.set_ylabel(f"{meta['family_label']} provirus locus",
+                      fontsize=11)
     for sp in ("top", "right"):
         ax.spines[sp].set_visible(False)
-    handles = [Rectangle((0, 0), 1, 1, facecolor=STATUS_COLOR[s])
-               for s in ["present", "intact", "frameshifted", "disrupted",
-                         "partial", "absent"]]
-    ax.legend(handles, ["LTR present", "intact", "frameshifted",
-                        "disrupted (premature stops)", "partial (cov 0.2-0.8)",
-                        "absent (cov < 0.2)"],
-              loc="upper center", fontsize=8.5, frameon=False,
-              handlelength=1.2, handleheight=0.8,
-              bbox_to_anchor=(0.5, -0.055), ncol=3,
-              title="gene cells: premature stops / frameshift events",
-              title_fontsize=8.5)
+    if draw_legend:
+        handles = [Rectangle((0, 0), 1, 1, facecolor=STATUS_COLOR[s])
+                   for s in ["present", "intact", "frameshifted",
+                             "disrupted", "partial", "absent"]]
+        ax.legend(handles, ["LTR present", "intact", "frameshifted",
+                            "disrupted (premature stops)",
+                            "partial (cov 0.2-0.8)", "absent (cov < 0.2)"],
+                  loc="upper center", fontsize=8.5, frameon=False,
+                  handlelength=1.2, handleheight=0.8,
+                  bbox_to_anchor=(0.5, -0.055), ncol=3,
+                  title="cell: premature stops / frameshift events",
+                  title_fontsize=7.5)
 
 
 def save_figure(fig: Figure, out_prefix: str, formats: List[str],
@@ -271,9 +285,12 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument("--orf-tsv", required=True,
                         help="ORF completeness TSV written by assess_orf.")
     parser.add_argument("--loci-tsv", required=True,
-                        help="Loci TSV written by derive_loci.")
+                        help="Loci TSV written by load_loci.")
     parser.add_argument("--names-tsv", default=None,
                         help="Optional locus_id -> label mapping TSV.")
+    parser.add_argument("--int-family", default="HERVK-int",
+                        help="Internal family gene_id; the built-in map "
+                             "grades only HERVK-int.")
     parser.add_argument("--gene-map", default=None,
                         help="Per-family gene map TSV (gene, orf_block, "
                              "cons_start, cons_end; '# key: value' comments "
@@ -309,23 +326,51 @@ def main(argv: Optional[List[str]] = None) -> None:
     for name, _ in genes:
         c = Counter(r[name] for r in rows)
         logger.info(f"{name}: {dict(c)}")
-    fig = plt.figure(figsize=(11, 9))
-    gs = fig.add_gridspec(2, 1, height_ratios=[0.9, 5.5], hspace=0.10)
-    ax_top = fig.add_subplot(gs[0])
-    ax = fig.add_subplot(gs[1])
-    draw_anatomy_strip(ax_top, genes, cons_spans, meta)
-    draw_damage_matrix(ax, rows, names, genes, meta)
-    fig.subplots_adjust(left=0.17, right=0.98, top=0.90, bottom=0.22)
+    _rank = {"intact": 0, "present": 1, "frameshifted": 2,
+             "disrupted": 3, "partial": 4, "absent": 5}
+    rows = sorted(rows, key=lambda r: (
+        tuple(_rank.get(r[name], 9) for name, _ in genes),
+        sum(1 for name, blk in genes if blk and r[name] == "intact"),
+        r["locus_id"]))
+    max_rows = 18
+    n_panels = max(1, -(-len(rows) // max_rows))
+    rows_per_panel = -(-len(rows) // n_panels)
+    fig_w = 11 if n_panels == 1 else 2.0 + 5.5 * n_panels
+    fig = plt.figure(figsize=(fig_w, 9))
+    gs = fig.add_gridspec(2, n_panels, height_ratios=[0.9, 5.5],
+                          hspace=0.10, wspace=0.32)
+    strip_axes: List[Axes] = []
+    for pi in range(n_panels):
+        ax_strip = fig.add_subplot(gs[0, pi])
+        draw_anatomy_strip(ax_strip, genes, cons_spans, meta,
+                           show_header=(pi == 0))
+        strip_axes.append(ax_strip)
+    matrix_axes: List[Axes] = []
+    for pi in range(n_panels):
+        ax = fig.add_subplot(gs[1, pi])
+        chunk = rows[pi * rows_per_panel:(pi + 1) * rows_per_panel]
+        draw_damage_matrix(ax, chunk, names, genes, meta,
+                           show_ylabel=(pi == 0),
+                           draw_legend=(pi == 0),
+                           row_slots=rows_per_panel)
+        matrix_axes.append(ax)
+    fig.subplots_adjust(left=0.17 if n_panels == 1 else 1.6 / fig_w,
+                        right=0.98, top=0.90, bottom=0.22)
     fig.canvas.draw()
     boxes: List[Tuple[Any, Any]] = []
-    for t in collect_text(fig, ax) + collect_text(fig, ax_top):
-        bb = get_bbox(t)
-        if bb is None:
-            continue
-        if not all(v == v and abs(v) != float("inf")
-                   for v in [bb.x0, bb.y0, bb.x1, bb.y1]):
-            continue
-        boxes.append((t, bb))
+    seen = set()
+    for a in strip_axes + matrix_axes:
+        for t in collect_text(fig, a):
+            if id(t) in seen:
+                continue
+            seen.add(id(t))
+            bb = get_bbox(t)
+            if bb is None:
+                continue
+            if not all(v == v and abs(v) != float("inf")
+                       for v in [bb.x0, bb.y0, bb.x1, bb.y1]):
+                continue
+            boxes.append((t, bb))
     ov: List[Tuple[str, str]] = []
     for i in range(len(boxes)):
         for j in range(i + 1, len(boxes)):
@@ -335,11 +380,23 @@ def main(argv: Optional[List[str]] = None) -> None:
                 continue
             if b1.overlaps(b2):
                 ov.append((t1.get_text(), t2.get_text()))
+    foreign: List[Tuple[str, str]] = []
+    for a in matrix_axes:
+        for other in strip_axes + matrix_axes:
+            if other is a:
+                continue
+            ob = other.get_window_extent()
+            for t in a.get_yticklabels():
+                if not t.get_text():
+                    continue
+                bb = get_bbox(t)
+                if bb is not None and bb.overlaps(ob):
+                    foreign.append((t.get_text(), "into foreign axes"))
     fig_bb = fig.get_window_extent()
     off = [(t.get_text(),) for t, b in boxes
            if b.x0 < 2 or b.y0 < 2 or b.x1 > fig_bb.x1 - 2 or b.y1 > fig_bb.y1 - 2]
-    logger.info("PROBE CLEAN" if not ov and not off
-                else f"OVERLAP {ov[:6]} OFF {off[:6]}")
+    logger.info("PROBE CLEAN" if not ov and not off and not foreign
+                else f"OVERLAP {ov[:6]} OFF {off[:6]} FOREIGN {foreign[:6]}")
     save_figure(fig, args.out_prefix, formats, args.dpi)
 
 

@@ -1,0 +1,10 @@
+# family_label: MacERV1
+# int_len: 7259
+# ltr_label: MacERV1_LTR1
+# ltr_len: 477
+gene	block	consensus_start	consensus_end
+5'LTR			
+gag	gag	1428	1844
+pol	pol	1944	5405
+env	env	6767	6991
+3'LTR			

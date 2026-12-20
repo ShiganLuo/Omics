@@ -17,6 +17,8 @@ from typing import Dict, List, Optional, Tuple
 
 STOPS = {"TAA", "TAG", "TGA"}
 
+logger = logging.getLogger("assess_orf")
+
 Segment = Tuple[str, int, int, str]
 Block = Tuple[int, int, int]
 
@@ -133,11 +135,19 @@ def load_int_segments(rmsk_gtf: str, int_family: str,
                 continue
             chrom = f[0][3:] if f[0].startswith("chr") else f[0]
             s, e = int(f[3]), int(f[4])
+            # assign to the locus with the LARGEST overlap, not the first
+            # hit: adjacent solo loci can share 1-2 bp of span overlap and
+            # a first-match break starves one locus to an empty sequence
+            best_lid, best_ov = None, 0
             for lid, (lc, ls, le) in spans.items():
-                if chrom == lc and e >= ls and s <= le:
-                    segs[lid].append((chrom, s, e,
-                                      attrs.get("transcript_id", "")))
-                    break
+                if chrom != lc:
+                    continue
+                ov = min(e, le) - max(s, ls) + 1
+                if ov > best_ov:
+                    best_lid, best_ov = lid, ov
+            if best_lid is not None:
+                segs[best_lid].append((chrom, s, e,
+                                       attrs.get("transcript_id", "")))
     for lid in segs:
         segs[lid].sort(key=lambda x: x[1])
     return segs
@@ -156,18 +166,40 @@ def parse_attrs(s: str) -> Dict[str, str]:
 
 def write_int_concat(segs: Dict[str, List[Segment]], mm10_fasta: str,
                      out_fa: str) -> int:
-    """Write per-locus concatenated int sequences; return locus count."""
+    """Write per-locus concatenated int sequences; return locus count.
+
+    Loci whose contig is absent from the annotation fasta index (random
+    contigs under a different naming scheme) are skipped.
+    """
     index = load_fai(mm10_fasta)
+    written = 0
+    skipped: List[str] = []
+    empty: List[str] = []
     with open(out_fa, "w") as fh:
         for lid in sorted(segs):
             parts = sorted(segs[lid], key=lambda x: x[1])
+            if any(c not in index for c, _s, _e, _cid in parts):
+                skipped.append(lid)
+                continue
             seq = "".join(fetch(index, mm10_fasta, c, s - 1, e)
                           for c, s, e, _ in parts)
+            if not seq:
+                empty.append(lid)
+                continue
             fh.write(f">{lid} int_concat {len(seq)}bp "
                      f"{'+'.join(p[3] for p in parts)}\n")
             for i in range(0, len(seq), 80):
                 fh.write(seq[i:i + 80] + "\n")
-    return len(segs)
+            written += 1
+    if skipped:
+        logger.warning(
+            f"skipped {len(skipped)} locus/loci on contigs absent from "
+            f"the annotation fasta index: {skipped[:5]}")
+    if empty:
+        logger.warning(
+            f"skipped {len(empty)} locus/loci with no int sequence: "
+            f"{empty[:5]}")
+    return written
 
 
 def _blast_prefix(blast_sif: str) -> str:
@@ -220,9 +252,14 @@ def grade(cov: float, stops: int, fs: int) -> str:
     return "frameshifted"
 
 
-def score_locus(hsp_list: List[List[str]], blocks: List[Block],
+def score_locus(hsp_list: List[List[str]],
+                blocks: List[Tuple[str, int, int, int]],
                 cons: str) -> List[List[str]]:
-    """Score every consensus ORF block for one locus from its HSPs."""
+    """Score every named consensus block for one locus from its HSPs.
+
+    blocks: [(name, frame, start, end)] — de novo ORF blocks (named
+    ORF1..ORFn) plus optional gene-map spans (named by gene).
+    """
     cov_pos: Dict[int, str] = {}
     fs_gaps: List[Tuple[int, int]] = []
     pident_sum = 0.0
@@ -255,7 +292,7 @@ def score_locus(hsp_list: List[List[str]], blocks: List[Block],
     fs_gaps = [g for g in fs_gaps if g[1] % 3 != 0]
     pident = pident_sum / aln_len if aln_len else 0.0
     rows: List[List[str]] = []
-    for bi, (bf, bs, be) in enumerate(blocks, 1):
+    for name, bf, bs, be in blocks:
         block_len = be - bs
         covered = [p for p in range(bs, be) if p in cov_pos]
         cov = len(covered) / block_len
@@ -275,10 +312,29 @@ def score_locus(hsp_list: List[List[str]], blocks: List[Block],
             lc = "".join(cov_pos.get(p + k, "N") for k in range(3))
             if lc in STOPS:
                 stops += 1
-        rows.append([f"ORF{bi}", f"{bs}-{be}", str(block_len),
+        rows.append([name, f"{bs}-{be}", str(block_len),
                      f"{cov:.2f}", str(stops), str(fs_in),
                      grade(cov, stops, fs_in), f"{pident:.1f}", str(aln_len)])
     return rows
+
+
+def load_gene_blocks(path: str) -> List[Tuple[str, int, int, int]]:
+    """Load gene-map spans as extra named blocks (gene rows only)."""
+    out: List[Tuple[str, int, int, int]] = []
+    with open(path) as fh:
+        for line in fh:
+            line = line.rstrip("\n")
+            if not line.strip() or line.startswith("#") \
+                    or line.startswith("gene\t"):
+                continue
+            parts = line.split("\t")
+            if len(parts) >= 4 and parts[2].strip().isdigit():
+                name = parts[0].strip()
+                if parts[1].strip() not in ("", "-"):
+                    out.append((name, 0, int(parts[2]), int(parts[3])))
+    if not out:
+        raise RuntimeError(f"no gene spans in gene map {path}")
+    return out
 
 
 def write_tsv(path: str, rows: List[List[str]]) -> None:
@@ -296,7 +352,7 @@ def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
         description="Grade consensus ORF blocks per provirus locus.")
     parser.add_argument("--loci-tsv", required=True,
-                        help="Loci TSV written by derive_loci.")
+                        help="Loci TSV written by load_loci.")
     parser.add_argument("--rmsk-gtf", required=True,
                         help="RepeatMasker TE GTF.")
     parser.add_argument("--te-lib", required=True,
@@ -311,6 +367,9 @@ def build_parser() -> argparse.ArgumentParser:
                         help="Output ORF completeness TSV.")
     parser.add_argument("--tmpdir", required=True,
                         help="Scratch directory for consensus, int-concats and blast db.")
+    parser.add_argument("--gene-map", default=None,
+                        help="Optional gene-map TSV (gene rows with consensus "
+                             "spans); scored as extra per-gene rows.")
     parser.add_argument("--blast-sif", default="",
                         help="Apptainer SIF providing makeblastdb/blastn.")
     return parser
@@ -332,8 +391,13 @@ def main(argv: Optional[List[str]] = None) -> None:
         fh.write(f">{args.consensus_id}\n")
         for i in range(0, len(cons), 80):
             fh.write(cons[i:i + 80] + "\n")
-    blocks = find_orf_blocks(cons)
-    logger.info(f"consensus: {len(cons)} bp; ORF blocks: {len(blocks)}")
+    blocks = [(f"ORF{i}", f, s0, e0) for i, (f, s0, e0)
+              in enumerate(find_orf_blocks(cons), 1)]
+    if args.gene_map:
+        gene_blocks = load_gene_blocks(args.gene_map)
+        blocks = blocks + gene_blocks
+        logger.info(f"gene map: {len(gene_blocks)} gene blocks added")
+    logger.info(f"consensus: {len(cons)} bp; blocks: {len(blocks)}")
     loci = load_loci(args.loci_tsv)
     segs = load_int_segments(args.rmsk_gtf, args.int_family, loci)
     n = write_int_concat(segs, args.mm10_fasta, int_fa)

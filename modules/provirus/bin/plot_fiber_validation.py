@@ -192,7 +192,7 @@ def draw_panel_a(ax: Axes, loci_order: List[str],
 def draw_panel_b(ax: Axes, loci_order: List[str],
                  mols: List[Dict[str, str]], samples: List[str],
                  sample_colors: Dict[str, str], names: Dict[str, str],
-                 annotations: Dict[str, str]) -> None:
+                 annotations: Dict[str, str], int_family: str) -> None:
     """Draw the per-molecule coverage scatter panel (loci on x)."""
     n = len(loci_order)
     rng_y: Dict[str, List[Tuple[float, str]]] = defaultdict(list)
@@ -218,7 +218,7 @@ def draw_panel_b(ax: Axes, loci_order: List[str],
                        fontsize=8, rotation=90, ha="center")
     ax.set_ylabel("Per-molecule coverage of the provirus span\n"
                   "(1.0 = alignments cover the whole span)", fontsize=10)
-    ax.set_xlabel("HERV-K provirus locus", fontsize=11)
+    ax.set_xlabel(f"{int_family} candidate locus", fontsize=11)
     ax.text(0.0, 1.02, "B", transform=ax.transAxes, fontsize=14,
             fontweight="bold", va="bottom", ha="left")
     handles = [plt.Line2D([], [], marker="o", linestyle="",
@@ -252,6 +252,8 @@ def build_parser() -> argparse.ArgumentParser:
                         help="Per-molecule spanning metrics TSV.")
     parser.add_argument("--out-prefix", required=True,
                         help="Output figure path prefix (without extension).")
+    parser.add_argument("--int-family", default="HERVK-int",
+                        help="Internal family gene_id for axis labels.")
     parser.add_argument("--names-tsv", default=None,
                         help="Optional locus_id -> label mapping TSV.")
     parser.add_argument("--sample-order", action="append", default=[],
@@ -305,7 +307,7 @@ def main(argv: Optional[List[str]] = None) -> None:
         gridspec_kw={"height_ratios": [0.5, 1], "hspace": 0.14})
     draw_panel_a(ax_a, loci_order, by_key, samples, sample_labels)
     draw_panel_b(ax_b, loci_order, mols, samples, sample_colors,
-                 names, annotations)
+                 names, annotations, args.int_family)
     fig.subplots_adjust(left=0.20, right=0.985, top=0.88, bottom=0.33)
     fig.canvas.draw()
     overlaps = probe_overlaps(fig, [ax_a, ax_b])

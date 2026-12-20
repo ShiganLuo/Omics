@@ -15,12 +15,39 @@ te_lib = config.get("te_lib")
 _formats = (config.get("Params", {}).get("provirus", {}).get("formats")
             or ["png", "svg"])
 per_copy_tsv = config.get("Params", {}).get("provirus", {}).get("per_copy_tsv")
+_loci_tsv = config.get("Params", {}).get("provirus", {}).get("loci_tsv")
+_int_family = config.get("Params", {}).get("provirus", {}).get("int_family")
 gene_map = config.get("Params", {}).get("provirus", {}).get("gene_map")
+# 指令派生名(读点写全嵌套路径, 变量名 = config 原名)
+_CONSENSUS_ASSETS = os.path.join(ROOT_DIR, "modules", "provirus",
+                                 "assests")
+_CONSENSUS_MAP = {}
+with open(os.path.join(_CONSENSUS_ASSETS, "consensus_map.tsv")) as _fh:
+    for _ln in _fh:
+        if _ln.startswith("#") or not _ln.strip():
+            continue
+        _f, _l, _c = _ln.rstrip("\n").split("\t")
+        _CONSENSUS_MAP[_f] = (_l, _c)
+_MAP_ENTRY = _CONSENSUS_MAP.get(_int_family)
+_gene_map_resolved = gene_map or (
+    os.path.join(_CONSENSUS_ASSETS, "gene_maps", f"{_int_family}.tsv")
+    if os.path.exists(os.path.join(_CONSENSUS_ASSETS, "gene_maps",
+                                   f"{_int_family}.tsv")) else None)
+_has_gene_map = bool(_gene_map_resolved)
+te_lib_resolved = config.get("te_lib") or (
+    _MAP_ENTRY[0] if _MAP_ENTRY else None)
+consensus_id_resolved = (
+    config.get("Params", {}).get("provirus", {}).get("consensus_id")
+    or (_MAP_ENTRY[1] if _MAP_ENTRY else None))
 
 
 rule provirus_loci:
-    """Derive near-complete provirus loci from the annotation-side rmsk GTF."""
+    """Two entries: load loci from the configured loci list TSV
+    (Params.provirus.loci_tsv), or — when no loci list is given — derive
+    family-wide near-complete provirus loci from the rmsk GTF using the
+    ltr_family/int_family pair (family-pair entry)."""
     input:
+        loci_tsv = ([_loci_tsv] if _loci_tsv else []),
         rmsk = lambda wildcards: _require(rmsk_gtf, "rmsk_gtf", tool="provirus"),
         per_copy = ([per_copy_tsv] if per_copy_tsv else []),
     output:
@@ -39,10 +66,12 @@ rule provirus_loci:
     container:
         sif("provirus.yaml", "provirus_loci")
     params:
-        script = os.path.join(ROOT_DIR, "modules", "provirus", "bin",
-                              "derive_loci.py"),
-        ltr_family = config.get("Params", {}).get("provirus", {}).get("ltr_family"),
+        script_load = os.path.join(ROOT_DIR, "modules", "provirus", "bin",
+                                   "load_loci.py"),
+        script_derive = os.path.join(ROOT_DIR, "modules", "provirus", "bin",
+                                     "derive_loci.py"),
         int_family = config.get("Params", {}).get("provirus", {}).get("int_family"),
+        ltr_family = config.get("Params", {}).get("provirus", {}).get("ltr_family"),
         min_int_bp = config.get("Params", {}).get("provirus", {}).get("min_int_bp", 5000),
         cluster_gap = config.get("Params", {}).get("provirus", {}).get("cluster_gap", 1000),
         solo_copies = config.get("Params", {}).get("provirus", {}).get("solo_copies") or [],
@@ -58,22 +87,40 @@ rule provirus_loci:
             os.makedirs(script_dir, exist_ok=True)
             script_path = receipt_script(f"provirus_loci_{current_time}.sh")
             plain_script = os.path.join(script_dir, "provirus_loci.sh")
-            cmd = [
-                "python", params.script,
-                "--rmsk-gtf", str(input.rmsk),
-                "--ltr-family", str(params.ltr_family),
-                "--int-family", str(params.int_family),
-                "--min-int-bp", str(params.min_int_bp),
-                "--cluster-gap", str(params.cluster_gap),
-                "--out-loci", str(output.loci),
-                "--out-names", str(output.names),
-                "--out-flanks", str(output.flanks),
-            ]
-            if input.per_copy:
-                cmd += ["--per-copy-tsv", str(input.per_copy[0])]
-            if params.solo_copies:
-                cmd += ["--solo-copies",
-                        ",".join(str(c) for c in params.solo_copies)]
+            if _loci_tsv:
+                cmd = [
+                    "python", params.script_load,
+                    "--loci-tsv", str(input.loci_tsv[0]),
+                    "--rmsk-gtf", str(input.rmsk),
+                    "--int-family", str(params.int_family),
+                    "--out-loci", str(output.loci),
+                    "--out-names", str(output.names),
+                    "--out-flanks", str(output.flanks),
+                ]
+                if input.per_copy:
+                    cmd += ["--per-copy-tsv", str(input.per_copy[0])]
+            else:
+                if not params.ltr_family:
+                    raise RuntimeError(
+                        "provirus needs either Params.provirus.loci_tsv "
+                        "(candidate entry) or Params.provirus.ltr_family "
+                        "+ int_family (family-pair entry)")
+                cmd = [
+                    "python", params.script_derive,
+                    "--rmsk-gtf", str(input.rmsk),
+                    "--ltr-family", str(params.ltr_family),
+                    "--int-family", str(params.int_family),
+                    "--min-int-bp", str(params.min_int_bp),
+                    "--cluster-gap", str(params.cluster_gap),
+                    "--out-loci", str(output.loci),
+                    "--out-names", str(output.names),
+                    "--out-flanks", str(output.flanks),
+                ]
+                if input.per_copy:
+                    cmd += ["--per-copy-tsv", str(input.per_copy[0])]
+                if params.solo_copies:
+                    cmd += ["--solo-copies",
+                            ",".join(str(c) for c in params.solo_copies)]
             with open(script_path, "w") as f:
                 f.write("#!/bin/bash\nset -euo pipefail\n")
                 f.write(f"export OMP_NUM_THREADS={threads}\n")
@@ -128,7 +175,6 @@ rule provirus_bridge:
         script = os.path.join(ROOT_DIR, "modules", "provirus", "bin",
                               "resolve_t2t.py"),
         tmpdir = outdir + "/tmp/bridge",
-        ltr_family = config.get("Params", {}).get("provirus", {}).get("ltr_family"),
         int_family = config.get("Params", {}).get("provirus", {}).get("int_family"),
     run:
         log_path = str(log)
@@ -151,7 +197,6 @@ rule provirus_bridge:
                 "--out-tsv", str(output.t2t),
                 "--tmpdir", params.tmpdir,
                 "--blast-threads", str(threads),
-                "--ltr-family", str(params.ltr_family),
                 "--int-family", str(params.int_family),
             ]
             if input.lifted:
@@ -291,6 +336,7 @@ rule provirus_fiber:
         sample_label = config.get("Params", {}).get("provirus", {}).get("sample_label"),
         figure_annotations = config.get("Params", {}).get("provirus", {}).get("figure_annotations"),
         formats = _formats,
+        int_family = config.get("Params", {}).get("provirus", {}).get("int_family"),
     run:
         log_path = str(log)
         open(log_path, "a").close()
@@ -309,6 +355,7 @@ rule provirus_fiber:
                 "--molecules-tsv", str(input.molecules),
                 "--out-prefix", script_dir + "/provirus_fiber_validation",
                 "--names-tsv", str(input.names),
+                "--int-family", str(params.int_family),
                 "--dpi", str(params.dpi),
             ]
             if params.sample_order:
@@ -353,7 +400,10 @@ rule provirus_orf:
     input:
         loci = outdir + "/provirus_loci.tsv",
         rmsk = lambda wildcards: _require(rmsk_gtf, "rmsk_gtf", tool="provirus"),
-        te_lib = lambda wildcards: _require(te_lib, "te_lib", tool="provirus"),
+        te_lib = lambda wildcards: _require(
+            te_lib_resolved, "te_lib (or assests/consensus_map.tsv for "
+            + str(_int_family) + ")", tool="provirus"),
+        gene_map = ([_gene_map_resolved] if _gene_map_resolved else []),
         mm10_fasta = lambda wildcards: _require(mm10_fasta, "mm10_fasta", tool="provirus"),
     output:
         orf = outdir + "/provirus_orf_completeness.tsv",
@@ -373,7 +423,7 @@ rule provirus_orf:
         script = os.path.join(ROOT_DIR, "modules", "provirus", "bin",
                               "assess_orf.py"),
         tmpdir = outdir + "/tmp/orf",
-        consensus_id = config.get("Params", {}).get("provirus", {}).get("consensus_id"),
+        consensus_id = consensus_id_resolved,
         int_family = config.get("Params", {}).get("provirus", {}).get("int_family"),
     run:
         log_path = str(log)
@@ -393,6 +443,8 @@ rule provirus_orf:
                 "--rmsk-gtf", str(input.rmsk),
                 "--te-lib", str(input.te_lib),
                 "--consensus-id", str(params.consensus_id),
+                *(["--gene-map", str(input.gene_map[0])]
+                  if input.gene_map else []),
                 "--int-family", str(params.int_family),
                 "--mm10-fasta", str(input.mm10_fasta),
                 "--out-tsv", str(output.orf),
@@ -431,11 +483,12 @@ rule provirus_damage:
         orf = outdir + "/provirus_orf_completeness.tsv",
         loci = outdir + "/provirus_loci.tsv",
         names = outdir + "/provirus_locus_names.tsv",
-        gene_map = ([gene_map] if gene_map else []),
+        gene_map = ([_gene_map_resolved] if _gene_map_resolved else []),
     output:
-        table = outdir + "/provirus_gene_damage.tsv",
-        figures = [outdir + "/provirus_gene_damage." + fmt
-                   for fmt in _formats],
+        table = (outdir + "/provirus_gene_damage.tsv"
+                 if _has_gene_map else []),
+        figures = ([outdir + "/provirus_gene_damage." + fmt
+                    for fmt in _formats] if _has_gene_map else []),
     log:
         logdir + "/provirus/provirus_damage.log"
     threads: rule_res("provirus_damage").get("threads", 1)
@@ -452,6 +505,7 @@ rule provirus_damage:
                               "map_gene_damage.py"),
         dpi = config.get("Params", {}).get("provirus", {}).get("dpi", 300),
         formats = _formats,
+        int_family = _int_family,
     run:
         log_path = str(log)
         open(log_path, "a").close()
@@ -471,6 +525,7 @@ rule provirus_damage:
                 "--names-tsv", str(input.names),
                 "--out-tsv", str(output.table),
                 "--out-prefix", script_dir + "/provirus_gene_damage",
+                "--int-family", str(params.int_family),
                 "--dpi", str(params.dpi),
             ]
             if input.gene_map:
@@ -530,7 +585,6 @@ rule provirus_elements:
         script = os.path.join(ROOT_DIR, "modules", "provirus", "bin",
                               "plot_element_structure.py"),
         dpi = config.get("Params", {}).get("provirus", {}).get("dpi", 300),
-        ltr_family = config.get("Params", {}).get("provirus", {}).get("ltr_family"),
         int_family = config.get("Params", {}).get("provirus", {}).get("int_family"),
         formats = _formats,
     run:
@@ -552,7 +606,6 @@ rule provirus_elements:
                 "--rmsk-gtf", str(input.rmsk),
                 "--out-tsv", str(output.table),
                 "--out-prefix", script_dir + "/provirus_element_structure",
-                "--ltr-family", str(params.ltr_family),
                 "--int-family", str(params.int_family),
                 "--dpi", str(params.dpi),
             ]
@@ -599,9 +652,10 @@ rule provirus_result:
         fiber_figures = [outdir + "/provirus_fiber_validation." + fmt
                          for fmt in _formats],
         orf = outdir + "/provirus_orf_completeness.tsv",
-        damage_table = outdir + "/provirus_gene_damage.tsv",
-        damage_figures = [outdir + "/provirus_gene_damage." + fmt
-                          for fmt in _formats],
+        damage_table = (outdir + "/provirus_gene_damage.tsv"
+                        if _has_gene_map else []),
+        damage_figures = ([outdir + "/provirus_gene_damage." + fmt
+                           for fmt in _formats] if _has_gene_map else []),
         elements_table = outdir + "/provirus_element_structure.tsv",
         elements_figures = [outdir + "/provirus_element_structure." + fmt
                             for fmt in _formats],

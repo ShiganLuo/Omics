@@ -1,0 +1,41 @@
+{
+  "outdir": "output/tescreen",
+  "logdir": "log/group",
+  "ROOT_DIR": ".",
+  "sample_bams": {},
+  "gene_gtf": null,
+  "Params": {
+    "tescreen": {
+      "enabled": false,
+      "teposition_root": null,
+      "families": [],
+      "control_families": [],
+      "anchor_genes": null,
+      "exemplar_loci": null,
+      "merge_gap": 100,
+      "mapq_dominance": 0.6,
+      "panel_quantile": 0.95,
+      "near_full_quantile": 0.9,
+      "mapq_unique": 250,
+      "flank_kb": 2,
+      "min_body_reads": 50,
+      "frac_sense_min": 0.9,
+      "strand_p": 0.05,
+      "front_quantile": 0.05,
+      "host_driven_p05": 0.06,
+      "bed_levels": [
+        "strong",
+        "element_sense"
+      ],
+      "formats": [
+        "png",
+        "svg"
+      ],
+      "dpi": 300
+    }
+  },
+  "resources": {},
+  "env": {
+    "tescreen": "/data/16T/Database/env/fiberseq/fiberseq.sif"
+  }
+}

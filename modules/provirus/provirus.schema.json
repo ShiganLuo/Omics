@@ -52,8 +52,8 @@
   "te_lib": {
     "type": "str",
     "nullable": true,
-    "required": true,
-    "description": "famdb TE library FASTA carrying the provirus family consensus (ORF-block grading reference)."
+    "required": false,
+    "description": "famdb TE library FASTA carrying the family consensus (ORF grading reference). Optional: when omitted, the module resolves it from assests/consensus_map.tsv by int_family (database paths, no per-run config)."
   },
   "Params": {
     "type": "dict",
@@ -65,47 +65,53 @@
         "nullable": true,
         "required": false,
         "properties": {
+          "loci_tsv": {
+            "type": "str",
+            "nullable": true,
+            "required": true,
+            "description": "Candidate loci list TSV (the module's only entry): columns locus_id, chrom, start, end, family (optional copy_id, category). One family per run (family column must equal int_family); produced e.g. by tescreen."
+          },
+          "ltr_family": {
+            "type": "str",
+            "nullable": true,
+            "required": false,
+            "description": "Family-pair entry only (when loci_tsv absent): paired LTR family gene_id(s), comma-joined for a set."
+          },
+          "min_int_bp": {
+            "type": "int",
+            "nullable": true,
+            "required": false,
+            "description": "Family-pair entry: min total int bp for a near-complete cluster (default 5000)."
+          },
+          "cluster_gap": {
+            "type": "int",
+            "nullable": true,
+            "required": false,
+            "description": "Family-pair entry: max inter-element gap within a cluster (default 1000)."
+          },
+          "solo_copies": {
+            "type": "list",
+            "nullable": true,
+            "required": false,
+            "description": "Family-pair entry: extra solo int copy_ids to append."
+          },
           "enabled": {
             "type": "bool",
             "nullable": true,
             "required": false,
             "description": "Opt-in gate (node.py registration; default false = wired but produces nothing)."
           },
-          "ltr_family": {
-            "type": "str",
-            "nullable": true,
-            "required": false,
-            "description": "LTR family of the provirus pair (e.g. LTR5B); comma-joined for a paired-LTR family set (e.g. LTR5B,LTR5_RM). Required when enabled."
-          },
           "gene_map": {
             "type": "str",
             "nullable": true,
             "required": false,
-            "description": "Per-family gene map TSV for the gene-damage layer (gene, orf_block, cons_start, cons_end + '# key: value' metadata). Absent = the HERVK-K113-anchored default map."
+            "description": "Gene anatomy TSV on the consensus (gene rows + spans + meta). Optional: resolved from assests/gene_maps/<int_family>.tsv when omitted; gene-damage figure runs only when a map resolves."
           },
           "int_family": {
             "type": "str",
             "nullable": true,
             "required": false,
             "description": "Internal-region family (e.g. HERVK-int). Required when enabled."
-          },
-          "min_int_bp": {
-            "type": "int",
-            "nullable": true,
-            "required": false,
-            "description": "Near-complete provirus criterion: summed int length within the cluster, bp (default 5000)."
-          },
-          "cluster_gap": {
-            "type": "int",
-            "nullable": true,
-            "required": false,
-            "description": "Chain elements into one cluster when the adjacent gap is <= this many bp (default 1000)."
-          },
-          "solo_copies": {
-            "type": "list",
-            "nullable": true,
-            "required": false,
-            "description": "Optional int copy ids to append as solo (no-LTR) loci."
           },
           "per_copy_tsv": {
             "type": "str",
@@ -153,7 +159,7 @@
             "type": "str",
             "nullable": true,
             "required": false,
-            "description": "Consensus record id in te_lib for ORF grading (e.g. 'HERVK#LTR/ERVK'). Required when enabled."
+            "description": "Consensus record id in te_lib. Optional: resolved from assests/consensus_map.tsv by int_family when omitted."
           },
           "formats": {
             "type": "list",

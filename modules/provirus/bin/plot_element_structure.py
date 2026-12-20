@@ -68,15 +68,25 @@ def load_elements(gtf: str, spans: Dict[str, Tuple[str, int, int, str]]
                 continue
             chrom = f[0][3:] if f[0].startswith("chr") else f[0]
             s, e = int(f[3]), int(f[4])
+            # assign to the locus with the LARGEST overlap: adjacent solo
+            # loci can share 1-2 bp of span overlap and a first-match
+            # break starves one locus to an empty element list
+            best_lid, best_ov = None, 0
             for lid, (lc, ls, le, _) in spans.items():
-                if chrom == lc and e >= ls and s <= le:
-                    a = parse_attrs(f[8])
-                    elems[lid].append({
-                        "family": a.get("gene_id", "?"),
-                        "copy": a.get("transcript_id", "?"),
-                        "start": max(s, ls) - ls, "end": min(e, le) - ls,
-                        "strand": f[6]})
-                    break
+                if chrom != lc:
+                    continue
+                ov = min(e, le) - max(s, ls) + 1
+                if ov > best_ov:
+                    best_lid, best_ov = lid, ov
+            if best_lid is not None:
+                a = parse_attrs(f[8])
+                ls, le = spans[best_lid][1], spans[best_lid][2]
+                elems[best_lid].append({
+                    "family": a.get("gene_id", "?"),
+                    "copy": a.get("transcript_id", "?"),
+                    "cls": a.get("class_id", "?"),
+                    "start": max(s, ls) - ls, "end": min(e, le) - ls,
+                    "strand": f[6]})
     for lid in elems:
         elems[lid].sort(key=lambda r: r["start"])
     return elems
@@ -180,10 +190,11 @@ def probe(fig: Figure,
 def draw_structure(ax: Axes, spans: Dict[str, Tuple[str, int, int, str]],
                    elems: Dict[str, List[Dict[str, Any]]],
                    names: Dict[str, str], locus_strand: Dict[str, str],
-                   ltr_families: List[str], int_family: str) -> None:
+                   int_family: str) -> None:
     """Draw the per-locus element structure columns."""
-    ltr_set = set(ltr_families)
-    family_color = {f: "#d9a066" for f in ltr_set}
+    ltr_fams = {r["family"] for rows_ in elems.values() for r in rows_
+                if r.get("cls", "") == "LTR" and r["family"] != int_family}
+    family_color = {f: "#d9a066" for f in ltr_fams}
     family_color[int_family] = "#7f9db9"
     max_kb = max(le - ls for _, ls, le, _ in spans.values()) / 1000.0
     for i, lid in enumerate(sorted(spans)):
@@ -201,7 +212,7 @@ def draw_structure(ax: Axes, spans: Dict[str, Tuple[str, int, int, str]],
                                    facecolor=col,
                                    edgecolor="white" if elen >= 100 else "none",
                                    lw=0.4, zorder=2))
-        ltr = [r for r in elems[lid] if r["family"] in ltr_set]
+        ltr = [r for r in elems[lid] if r["family"] in ltr_fams]
         if len(ltr) >= 2 and spans[lid][3] == "near_complete":
             top, bottom = ltr[0], ltr[-1]
             order = ("5'", "3'") if locus_strand.get(lid, "+") == "+" else ("3'", "5'")
@@ -222,9 +233,7 @@ def draw_structure(ax: Axes, spans: Dict[str, Tuple[str, int, int, str]],
     ax.tick_params(axis="y", labelsize=9)
     for sp in ("top", "right"):
         ax.spines[sp].set_visible(False)
-    ltr_label = "\n".join(
-        ", ".join(ltr_families[i:i + 3])
-        for i in range(0, len(ltr_families), 3))
+    ltr_label = "other-family LTR-class element"
     handles = [Rectangle((0, 0), 1, 1, facecolor="#d9a066"),
                Rectangle((0, 0), 1, 1, facecolor=family_color[int_family]),
                Rectangle((0, 0), 1, 1, facecolor=OTHER_COLOR),
@@ -249,7 +258,7 @@ def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
         description="Real RepeatMasker element structure of the validated provirus loci.")
     parser.add_argument("--loci-tsv", required=True,
-                        help="Loci TSV written by derive_loci.")
+                        help="Loci TSV written by load_loci.")
     parser.add_argument("--names-tsv", required=True,
                         help="locus_id -> label mapping TSV.")
     parser.add_argument("--rmsk-gtf", required=True,
@@ -258,9 +267,6 @@ def build_parser() -> argparse.ArgumentParser:
                         help="Output element table TSV.")
     parser.add_argument("--out-prefix", required=True,
                         help="Output figure path prefix (without extension).")
-    parser.add_argument("--ltr-family", default="LTR5B",
-                        help="LTR family gene_id(s) for the color map; "
-                             "comma-joined for a family set.")
     parser.add_argument("--int-family", default="HERVK-int",
                         help="Internal family gene_id for the color map.")
     parser.add_argument("--format", action="append", dest="formats",
@@ -288,7 +294,7 @@ def main(argv: Optional[List[str]] = None) -> None:
     locus_strand = compute_locus_strand(spans, elems, args.int_family)
     fig, ax = plt.subplots(figsize=(14, 8.5))
     draw_structure(ax, spans, elems, names, locus_strand,
-                   args.ltr_family.split(","), args.int_family)
+                   args.int_family)
     fig.subplots_adjust(left=0.075, right=0.985, top=0.96, bottom=0.36)
     fig.canvas.draw()
     ov, off = probe(fig, [ax])

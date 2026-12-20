@@ -55,16 +55,20 @@ def extract_flanks(flanks_bed: str, mm10_fasta: str, out_fa: str) -> int:
     """Extract flank sequences from the mm10 fasta into out_fa; return count."""
     index = load_fai(mm10_fasta)
     out: List[str] = []
+    skipped: List[str] = []
     with open(flanks_bed) as fh:
         for line in fh:
             chrom, s, e, name, _sc, strand = line.rstrip("\n").split("\t")
+            if chrom not in index:
+                skipped.append(name)
+                continue
             seq = fetch(index, mm10_fasta, chrom, int(s), int(e))
             if len(seq) != int(e) - int(s):
                 raise RuntimeError(f"length mismatch {name}")
             out.append(f">{name} chr{chrom}:{s}-{e}\n{seq}\n")
     with open(out_fa, "w") as fh:
         fh.writelines(out)
-    return len(out)
+    return len(out), len(skipped)
 
 
 def _blast_prefix(blast_sif: str) -> str:
@@ -253,13 +257,13 @@ def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
         description="Resolve T2T coordinates for provirus loci via flank megablast.")
     parser.add_argument("--flanks-bed", required=True,
-                        help="Flank BED written by derive_loci.")
+                        help="Flank BED written by load_loci.")
     parser.add_argument("--mm10-fasta", required=True,
                         help="mm10 reference fasta (with .fai index).")
     parser.add_argument("--t2t-fasta", required=True,
                         help="T2T reference fasta for the blast db.")
     parser.add_argument("--loci-tsv", required=True,
-                        help="Loci TSV written by derive_loci.")
+                        help="Loci TSV written by load_loci.")
     parser.add_argument("--out-tsv", required=True,
                         help="Output T2T-resolved loci TSV.")
     parser.add_argument("--tmpdir", required=True,
@@ -272,7 +276,7 @@ def build_parser() -> argparse.ArgumentParser:
                         help="blastn threads.")
     parser.add_argument("--int-family", default="HERVK-int",
                         help="Internal family name for the lifted cross-check.")
-    parser.add_argument("--ltr-family", default="LTR5B",
+    parser.add_argument("--ltr-family", default="",
                         help="LTR family name(s) for the lifted cross-check; "
                              "comma-joined for a family set.")
     return parser
@@ -288,7 +292,11 @@ def main(argv: Optional[List[str]] = None) -> None:
     blast_out = os.path.join(args.tmpdir, "flanks_vs_t2t.tsv")
     db = os.path.join(args.tmpdir, "blastdb", "t2t")
     os.makedirs(os.path.dirname(db), exist_ok=True)
-    n = extract_flanks(args.flanks_bed, args.mm10_fasta, flank_fa)
+    n, n_skip = extract_flanks(args.flanks_bed, args.mm10_fasta, flank_fa)
+    if n_skip:
+        logger.warning(
+            f"skipped {n_skip} flank(s) on contigs absent from the "
+            f"annotation fasta index (cannot be bridged)")
     logger.info(f"{n} flank sequences -> {flank_fa}")
     run_makeblastdb(args.t2t_fasta, db, args.blast_sif)
     run_megablast(flank_fa, db, args.blast_sif, args.blast_threads, blast_out)

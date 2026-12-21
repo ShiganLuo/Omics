@@ -959,9 +959,8 @@ def run_structural_checks(fig: Any, ax: Any, drawn_counts: Dict[str, Text],
 
 def place_count_text(ax: Any, fig: Any, code: np.ndarray,
                      grid: Tuple[np.ndarray, np.ndarray], bits: int,
-                     label: str, ppu: float,
-                     placed: Sequence[Tuple[float, float]]) -> Tuple[Optional[Text],
-                                                                     Optional[Tuple[float, float]]]:
+                     label: str, ppu: float) -> Tuple[Optional[Text],
+                                                      Optional[Tuple[float, float]]]:
     """Fit a count label inside its region: shrink the font, then verify.
 
     Valid centres come from an h x w box erosion of the region mask; among them
@@ -992,20 +991,12 @@ def place_count_text(ax: Any, fig: Any, code: np.ndarray,
             ci = np.clip(ii + hc // 2, 0, len(ys) - 1)
             cj = np.clip(jj + wc // 2, 0, len(xs) - 1)
             cx, cy = xs[cj], ys[ci]
-            if placed:
-                dmin = np.full(cx.shape, np.inf)
-                for px, py in placed:
-                    dmin = np.minimum(dmin, np.hypot(cx - px, cy - py))
-                k = int(np.argmax(dmin))
-            else:
-                k = int(np.argmin(np.hypot(cx - centroid[0],
-                                           cy - centroid[1])))
+            k = int(np.argmin(np.hypot(cx - centroid[0],
+                                       cy - centroid[1])))
             anchor = (float(cx[k]), float(cy[k]))
             t = ax.text(anchor[0], anchor[1], label, fontsize=fs,
                         fontweight="bold", ha="center", va="center",
-                        color="#111111", zorder=10,
-                        bbox=dict(facecolor="white", alpha=0.55,
-                                  edgecolor="none", pad=1.5))
+                        color="#111111", zorder=10)
             bb = t.get_window_extent(renderer=renderer)
             inv = ax.transData.inverted()
             for gx, gy in ((bb.x0, bb.y0), (bb.x1, bb.y0), (bb.x0, bb.y1),
@@ -1147,7 +1138,6 @@ def draw_multi_set_figure(regions: Sequence[Dict[str, Any]],
     ppu = float(ax.transData.transform((1.0, 0.0))[0]
                 - ax.transData.transform((0.0, 0.0))[0])
     drawn: List[Tuple[Dict[str, Any], Text, Tuple[float, float]]] = []
-    placed: List[Tuple[float, float]] = []
     targets = regions[:MAX_DRAWN_REGIONS]
     expected = sorted((len(r["members"]) for r in regions),
                       reverse=True)[:len(targets)]
@@ -1159,12 +1149,11 @@ def draw_multi_set_figure(regions: Sequence[Dict[str, Any]],
             if label in reg["comps"]:
                 bits |= 1 << i
         text, anchor = place_count_text(ax, fig, code, grid, bits,
-                                        str(len(reg["members"])), ppu, placed)
+                                        str(len(reg["members"])), ppu)
         if text is None or anchor is None:
             raise CheckFailure(f"count for {reg['name']} cannot fit inside "
                                f"its region")
         drawn.append((reg, text, anchor))
-        placed.append(anchor)
     drawn_counts = {reg["name"]: text for reg, text, _anchor in drawn}
 
     inv = fig.transFigure.inverted()

@@ -1525,6 +1525,12 @@
             "type": "int",
             "required": false,
             "default": 300
+          },
+          "force_rerun": {
+            "type": "bool",
+            "required": false,
+            "default": false,
+            "description": "批量 set_focus 跳过 mtime 缓存强制重算(默认 false:产物齐备且不早于输入则跳过)"
           }
         }
       }

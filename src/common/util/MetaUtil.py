@@ -1239,26 +1239,25 @@ class MetadataUtils:
                 except ValueError as e:
                     logger.error(f"Failed to resolve genome for organism '{organism}' in sample '{sample_id}': {e}")
                     self.samples_dict[sample_id].organism = "UNKNOWN"
+                if cellranger_dir and os.path.exists(cellranger_dir):
+                    logger.debug(f"Sample {sample_id} has a cellranger_dir specified: {cellranger_dir}. skipping BAM/BAI validation for this sample.")
+                    self.samples_dict[sample_id].sample_id = sample_id
+                    self.samples_dict[sample_id].layout = Layout.SE
+                    target_dir = os.path.join(self.raw_bam_dir, sample_id)
+                    self._link_file(cellranger_dir, target_dir)
+                    continue
                 if not bam_path or not os.path.exists(bam_path) or not bai_path or not os.path.exists(bai_path):
                     logger.warning(f"{sample_id} is missing BAM path or BAI path, skipping.")
                     continue
-                else:
-                    logger.debug(f"Preparing BAM metadata for sample {sample_id}: BAM={bam_path}")
-                    self.samples_dict[sample_id].sample_id = sample_id
-                    self.samples_dict[sample_id].layout = Layout.SE
-
-                    if cellranger_dir and os.path.exists(cellranger_dir):
-                        logger.debug(f"Sample {sample_id} has a cellranger_dir specified: {cellranger_dir}. skipping symlinking of BAM/BAI files for this sample.")
-                        target_dir = os.path.join(self.raw_bam_dir, sample_id)
-                        self._link_file(cellranger_dir, target_dir)
-                    else:
-                        logger.debug(f"Sample {sample_id} does not have a valid cellranger_dir. Proceeding to symlink BAM/BAI files.")
-                        target_bam = os.path.join(self.raw_bam_dir, sample_id, f"{sample_id}.bam")
-                        target_bai = os.path.join(self.raw_bam_dir, sample_id, f"{sample_id}.bam.bai")
-                        self._link_file(bam_path, target_bam)
-                        self._link_file(bai_path, target_bai)
-                        self.samples_dict[sample_id].bam = target_bam
-                        self.samples_dict[sample_id].bai = target_bai
+                logger.debug(f"Preparing BAM metadata for sample {sample_id}: BAM={bam_path}")
+                self.samples_dict[sample_id].sample_id = sample_id
+                self.samples_dict[sample_id].layout = Layout.SE
+                target_bam = os.path.join(self.raw_bam_dir, sample_id, f"{sample_id}.bam")
+                target_bai = os.path.join(self.raw_bam_dir, sample_id, f"{sample_id}.bam.bai")
+                self._link_file(bam_path, target_bam)
+                self._link_file(bai_path, target_bai)
+                self.samples_dict[sample_id].bam = target_bam
+                self.samples_dict[sample_id].bai = target_bai
         else:
             raise ValueError(f"Metadata must contain either columns: {self.pacbio_required_cols} or {self.bam_required_cols}")
 
@@ -1625,6 +1624,9 @@ class MetadataUtils:
             elif "fastq_dir" in df.columns and "sample_prefix" in df.columns:
                 logger.info("Detected fastq_dir/sample_prefix columns in metadata, preparing scRNA-seq metadata")
                 self.prepare_scRNAseq_meta(df = df, sample_id_col = "sample_id", fastq_dir_col = "fastq_dir", sample_prefix_col = "sample_prefix")
+            elif "cellranger_dir" in df.columns and df["cellranger_dir"].notna().any():
+                logger.info("Detected cellranger_dir column in metadata, preparing BAM/cellranger metadata")
+                self.prepare_bam_meta(df = df, sample_id_col = "sample_id", bam_col = "bam", pbi_col = "pbi", design_col=self.design_col)
             elif "bam" in df.columns:
                 logger.info("Detected BAM column in metadata, preparing BAM metadata")
                 self.prepare_bam_meta(df = df, sample_id_col = "sample_id", bam_col = "bam", pbi_col = "pbi", design_col=self.design_col)

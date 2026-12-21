@@ -14,14 +14,14 @@ SCRIPT_DIR=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
 #     --log /data/16T/luosg/log/RNAseq_Totipotency.log \
 #     --sdm
 
-python ${SCRIPT_DIR}/run.py \
-    -m /data/16T/luosg/data/meta_ATACseq_mESC.tsv \
-    -w RNAseq \
-    -o /data/16T/luosg/output/PlaB_P6 \
-    --log /data/16T/luosg/log/RNAseq_PlaB_P6.log \
-    --sdm \
-    --rerun-triggers mtime \
-    --Params.function.GRCm39.function_gsea.gmt /data/16T/luosg/data/liukai/mouse.gmt \
+# python ${SCRIPT_DIR}/run.py \
+#     -m /data/16T/luosg/data/meta_ATACseq_mESC.tsv \
+#     -w RNAseq \
+#     -o /data/16T/luosg/output/PlaB_P6 \
+#     --log /data/16T/luosg/log/RNAseq_PlaB_P6.log \
+#     --sdm \
+#     --rerun-triggers mtime \
+#     --Params.function.GRCm39.function_gsea.gmt /data/16T/luosg/data/liukai/mouse.gmt \
 #     --forcerun rnaseq_ora_gsea_result \
     # --dry-run
 
@@ -116,9 +116,8 @@ python ${SCRIPT_DIR}/run.py \
 #     -o /data/16T/luosg/output/luanchao_mulatta \
 #     --log /data/16T/luosg/log/mulatta_scRNAseq.log \
 #     --sdm \
-#     --counters scTE cellranger \
-#     --aligner cellranger \
-#     --rerun-triggers mtime \
+#     --Params.workflow.counters scTE cellranger \
+    # --Params.workflow.aligner cellranger \
 #     --design /data/16T/luosg/data/scRNAseq/design_scRNAseq_luancao.json \
 #     --touch
     # --forcerun sccoda_result \
@@ -126,17 +125,18 @@ python ${SCRIPT_DIR}/run.py \
         #         scanpy_auto:tissue=Uterus,counter=scTE \
         # scanpy_auto:tissue=Uterus,counter=cellranger
 
-# python ${SCRIPT_DIR}/run.py \
-#     -m /data/16T/luosg/data/meta_scRNAseq_mouse.tsv \
-#     -w scRNAseq \
-#     -o /data/16T/luosg/output/luancao_mouse \
-#     --log /data/16T/luosg/log/mouse_scRNAseq.log \
-#     --sdm \
-#     --counters scTE cellranger \
-#     --aligner cellranger \
-#     --rerun-triggers mtime \
-#     --design /data/16T/luosg/data/scRNAseq/design_scRNAseq_mouse.json \
-#     --forcerun sccoda_result
+python ${SCRIPT_DIR}/run.py \
+    -m /data/16T/luosg/data/meta_scRNAseq_mouse.tsv \
+    -w scRNAseq \
+    -o /data/16T/luosg/output/luancao_mouse \
+    --log /data/16T/luosg/log/mouse_scRNAseq.log \
+    --sdm \
+    --Params.workflow.counters scTE cellranger \
+    --Params.workflow.aligner cellranger \
+    --rerun-triggers mtime \
+    --design /data/16T/luosg/data/scRNAseq/design_scRNAseq_mouse.json \
+    --dry-run
+# --forcerun sccoda_result
 
 # python ${SCRIPT_DIR}/run.py \
 #   -m /data/16T/luosg/data/meta_Fiberseq_Totipotency.tsv \

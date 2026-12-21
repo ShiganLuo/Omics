@@ -151,6 +151,12 @@
             "type": "int",
             "required": false,
             "description": "链图与 rank_aligned 单图中引线标签的基因数上限(按首面板 |秩次指标| 取最大的若干个),默认 5"
+          },
+          "force_rerun": {
+            "type": "bool",
+            "required": false,
+            "default": false,
+            "description": "批量 set_focus 跳过 mtime 缓存强制重算(默认 false:产物齐备且不早于输入则跳过)"
           }
         },
         "cross_cell": {

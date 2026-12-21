@@ -36,7 +36,8 @@
           "chain": true,
           "chain_max_labels": 5,
           "formats": ["png"],
-          "dpi": 300
+          "dpi": 300,
+          "force_rerun": false
         },
         "cross_cell": {
           "formats": ["png"],

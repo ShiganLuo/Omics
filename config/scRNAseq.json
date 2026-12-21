@@ -269,7 +269,8 @@
           "chain": true,
           "chain_max_labels": 5,
           "formats": ["png", "pdf"],
-          "dpi": 300
+          "dpi": 300,
+          "force_rerun": false
         }
       }
     },

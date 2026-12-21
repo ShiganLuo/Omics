@@ -108,7 +108,7 @@ checkpoint 里产出。单对比 comparison 不产链图(rank_aligned 单图已�
 | `formats` | 瀑布图格式(gsea.r,ggsave 设备集) | `["png"]` |
 | `dpi` | 位图 DPI | 300 |
 
-`set_focus`(pseudobulk_ora_gsea_set_focus,ORA-vs-GSEA 焦点图):
+`set_focus`(pseudobulk_ora_gsea_set_focus,ORA-vs-GSEA 焦点表与图;按单元批处理):
 
 | 键 | 说明 | 默认 |
 |---|---|---|
@@ -119,6 +119,7 @@ checkpoint 里产出。单对比 comparison 不产链图(rank_aligned 单图已�
 | `chain_max_labels` | 链图与 rank_aligned 单图中引线标签基因数上限(按首面板 \|秩次指标\| 取最大) | 5 |
 | `formats` | 焦点图格式(matplotlib savefig 全集) | `["png"]` |
 | `dpi` | 位图 DPI | 300 |
+| `force_rerun` | 批处理忽略每集合的 mtime 缓存强制重算(默认 false:产物齐备且不早于输入则跳过) | false |
 
 ### 1.4 直接调用引擎
 
@@ -153,6 +154,20 @@ python modules/function/bin/ora_vs_gsea.py \
 `-F/--figures` 选图型(多值或逗号拼接均可,如 `-F single_panel,rank_aligned`),
 默认三者全出;只要 `single_panel`/`rank_aligned` 时不读 `GSEA/gsea.csv`。
 
+批处理模式(规则实际调用形态,一次加载单元输入后遍历名册显著集合):
+
+```bash
+python modules/function/bin/ora_vs_gsea.py ... -o <unit>/set_focus \
+  --sets-roster sig_sets.tsv \
+  --unit scTE/gene/<tissue>/<contrast>/<cell_type> \
+  -f png -f pdf -F ora_vs_gsea single_panel rank_aligned \
+  --done-file <unit>/set_focus.done
+```
+
+引擎按 `sig_sets.tsv` 的 `sig_cells` 取该单元显著集合,逐集合写入
+`set_focus/<set_token>/`;产物齐备且不早于输入 mtime 的集合自动跳过
+(`force_rerun` / `--force-rerun` 强制重算),全部成功后写哨兵 `set_focus.done`。
+
 ### 1.4.1 基因级限制与流程配置
 
 `gsea` 与 `set_focus` 属基因集规则,**限基因级单元**(`mode` = `gene`/
@@ -174,7 +189,8 @@ pipeline 配置(`config/scRNAseq.json` 的
 规则：`pseudobulk_ora_gsea_index`（checkpoint，发现单元）→
 `pseudobulk_ora_gsea_go_kegg`（每单元富集）→ `pseudobulk_ora_gsea_gsea`
 （每单元 GSEA，恒定调度）→ `pseudobulk_ora_gsea_set_focus`
-（每单元每显著集 ORA-vs-GSEA 表/图，名单由 `sig_sets.tsv` 数据驱动）→
+（每单元一批：遍历 `sig_sets.tsv` 名册该单元显著集,产出全部 `set_focus/<set>/`
+表与图,只声明哨兵 `set_focus.done` 为 Snakemake output）→
 `pseudobulk_ora_gsea_set_locus_chain_index`（checkpoint，发现设计链，读
 `compare_design.json`）→ `pseudobulk_ora_gsea_set_locus_chain`（每链每细胞
 类型每集合的堆叠 set-locus 图，仅 `chain` 为 true 时
@@ -254,15 +270,14 @@ python workflow/Omics/run_module.py \
 |---|---|---|---|
 | `pseudobulk_ora_gsea_go_kegg` | 1 单元 | \|units.txt\| | 单元发现层(modes/counters/include_subclusters) |
 | `pseudobulk_ora_gsea_gsea` | 1 单元 | \|units.txt\|(gsea_targets 再过滤一次) | 同上 |
-| `pseudobulk_ora_gsea_set_focus`(表) | 1 (单元×集合),产 ora.tsv + 两张数据表 | 名册 sig_cells 组合数 $S$(不显著不出表,2026-12-08 起) | set_focus_targets 的 sig_cells 门控;链策略/cross_cell 输入改读每单元六表(`ora_source`),不再拉起表作业 |
-| `pseudobulk_ora_gsea_set_focus_fig` | 1 (单元×集合),一次产出 figures×formats 个文件 | 名册 sig_cells 组合数 | set_focus_targets:modes/counters + sig_cells 门控(不显著不出图) |
+| `pseudobulk_ora_gsea_set_focus` | 1 单元(批处理):名册该单元全部显著集的 ora.tsv + 数据表 + figures×formats 图 | 有 ≥1 显著集的单元数(名册 sig_cells 组合在各单元内折叠) | set_focus_targets:modes/counters + sig_cells 门控;单元内按集合走 mtime 缓存 |
 | `pseudobulk_ora_gsea_set_locus_chain` | 1 (对比×细胞×集合),堆叠链图 | set_locus_chains.tsv 行数×stem×格式 | 链形裁剪(set_locus_policy) |
 | `pseudobulk_ora_gsea_cross_cell` | 1 (对比×集合×图型×格式) | cross_cell_index.tsv 行×图型×格式 | discover_cross_cell(连续对比经 --designs 排除) |
 | 收尾 | go_done / go_result / set_locus_policy | 各 1 | — |
 
 数量级的乘法链在上游:
 
-1. 六表 ORA 显著性(不显著不出)→ `sig_sets.tsv`(单元×集合×显著细胞)→ 组合数 = 表/图作业的基数;
+1. 六表 ORA 显著性(不显著不出)→ `sig_sets.tsv`(单元×集合×显著细胞)→ 按单元折叠为批处理作业(每单元内遍历该单元显著集),DAG 作业数 = 有显著集的单元数,不再随组合数 $S$ 膨胀;
 2. 设计链 `set_locus_chains.tsv`(对比链×细胞×集合×行内对比扇出)→ `set_locus_policy_inputs` 按单元索要六表 + `go_kegg_sets.gmt` + `gsea.csv`(2026-12-08 起不再索要 per-set `ora.tsv`,链读数走 `ora_source`);
 3. 共享锚 alias 单元各自额外计数。
 
@@ -274,7 +289,9 @@ checkpoint 产物(`units.txt`、`unit_alias.tsv`、`sig_sets.tsv`、`set_locus_c
 
 观测示例(2026-12-07,macaque):上游未重建时 Job stats ≈ 10.8 万
 (set_focus 表 100,971、图 6,743);上游按 gene 口径重建后 units.txt = 46 行、
-sig_sets.tsv = 4,585 行(全部 scTE/gene),该组合数即表/图作业的基数。
+sig_sets.tsv = 4,585 行(全部 scTE/gene)。2026-12-21 起 set_focus 改为
+单元级批处理:mouse 数据 165 个单元、112,996 个(单元×集合)组合仅 165 个
+DAG 作业,解析时间从 >1h 降到 ~5s;产物目录布局与内容不变。
 
 #### 公式化表示
 

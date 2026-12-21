@@ -49,6 +49,7 @@ import argparse
 import logging as _logging
 import os
 import sys
+import time
 from typing import Any, Dict, List, Optional as _Optional, Set, TextIO as _TextIO, Tuple
 
 import matplotlib
@@ -175,8 +176,10 @@ def parse_args(argv: List[str]) -> argparse.Namespace:
                         help="down-regulated gene list (down_genes.txt)")
     parser.add_argument("-g", "--gmt", required=True,
                         help="GMT gene-set file")
-    parser.add_argument("-s", "--set", required=True, dest="set_name",
-                        help="focus gene-set name inside the GMT")
+    parser.add_argument("-s", "--set", required=False, default=None,
+                        dest="set_name",
+                        help="focus gene-set name inside the GMT (single-set "
+                             "mode; batch mode uses --sets-roster)")
     parser.add_argument("-c", "--gsea-csv", required=True,
                         help="fgsea result table (GSEA/gsea.csv of "
                              "pseudobulk_ora_gsea_gsea) for NES/padj")
@@ -231,7 +234,25 @@ def parse_args(argv: List[str]) -> argparse.Namespace:
                              "data tables (the table pass already did)")
     parser.add_argument("-l", "--log", default="",
                         help="optional log file path (also logs to stdout)")
+    parser.add_argument("--sets-roster", default="",
+                        help="batch mode: sig_sets.tsv roster; process every "
+                             "set_token rostered for --unit")
+    parser.add_argument("--unit", default="",
+                        help="batch mode unit: "
+                             "counter/mode/tissue/contrast/cell_type")
+    parser.add_argument("--force-rerun", action="store_true", default=False,
+                        help="batch mode: ignore the per-set mtime cache")
+    parser.add_argument("--done-file", default="",
+                        help="batch mode: marker file written after every set "
+                             "succeeded")
     args = parser.parse_args(argv)
+    if args.sets_roster:
+        if not args.unit:
+            parser.error("--sets-roster requires --unit")
+        if args.skip_tables:
+            parser.error("--sets-roster cannot be combined with --skip-tables")
+    elif not args.set_name:
+        parser.error("one of --set / --sets-roster is required")
     bad = [f for f in (args.formats or ["png"]) if f not in LEGAL_FORMATS]
     if bad:
         parser.error(f"illegal format(s) {bad}; legal values: "
@@ -308,9 +329,25 @@ def load_gmt_ids(path: str) -> Dict[str, str]:
     return out
 
 
+def load_ora_frames(args: argparse.Namespace,
+                    logger: _logging.Logger) -> List[Tuple[str, pd.DataFrame]]:
+    """Read the go-kegg.r ORA tables once (direction, frame) in CLI order."""
+    frames: List[Tuple[str, pd.DataFrame]] = []
+    for direction, files in (("up", args.ora_up or []),
+                             ("down", args.ora_down or [])):
+        for f in files:
+            if not os.path.isfile(f):
+                logger.warning(f"ORA table not found: {f}")
+                continue
+            frames.append((direction, pd.read_csv(f, sep=None, engine="python")))
+    return frames
+
+
 def extract_ora(args: argparse.Namespace, universe: Set[str], up: Set[str],
                 down: Set[str], set_name: str, set_id: str,
-                logger: _logging.Logger) -> pd.DataFrame:
+                logger: _logging.Logger,
+                ora_frames: _Optional[List[Tuple[str, pd.DataFrame]]] = None
+                ) -> pd.DataFrame:
     """Focus-set ORA rows extracted from the go-kegg.r tables.
 
     Single source of truth: the hypergeometric statistics of the six ORA
@@ -320,23 +357,20 @@ def extract_ora(args: argparse.Namespace, universe: Set[str], up: Set[str],
     """
     sides = {"up": (args.ora_up or [], up),
              "down": (args.ora_down or [], down)}
+    if ora_frames is None:
+        ora_frames = load_ora_frames(args, logger)
     table_rows = {}
     n_den = None
-    for direction, (files, _lst) in sides.items():
-        for f in files:
-            if not os.path.isfile(f):
-                logger.warning(f"ORA table not found: {f}")
+    for direction, df in ora_frames:
+        hit = df[df["ID"].astype(str) == str(set_id)]
+        if not hit.empty:
+            table_rows[direction] = hit.iloc[0]
+        for bg in df.get("BgRatio", pd.Series(dtype=str)).astype(str):
+            try:
+                n_den = int(bg.split("/")[1])
+            except (IndexError, ValueError):
                 continue
-            df = pd.read_csv(f, sep=None, engine="python")
-            hit = df[df["ID"].astype(str) == str(set_id)]
-            if not hit.empty:
-                table_rows[direction] = hit.iloc[0]
-            for bg in df.get("BgRatio", pd.Series(dtype=str)).astype(str):
-                try:
-                    n_den = int(bg.split("/")[1])
-                except (IndexError, ValueError):
-                    continue
-                break
+            break
     rows: List[Dict[str, Any]] = []
     for direction, (files, lst) in sides.items():
         src = table_rows.get(direction)
@@ -370,10 +404,16 @@ def extract_ora(args: argparse.Namespace, universe: Set[str], up: Set[str],
     return res
 
 
+def load_fgsea(gsea_csv: str) -> pd.DataFrame:
+    """Read the unit's fgsea table once."""
+    return pd.read_csv(gsea_csv, sep=None, engine="python")
+
+
 def nes_annotation(gsea_csv: str, set_name: str,
-                   logger: _logging.Logger) -> str:
+                   logger: _logging.Logger,
+                   fgsea: _Optional[pd.DataFrame] = None) -> str:
     """Build 'NES = .., padj = ..' from the fgsea table (never hand-typed)."""
-    fg = pd.read_csv(gsea_csv, sep=None, engine="python")
+    fg = fgsea if fgsea is not None else load_fgsea(gsea_csv)
     row = fg.loc[fg["pathway"] == set_name]
     if row.empty:
         logger.warning(f"{set_name} absent from {gsea_csv} "
@@ -829,14 +869,8 @@ def draw_figure(ranked: pd.DataFrame, running: np.ndarray, peak: int,
     plt.close(fig)
 
 
-def load_unit_inputs(args: argparse.Namespace):
-    """Read the DEG table, up/down gene lists and GMT; validate contracts.
-
-    Returns
-    -------
-    tuple of (pd.DataFrame, set, set, dict)
-        DEG table, up list, down list and the parsed GMT.
-    """
+def load_deg(args: argparse.Namespace) -> pd.DataFrame:
+    """Read the DEG table and rename columns to the canonical schema."""
     deg = (pd.read_csv(args.deg, sep="\t")
            if str(args.deg).endswith(".tsv") else pd.read_csv(args.deg))
     required = {args.gene_col, args.logfc_col, args.stat_col,
@@ -854,6 +888,18 @@ def load_unit_inputs(args: argparse.Namespace):
     deg = deg.rename(columns={k: v for k, v in rename.items() if k != v})
     args.gene_col = "gene"
     args.value_col = rename.get(args.value_col, args.value_col)
+    return deg
+
+
+def load_unit_inputs(args: argparse.Namespace):
+    """Read the DEG table, up/down gene lists and GMT; validate contracts.
+
+    Returns
+    -------
+    tuple of (pd.DataFrame, set, set, dict)
+        DEG table, up list, down list and the parsed GMT.
+    """
+    deg = load_deg(args)
     up = load_gene_list(args.up)
     down = load_gene_list(args.down)
     gmt = load_gmt(args.gmt)
@@ -890,11 +936,13 @@ def write_data_tables(out: str, ranked: pd.DataFrame,
 def render_figures(figures: List[str], ranked: pd.DataFrame,
                    running: np.ndarray, peak: int, es: float,
                    ora: pd.DataFrame, args: argparse.Namespace,
-                   formats: List[str]) -> None:
+                   formats: List[str],
+                   fgsea: _Optional[pd.DataFrame] = None) -> None:
     """Render each selected figure variant to <out>/<figure>.<fmt>."""
     nes_txt = ""
     if "ora_vs_gsea" in figures:
-        nes_txt = nes_annotation(args.gsea_csv, args.set_name, logger)
+        nes_txt = nes_annotation(args.gsea_csv, args.set_name, logger,
+                                 fgsea=fgsea)
     ora_txt = ora_annotation(ora, args.set_name, logger)
     for name in figures:
         out_base = os.path.join(args.out, name)
@@ -913,6 +961,158 @@ def render_figures(figures: List[str], ranked: pd.DataFrame,
                 args.max_labels, logger, args.value_col)
 
 
+def process_set(args: argparse.Namespace, set_name: str, out_dir: str,
+                deg: pd.DataFrame, up: Set[str], down: Set[str],
+                geneset: Set[str], gmt_ids: Dict[str, str],
+                ora_frames: _Optional[List[Tuple[str, pd.DataFrame]]],
+                fgsea: _Optional[pd.DataFrame], formats: List[str],
+                skip_tables: bool) -> None:
+    """Run ORA/GSEA focus analysis for one gene set into out_dir."""
+    args.set_name = set_name
+    args.out = out_dir
+    os.makedirs(out_dir, exist_ok=True)
+    ora = extract_ora(args, set(deg[args.gene_col]), up, down, set_name,
+                      gmt_ids.get(set_name, ""), logger, ora_frames=ora_frames)
+    if skip_tables:
+        ranked = build_ranked(deg, args, geneset, up)
+        running, peak, es, _n_hit = running_es(ranked, args.value_col, geneset)
+        render_figures(args.figures, ranked, running, peak, es, ora, args,
+                       formats, fgsea=fgsea)
+        return
+    ora_path = os.path.join(out_dir, "ora.tsv")
+    ora.to_csv(ora_path, sep="\t", index=False)
+    logger.info(f"saved ORA table: {ora_path}")
+
+    ranked = build_ranked(deg, args, geneset, up)
+    running, peak, es, n_hit = running_es(ranked, args.value_col, geneset)
+    logger.info(f"N={len(ranked)} set hits={n_hit} "
+                f"ORA hits={int(ranked['ora_hit'].sum())} "
+                f"peak rank={peak + 1} ES={es:.4f} ({args.value_col} ranking)")
+
+    write_data_tables(out_dir, ranked, running)
+    render_figures(args.figures, ranked, running, peak, es, ora, args, formats,
+                   fgsea=fgsea)
+
+
+def run_single(args: argparse.Namespace, formats: List[str]) -> None:
+    """Single-set mode: resolve --set and process one output directory."""
+    os.makedirs(args.out, exist_ok=True)
+    args.set_name = resolve_set_name(args.set_name, list(load_gmt(args.gmt)))
+    deg, up, down, gmt = load_unit_inputs(args)
+    gmt_ids = load_gmt_ids(args.gmt)
+    process_set(args, args.set_name, args.out, deg, up, down,
+                gmt[args.set_name], gmt_ids, None, None, formats,
+                args.skip_tables)
+
+
+def read_roster_tokens(roster_path: str, unit: str,
+                       logger: _logging.Logger) -> List[str]:
+    """Collect set tokens rostered for one unit from sig_sets.tsv."""
+    parts = unit.split("/")
+    if len(parts) != 5:
+        raise ValueError(
+            f"--unit must be counter/mode/tissue/contrast/cell_type, got {unit!r}")
+    key = tuple(parts[:4])
+    cell = parts[4]
+    tokens: List[str] = []
+    seen: Set[str] = set()
+    with open(roster_path) as fh:
+        header = fh.readline().rstrip("\n").split("\t")
+        idx = {name: i for i, name in enumerate(header)}
+        needed = {"counter", "mode", "tissue", "contrast", "set_token",
+                  "sig_cells"}
+        if not needed.issubset(idx):
+            raise ValueError(
+                f"roster {roster_path} lacks columns {sorted(needed - set(idx))}")
+        for ln in fh:
+            if not ln.strip():
+                continue
+            row = ln.rstrip("\n").split("\t")
+            row_key = (row[idx["counter"]], row[idx["mode"]],
+                       row[idx["tissue"]], row[idx["contrast"]])
+            if row_key != key:
+                continue
+            cells = row[idx["sig_cells"]].split(",") if idx["sig_cells"] < len(row) else []
+            if cell not in cells:
+                continue
+            token = row[idx["set_token"]]
+            if token and token not in seen:
+                seen.add(token)
+                tokens.append(token)
+    logger.info(f"batch unit {unit}: {len(tokens)} rostered set token(s)")
+    return tokens
+
+
+def batch_input_mtime(args: argparse.Namespace) -> float:
+    """Newest mtime among the batch unit's input files."""
+    paths = [args.deg, args.up, args.down, args.gmt, args.gsea_csv]
+    paths += list(args.ora_up or []) + list(args.ora_down or [])
+    return max((os.path.getmtime(p) for p in paths if p and os.path.exists(p)),
+               default=0.0)
+
+
+def expected_set_outputs(args: argparse.Namespace, formats: List[str]) -> List[str]:
+    """Relative output filenames expected inside each set directory."""
+    names = ["ora.tsv", "data_es_curve.tsv", "data_ranked_set_members.tsv"]
+    names += [f"{fig}.{fmt}" for fig in args.figures for fmt in formats]
+    return names
+
+
+def cached_set_complete(out_dir: str, names: List[str],
+                        newest_input: float) -> bool:
+    """True when every expected output exists and is newer than the inputs."""
+    if not names:
+        return False
+    for name in names:
+        path = os.path.join(out_dir, name)
+        if not os.path.isfile(path):
+            return False
+        if os.path.getmtime(path) < newest_input:
+            return False
+    return True
+
+
+def run_batch(args: argparse.Namespace, formats: List[str]) -> None:
+    """Batch mode: process every set rostered for one unit."""
+    os.makedirs(args.out, exist_ok=True)
+    tokens = read_roster_tokens(args.sets_roster, args.unit, logger)
+    deg = load_deg(args)
+    up = load_gene_list(args.up)
+    down = load_gene_list(args.down)
+    gmt = load_gmt(args.gmt)
+    candidates = list(gmt)
+    gmt_ids = load_gmt_ids(args.gmt)
+    ora_frames = load_ora_frames(args, logger)
+    fgsea = (load_fgsea(args.gsea_csv)
+             if "ora_vs_gsea" in (args.figures or []) else None)
+    newest_input = batch_input_mtime(args)
+    names = expected_set_outputs(args, formats)
+    processed = skipped = 0
+    for token in tokens:
+        out_dir = os.path.join(args.out, token)
+        if (not args.force_rerun
+                and cached_set_complete(out_dir, names, newest_input)):
+            skipped += 1
+            continue
+        set_name = resolve_set_name(token, candidates)
+        geneset = gmt.get(set_name)
+        if geneset is None:
+            print(f"[ora_vs_gsea] warning: set '{set_name}' absent from "
+                  f"{args.gmt} (stale GMT?); drawing without set membership",
+                  file=sys.stderr)
+            geneset = set()
+        process_set(args, set_name, out_dir, deg, up, down, geneset,
+                    gmt_ids, ora_frames, fgsea, formats, False)
+        processed += 1
+    logger.info(f"batch unit {args.unit}: processed={processed} "
+                f"cached={skipped} total={len(tokens)}")
+    if args.done_file:
+        done_path = os.path.abspath(args.done_file)
+        os.makedirs(os.path.dirname(done_path), exist_ok=True)
+        with open(done_path, "w") as fh:
+            fh.write(time.strftime("%Y%m%d_%H%M%S", time.localtime()) + "\n")
+
+
 def main() -> None:
     """Load unit inputs, run ORA, render selected figures, write tables."""
     args = parse_args(sys.argv[1:])
@@ -922,36 +1122,10 @@ def main() -> None:
     logger = setup_logger("ora_vs_gsea", log_file=args.log or None,
                           stream=sys.stdout)
     formats = args.formats or ["png"]
-    os.makedirs(args.out, exist_ok=True)
-
-    args.set_name = resolve_set_name(args.set_name, list(load_gmt(args.gmt)))
-    deg, up, down, gmt = load_unit_inputs(args)
-    if args.skip_tables:
-        gmt_ids = load_gmt_ids(args.gmt)
-        ora = extract_ora(args, set(deg[args.gene_col]), up, down,
-                          args.set_name, gmt_ids.get(args.set_name, ""), logger)
-        ranked = build_ranked(deg, args, gmt[args.set_name], up)
-        running, peak, es, n_hit = running_es(ranked, args.value_col,
-                                              gmt[args.set_name])
-        render_figures(args.figures, ranked, running, peak, es, ora, args,
-                       formats)
-        return
-    gmt_ids = load_gmt_ids(args.gmt)
-    ora = extract_ora(args, set(deg[args.gene_col]), up, down, args.set_name,
-                      gmt_ids.get(args.set_name, ""), logger)
-    ora_path = os.path.join(args.out, "ora.tsv")
-    ora.to_csv(ora_path, sep="\t", index=False)
-    logger.info(f"saved ORA table: {ora_path}")
-
-    ranked = build_ranked(deg, args, gmt[args.set_name], up)
-    running, peak, es, n_hit = running_es(ranked, args.value_col,
-                                          gmt[args.set_name])
-    logger.info(f"N={len(ranked)} set hits={n_hit} "
-                f"ORA hits={int(ranked['ora_hit'].sum())} "
-                f"peak rank={peak + 1} ES={es:.4f} ({args.value_col} ranking)")
-
-    write_data_tables(args.out, ranked, running)
-    render_figures(args.figures, ranked, running, peak, es, ora, args, formats)
+    if args.sets_roster:
+        run_batch(args, formats)
+    else:
+        run_single(args, formats)
 
 
 if __name__ == "__main__":

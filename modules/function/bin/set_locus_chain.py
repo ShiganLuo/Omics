@@ -688,10 +688,13 @@ def parse_args(argv: _t.List[str]) -> argparse.Namespace:
                              'are unused (RNAseq layout)')
     parser.add_argument("--set", required=True, dest="set_name")
     parser.add_argument("--legend-prefix", default="Gene-set")
-    parser.add_argument("--members", nargs="+", required=True,
+    parser.add_argument("--members", nargs="+", required=False, default=None,
                         help="data_ranked_set_members.tsv per contrast (chain order)")
-    parser.add_argument("--es-curves", nargs="+", required=True)
-    parser.add_argument("--ora-tables", nargs="+", required=True)
+    parser.add_argument("--es-curves", nargs="+", required=False, default=None)
+    parser.add_argument("--ora-tables", nargs="+", required=False, default=None)
+    parser.add_argument("--focus-dirs", nargs="+", required=False, default=None,
+                        help="per-contrast set_focus dirs (chain order); "
+                             "alternative to --members/--es-curves/--ora-tables")
     parser.add_argument("--gsea-tables", nargs="+", required=True)
     parser.add_argument("--value-col", default="log2FC")
     parser.add_argument("--gene-col", default="gene",
@@ -769,6 +772,17 @@ def _resolve_set(token_or_name: str, gsea_tables) -> str:
 
 def main() -> None:
     args = parse_args(sys.argv[1:])
+    if args.focus_dirs:
+        args.members = [os.path.join(d, "data_ranked_set_members.tsv")
+                        for d in args.focus_dirs]
+        args.es_curves = [os.path.join(d, "data_es_curve.tsv")
+                          for d in args.focus_dirs]
+        args.ora_tables = [os.path.join(d, "ora.tsv")
+                           for d in args.focus_dirs]
+    if not (args.members and args.es_curves and args.ora_tables):
+        raise ValueError(
+            "either --members/--es-curves/--ora-tables or --focus-dirs "
+            "must be given")
     args.set_name = _resolve_set(args.set_name, args.gsea_tables)
     if args.legend_prefix == "Gene-set":
         args.legend_prefix = args.set_name

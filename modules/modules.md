@@ -401,6 +401,28 @@ pandas、json、gzip …）才在模块里 import。重复导入不报错、不�
 长耗时脚本带缓存时尤其依赖此条——缓存放在 directory() 输出里,每次重跑
 都会被清空,永远命不中。
 
+## 高扇出产物必须按父单元批处理(强制)
+
+一个规则的输出基数随「父单元 × 子项」(如 单元×基因集、样本×位点、对比×集合)
+相乘增长，且总量可能达到 $10^5$–$10^6$ 时，**禁止把每个子项文件逐个声明为
+rule output/wildcard job**。每个文件一个 job 会让 Snakemake 每次解析都实例化
+同量级 job、逐个 stat 输出并膨胀 `.snakemake` 元数据(实例：pseudobulk_ora_gsea
+set_focus 1.2M 文件/11 万目录/18GB metadata，单次解析 >1 小时)。
+
+正确形态：**父单元级批处理 + 标记文件**
+
+1. rule 的 wildcards 只保留父单元(如 `{counter}/{mode}/{tissue}/{contrast}/{cell_type}`)；
+2. 引擎脚本一次加载父单元共享输入(表/GMT/阈值)，循环该单元全部子项，产物
+   仍按原目录布局落盘(交付物路径不变)；按子项做 mtime 缓存(产物齐备且不早于
+   输入则跳过)，`params` 暴露 `force_rerun` 开关并同步模块/流程 JSON+schema+README；
+3. 规则 `output:` 只声明一个哨兵标记(如 `<unit>/set_focus.done`)，由引擎在全部
+   子项成功后写入；`targets` 函数按名册/清单返回哨兵列表；
+4. 下游消费者若需要子项文件，输入声明**该单元哨兵**保证依赖顺序，子项路径经
+   派生/清单交给引擎解析(不要再把每个子项路径列为 input，否则 DAG 仍在逐文件
+   建节点，且缺文件时建图期即失败)。
+
+判断标准：输出数 = 父单元×子项且子项数可达万级 → 必须批处理。
+
 # temp 中间产物规范(强制)
 
 ## temp 原则
@@ -1330,9 +1352,30 @@ outdir 放无时间戳版（覆盖），`log/cmd/` 放时间戳版（历史）�
 多样本规则的输出若都在同一目录（如 `outdir/idxstats/{sample}.tsv`，dirname
 相同），`plain_script` 写成固定名 `rule.sh` 时并行 job 互相覆盖，A 样本会执行
 到 B 样本的命令（症状：产出串样本 / MissingOutput，日志却显示成功）。规矩：
-`plain_script = <rule>_{wildcards.<key>}.sh`，key 必须含区分并行 job 的通配符
+`plain_script = <rule>_<wildcards.<key>}.sh`，key 必须含区分并行 job 的通配符
 （样本/对比/基因组）；out-dir 含通配符目录（`outdir/{sample_id}/`）的规则不受
 影响。实例：sexcheck_idxstats 曾因固定名在 6 并行下 5 个 job 串台。
+
+## 11. 高扇出产物改批处理后，旧树缺标记文件不会自动触发迁移
+
+Snakemake 9 在 `--rerun-triggers mtime` 下，下游输出已存在而上游输入是**缺失的
+标记文件**时不会判定需要重跑（"Nothing to be done"；缺失 input 无 mtime 可比较）。
+因此把「逐子项 wildcard 输出」重构为「父单元批处理 + 标记文件」后，已有产物树
+里没有哨兵文件，直接跑 run.py 不会补建哨兵，后续输入改动也失去失效链路。
+迁移必须显式建哨兵一次：对父级收尾规则 `--forcerun`（如
+`--forcerun scRNAseq_pseudobulk_ora_gsea_done`）让全部单元批作业跑一遍——引擎
+按 mtime 缓存会跳过已完成子项、只补写哨兵；或先校验产物齐全后 touch 哨兵。
+此后输入变化经「输入 mtime 更新 → 哨兵重跑 → 下游重跑」正常传播。
+
+## 12. 输入模式判定不能只看列是否存在
+
+meta 同时携带 bam/bai 与 cellranger_dir 列时，`bam` 列存在不代表使用 BAM 输入
+模式（也可能是路径已过期的历史列）。分发与校验必须按实际输入模式短路：
+`cellranger_dir` 有效时用它并跳过 BAM/BAI 存在性校验；仅在无有效 cellranger_dir
+时才 fallback 到 BAM/BAI 并报缺文件 warning。实例：luancao mouse meta 的
+bam/bai 与 cellranger_dir 同路径前缀迁移后全部失效，prepare_bam_meta 先校验
+BAM 导致 12 个样本全被跳过 → tissue_samples 为空 → pseudobulk_overlap 等下游
+全部静默 skipped（日志是两级误报，根因在输入模式判定顺序）。
 
 # QC 指标接入规范（新增 QC 产物时，强制）
 

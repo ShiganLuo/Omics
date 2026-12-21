@@ -143,14 +143,14 @@ def go_inputs(wildcards):
     return {"deg": deg_table(wildcards)}
 
 
-def set_focus_inputs(wildcards):
-    """DEG + up/down lists + fgsea table + the unit's GO/KEGG outputs.
+def set_focus_unit_inputs(wildcards):
+    """DEG + up/down lists + fgsea table + the unit's GO/KEGG outputs and
+    the significant-set roster (batch set_focus rule inputs).
 
     Data-driven gene sets: membership comes from the unit's
     go_kegg_sets.gmt and the ORA statistics are extracted from the unit's
-    six go-kegg.r tables (single source of truth). Gene-set rules require
-    gene-level rows: TE-level units are excluded on the output side
-    (set_focus_targets filters them)."""
+    six go-kegg.r tables (single source of truth). The batch rule walks
+    every token the roster marks significant for this unit."""
     unit_dir = (outdir + f"/function/go_kegg/{wildcards.counter}"
                 f"/{wildcards.mode}/{wildcards.tissue}/{wildcards.contrast}"
                 f"/{wildcards.cell_type}")
@@ -166,6 +166,8 @@ def set_focus_inputs(wildcards):
         "ora_kegg_down": unit_dir + "/kegg_down.csv",
         "ora_gset_up": unit_dir + "/gset_up.csv",
         "ora_gset_down": unit_dir + "/gset_down.csv",
+        "sig_sets": (checkpoints.pseudobulk_ora_gsea_sig_sets
+                     .get(**wildcards).output.sig_sets),
     }
 
 
@@ -213,16 +215,11 @@ def set_locus_chain_units(wildcards, figure=None):
                                   "compare_design.json")
             unit_dir = (outdir + f"/function/go_kegg/{wildcards.counter}"
                         f"/{wildcards.mode}/{wildcards.tissue}")
-            focus = (unit_dir + "/{c}/" + wildcards.cell_type
-                     + "/set_focus/" + wildcards.set)
             return {
                 "design": design,
-                "members": [focus.format(c=c)
-                            + "/data_ranked_set_members.tsv"
-                            for c in contrasts],
-                "es": [focus.format(c=c) + "/data_es_curve.tsv"
-                       for c in contrasts],
-                "ora": [focus.format(c=c) + "/ora.tsv" for c in contrasts],
+                "focus_done": [
+                    unit_dir + f"/{c}/{wildcards.cell_type}/set_focus.done"
+                    for c in contrasts],
                 "gsea": [unit_dir + f"/{c}/{wildcards.cell_type}/GSEA/gsea.csv"
                          for c in contrasts],
                 "degs": [deg_table(wildcards, c) for c in contrasts],
@@ -650,19 +647,18 @@ checkpoint pseudobulk_ora_gsea_sig_sets:
                              f"{time.strftime('%Y%m%d_%H%M%S', time.localtime())} "
                              f"(elapsed {elapsed:.1f}s)")
 rule pseudobulk_ora_gsea_set_focus:
-    """ORA vs GSEA focus tables for one unit x one rostered gene set.
+    """Batch ORA-vs-GSEA focus tables and figures for one unit.
 
-    Figures live in pseudobulk_ora_gsea_set_focus_fig (significant pairs
-    only); this table pass feeds the chain and cross-cell statistics."""
+    Walks every rostered significant set for this unit in one job and
+    declares only the marker file: per-set files under set_focus/{set}/
+    are regular deliverables, not DAG nodes (avoids 1e5-1e6 jobs)."""
     input:
-        unpack(set_focus_inputs)
+        unpack(set_focus_unit_inputs)
     output:
-        ora=outdir + "/function/go_kegg/{counter}/{mode}/{tissue}/{contrast}/{cell_type}/set_focus/{set}/ora.tsv",
-        es_tsv=outdir + "/function/go_kegg/{counter}/{mode}/{tissue}/{contrast}/{cell_type}/set_focus/{set}/data_es_curve.tsv",
-        members_tsv=outdir + "/function/go_kegg/{counter}/{mode}/{tissue}/{contrast}/{cell_type}/set_focus/{set}/data_ranked_set_members.tsv",
+        done=go_unit_dir + "/set_focus.done"
     log:
-        logdir + "/function/{counter}/{mode}/{tissue}/{contrast}/{cell_type}/pseudobulk_ora_gsea_set_focus_{set}.log"
-    benchmark: logdir + "/function/{counter}/{mode}/{tissue}/{contrast}/{cell_type}/pseudobulk_ora_gsea_set_focus_{set}.benchmark.tsv"
+        logdir + "/function/{counter}/{mode}/{tissue}/{contrast}/{cell_type}/pseudobulk_ora_gsea_set_focus.log"
+    benchmark: logdir + "/function/{counter}/{mode}/{tissue}/{contrast}/{cell_type}/pseudobulk_ora_gsea_set_focus.benchmark.tsv"
     threads: rule_res("pseudobulk_ora_gsea_set_focus").get("threads", 1)
     resources:
         mem_mb=rule_res("pseudobulk_ora_gsea_set_focus").get("mem_mb", 8000),
@@ -676,58 +672,68 @@ rule pseudobulk_ora_gsea_set_focus:
         gene_col="gene",
         value_col=gsea_value_col,
         legend=config.get("Params", {}).get("function", {}).get("pseudobulk_ora_gsea", {}).get("set_focus", {}).get("legend") or "Gene-set",
-        set_name=lambda wildcards: wildcards.set,
-        figures=focus_figures,
         formats=focus_formats,
+        figures=focus_figures,
         dpi=config.get("Params", {}).get("function", {}).get("pseudobulk_ora_gsea", {}).get("set_focus", {}).get("dpi", 300),
+        force_rerun=bool(config.get("Params", {}).get("function", {}).get("pseudobulk_ora_gsea", {}).get("set_focus", {}).get("force_rerun", False)),
+        unit=lambda wildcards: (f"{wildcards.counter}/{wildcards.mode}"
+                                f"/{wildcards.tissue}/{wildcards.contrast}"
+                                f"/{wildcards.cell_type}"),
     run:
         log_path = str(log)
         open(log_path, "a").close()
-        rule_logger = setup_logger("pseudobulk_ora_gsea_set_focus", log_file=log_path)
+        rule_logger = setup_logger(
+            "pseudobulk_ora_gsea_set_focus", log_file=log_path)
         unit = (f"{wildcards.counter}/{wildcards.mode}/{wildcards.tissue}"
                 f"/{wildcards.contrast}/{wildcards.cell_type}")
         start_ts = time.time()
         try:
             current_time = time.strftime("%Y%m%d_%H%M%S", time.localtime())
             rule_logger.info(
-                f"Start ORA vs GSEA focus analysis for {unit} "
-                f"set {wildcards.set} at {current_time}")
-            unit_outdir = os.path.dirname(str(output.ora))
+                f"Start batch ORA vs GSEA focus analysis for {unit} "
+                f"at {current_time}")
+            unit_outdir = os.path.dirname(str(output.done)) + "/set_focus"
             os.makedirs(unit_outdir, exist_ok=True)
-
             cmd = [
                 params.python, params.script,
-                "-i", input.deg,
-                "-u", input.up,
-                "-d", input.down,
-                "-g", input.gmt,
-                "-s", params.set_name,
-                "-c", input.gsea,
-                "--ora-up", input.ora_go_up,
-                "--ora-up", input.ora_kegg_up,
-                "--ora-up", input.ora_gset_up,
-                "--ora-down", input.ora_go_down,
-                "--ora-down", input.ora_kegg_down,
-                "--ora-down", input.ora_gset_down,
-                "--gene-col", params.gene_col,
-                "--value-col", params.value_col,
-                "--legend-prefix", params.legend,
+                "-i", str(input.deg),
+                "-u", str(input.up),
+                "-d", str(input.down),
+                "-g", str(input.gmt),
+                "-c", str(input.gsea),
+                "--ora-up", str(input.ora_go_up),
+                "--ora-up", str(input.ora_kegg_up),
+                "--ora-up", str(input.ora_gset_up),
+                "--ora-down", str(input.ora_go_down),
+                "--ora-down", str(input.ora_kegg_down),
+                "--ora-down", str(input.ora_gset_down),
+                "--gene-col", str(params.gene_col),
+                "--value-col", str(params.value_col),
+                "--legend-prefix", str(params.legend),
+                "--sets-roster", str(input.sig_sets),
+                "--unit", str(params.unit),
                 "-o", unit_outdir,
                 "--dpi", str(params.dpi),
+                "--done-file", str(output.done),
             ]
+            if params.force_rerun:
+                cmd += ["--force-rerun"]
             for fmt in params.formats:
                 cmd += ["-f", str(fmt)]
-            cmd += ["-F", "none"]
+            if params.figures:
+                cmd += ["-F"] + [str(fig) for fig in params.figures]
+            else:
+                cmd += ["-F", "none"]
             script = receipt_script(
-                f"pseudobulk_ora_gsea_set_focus_{wildcards.counter}_{wildcards.mode}_"
-                f"{wildcards.tissue}_{wildcards.contrast}_"
-                f"{wildcards.cell_type}_{wildcards.set}_{current_time}.sh")
+                f"pseudobulk_ora_gsea_set_focus_{wildcards.counter}_"
+                f"{wildcards.mode}_{wildcards.tissue}_{wildcards.contrast}_"
+                f"{wildcards.cell_type}_{current_time}.sh")
             plain_script = os.path.join(
-                unit_outdir,
+                os.path.dirname(str(output.done)),
                 receipt_basename(
-                    f"pseudobulk_ora_gsea_set_focus_{wildcards.counter}_{wildcards.mode}_"
-                f"{wildcards.tissue}_{wildcards.contrast}_"
-                f"{wildcards.cell_type}_{wildcards.set}.sh"))
+                    f"pseudobulk_ora_gsea_set_focus_{wildcards.counter}_"
+                    f"{wildcards.mode}_{wildcards.tissue}_"
+                    f"{wildcards.contrast}_{wildcards.cell_type}.sh"))
             with open(script, "w") as f:
                 f.write("#!/bin/bash\nset -euo pipefail\n")
                 f.write(f"export OMP_NUM_THREADS={threads}\n")
@@ -744,131 +750,19 @@ rule pseudobulk_ora_gsea_set_focus:
                 shell(f"bash {shlex.quote(plain_script)} >> {shlex.quote(log_path)} 2>&1")
         except Exception as e:
             rule_logger.error(
-                f"Error occurred during ORA vs GSEA focus analysis for {unit} "
-                f"set {wildcards.set}: {e}")
+                f"Error occurred during batch ORA vs GSEA focus analysis "
+                f"for {unit}: {e}")
             raise RuntimeError(
-                f"Error occurred during ORA vs GSEA focus analysis for {unit} "
-                f"set {wildcards.set}: {e}, you can check the log file "
+                f"Error occurred during batch ORA vs GSEA focus analysis "
+                f"for {unit}: {e}, you can check the log file "
                 f"{log_path} for more details.")
-
-
         finally:
             elapsed = time.time() - start_ts
             rule_logger.info(f"pseudobulk_ora_gsea_set_focus finished at "
                              f"{time.strftime('%Y%m%d_%H%M%S', time.localtime())} "
                              f"(elapsed {elapsed:.1f}s)")
-rule pseudobulk_ora_gsea_set_focus_fig:
-    """Focus figures of one unit x one significant roster pair.
-
-    Scheduled only for (unit x set) pairs the roster marks significant in
-    that unit (sig_cells gate; 不显著不出图).  The engine renders figures
-    only (--skip-tables); the table pass owns ora.tsv / data tables."""
-    input:
-        unpack(set_focus_inputs),
-        ora_tsv=go_unit_dir + "/set_focus/{set}/ora.tsv",
-        es_tsv=go_unit_dir + "/set_focus/{set}/data_es_curve.tsv",
-        members_tsv=go_unit_dir + "/set_focus/{set}/data_ranked_set_members.tsv",
-    output:
-        plots=[outdir + "/function/go_kegg/{counter}/{mode}/{tissue}/{contrast}/{cell_type}/set_focus/{set}/" + fig + "." + fmt for fig in focus_figures for fmt in focus_formats],
-    log:
-        logdir + "/function/{counter}/{mode}/{tissue}/{contrast}/{cell_type}/pseudobulk_ora_gsea_set_focus_fig_{set}.log"
-    benchmark: logdir + "/function/{counter}/{mode}/{tissue}/{contrast}/{cell_type}/pseudobulk_ora_gsea_set_focus_fig_{set}.benchmark.tsv"
-    threads: rule_res("pseudobulk_ora_gsea_set_focus_fig").get("threads", 1)
-    resources:
-        mem_mb=rule_res("pseudobulk_ora_gsea_set_focus_fig").get("mem_mb", 8000),
-    conda:
-        "../function.yaml"
-    container:
-        sif("../function.yaml", "pseudobulk_ora_gsea_set_focus_fig")
-    params:
-        python=config.get("Procedure", {}).get("python") or "python",
-        script=ROOT_DIR + "/modules/function/bin/ora_vs_gsea.py",
-        gene_col="gene",
-        value_col=gsea_value_col,
-        legend=config.get("Params", {}).get("function", {}).get("pseudobulk_ora_gsea", {}).get("set_focus", {}).get("legend") or "Gene-set",
-        set_name=lambda wildcards: wildcards.set,
-        figures=focus_figures,
-        formats=focus_formats,
-        dpi=config.get("Params", {}).get("function", {}).get("pseudobulk_ora_gsea", {}).get("set_focus", {}).get("dpi", 300),
-    run:
-        log_path = str(log)
-        open(log_path, "a").close()
-        rule_logger = setup_logger("pseudobulk_ora_gsea_set_focus_fig",
-                                   log_file=log_path)
-        unit = (f"{wildcards.counter}/{wildcards.mode}/{wildcards.tissue}"
-                f"/{wildcards.contrast}/{wildcards.cell_type}")
-        start_ts = time.time()
-        try:
-            current_time = time.strftime("%Y%m%d_%H%M%S", time.localtime())
-            rule_logger.info(
-                f"Start ORA vs GSEA focus figures for {unit} "
-                f"set {wildcards.set} at {current_time}")
-            unit_outdir = os.path.dirname(str(input.ora_tsv))
-            os.makedirs(unit_outdir, exist_ok=True)
-
-            cmd = [
-                params.python, params.script,
-                "-i", input.deg,
-                "-u", input.up,
-                "-d", input.down,
-                "-g", input.gmt,
-                "-s", params.set_name,
-                "-c", input.gsea,
-                "--ora-up", input.ora_go_up,
-                "--ora-up", input.ora_kegg_up,
-                "--ora-up", input.ora_gset_up,
-                "--ora-down", input.ora_go_down,
-                "--ora-down", input.ora_kegg_down,
-                "--ora-down", input.ora_gset_down,
-                "--gene-col", params.gene_col,
-                "--value-col", params.value_col,
-                "--legend-prefix", params.legend,
-                "-o", unit_outdir,
-                "--dpi", str(params.dpi),
-                "--skip-tables",
-            ]
-            for fmt in params.formats:
-                cmd += ["-f", str(fmt)]
-            cmd += ["-F"] + [str(fig) for fig in params.figures]
-            script = receipt_script(
-                f"pseudobulk_ora_gsea_set_focus_fig_{wildcards.counter}_{wildcards.mode}_"
-                f"{wildcards.tissue}_{wildcards.contrast}_"
-                f"{wildcards.cell_type}_{wildcards.set}_{current_time}.sh")
-            plain_script = os.path.join(
-                unit_outdir,
-                receipt_basename(
-                    f"pseudobulk_ora_gsea_set_focus_fig_{wildcards.counter}_{wildcards.mode}_"
-                f"{wildcards.tissue}_{wildcards.contrast}_"
-                f"{wildcards.cell_type}_{wildcards.set}.sh"))
-            with open(script, "w") as f:
-                f.write("#!/bin/bash\nset -euo pipefail\n")
-                f.write(f"export OMP_NUM_THREADS={threads}\n")
-                f.write(f"export OPENBLAS_NUM_THREADS={threads}\n")
-                f.write(f"export MKL_NUM_THREADS={threads}\n")
-                f.write(f"export NUMBA_NUM_THREADS={threads}\n")
-                f.write(f"export VECLIB_MAXIMUM_THREADS={threads}\n")
-                f.write(" ".join(shlex.quote(str(item)) for item in cmd) + "\n")
-            rule_logger.info("Executing: " + " ".join(cmd))
-            shutil.copyfile(script, plain_script)
-            if SCRIPT_ONLY:
-                script_only_touch(output)
-            else:
-                shell(f"bash {shlex.quote(plain_script)} >> {shlex.quote(log_path)} 2>&1")
-        except Exception as e:
-            rule_logger.error(
-                f"Error during ORA vs GSEA focus figures for {unit} "
-                f"set {wildcards.set}: {e}")
-            raise RuntimeError(
-                f"Error during ORA vs GSEA focus figures for {unit} "
-                f"set {wildcards.set}: {e}, you can check the log file "
-                f"{log_path} for more details.")
 
 
-        finally:
-            elapsed = time.time() - start_ts
-            rule_logger.info(f"pseudobulk_ora_gsea_set_focus_fig finished at "
-                             f"{time.strftime('%Y%m%d_%H%M%S', time.localtime())} "
-                             f"(elapsed {elapsed:.1f}s)")
 checkpoint pseudobulk_ora_gsea_set_locus_chain_index:
     """Discover design comparison chains (>= 2 consecutive contrasts)."""
     input:
@@ -940,6 +834,27 @@ checkpoint pseudobulk_ora_gsea_set_locus_chain_index:
             rule_logger.info(f"pseudobulk_ora_gsea_set_focus_fig finished at "
                              f"{time.strftime('%Y%m%d_%H%M%S', time.localtime())} "
                              f"(elapsed {elapsed:.1f}s)")
+def set_locus_focus_dirs(wildcards):
+    """Per-contrast set_focus dirs of one chain row (engine --focus-dirs)."""
+    chains_file = (checkpoints.pseudobulk_ora_gsea_set_locus_policy
+                   .get(**wildcards).output.chains)
+    with open(chains_file) as fh:
+        fh.readline()
+        rows = [ln.rstrip("\n").split("\t") for ln in fh if ln.strip()]
+    for row in rows:
+        if (row[0] == wildcards.counter and row[1] == wildcards.mode
+                and row[2] == wildcards.tissue
+                and row[3] == wildcards.comparison
+                and row[4] == wildcards.cell_type
+                and path_set(row[5]) == wildcards.set):
+            unit_dir = (outdir + f"/function/go_kegg/{wildcards.counter}"
+                        f"/{wildcards.mode}/{wildcards.tissue}")
+            return [unit_dir + "/" + c + "/" + wildcards.cell_type
+                    + "/set_focus/" + wildcards.set
+                    for c in row[6].split(",")]
+    return []
+
+
 def set_locus_policy_inputs(wildcards):
     """Stats files of the raw chain rows' units (TE-level rows excluded:
     gene sets do not apply to TE-level DEG tables).  Per unit: the six
@@ -1060,7 +975,7 @@ checkpoint pseudobulk_ora_gsea_set_locus_policy:
 
         finally:
             elapsed = time.time() - start_ts
-            rule_logger.info(f"pseudobulk_ora_gsea_set_focus_fig finished at "
+            rule_logger.info(f"pseudobulk_ora_gsea_set_locus_policy finished at "
                              f"{time.strftime('%Y%m%d_%H%M%S', time.localtime())} "
                              f"(elapsed {elapsed:.1f}s)")
 rule pseudobulk_ora_gsea_set_locus:
@@ -1091,6 +1006,7 @@ rule pseudobulk_ora_gsea_set_locus:
         sif("../function.yaml", "pseudobulk_ora_gsea_set_locus")
     params:
         set_name=lambda wildcards: wildcards.set,
+        focus_dirs=lambda wildcards: set_locus_focus_dirs(wildcards),
         python=config.get("Procedure", {}).get("python") or "python",
         script=ROOT_DIR + "/modules/function/bin/set_locus_chain.py",
         legend=config.get("Params", {}).get("function", {}).get("pseudobulk_ora_gsea", {}).get("set_focus", {}).get("legend") or "Gene-set",
@@ -1124,9 +1040,7 @@ rule pseudobulk_ora_gsea_set_locus:
                 "--comparison", wildcards.comparison,
                 "--set", params.set_name,
                 "--legend-prefix", params.legend,
-                "--members", *[str(x) for x in input.members],
-                "--es-curves", *[str(x) for x in input.es],
-                "--ora-tables", *[str(x) for x in input.ora],
+                "--focus-dirs", *[str(x) for x in params.focus_dirs],
                 "--gsea-tables", *[str(x) for x in input.gsea],
                 "--figures", params.figure,
                 "--degs", *[str(x) for x in input.degs],
@@ -1633,25 +1547,33 @@ def gsea_targets(wildcards):
 
 
 def set_focus_targets(wildcards):
-    """Focus figures of every significant unit x set x figure x format within
-    the configured modes (roster sig_cells gate; 不显著不出图)."""
-    units_file = checkpoints.pseudobulk_ora_gsea_index.get(**wildcards).output.units
+    """Marker file of every unit with >=1 significant rostered set token
+    within the configured modes (batch set_focus rule; roster sig_cells
+    gate, 不显著不出图)."""
     sig_file = (checkpoints.pseudobulk_ora_gsea_sig_sets
                 .get(**wildcards).output.sig_sets)
-    pairs = roster_sig_pairs(sig_file)
-    targets = []
-    with open(units_file) as fh:
+    units = {}
+    with open(sig_file) as fh:
+        header = fh.readline().rstrip("\n").split("\t")
+        idx = {name: i for i, name in enumerate(header)}
         for ln in fh:
-            unit = ln.strip()
-            if not unit or (modes and unit.split("/")[1] not in modes) \
-                    or (counters and unit.split("/")[0] not in counters):
+            if not ln.strip():
                 continue
-            for token in pairs.get(tuple(unit.split("/")), []):
-                targets += [outdir + f"/function/go_kegg/{unit}/set_focus/"
-                            f"{token}/{fig}.{fmt}"
-                            for fig in focus_figures
-                            for fmt in focus_formats]
-    return targets
+            row = ln.rstrip("\n").split("\t")
+            counter = row[idx["counter"]]
+            mode = row[idx["mode"]]
+            tissue = row[idx["tissue"]]
+            contrast = row[idx["contrast"]]
+            if (modes and mode not in modes) or (counters and counter not in counters):
+                continue
+            cells = (row[idx["sig_cells"]].split(",")
+                     if idx["sig_cells"] < len(row) and row[idx["sig_cells"]]
+                     else [])
+            for cell in cells:
+                if cell:
+                    units[(counter, mode, tissue, contrast, cell)] = True
+    return [outdir + f"/function/go_kegg/{c}/{m}/{t}/{contrast}/{cell}/set_focus.done"
+            for (c, m, t, contrast, cell) in sorted(units)]
 
 
 def set_locus_chain_targets(wildcards):

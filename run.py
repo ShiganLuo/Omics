@@ -1372,13 +1372,6 @@ def execute_workflows(args: argparse.Namespace, root_dir: str, logger: logging.L
                                     f">{_s}_ctg1\n" + "TTAGGG" * 300
                                     + "ACGT" * 5000 + "CCCTAA" * 300 + "\n")
                         return str(asm_root)
-                    if key == "bisulfite_index":
-                        d = Path(test_data) / "index" / "bisulfite"
-                        for conv in ("CT_conversion", "GA_conversion"):
-                            f = d / "Bisulfite_Genome" / conv / f"BS_{conv[:2]}.1.bt2"
-                            f.parent.mkdir(parents=True, exist_ok=True)
-                            f.touch(exist_ok=True)
-                        return str(d)
                     if key.endswith(("_dir", "_index")):
                         d = Path(test_data) / "index" / key.replace("_dir", "").replace("_index", "")
                         d.mkdir(parents=True, exist_ok=True)
@@ -1425,6 +1418,8 @@ def execute_workflows(args: argparse.Namespace, root_dir: str, logger: logging.L
                                 [declared] if declared is not None else [])
                             if declared is not None and not any(
                                     t in ("str", "null") for t in decl):
+                                continue
+                            if _schema_node(dotted).get("enum") is not None:
                                 continue
                             wf_extra[dotted] = base_paths.get(dotted, _make_test_path(field, test_data, args._test_genome))
 

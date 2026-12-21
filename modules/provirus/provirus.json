@@ -33,7 +33,24 @@
         "png",
         "svg"
       ],
-      "dpi": 300
+      "dpi": 300,
+      "allele_structure": {
+        "loci": [],
+        "full_provirus_fasta": null,
+        "full_provirus_gene_map": null,
+        "fetch_pad": 5000,
+        "flank": 500,
+        "query_pad": 1000,
+        "min_len": null,
+        "min_len_frac": 0.8,
+        "min_pident": 99.0,
+        "pad": 1500,
+        "blast_extra": null,
+        "title": null,
+        "subtitle": null,
+        "note": null,
+        "block_label": null
+      }
     }
   },
   "resources": {},

@@ -20,7 +20,7 @@
 | 性别检查 | `{sexcheck_dir}/sexcheck.tsv` | 跳过性别检查表 |
 | QC 汇总 | `{qc_summary_dir}/qc_summary.tsv` | 跳过 QC 汇总表 |
 | 差异甲基化 | `{dmr_dir}/{contrast}/dmc.tsv` + `{dmr_dir}/{contrast}/dmr.tsv`（遍历 dmr 目录下所有对比子目录） | 跳过 DMR 页/表 |
-| 甲基化提取报告 | `{methylation_call_dir}/{sample}/*.cytosine_context_summary.txt`（逐样本 bismark 提取报告） | 跳过提取报告表 |
+| 甲基化提取报告 | `{methylation_call_dir}/{sample}/*.cytosine_context_summary.txt`（逐样本 MethylDackel 上下文汇总） | 跳过提取报告表 |
 
 默认目录：`methyl_qc_dir={outdir}/QC/methyl_qc`、`sexcheck_dir={outdir}/QC/sexcheck`、
 `qc_summary_dir={outdir}/QC/qc_summary`、`dmr_dir={outdir}/results/dmr`、

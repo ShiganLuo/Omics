@@ -2,9 +2,11 @@
 # int_len: 7259
 # ltr_label: MacERV1_LTR1
 # ltr_len: 477
+# note: gene spans = full ORFs of the MacERV1 consensus (gag/pol/env, 0-stop); pro = N-terminal protease domain of the pol ORF (aa 1-145; RT start projected from HERVK pol)
 gene	block	consensus_start	consensus_end
 5'LTR			
-gag	gag	1428	1844
-pol	pol	1944	5405
-env	env	6767	6991
+gag	gag	290	1907
+pro	pro	1910	2345
+pol	pol	2345	5546
+env	env	5527	7210
 3'LTR			

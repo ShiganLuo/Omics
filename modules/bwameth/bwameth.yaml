@@ -1,0 +1,9 @@
+name: bwameth
+channels:
+  - bioconda
+  - conda-forge
+dependencies:
+  - bwameth=0.2.10
+  - bwa>=0.7.17
+  - samtools>=1.17
+  - methyldackel=0.6.2

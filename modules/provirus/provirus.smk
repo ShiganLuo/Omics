@@ -1,5 +1,7 @@
 include: "../common/common.smk"
 
+import re  # noqa: E402  (common.smk 未导入而本模块需要的包)
+
 outdir = config.get("outdir") or "output"
 logdir = config.get("logdir") or "log"
 ROOT_DIR = config.get("ROOT_DIR") or "."
@@ -33,12 +35,31 @@ _gene_map_resolved = gene_map or (
     os.path.join(_CONSENSUS_ASSETS, "gene_maps", f"{_int_family}.tsv")
     if os.path.exists(os.path.join(_CONSENSUS_ASSETS, "gene_maps",
                                    f"{_int_family}.tsv")) else None)
-_has_gene_map = bool(_gene_map_resolved)
 te_lib_resolved = config.get("te_lib") or (
     _MAP_ENTRY[0] if _MAP_ENTRY else None)
 consensus_id_resolved = (
     config.get("Params", {}).get("provirus", {}).get("consensus_id")
     or (_MAP_ENTRY[1] if _MAP_ENTRY else None))
+
+
+# 指令派生名(读点写全嵌套路径, 变量名 = config 原名)
+allele_structure_loci = [str(x) for x in (
+    ((config.get("Params", {}).get("provirus", {}).get("allele_structure") or {}))
+    .get("loci") or [])]
+allele_structure_full_provirus_fasta = (
+    ((config.get("Params", {}).get("provirus", {}).get("allele_structure") or {}))
+    .get("full_provirus_fasta"))
+allele_structure_full_provirus_gene_map = (
+    ((config.get("Params", {}).get("provirus", {}).get("allele_structure") or {}))
+    .get("full_provirus_gene_map"))
+allele_ref_fasta = allele_structure_full_provirus_fasta or (
+    outdir + f"/alleles/reference/{_int_family}_full_provirus.fa")
+allele_ref_gene_map = allele_structure_full_provirus_gene_map or (
+    outdir + f"/alleles/reference/{_int_family}_full_provirus.gene_map.tsv")
+allele_locus_constraint = ("|".join(re.escape(x)
+                                    for x in allele_structure_loci) or "(?!)")
+allele_sample_constraint = ("|".join(re.escape(str(x)) for x in sample_bams)
+                            or "(?!)")
 
 
 rule provirus_loci:
@@ -477,88 +498,6 @@ rule provirus_orf:
                              f"(elapsed {elapsed:.1f}s)")
 
 
-rule provirus_damage:
-    """Figure 2: gene-level damage table + consensus anatomy figure."""
-    input:
-        orf = outdir + "/provirus_orf_completeness.tsv",
-        loci = outdir + "/provirus_loci.tsv",
-        names = outdir + "/provirus_locus_names.tsv",
-        gene_map = ([_gene_map_resolved] if _gene_map_resolved else []),
-    output:
-        table = (outdir + "/provirus_gene_damage.tsv"
-                 if _has_gene_map else []),
-        figures = ([outdir + "/provirus_gene_damage." + fmt
-                    for fmt in _formats] if _has_gene_map else []),
-    log:
-        logdir + "/provirus/provirus_damage.log"
-    threads: rule_res("provirus_damage").get("threads", 1)
-    benchmark: logdir + "/provirus/provirus_damage.benchmark.tsv"
-    resources:
-        mem_mb = lambda wildcards, input, attempt: rule_res(
-            "provirus_damage", attempt=attempt).get("mem_mb", 4000),
-    conda:
-        "provirus.yaml"
-    container:
-        sif("provirus.yaml", "provirus_damage")
-    params:
-        script = os.path.join(ROOT_DIR, "modules", "provirus", "bin",
-                              "map_gene_damage.py"),
-        dpi = config.get("Params", {}).get("provirus", {}).get("dpi", 300),
-        formats = _formats,
-        int_family = _int_family,
-    run:
-        log_path = str(log)
-        open(log_path, "a").close()
-        rule_logger = setup_logger("provirus_damage", log_file=log_path)
-        start_ts = time.time()
-        try:
-            current_time = time.strftime("%Y%m%d_%H%M%S", time.localtime())
-            rule_logger.info(f"Start provirus_damage at {current_time}")
-            script_dir = os.path.dirname(str(list(output)[0]))
-            os.makedirs(script_dir, exist_ok=True)
-            script_path = receipt_script(f"provirus_damage_{current_time}.sh")
-            plain_script = os.path.join(script_dir, "provirus_damage.sh")
-            cmd = [
-                "python", params.script,
-                "--orf-tsv", str(input.orf),
-                "--loci-tsv", str(input.loci),
-                "--names-tsv", str(input.names),
-                "--out-tsv", str(output.table),
-                "--out-prefix", script_dir + "/provirus_gene_damage",
-                "--int-family", str(params.int_family),
-                "--dpi", str(params.dpi),
-            ]
-            if input.gene_map:
-                cmd += ["--gene-map", str(input.gene_map[0])]
-            for fmt in params.formats:
-                cmd += ["--format", fmt]
-            with open(script_path, "w") as f:
-                f.write("#!/bin/bash\nset -euo pipefail\n")
-                f.write(f"export OMP_NUM_THREADS={threads}\n")
-                f.write(f"export OPENBLAS_NUM_THREADS={threads}\n")
-                f.write(f"export MKL_NUM_THREADS={threads}\n")
-                f.write(f"export NUMBA_NUM_THREADS={threads}\n")
-                f.write(f"export VECLIB_MAXIMUM_THREADS={threads}\n")
-                f.write(" ".join(shlex.quote(str(x)) for x in cmd) + "\n")
-            rule_logger.info("Executing: " + " ".join(str(x) for x in cmd))
-            shutil.copyfile(script_path, plain_script)
-            if SCRIPT_ONLY:
-                script_only_touch(output)
-            else:
-                shell(f"bash {shlex.quote(plain_script)} >> "
-                      f"{shlex.quote(log_path)} 2>&1")
-        except Exception as e:
-            rule_logger.error(f"Error occurred during provirus_damage: {e}\n")
-            raise RuntimeError(f"Error occurred during provirus_damage: {e}, "
-                               f"you can check the log file {log_path} for more "
-                               f"details.\n")
-        finally:
-            elapsed = time.time() - start_ts
-            rule_logger.info(f"provirus_damage finished at "
-                             f"{time.strftime('%Y%m%d_%H%M%S', time.localtime())} "
-                             f"(elapsed {elapsed:.1f}s)")
-
-
 rule provirus_elements:
     """Figure 3: real rmsk element structure of every locus (per-locus
     offsets, family-colored boxes)."""
@@ -638,6 +577,604 @@ rule provirus_elements:
                              f"(elapsed {elapsed:.1f}s)")
 
 
+def allele_score_inputs(wildcards):
+    """Declare every input of the allele structure scoring of one locus."""
+    return {
+        "windows": [outdir + f"/alleles/{wildcards.locus}/{s}.windows.fa"
+                    for s in sample_bams],
+        "alleles": [outdir + f"/alleles/{wildcards.locus}/{s}.windows.tsv"
+                    for s in sample_bams],
+        "ref": allele_ref_fasta,
+        "gene_map": allele_ref_gene_map,
+    }
+
+
+def allele_plot_inputs(wildcards):
+    """Declare every input of the allele structure figure of one locus."""
+    return {
+        "structure": outdir + f"/alleles/{wildcards.locus}/"
+                              f"provirus_allele_structure.tsv",
+        "blocks": outdir + f"/alleles/{wildcards.locus}/"
+                           f"provirus_allele_blocks.tsv",
+        "gene_map": allele_ref_gene_map,
+    }
+
+
+rule provirus_allele_reference:
+    """Build the default full-provirus reference of the int family."""
+    input:
+        te_lib = lambda wildcards: _require(
+            te_lib_resolved,
+            "te_lib (or assests/consensus_map.tsv for the int family)",
+            tool="provirus"),
+        gene_map = lambda wildcards: _require(
+            _gene_map_resolved,
+            "Params.provirus.gene_map (or assests/gene_maps/<int_family>.tsv)",
+            tool="provirus"),
+    output:
+        fasta = outdir + f"/alleles/reference/{_int_family}"
+                         f"_full_provirus.fa",
+        gene_map = outdir + f"/alleles/reference/{_int_family}"
+                            f"_full_provirus.gene_map.tsv",
+    log:
+        logdir + "/provirus/provirus_allele_reference.log"
+    threads: rule_res("provirus_allele_reference").get("threads", 1)
+    benchmark: logdir + "/provirus/provirus_allele_reference.benchmark.tsv"
+    resources:
+        mem_mb = lambda wildcards, input, attempt: rule_res(
+            "provirus_allele_reference",
+            input_size=input_size_named(input, "te_lib"),
+            attempt=attempt).get("mem_mb", 4000),
+    conda:
+        "provirus.yaml"
+    container:
+        sif("provirus.yaml", "provirus_allele_reference")
+    params:
+        script = os.path.join(ROOT_DIR, "modules", "provirus", "bin",
+                              "build_family_reference.py"),
+        int_consensus_id = consensus_id_resolved,
+    run:
+        log_path = str(log)
+        open(log_path, "a").close()
+        rule_logger = setup_logger("provirus_allele_reference",
+                                   log_file=log_path)
+        start_ts = time.time()
+        try:
+            current_time = time.strftime("%Y%m%d_%H%M%S", time.localtime())
+            rule_logger.info("Start provirus_allele_reference at "
+                             f"{current_time}")
+            ref_dir = os.path.dirname(str(output.fasta))
+            os.makedirs(ref_dir, exist_ok=True)
+            script_path = receipt_script(
+                f"provirus_allele_reference_{current_time}.sh")
+            plain_script = os.path.join(ref_dir,
+                                        "provirus_allele_reference.sh")
+            cmd = [
+                "python", params.script,
+                "--te-lib", str(input.te_lib),
+                "--int-consensus-id", str(params.int_consensus_id),
+                "--gene-map", str(input.gene_map),
+                "--out-fasta", str(output.fasta),
+                "--out-gene-map", str(output.gene_map),
+            ]
+            with open(script_path, "w") as fh:
+                fh.write("#!/bin/bash\nset -euo pipefail\n")
+                fh.write(" ".join(shlex.quote(str(x)) for x in cmd) + "\n")
+            shutil.copyfile(script_path, plain_script)
+            rule_logger.info("Executing: " + " ".join(str(x) for x in cmd))
+            if SCRIPT_ONLY:
+                script_only_touch(output)
+            else:
+                shell(f"bash {shlex.quote(plain_script)} >> "
+                      f"{shlex.quote(log_path)} 2>&1")
+        except Exception as e:
+            rule_logger.error("Error occurred during "
+                              f"provirus_allele_reference: {e}\n")
+            raise RuntimeError("Error occurred during "
+                               f"provirus_allele_reference: {e}, you can "
+                               f"check the log file {log_path} for more "
+                               f"details.\n")
+        finally:
+            elapsed = time.time() - start_ts
+            rule_logger.info(f"provirus_allele_reference finished at "
+                             f"{time.strftime('%Y%m%d_%H%M%S', time.localtime())} "
+                             f"(elapsed {elapsed:.1f}s)")
+
+
+rule provirus_allele_reads:
+    """Extract the primary reads of one locus from one sample's BAM."""
+    input:
+        loci = outdir + "/provirus_loci_t2t.tsv",
+        bam = lambda wildcards: _require(
+            sample_bams.get(wildcards.sample),
+            f"sample_bams[{wildcards.sample}]", tool="provirus"),
+    output:
+        reads = outdir + "/alleles/{locus}/{sample}.reads.fa",
+        tsv = outdir + "/alleles/{locus}/{sample}.reads.tsv",
+    wildcard_constraints:
+        locus = allele_locus_constraint,
+        sample = allele_sample_constraint,
+    log:
+        logdir + "/provirus/provirus_allele_reads.{locus}.{sample}.log"
+    threads: rule_res("provirus_allele_reads").get("threads", 1)
+    benchmark: logdir + "/provirus/provirus_allele_reads.{locus}.{sample}.benchmark.tsv"
+    resources:
+        mem_mb = lambda wildcards, input, attempt: rule_res(
+            "provirus_allele_reads", input_size=input_size_named(input, "bam"),
+            attempt=attempt).get("mem_mb", 4000),
+    conda:
+        "provirus.yaml"
+    container:
+        sif("provirus.yaml", "provirus_allele_reads")
+    params:
+        script = os.path.join(ROOT_DIR, "modules", "provirus", "bin",
+                              "extract_allele_reads.py"),
+        fetch_pad = (((config.get("Params", {}).get("provirus", {})
+                     .get("allele_structure") or {})).get("fetch_pad", 5000)),
+        flank = (((config.get("Params", {}).get("provirus", {})
+                 .get("allele_structure") or {})).get("flank", 500)),
+    run:
+        log_path = str(log)
+        open(log_path, "a").close()
+        rule_logger = setup_logger("provirus_allele_reads", log_file=log_path)
+        start_ts = time.time()
+        try:
+            current_time = time.strftime("%Y%m%d_%H%M%S", time.localtime())
+            rule_logger.info(f"Start provirus_allele_reads for "
+                             f"{wildcards.locus} / {wildcards.sample} at "
+                             f"{current_time}")
+            sample_outdir = os.path.dirname(str(output.reads))
+            os.makedirs(sample_outdir, exist_ok=True)
+            script_path = receipt_script(
+                f"provirus_allele_reads_{wildcards.locus}_"
+                f"{wildcards.sample}_{current_time}.sh")
+            plain_script = os.path.join(
+                sample_outdir, f"provirus_allele_reads_{wildcards.sample}.sh")
+            cmd = [
+                "python", params.script,
+                "--loci-tsv", str(input.loci),
+                "--locus-id", wildcards.locus,
+                "--bam", str(input.bam),
+                "--sample", wildcards.sample,
+                "--fetch-pad", str(params.fetch_pad),
+                "--flank", str(params.flank),
+                "--out-fasta", str(output.reads),
+                "--out-tsv", str(output.tsv),
+            ]
+            with open(script_path, "w") as f:
+                f.write("#!/bin/bash\nset -euo pipefail\n")
+                f.write(" ".join(shlex.quote(str(x)) for x in cmd) + "\n")
+            rule_logger.info("Executing: " + " ".join(str(x) for x in cmd))
+            shutil.copyfile(script_path, plain_script)
+            if SCRIPT_ONLY:
+                script_only_touch(output)
+            else:
+                shell(f"bash {shlex.quote(plain_script)} >> "
+                      f"{shlex.quote(log_path)} 2>&1")
+        except Exception as e:
+            rule_logger.error(f"Error occurred during provirus_allele_reads: {e}\n")
+            raise RuntimeError(f"Error occurred during provirus_allele_reads: {e}, "
+                               f"you can check the log file {log_path} for more "
+                               f"details.\n")
+        finally:
+            elapsed = time.time() - start_ts
+            rule_logger.info(f"provirus_allele_reads finished at "
+                             f"{time.strftime('%Y%m%d_%H%M%S', time.localtime())} "
+                             f"(elapsed {elapsed:.1f}s)")
+
+
+rule provirus_allele_assembly:
+    """Assemble the reads of one locus in one sample with hifiasm."""
+    input:
+        reads = outdir + "/alleles/{locus}/{sample}.reads.fa",
+    output:
+        contigs = outdir + "/alleles/{locus}/{sample}.p_ctg.fa",
+    wildcard_constraints:
+        locus = allele_locus_constraint,
+        sample = allele_sample_constraint,
+    log:
+        logdir + "/provirus/provirus_allele_assembly.{locus}.{sample}.log"
+    threads: rule_res("provirus_allele_assembly").get("threads", 16)
+    benchmark: logdir + "/provirus/provirus_allele_assembly.{locus}.{sample}.benchmark.tsv"
+    resources:
+        mem_mb = lambda wildcards, input, attempt: rule_res(
+            "provirus_allele_assembly",
+            input_size=input_size_named(input, "reads"),
+            attempt=attempt).get("mem_mb", 16000),
+    conda:
+        "provirus.yaml"
+    container:
+        sif("provirus.yaml", "provirus_blast")
+    params:
+        prefix = lambda wildcards: outdir + "/tmp/allele_assembly/" + wildcards.locus + "/" + wildcards.sample,
+    run:
+        log_path = str(log)
+        open(log_path, "a").close()
+        rule_logger = setup_logger("provirus_allele_assembly", log_file=log_path)
+        start_ts = time.time()
+        try:
+            current_time = time.strftime("%Y%m%d_%H%M%S", time.localtime())
+            rule_logger.info(f"Start provirus_allele_assembly for "
+                             f"{wildcards.locus} / {wildcards.sample} at "
+                             f"{current_time}")
+            sample_outdir = os.path.dirname(str(output.contigs))
+            os.makedirs(sample_outdir, exist_ok=True)
+            os.makedirs(os.path.dirname(params.prefix), exist_ok=True)
+            script_path = receipt_script(
+                f"provirus_allele_assembly_{wildcards.locus}_"
+                f"{wildcards.sample}_{current_time}.sh")
+            plain_script = os.path.join(
+                sample_outdir,
+                f"provirus_allele_assembly_{wildcards.sample}.sh")
+            cmd = [
+                "hifiasm", "-o", params.prefix, "-t", str(threads), "-l0",
+                str(input.reads),
+            ]
+            gfa = params.prefix + ".bp.p_ctg.gfa"
+            to_fasta = (f"awk '/^S/{{print \">\"$2\"\\n\"$3}}' "
+                        f"{shlex.quote(gfa)} > {shlex.quote(str(output.contigs))}")
+            with open(script_path, "w") as f:
+                f.write("#!/bin/bash\nset -euo pipefail\n")
+                f.write(" ".join(shlex.quote(str(x)) for x in cmd) + "\n")
+                f.write(to_fasta + "\n")
+            rule_logger.info("Executing: " + " ".join(str(x) for x in cmd)
+                             + " && " + to_fasta)
+            shutil.copyfile(script_path, plain_script)
+            if SCRIPT_ONLY:
+                script_only_touch(output)
+            else:
+                shell(f"bash {shlex.quote(plain_script)} >> "
+                      f"{shlex.quote(log_path)} 2>&1")
+        except Exception as e:
+            rule_logger.error(f"Error occurred during provirus_allele_assembly: {e}\n")
+            raise RuntimeError(f"Error occurred during provirus_allele_assembly: {e}, "
+                               f"you can check the log file {log_path} for more "
+                               f"details.\n")
+        finally:
+            elapsed = time.time() - start_ts
+            rule_logger.info(f"provirus_allele_assembly finished at "
+                             f"{time.strftime('%Y%m%d_%H%M%S', time.localtime())} "
+                             f"(elapsed {elapsed:.1f}s)")
+
+
+rule provirus_allele_windows:
+    """Call the assembled allele windows of one locus in one sample."""
+    input:
+        loci = outdir + "/provirus_loci_t2t.tsv",
+        contigs = outdir + "/alleles/{locus}/{sample}.p_ctg.fa",
+        t2t_fasta = lambda wildcards: _require(t2t_fasta, "t2t_fasta",
+                                               tool="provirus"),
+    output:
+        query = outdir + "/alleles/{locus}/{sample}.locus_query.fa",
+        windows = outdir + "/alleles/{locus}/{sample}.windows.fa",
+        tsv = outdir + "/alleles/{locus}/{sample}.windows.tsv",
+    wildcard_constraints:
+        locus = allele_locus_constraint,
+        sample = allele_sample_constraint,
+    log:
+        logdir + "/provirus/provirus_allele_windows.{locus}.{sample}.log"
+    threads: rule_res("provirus_allele_windows").get("threads", 1)
+    benchmark: logdir + "/provirus/provirus_allele_windows.{locus}.{sample}.benchmark.tsv"
+    resources:
+        mem_mb = lambda wildcards, input, attempt: rule_res(
+            "provirus_allele_windows",
+            input_size=input_size_named(input, "contigs"),
+            attempt=attempt).get("mem_mb", 4000),
+    conda:
+        "provirus.yaml"
+    container:
+        sif("provirus.yaml", "provirus_blast")
+    params:
+        script = os.path.join(ROOT_DIR, "modules", "provirus", "bin",
+                              "call_allele_windows.py"),
+        query_pad = (((config.get("Params", {}).get("provirus", {})
+                     .get("allele_structure") or {})).get("query_pad", 1000)),
+        min_len = (((config.get("Params", {}).get("provirus", {})
+                   .get("allele_structure") or {})).get("min_len")),
+        min_len_frac = (((config.get("Params", {}).get("provirus", {})
+                         .get("allele_structure") or {}))
+                        .get("min_len_frac", 0.8)),
+        min_pident = (((config.get("Params", {}).get("provirus", {})
+                      .get("allele_structure") or {})).get("min_pident", 99.0)),
+        pad = (((config.get("Params", {}).get("provirus", {})
+               .get("allele_structure") or {})).get("pad", 1500)),
+    run:
+        log_path = str(log)
+        open(log_path, "a").close()
+        rule_logger = setup_logger("provirus_allele_windows", log_file=log_path)
+        start_ts = time.time()
+        try:
+            current_time = time.strftime("%Y%m%d_%H%M%S", time.localtime())
+            rule_logger.info(f"Start provirus_allele_windows for "
+                             f"{wildcards.locus} / {wildcards.sample} at "
+                             f"{current_time}")
+            sample_outdir = os.path.dirname(str(output.windows))
+            os.makedirs(sample_outdir, exist_ok=True)
+            script_path = receipt_script(
+                f"provirus_allele_windows_{wildcards.locus}_"
+                f"{wildcards.sample}_{current_time}.sh")
+            plain_script = os.path.join(
+                sample_outdir,
+                f"provirus_allele_windows_{wildcards.sample}.sh")
+            cmd = [
+                "python", params.script,
+                "--loci-tsv", str(input.loci),
+                "--locus-id", wildcards.locus,
+                "--t2t-fasta", str(input.t2t_fasta),
+                "--contigs", str(input.contigs),
+                "--sample", wildcards.sample,
+                "--query-pad", str(params.query_pad),
+                *(["--min-len", str(params.min_len)]
+                  if params.min_len is not None else []),
+                "--min-len-frac", str(params.min_len_frac),
+                "--min-pident", str(params.min_pident),
+                "--pad", str(params.pad),
+                "--out-query", str(output.query),
+                "--out-fasta", str(output.windows),
+                "--out-tsv", str(output.tsv),
+            ]
+            with open(script_path, "w") as f:
+                f.write("#!/bin/bash\nset -euo pipefail\n")
+                f.write(" ".join(shlex.quote(str(x)) for x in cmd) + "\n")
+            rule_logger.info("Executing: " + " ".join(str(x) for x in cmd))
+            shutil.copyfile(script_path, plain_script)
+            if SCRIPT_ONLY:
+                script_only_touch(output)
+            else:
+                shell(f"bash {shlex.quote(plain_script)} >> "
+                      f"{shlex.quote(log_path)} 2>&1")
+        except Exception as e:
+            rule_logger.error(f"Error occurred during provirus_allele_windows: {e}\n")
+            raise RuntimeError(f"Error occurred during provirus_allele_windows: {e}, "
+                               f"you can check the log file {log_path} for more "
+                               f"details.\n")
+        finally:
+            elapsed = time.time() - start_ts
+            rule_logger.info(f"provirus_allele_windows finished at "
+                             f"{time.strftime('%Y%m%d_%H%M%S', time.localtime())} "
+                             f"(elapsed {elapsed:.1f}s)")
+
+
+rule provirus_allele_score:
+    """Score the assembled alleles of one locus against the full provirus."""
+    input:
+        unpack(allele_score_inputs),
+    output:
+        query = outdir + "/alleles/{locus}/allele_windows.fa",
+        blast = outdir + "/alleles/{locus}/allele_windows_vs_provirus.blast.tsv",
+        structure = outdir + "/alleles/{locus}/provirus_allele_structure.tsv",
+        blocks = outdir + "/alleles/{locus}/provirus_allele_blocks.tsv",
+    wildcard_constraints:
+        locus = allele_locus_constraint,
+    log:
+        logdir + "/provirus/provirus_allele_score.{locus}.log"
+    threads: rule_res("provirus_allele_score").get("threads", 4)
+    benchmark: logdir + "/provirus/provirus_allele_score.{locus}.benchmark.tsv"
+    resources:
+        mem_mb = lambda wildcards, input, attempt: rule_res(
+            "provirus_allele_score",
+            input_size=input_size_named(input, "ref"),
+            attempt=attempt).get("mem_mb", 8000),
+    conda:
+        "provirus.yaml"
+    container:
+        sif("provirus.yaml", "provirus_blast")
+    params:
+        script = os.path.join(ROOT_DIR, "modules", "provirus", "bin",
+                              "score_allele_structure.py"),
+        blast_extra = (((config.get("Params", {}).get("provirus", {})
+                       .get("allele_structure") or {})).get("blast_extra", "")),
+    run:
+        log_path = str(log)
+        open(log_path, "a").close()
+        rule_logger = setup_logger("provirus_allele_score", log_file=log_path)
+        start_ts = time.time()
+        try:
+            current_time = time.strftime("%Y%m%d_%H%M%S", time.localtime())
+            rule_logger.info(f"Start provirus_allele_score for "
+                             f"{wildcards.locus} at {current_time}")
+            sample_outdir = os.path.dirname(str(output.structure))
+            os.makedirs(sample_outdir, exist_ok=True)
+            script_path = receipt_script(
+                f"provirus_allele_score_{wildcards.locus}_{current_time}.sh")
+            plain_script = os.path.join(sample_outdir,
+                                        "provirus_allele_score.sh")
+            cmd = ["python", params.script]
+            for path in input.windows:
+                cmd += ["--query-fasta", str(path)]
+            for path in input.alleles:
+                cmd += ["--alleles-tsv", str(path)]
+            cmd += [
+                "--ref-fasta", str(input.ref),
+                "--gene-map", str(input.gene_map),
+                "--out-query", str(output.query),
+                "--out-blast", str(output.blast),
+                "--out-tsv", str(output.structure),
+                "--out-blocks", str(output.blocks),
+            ]
+            if params.blast_extra:
+                cmd += ["--blast-extra", str(params.blast_extra)]
+            with open(script_path, "w") as f:
+                f.write("#!/bin/bash\nset -euo pipefail\n")
+                f.write(" ".join(shlex.quote(str(x)) for x in cmd) + "\n")
+            rule_logger.info("Executing: " + " ".join(str(x) for x in cmd))
+            shutil.copyfile(script_path, plain_script)
+            if SCRIPT_ONLY:
+                script_only_touch(output)
+            else:
+                shell(f"bash {shlex.quote(plain_script)} >> "
+                      f"{shlex.quote(log_path)} 2>&1")
+        except Exception as e:
+            rule_logger.error(f"Error occurred during provirus_allele_score: {e}\n")
+            raise RuntimeError(f"Error occurred during provirus_allele_score: {e}, "
+                               f"you can check the log file {log_path} for more "
+                               f"details.\n")
+        finally:
+            elapsed = time.time() - start_ts
+            rule_logger.info(f"provirus_allele_score finished at "
+                             f"{time.strftime('%Y%m%d_%H%M%S', time.localtime())} "
+                             f"(elapsed {elapsed:.1f}s)")
+
+
+rule provirus_allele_plot:
+    """Draw the read-assembled allele structure figure of one locus."""
+    input:
+        unpack(allele_plot_inputs),
+    output:
+        figures = [outdir + "/alleles/{locus}/provirus_allele_structure." + fmt
+                   for fmt in _formats],
+    wildcard_constraints:
+        locus = allele_locus_constraint,
+    log:
+        logdir + "/provirus/provirus_allele_plot.{locus}.log"
+    threads: rule_res("provirus_allele_plot").get("threads", 1)
+    benchmark: logdir + "/provirus/provirus_allele_plot.{locus}.benchmark.tsv"
+    resources:
+        mem_mb = lambda wildcards, input, attempt: rule_res(
+            "provirus_allele_plot",
+            input_size=input_size_named(input, "structure"),
+            attempt=attempt).get("mem_mb", 4000),
+    conda:
+        "provirus.yaml"
+    container:
+        sif("provirus.yaml", "provirus_allele_plot")
+    params:
+        script = os.path.join(ROOT_DIR, "modules", "provirus", "bin",
+                              "plot_allele_structure.py"),
+        dpi = config.get("Params", {}).get("provirus", {}).get("dpi", 300),
+        title = (((config.get("Params", {}).get("provirus", {})
+                 .get("allele_structure") or {})).get("title", "")),
+        subtitle = (((config.get("Params", {}).get("provirus", {})
+                    .get("allele_structure") or {})).get("subtitle", "")),
+        note = (((config.get("Params", {}).get("provirus", {})
+                .get("allele_structure") or {})).get("note", "")),
+        block_label = (((config.get("Params", {}).get("provirus", {})
+                       .get("allele_structure") or {})).get("block_label")
+                       or "aligned block (blastn)"),
+        formats = _formats,
+    run:
+        log_path = str(log)
+        open(log_path, "a").close()
+        rule_logger = setup_logger("provirus_allele_plot", log_file=log_path)
+        start_ts = time.time()
+        try:
+            current_time = time.strftime("%Y%m%d_%H%M%S", time.localtime())
+            rule_logger.info(f"Start provirus_allele_plot for "
+                             f"{wildcards.locus} at {current_time}")
+            sample_outdir = os.path.dirname(str(output.figures[0]))
+            os.makedirs(sample_outdir, exist_ok=True)
+            script_path = receipt_script(
+                f"provirus_allele_plot_{wildcards.locus}_{current_time}.sh")
+            plain_script = os.path.join(sample_outdir,
+                                        "provirus_allele_plot.sh")
+            out_prefix = os.path.splitext(str(output.figures[0]))[0]
+            cmd = [
+                "python", params.script,
+                "--structure-tsv", str(input.structure),
+                "--blocks-tsv", str(input.blocks),
+                "--gene-map", str(input.gene_map),
+                "--out-prefix", out_prefix,
+                "--locus-id", wildcards.locus,
+                "--block-label", str(params.block_label),
+                "--dpi", str(params.dpi),
+            ]
+            for flag, value in (("--title", params.title),
+                                ("--subtitle", params.subtitle),
+                                ("--note", params.note)):
+                if value:
+                    cmd += [flag, str(value)]
+            for fmt in params.formats:
+                cmd += ["--format", fmt]
+            with open(script_path, "w") as f:
+                f.write("#!/bin/bash\nset -euo pipefail\n")
+                f.write(" ".join(shlex.quote(str(x)) for x in cmd) + "\n")
+            rule_logger.info("Executing: " + " ".join(str(x) for x in cmd))
+            shutil.copyfile(script_path, plain_script)
+            if SCRIPT_ONLY:
+                script_only_touch(output)
+            else:
+                shell(f"bash {shlex.quote(plain_script)} >> "
+                      f"{shlex.quote(log_path)} 2>&1")
+        except Exception as e:
+            rule_logger.error(f"Error occurred during provirus_allele_plot: {e}\n")
+            raise RuntimeError(f"Error occurred during provirus_allele_plot: {e}, "
+                               f"you can check the log file {log_path} for more "
+                               f"details.\n")
+        finally:
+            elapsed = time.time() - start_ts
+            rule_logger.info(f"provirus_allele_plot finished at "
+                             f"{time.strftime('%Y%m%d_%H%M%S', time.localtime())} "
+                             f"(elapsed {elapsed:.1f}s)")
+
+
+rule provirus_allele_result:
+    """Merge the per-locus allele tables into the task-level deliverables."""
+    input:
+        structure = [outdir + f"/alleles/{locus}/provirus_allele_structure.tsv"
+                     for locus in allele_structure_loci],
+        blocks = [outdir + f"/alleles/{locus}/provirus_allele_blocks.tsv"
+                  for locus in allele_structure_loci],
+        figures = [outdir + f"/alleles/{locus}/provirus_allele_structure.{fmt}"
+                   for locus in allele_structure_loci for fmt in _formats],
+    output:
+        structure = outdir + "/provirus_allele_structure.tsv",
+        blocks = outdir + "/provirus_allele_blocks.tsv",
+    log:
+        logdir + "/provirus/provirus_allele_result.log"
+    threads: rule_res("provirus_allele_result").get("threads", 1)
+    benchmark: logdir + "/provirus/provirus_allele_result.benchmark.tsv"
+    resources:
+        mem_mb = lambda wildcards, input, attempt: rule_res(
+            "provirus_allele_result", attempt=attempt).get("mem_mb", 2000),
+    conda:
+        "provirus.yaml"
+    container:
+        sif("provirus.yaml", "provirus_allele_result")
+    params:
+        script = os.path.join(ROOT_DIR, "modules", "provirus", "bin",
+                              "merge_allele_structure.py"),
+        loci = list(allele_structure_loci),
+    run:
+        log_path = str(log)
+        open(log_path, "a").close()
+        rule_logger = setup_logger("provirus_allele_result", log_file=log_path)
+        start_ts = time.time()
+        try:
+            current_time = time.strftime("%Y%m%d_%H%M%S", time.localtime())
+            rule_logger.info(f"Start provirus_allele_result at {current_time}")
+            script_path = receipt_script(
+                f"provirus_allele_result_{current_time}.sh")
+            plain_script = os.path.join(outdir, "provirus_allele_result.sh")
+            cmd = ["python", params.script]
+            for locus, path in zip(params.loci, input.structure):
+                cmd += ["--structure", str(locus), str(path)]
+            for locus, path in zip(params.loci, input.blocks):
+                cmd += ["--blocks", str(locus), str(path)]
+            cmd += ["--out-structure", str(output.structure),
+                    "--out-blocks", str(output.blocks)]
+            with open(script_path, "w") as fh:
+                fh.write("#!/bin/bash\nset -euo pipefail\n")
+                fh.write(" ".join(shlex.quote(str(x)) for x in cmd) + "\n")
+            shutil.copyfile(script_path, plain_script)
+            rule_logger.info("Executing: " + " ".join(str(x) for x in cmd))
+            if SCRIPT_ONLY:
+                script_only_touch(output)
+            else:
+                shell(f"bash {shlex.quote(plain_script)} >> "
+                      f"{shlex.quote(log_path)} 2>&1")
+        except Exception as e:
+            rule_logger.error("Error occurred during provirus_allele_result: "
+                              f"{e}\n")
+            raise RuntimeError("Error occurred during provirus_allele_result: "
+                               f"{e}, you can check the log file {log_path} "
+                               f"for more details.\n")
+        finally:
+            elapsed = time.time() - start_ts
+            rule_logger.info(f"provirus_allele_result finished at "
+                             f"{time.strftime('%Y%m%d_%H%M%S', time.localtime())} "
+                             f"(elapsed {elapsed:.1f}s)")
+
+
 rule provirus_result:
     """Panel rule: aggregate this module's deliverables as the node.py
     registration point (modules.md 收尾规则)."""
@@ -652,10 +1189,18 @@ rule provirus_result:
         fiber_figures = [outdir + "/provirus_fiber_validation." + fmt
                          for fmt in _formats],
         orf = outdir + "/provirus_orf_completeness.tsv",
-        damage_table = (outdir + "/provirus_gene_damage.tsv"
-                        if _has_gene_map else []),
-        damage_figures = ([outdir + "/provirus_gene_damage." + fmt
-                           for fmt in _formats] if _has_gene_map else []),
+        allele_structure = (expand(
+            outdir + "/alleles/{locus}/provirus_allele_structure.tsv",
+            locus=allele_structure_loci)
+            + expand(outdir + "/alleles/{locus}/provirus_allele_blocks.tsv",
+                     locus=allele_structure_loci)
+            if allele_structure_loci else []),
+        allele_figures = (expand(
+            outdir + "/alleles/{locus}/provirus_allele_structure.{fmt}",
+            locus=allele_structure_loci, fmt=_formats)
+            if allele_structure_loci else []),
+        allele_merged = [outdir + "/provirus_allele_structure.tsv",
+                         outdir + "/provirus_allele_blocks.tsv"],
         elements_table = outdir + "/provirus_element_structure.tsv",
         elements_figures = [outdir + "/provirus_element_structure." + fmt
                             for fmt in _formats],

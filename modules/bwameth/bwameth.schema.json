@@ -36,20 +36,7 @@
         "path": "file",
         "nullable": true,
         "required": false,
-        "description": "Reference genome FASTA; Bisulfite_Genome is built next to it."
-      },
-      "references": {
-        "type": "dict",
-        "nullable": true,
-        "required": false,
-        "properties": {
-          "bisulfite_index": {
-            "type": "str",
-            "nullable": true,
-            "required": false,
-            "description": "Optional existing bisulfite index dir (the --genome dir containing Bisulfite_Genome); when set, the subworkflow skips bismark_genome_preparation."
-          }
-        }
+        "description": "Reference genome FASTA; the C-to-T converted FASTA (<fasta>.c2t.fasta) and its bwa index are built next to it."
       }
     }
   },
@@ -58,17 +45,11 @@
     "nullable": true,
     "required": false,
     "properties": {
-      "bismark": {
+      "bwameth": {
         "type": "null",
         "nullable": true,
         "required": false,
-        "description": "bismark executable path; null -> 'bismark' from PATH."
-      },
-      "bismark_genome_preparation": {
-        "type": "null",
-        "nullable": true,
-        "required": false,
-        "description": "bismark_genome_preparation executable path; null -> 'bismark_genome_preparation' from PATH."
+        "description": "bwameth executable path; null -> 'bwameth.py' from PATH."
       },
       "samtools": {
         "type": "null",
@@ -83,12 +64,12 @@
     "nullable": true,
     "required": false,
     "properties": {
-      "bismark": {
+      "bwameth": {
         "type": "dict",
         "nullable": true,
         "required": false,
         "properties": {
-          "bismark_align": {
+          "bwameth_align": {
             "type": "dict",
             "nullable": true,
             "required": false,
@@ -97,7 +78,7 @@
                 "type": "null",
                 "nullable": true,
                 "required": false,
-                "description": "Extra CLI args appended to bismark align (space-separated string); null -> none."
+                "description": "Extra CLI args appended to bwameth align (space-separated string); null -> none."
               }
             }
           }

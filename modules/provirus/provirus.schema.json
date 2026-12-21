@@ -105,7 +105,7 @@
             "type": "str",
             "nullable": true,
             "required": false,
-            "description": "Gene anatomy TSV on the consensus (gene rows + spans + meta). Optional: resolved from assests/gene_maps/<int_family>.tsv when omitted; gene-damage figure runs only when a map resolves."
+            "description": "Gene anatomy TSV on the consensus (gene rows + spans + meta). Optional: resolved from assests/gene_maps/<int_family>.tsv when omitted; only annotates the ORF blocks with gene names."
           },
           "int_family": {
             "type": "str",
@@ -172,6 +172,104 @@
             "nullable": true,
             "required": false,
             "description": "Raster figure resolution; vector formats ignore it."
+          },
+          "allele_structure": {
+            "type": "dict",
+            "nullable": true,
+            "required": false,
+            "description": "Read-assembled full-provirus allele structure layer (optional). loci empty/absent = the layer is not run.",
+            "properties": {
+              "loci": {
+                "type": "list",
+                "nullable": true,
+                "required": false,
+                "description": "locus_id values of provirus_loci_t2t.tsv whose reads are assembled and scored; empty/absent = layer disabled."
+              },
+              "full_provirus_fasta": {
+                "type": "str",
+                "nullable": true,
+                "required": false,
+                "description": "Full provirus reference FASTA (LTR+int+LTR, first record used) the assembled alleles are scored against; optional, when both reference paths are absent the module builds the family default (consensus LTR + int + LTR)."
+              },
+              "full_provirus_gene_map": {
+                "type": "str",
+                "nullable": true,
+                "required": false,
+                "description": "Gene map TSV on the full provirus (0-based half-open spans + '# ltr_len'/'# total_len' metadata); optional, must be set together with full_provirus_fasta."
+              },
+              "fetch_pad": {
+                "type": "int",
+                "nullable": true,
+                "required": false,
+                "description": "Bases added on both sides of the T2T locus span when fetching reads from the BAM (default 5000)."
+              },
+              "flank": {
+                "type": "int",
+                "nullable": true,
+                "required": false,
+                "description": "Bases each side of the locus a read must cover to count as spanning (default 500)."
+              },
+              "query_pad": {
+                "type": "int",
+                "nullable": true,
+                "required": false,
+                "description": "Bases added on both sides of the T2T locus span for the megablast locus query (default 1000)."
+              },
+              "min_len": {
+                "type": "int",
+                "nullable": true,
+                "required": false,
+                "description": "Minimum alignment length of a contig hit to count as a full-length allele; default is min_len_frac of the locus query length."
+              },
+              "min_len_frac": {
+                "type": "float",
+                "nullable": true,
+                "required": false,
+                "description": "Fraction of the locus query length a hit must cover when min_len is not set (default 0.8)."
+              },
+              "min_pident": {
+                "type": "float",
+                "nullable": true,
+                "required": false,
+                "description": "Minimum percent identity of a contig hit to count as a full-length allele (default 99.0)."
+              },
+              "pad": {
+                "type": "int",
+                "nullable": true,
+                "required": false,
+                "description": "Bases kept on both sides of the hit when cutting the allele window out of the contig (default 1500)."
+              },
+              "blast_extra": {
+                "type": "str",
+                "nullable": true,
+                "required": false,
+                "description": "Extra blastn arguments for the allele-vs-provirus search (default empty = -task blastn -evalue 1e-5 -max_hsps 200)."
+              },
+              "title": {
+                "type": "str",
+                "nullable": true,
+                "required": false,
+                "description": "Optional figure title override."
+              },
+              "subtitle": {
+                "type": "str",
+                "nullable": true,
+                "required": false,
+                "description": "Optional figure subtitle."
+              },
+              "note": {
+                "type": "str",
+                "nullable": true,
+                "required": false,
+                "description": "Optional figure footnote."
+              },
+              "block_label": {
+                "type": "str",
+                "nullable": true,
+                "required": false,
+                "description": "Legend label of the aligned blocks (default 'aligned block (blastn)'); name the blast parameters here when they are not the defaults."
+              }
+            }
           }
         }
       }

@@ -15,7 +15,7 @@ python /data/16T/luosg/workflow/Omics/assests/test/gen_meta.py -d /path/to/your/
 | `fastq_2` | R2 绝对路径（单端留空） | 实际 fastq 文件路径，单端测序留空 |
 | `workflow` | 工作流名称 | 根据数据类型和 parametes.txt 判断 |
 | `data_type` | 数据类型：`DNA` / `RNA`（大小写不敏感，自动规范为大写） | 多链工作流（如 DR）必填：决定原始数据软链落点，DNA 行→`{outdir}/DNA/common/1_raw_data`，RNA 行→`{outdir}/RNA/common/1_raw_data`；单链工作流留空，软链走共享 `{outdir}/common/1_raw_data` |
-| `assay` | 测序类型：`WGS` / `Exome`（同 `WES`）/ `Panel`（同 `amplicon`） | Mutation / DR 工作流（DR 仅 DNA 行填，RNA 行留空）：node.py 由此推导 CNVkit `--seq-method`（wgs→wgs、exome/wes→hybrid、panel/amplicon→amplicon）及外显子捕获区域 targets BED（供 GATK `-L`、CNVkit `--targets`）；同一批 WES 样本须同一 assay，混合或未知值直接报错。留空时回退 config 默认（DR 的 WES 链默认 hybrid） |
+| `assay` | 测序类型：Mutation / DR 填 `WGS` / `Exome`（同 `WES`）/ `Panel`（同 `amplicon`）；Bisulfite 填 `WGBS` / `RRBS` | Mutation / DR 工作流（DR 仅 DNA 行填，RNA 行留空）：node.py 由此推导 CNVkit `--seq-method`（wgs→wgs、exome/wes→hybrid、panel/amplicon→amplicon）及外显子捕获区域 targets BED（供 GATK `-L`、CNVkit `--targets`）；同一批 WES 样本须同一 assay，混合或未知值直接报错。留空时回退 config 默认（DR 的 WES 链默认 hybrid）。Bisulfite 工作流：`WGBS` / `RRBS` 选分支（trim_galore `--rrbs`、dedup 开关、extractor ignore/contexts、coverage 后缀），同批样本须一致，混合或未知值报错；留空时按原始读段 MspI `CGG` 5' 富集自动识别（≥10% RRBS、≤4% WGBS，灰区报错要求显式填写），仅无法读取原始读段时才回退 config `Params.workflow.assay` |
 | `strain` | 小鼠品系名（**目前仅支持小鼠**），如 `129P2_OlaHsd`、`C57BL_6NJ` | Mutation / DR 工作流：填品系名启用品系感知的种系资源过滤（FilterMutectCalls 用品系专属 germline 资源替代全品系资源）；**仅当 `genome.references.<基因组>.strain_resource` 指向带分品系基因型的 VCF（如 MGP REL-2021）时生效**。品系名须与该 VCF 的样本列名完全一致（`bcftools query -l <vcf>` 查看）。非小鼠样本（人/猴等）或不确定品系时**留空**——留空自动退回全品系/人群种系资源，无任何副作用 |
 | `organism` | 参考基因组或物种别名：`GRCm39` / `mouse` / `GRCh38` 等；**PacVar / Fiberseq 推荐填 T2T 基因组**（小鼠 `T2T_mhaESC_v1.5`、猕猴 `Mmul_T2T`） | 手填或 gen_meta.py `--organism`（PacVar/Fiberseq 留空时默认 `T2T_mhaESC_v1.5`）。**物种别名按流程解析**（resolve_genome 的 workflow 参数，取 meta workflow 列或运行时流程名）：`mouse` 在 PacVar/Fiberseq 下解析为 `T2T_mhaESC_v1.5`、`macaque` 解析为 `Mmul_T2T`，其他流程仍为 `GRCm39` / `Mmul_10`；显式基因组名（`mm39` / `GRCm39`）永不改道。留空/缺失时 MetaUtil 解析会打一条 "Failed to resolve genome" ERROR 日志且样本 organism 记为 UNKNOWN，config `genome.default` 为空时失去兜底 |
 
@@ -127,8 +127,10 @@ H3K4me3_WT      exp_WT              ← 交集={WT} → 匹配
 | MeRIP / m6A-seq | `MERIP` |
 
 ATACseq 无 ip/input 配对(design 列留空,每样本独立跑 MACS3);Bisulfite 的
-WGBS/RRBS 由 config `Params.workflow.assay` 指定(不是 meta 列),group/design
-列用于派生 DMC/DMR 对比。
+WGBS/RRBS 填 meta `assay` 列（优先）；留空时按原始读段 MspI CGG 5' 富集
+自动识别（≥10% RRBS、≤4% WGBS、灰区报错要求显式填写），仅无法读取原始
+读段时才回退 config `Params.workflow.assay`；group/design 列用于派生
+DMC/DMR 对比。
 
 ### Step 5: 组装并验证
 

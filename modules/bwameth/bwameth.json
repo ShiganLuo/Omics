@@ -1,0 +1,27 @@
+{
+  "indir": "/data/16T/luosg/workflow/Omics/assests/test/data/bwameth",
+  "outdir": "/data/16T/luosg/workflow/Omics/assests/test/data/bwameth/output",
+  "logdir": "/data/16T/luosg/workflow/Omics/assests/test/data/bwameth/logs",
+  "OUTDIR_ROOT": "/data/16T/luosg/workflow/Omics/assests/test/data/bwameth/output",
+  "ROOT_DIR": "/data/16T/luosg/workflow/Omics",
+  "paired_samples": ["sample1"],
+  "single_samples": ["sample2"],
+  "samples": ["sample1", "sample2"],
+  "genome": {
+    "fasta": "/data/16T/luosg/workflow/Omics/assests/test/data/bwameth/genome.fa"
+  },
+  "Procedure": {
+    "bwameth": null,
+    "samtools": null
+  },
+  "Params": {
+    "bwameth": {
+      "bwameth_align": {
+        "extra_args": null
+      }
+    }
+  },
+  "env": {
+    "bwameth": "/data/16T/Database/env/bwameth/bwameth.sif"
+  }
+}

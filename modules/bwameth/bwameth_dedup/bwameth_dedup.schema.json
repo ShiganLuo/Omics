@@ -37,11 +37,11 @@
     "nullable": true,
     "required": false,
     "properties": {
-      "bismark": {
+      "samtools": {
         "type": "null",
         "nullable": true,
         "required": false,
-        "description": "bismark executable path; null -> 'bismark' from PATH."
+        "description": "samtools executable path; null -> 'samtools' from PATH."
       }
     }
   }

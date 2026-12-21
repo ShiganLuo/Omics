@@ -42,7 +42,7 @@
         "path": "file",
         "nullable": true,
         "required": false,
-        "description": "Reference genome FASTA; its parent dir is passed as --genome_folder."
+        "description": "Reference genome FASTA passed to MethylDackel -f."
       }
     }
   },
@@ -51,11 +51,11 @@
     "nullable": true,
     "required": false,
     "properties": {
-      "bismark": {
+      "methyldackel": {
         "type": "null",
         "nullable": true,
         "required": false,
-        "description": "bismark executable path; null -> 'bismark' from PATH."
+        "description": "MethylDackel executable path; null -> 'MethylDackel' from PATH."
       }
     }
   },
@@ -64,7 +64,7 @@
     "nullable": true,
     "required": false,
     "properties": {
-      "bismark_extract": {
+      "bwameth_extract": {
         "type": "dict",
         "nullable": true,
         "required": false,
@@ -73,25 +73,19 @@
             "type": "int",
             "nullable": true,
             "required": false,
-            "description": "--ignore N: ignore first N bp of Read 1 / single-end reads; 0 -> flag omitted."
-          },
-          "ignore_3prime": {
-            "type": "int",
-            "nullable": true,
-            "required": false,
-            "description": "--ignore_3prime N: ignore last N bp of Read 1 / single-end reads; 0 -> flag omitted."
+            "description": "Ignore N bp at both ends of every read strand (--nOT/--nOB/--nCTOT/--nCTOB N,N,N,N); 0 -> flags omitted."
           },
           "contexts": {
             "type": "list",
             "nullable": true,
             "required": false,
-            "description": "Sequence contexts whose context report files are declared as outputs; default [\"CpG\"]."
+            "description": "Sequence contexts extracted (CpG always included); default [\"CpG\"]."
           },
           "extra_args": {
             "type": "null",
             "nullable": true,
             "required": false,
-            "description": "Extra CLI args appended to methylation_extractor (space-separated string); null -> none."
+            "description": "Extra CLI args appended to MethylDackel extract (space-separated string); null -> none."
           }
         }
       }

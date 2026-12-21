@@ -87,7 +87,7 @@ module fastqc_trimmed:
 logger.debug(f"fastqc_trimmed_config: {fastqc_trimmed_config}")
 use rule fastqc from fastqc_trimmed as Bisulfite_fastqc_trimmed
 
-bismark_config = {
+bwameth_config = {
     "resources": config.get("resources", {}),
     "ROOT_DIR": ROOT_DIR,
     "OUTDIR_ROOT": outdir,
@@ -99,56 +99,53 @@ bismark_config = {
     "paired_samples": paired_samples,
     "single_samples": single_samples,
     "Procedure": {
-        "bismark": config.get("Procedure", {}).get("bismark") or "bismark",
+        "bwameth": config.get("Procedure", {}).get("bwameth") or "bwameth.py",
         "samtools": config.get("Procedure", {}).get("samtools") or "samtools"
     },
     "Params": {
-        "bismark": config.get("Params", {}).get("bismark", {})
+        "bwameth": config.get("Params", {}).get("bwameth", {})
     },
     "genome": {
-        "fasta": genome_ref.get("fasta"),
-        "references": {
-            "bisulfite_index": genome_ref.get("bisulfite_index")
-        }
+        "fasta": genome_ref.get("fasta")
     }
 }
-module bismark:
-    snakefile: "../modules/bismark/bismark.smk"
-    config: bismark_config
-logger.debug(f"bismark_config: {bismark_config}")
-use rule bismark_genome_preparation from bismark as Bisulfite_bismark_genome_preparation
-use rule bismark_align from bismark as Bisulfite_bismark_align
+module bwameth:
+    snakefile: "../modules/bwameth/bwameth.smk"
+    config: bwameth_config
+logger.debug(f"bwameth_config: {bwameth_config}")
+use rule bwameth_index from bwameth as Bisulfite_bwameth_index
+use rule bwameth_align from bwameth as Bisulfite_bwameth_align
 
-bismark_dedup_config = {
+bwameth_dedup_config = {
     "resources": config.get("resources", {}),
     "ROOT_DIR": ROOT_DIR,
     "OUTDIR_ROOT": outdir,
     "env": config.get("env", {}),
-    "bam_dir": bismark_config["outdir"],
+    "bam_dir": bwameth_config["outdir"],
     "bam_suffix": "",
     "outdir": f"{outdir}/common/5_dedup_bam",
     "logdir": f"{logdir}/sample",
     "samples": samples,
     "Procedure": {
-        "bismark": config.get("Procedure", {}).get("bismark") or "bismark"
+        "samtools": config.get("Procedure", {}).get("samtools") or "samtools"
     },
 }
-module bismark_dedup:
-    snakefile: "../modules/bismark/bismark_dedup/bismark_dedup.smk"
-    config: bismark_dedup_config
-logger.debug(f"bismark_dedup_config: {bismark_dedup_config}")
-use rule bismark_dedup from bismark_dedup as Bisulfite_bismark_dedup
+module bwameth_dedup:
+    snakefile: "../modules/bwameth/bwameth_dedup/bwameth_dedup.smk"
+    config: bwameth_dedup_config
+logger.debug(f"bwameth_dedup_config: {bwameth_dedup_config}")
+use rule bwameth_dedup from bwameth_dedup as Bisulfite_bwameth_dedup
 
 if assay == "WGBS":
-    extract_bam_dir = bismark_dedup_config["outdir"]
+    extract_bam_dir = bwameth_dedup_config["outdir"]
     extract_bam_suffix = ".dedup"
     cov_suffix = ".dedup.bismark.cov.gz"
 else:
-    extract_bam_dir = bismark_config["outdir"]
+    extract_bam_dir = bwameth_config["outdir"]
     extract_bam_suffix = ""
     cov_suffix = ".bismark.cov.gz"
 
-_extract_cfg_contexts = config.get("Params", {}).get("bismark_extract", {}).get("contexts")
+_extract_cfg_contexts = config.get("Params", {}).get("bwameth_extract", {}).get("contexts")
 if _extract_cfg_contexts:
     extract_contexts = _extract_cfg_contexts
 elif assay == "WGBS":
@@ -156,7 +153,7 @@ elif assay == "WGBS":
 else:
     extract_contexts = ["CpG"]
 
-bismark_extract_config = {
+bwameth_extract_config = {
     "resources": config.get("resources", {}),
     "ROOT_DIR": ROOT_DIR,
     "OUTDIR_ROOT": outdir,
@@ -167,22 +164,24 @@ bismark_extract_config = {
     "logdir": f"{logdir}/sample",
     "samples": samples,
     "Procedure": {
-        "bismark": config.get("Procedure", {}).get("bismark") or "bismark"
+        "methyldackel": config.get("Procedure", {}).get("methyldackel") or "MethylDackel"
     },
     "Params": {
-        "bismark_extract": {
+        "bwameth_extract": {
             "contexts": extract_contexts,
+            "ignore": (config.get("Params", {}).get("bwameth_extract", {}) or {}).get("ignore"),
+            "extra_args": (config.get("Params", {}).get("bwameth_extract", {}) or {}).get("extra_args"),
         }
     },
     "genome": {
         "fasta": genome_ref.get("fasta")
     }
 }
-module bismark_extract:
-    snakefile: "../modules/bismark/bismark_extract/bismark_extract.smk"
-    config: bismark_extract_config
-logger.debug(f"bismark_extract_config: {bismark_extract_config}")
-use rule bismark_extract from bismark_extract as Bisulfite_bismark_extract
+module bwameth_extract:
+    snakefile: "../modules/bwameth/bwameth_extract/bwameth_extract.smk"
+    config: bwameth_extract_config
+logger.debug(f"bwameth_extract_config: {bwameth_extract_config}")
+use rule bwameth_extract from bwameth_extract as Bisulfite_bwameth_extract
 
 methyl_qc_config = {
     "resources": config.get("resources", {}),
@@ -191,7 +190,7 @@ methyl_qc_config = {
     "env": config.get("env", {}),
     "outdir": f"{outdir}/QC/methyl_qc",
     "logdir": f"{logdir}/group",
-    "cov_dir": bismark_extract_config["outdir"],
+    "cov_dir": bwameth_extract_config["outdir"],
     "cov_suffix": cov_suffix,
     "chh_suffix": "",
     "samples": samples,
@@ -215,7 +214,7 @@ dmr_config = {
     "env": config.get("env", {}),
     "outdir": f"{outdir}/results/dmr",
     "logdir": f"{logdir}/group",
-    "cov_dir": bismark_extract_config["outdir"],
+    "cov_dir": bwameth_extract_config["outdir"],
     "cov_suffix": cov_suffix,
     "samples": samples,
     "comparisons": comparisons,
@@ -239,11 +238,11 @@ sexcheck_config = {
     "logdir_combine": f"{logdir}/group",
     "samples": samples,
     "sample_bams": {
-        s: f"{bismark_config['outdir']}/{s}/{s}.bam"
+        s: f"{bwameth_config['outdir']}/{s}/{s}.bam"
         for s in samples
     },
     "sample_bais": {
-        s: f"{bismark_config['outdir']}/{s}/{s}.bam.bai"
+        s: f"{bwameth_config['outdir']}/{s}/{s}.bam.bai"
         for s in samples
     },
     "Procedure": {
@@ -277,13 +276,13 @@ qc_summary_config = {
         "fastqc_raw": fastqc_raw_config["outdir"],
         "fastqc_trimmed": fastqc_trimmed_config["outdir"],
         "cutadapt": trim_galore_config["outdir"],
-        "bismark_align": bismark_config["outdir"],
-        "methylation_call": bismark_extract_config["outdir"],
+        "bwameth_align": bwameth_config["outdir"],
+        "methylation_call": bwameth_extract_config["outdir"],
         "methyl_qc": methyl_qc_config["outdir"],
         "sexcheck": sexcheck_config["outdir"],
     },
     "qc_anchors": {
-        "bismark_align": "{sample}/{sample}_bismark_report.txt",
+        "bwameth_align": "{sample}/{sample}_alignment_report.txt",
         "methyl_qc": "methyl_qc.tsv",
         "sexcheck": "sexcheck.tsv",
     },

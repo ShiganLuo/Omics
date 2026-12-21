@@ -1200,7 +1200,6 @@ use rule provirus_bridge from provirus as Fiberseq_provirus_bridge
 use rule provirus_reads from provirus as Fiberseq_provirus_reads
 use rule provirus_fiber from provirus as Fiberseq_provirus_fiber
 use rule provirus_orf from provirus as Fiberseq_provirus_orf
-use rule provirus_damage from provirus as Fiberseq_provirus_damage
 use rule provirus_elements from provirus as Fiberseq_provirus_elements
 use rule provirus_result from provirus as Fiberseq_provirus_result
 

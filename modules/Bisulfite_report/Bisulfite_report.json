@@ -13,7 +13,7 @@
       "generate_report": {
         "title": "Bisulfite-seq Methylation Report",
         "subtitle": "",
-        "pipeline": "Bismark -> methylQC -> DMR -> report",
+        "pipeline": "bwa-meth -> MethylDackel -> methylQC -> DMR -> report",
         "genome": null,
         "date": null,
         "top_n": 20,

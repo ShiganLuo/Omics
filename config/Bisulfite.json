@@ -11,7 +11,7 @@
       "indir": "",
       "outdir": "",
       "logdir": "",
-      "assay": "WGBS"
+      "assay": null
     },
     "trim_galore": {
       "trimming_Paired": {
@@ -23,14 +23,13 @@
         "rrbs": null
       }
     },
-    "bismark": {
-      "bismark_align": {
+    "bwameth": {
+      "bwameth_align": {
         "extra_args": null
       }
     },
-    "bismark_extract": {
+    "bwameth_extract": {
       "ignore": null,
-      "ignore_3prime": null,
       "contexts": null,
       "extra_args": null
     },
@@ -68,7 +67,7 @@
       "generate_report": {
         "title": "Bisulfite Methylation Report",
         "subtitle": "",
-        "pipeline": "FastQC → TrimGalore(--rrbs) → Bismark → [dedup: WGBS] → methylation extractor → DMC/DMR (DSS/methylKit)",
+        "pipeline": "FastQC → TrimGalore(--rrbs) → bwa-meth → [dedup: samtools markdup, WGBS] → MethylDackel → DMC/DMR (DSS/methylKit)",
         "genome": "GRCm39 (mm39)",
         "date": "",
         "top_n": 5,
@@ -95,8 +94,7 @@
           "chrX",
           "chrY"
         ],
-        "chrom_alias": null,
-        "bisulfite_index": null
+        "chrom_alias": null
       },
       "GRCh38": {
         "fasta": "/data/16T/Database/Reference/human/GENCODE/GRCh38/GRCh38.primary_assembly.genome.fa",
@@ -110,8 +108,7 @@
           "chrX",
           "chrY"
         ],
-        "chrom_alias": null,
-        "bisulfite_index": null
+        "chrom_alias": null
       },
       "Mmul_10": {
         "fasta": "/data/16T/Database/Reference/mulatta/ENSEMBL/Mmul_10/Macaca_mulatta.Mmul_10.dna.toplevel.fa",
@@ -149,8 +146,7 @@
           "X": "chrX",
           "Y": "chrY",
           "MT": "chrMT"
-        },
-        "bisulfite_index": null
+        }
       }
     }
   },
@@ -158,7 +154,7 @@
     "env_dir": "/data/16T/Database/env",
     "qc_summary": "/data/16T/Database/env/report/report.sif",
     "Bisulfite_report": "/data/16T/Database/env/report/report.sif",
-    "bismark": "/data/16T/Database/env/bismark/bismark.sif",
+    "bwameth": "/data/16T/Database/env/bwameth/bwameth.sif",
     "dmr": "/data/16T/Database/env/dmr/dmr.sif",
     "fastqc": "/data/16T/Database/env/fastqc/fastqc.sif",
     "methyl_qc": "/data/16T/Database/env/fragment_size/fragment_size.sif",
@@ -171,19 +167,19 @@
       "threads": 2,
       "mem_mb": 8000
     },
-    "bismark_genome_preparation": {
+    "bwameth_index": {
       "threads": 4,
-      "mem_mb": 8000
+      "mem_mb": 16000
     },
-    "bismark_align": {
+    "bwameth_align": {
       "threads": 8,
       "mem_mb": 16000
     },
-    "bismark_dedup": {
+    "bwameth_dedup": {
       "threads": 4,
       "mem_mb": 16000
     },
-    "bismark_extract": {
+    "bwameth_extract": {
       "threads": 4,
       "mem_mb": 16000
     },
@@ -227,7 +223,8 @@
   "Procedure": {
     "trim_galore": null,
     "samtools": null,
-    "bismark": null,
+    "bwameth": null,
+    "methyldackel": null,
     "fastqc": null
   },
   "outfiles": [],

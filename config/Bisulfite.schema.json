@@ -97,8 +97,9 @@
           },
           "assay": {
             "type": "str",
-            "nullable": false,
-            "required": false
+            "nullable": true,
+            "required": false,
+            "enum": ["WGBS", "RRBS"]
           }
         }
       },
@@ -140,11 +141,11 @@
           }
         }
       },
-      "bismark": {
+      "bwameth": {
         "type": "dict",
         "required": false,
         "properties": {
-          "bismark_align": {
+          "bwameth_align": {
             "type": "dict",
             "required": false,
             "properties": {
@@ -157,16 +158,11 @@
           }
         }
       },
-      "bismark_extract": {
+      "bwameth_extract": {
         "type": "dict",
         "required": false,
         "properties": {
           "ignore": {
-            "type": "int",
-            "nullable": true,
-            "required": false
-          },
-          "ignore_3prime": {
             "type": "int",
             "nullable": true,
             "required": false

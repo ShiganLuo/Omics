@@ -1,5 +1,6 @@
 import copy
 import glob
+import gzip
 import hashlib
 from itertools import combinations
 import os
@@ -852,15 +853,38 @@ def _register_provirus(
         f"{base}/provirus_fiber_reads.tsv",
         f"{base}/provirus_spanning_molecules.tsv",
         f"{base}/provirus_orf_completeness.tsv",
-        f"{base}/provirus_gene_damage.tsv",
         f"{base}/provirus_element_structure.tsv",
     ]
     for fmt in formats:
         out += [
             f"{base}/provirus_fiber_validation.{fmt}",
-            f"{base}/provirus_gene_damage.{fmt}",
             f"{base}/provirus_element_structure.{fmt}",
         ]
+    allele = p.get("allele_structure") or {}
+    allele_loci = [str(x) for x in (allele.get("loci") or [])]
+    if allele_loci:
+        has_fasta = bool(allele.get("full_provirus_fasta"))
+        has_gene_map = bool(allele.get("full_provirus_gene_map"))
+        if has_fasta != has_gene_map:
+            missing = ("full_provirus_gene_map" if has_fasta
+                       else "full_provirus_fasta")
+            raise ValueError(
+                f"{workflow}: Params.provirus.allele_structure.{missing} is "
+                "missing while the other reference path is set; set both or "
+                "neither (neither = the module builds the family default "
+                "reference), then rerun.")
+        out += [
+            f"{base}/provirus_allele_structure.tsv",
+            f"{base}/provirus_allele_blocks.tsv",
+        ]
+        for locus in allele_loci:
+            out += [
+                f"{base}/alleles/{locus}/provirus_allele_structure.tsv",
+                f"{base}/alleles/{locus}/provirus_allele_blocks.tsv",
+            ]
+            for fmt in formats:
+                out.append(
+                    f"{base}/alleles/{locus}/provirus_allele_structure.{fmt}")
     return out
 
 
@@ -2175,6 +2199,107 @@ def runATACseq(
     return _write_raw_json(datajson, outdir)
 
 
+_BISULFITE_ASSAYS = ("WGBS", "RRBS")
+_BISULFITE_MSPI_MOTIF = "CGG"
+_BISULFITE_MSPI_SAMPLE_READS = 4000
+_BISULFITE_MSPI_RRBS_MIN = 0.10
+_BISULFITE_MSPI_WGBS_MAX = 0.04
+
+
+def _mspi_start_fraction(fastq_path: str, n_reads: int = _BISULFITE_MSPI_SAMPLE_READS) -> Optional[float]:
+    """Fraction of reads whose 5' start is the MspI fill-in motif CGG.
+
+    RRBS reads derive from MspI digestion (C^CGG); after end repair Read 1
+    starts with CGG (typical enrichment tens of percent), whereas WGBS read
+    starts are random (~1.6%). Returns None when the file cannot be read.
+    """
+    opener = gzip.open if str(fastq_path).endswith(".gz") else open
+    total = hits = 0
+    try:
+        with opener(fastq_path, "rt", errors="ignore") as fh:
+            while total < n_reads:
+                hdr = fh.readline()
+                if not hdr:
+                    break
+                seq = fh.readline()
+                fh.readline()  # plus line
+                fh.readline()  # quality
+                if not seq:
+                    break
+                total += 1
+                if seq[:3].upper() == _BISULFITE_MSPI_MOTIF:
+                    hits += 1
+    except (OSError, EOFError):
+        return None
+    return hits / total if total else None
+
+
+def _resolve_bisulfite_assay(datajson: Dict[str, Any], samples_info_dict: Dict[str, SampleInfo],
+                             samples: List[str]) -> str:
+    """Resolve the Bisulfite assay branch (WGBS/RRBS).
+
+    Priority: per-sample meta ``assay`` column > raw-read MspI (CGG) 5'
+    enrichment > configured ``Params.workflow.assay`` (fallback only when no
+    raw Read 1 can be sampled). Grey-zone enrichment raises so the caller has
+    to state the assay explicitly via the meta ``assay`` column.
+    """
+    cfg_assay = ((datajson.get("Params", {}).get("workflow", {}) or {}).get("assay") or "WGBS")
+
+    meta_vals = {}
+    for s in samples:
+        info = samples_info_dict.get(s)
+        raw = (getattr(info, "assay", None) or "").strip() if info else ""
+        if raw:
+            meta_vals[s] = raw.upper()
+    if meta_vals:
+        if len(meta_vals) != len(samples):
+            missing = [s for s in samples if s not in meta_vals]
+            raise ValueError(
+                f"Bisulfite: meta assay column only set for {sorted(meta_vals)}; missing for {missing} "
+                f"— set it for every sample (WGBS/RRBS) or leave the column empty to auto-detect."
+            )
+        vals = sorted(set(meta_vals.values()))
+        if len(vals) > 1:
+            raise ValueError(
+                f"Bisulfite: meta assay column mixes {vals}; expected a single assay (WGBS or RRBS) per run."
+            )
+        if vals[0] not in _BISULFITE_ASSAYS:
+            raise ValueError(
+                f"Bisulfite: unknown meta assay '{vals[0]}'; expected one of {list(_BISULFITE_ASSAYS)}."
+            )
+        logger.info(f"Bisulfite: assay from meta assay column: {vals[0]}")
+        return vals[0]
+
+    for s in samples:
+        info = samples_info_dict.get(s)
+        fq = (getattr(info, "fastq_1", None) or "") if info else ""
+        if not fq:
+            continue
+        frac = _mspi_start_fraction(fq)
+        if frac is None:
+            continue
+        if frac >= _BISULFITE_MSPI_RRBS_MIN:
+            logger.info(f"Bisulfite: detected RRBS from raw reads (MspI CGG start fraction {frac:.3f}, sample {s})")
+            return "RRBS"
+        if frac <= _BISULFITE_MSPI_WGBS_MAX:
+            logger.info(f"Bisulfite: detected WGBS from raw reads (MspI CGG start fraction {frac:.3f}, sample {s})")
+            return "WGBS"
+        raise ValueError(
+            f"Bisulfite: cannot tell WGBS from RRBS (MspI CGG start fraction {frac:.3f} in sample {s}, "
+            f"grey zone {_BISULFITE_MSPI_WGBS_MAX:.2f}-{_BISULFITE_MSPI_RRBS_MIN:.2f}); "
+            f"set the meta 'assay' column to WGBS/RRBS explicitly."
+        )
+
+    cfg_up = (cfg_assay or "").strip().upper()
+    if cfg_up not in _BISULFITE_ASSAYS:
+        raise ValueError(f"Unsupported Bisulfite assay: {cfg_assay} (expected WGBS or RRBS)")
+    logger.warning(
+        "Bisulfite: no meta assay column and no readable raw Read 1 for MspI signature check; "
+        f"falling back to configured Params.workflow.assay={cfg_up}"
+    )
+    return cfg_up
+
+
 def runBisulfite(
         datajson: Dict[str, Any],
         samples_info_dict: Dict[str, SampleInfo],
@@ -2190,25 +2315,26 @@ def runBisulfite(
     1. FastQC (raw)
     2. Trimming (trim_galore; RRBS adds --rrbs)
     3. FastQC (trimmed)
-    4. Bismark genome preparation + alignment (bowtie2 backend)
-    5. Bismark deduplicate (WGBS only; RRBS skips — output registration drives the DAG)
-    6. Bismark methylation extraction (RRBS ignores 2 bp read ends)
+    4. bwameth alignment (bwa mem on the C-to-T converted reference)
+    5. Duplicate marking (samtools markdup; WGBS only; RRBS skips — output registration drives the DAG)
+    6. Methylation extraction (MethylDackel; RRBS ignores 2 bp read ends)
     7. methyl_qc (coverage/methylation QC summary)
     8. DMC/DMR calling (DSS default, methylKit alternative)
     9. sexcheck + qc_summary + Bisulfite_report
 
     ``Params.workflow.assay`` (WGBS default / RRBS) selects the assay branch:
     trim --rrbs, dedup on/off, extractor ignore/contexts, coverage suffix.
+    The resolved assay follows meta ``assay`` column > raw-read MspI (CGG 5')
+    auto-detection > configured value; the resolved result is written back to
+    ``Params.workflow.assay`` in raw.json.
     """
     root_dir = _init_raw_json(datajson, indir, outdir, raw_files)
 
     paired_samples, single_samples = _classify_layouts(samples_info_dict)
     samples = paired_samples + single_samples
 
-    assay = (datajson.get("Params", {}).get("workflow", {}).get("assay")
-             or "WGBS")
-    if assay not in ("WGBS", "RRBS"):
-        raise ValueError(f"Unsupported Bisulfite assay: {assay} (expected WGBS or RRBS)")
+    assay = _resolve_bisulfite_assay(datajson, samples_info_dict, samples)
+    datajson.setdefault("Params", {}).setdefault("workflow", {})["assay"] = assay
 
     _tg = datajson.setdefault("Params", {}).setdefault("trim_galore", {})
     for _rule in ("trimming_Paired", "trimming_Single"):
@@ -2216,7 +2342,7 @@ def runBisulfite(
         if _entry.get("rrbs") is None:
             _entry["rrbs"] = assay == "RRBS"
     if assay == "RRBS":
-        _ext = datajson.setdefault("Params", {}).setdefault("bismark_extract", {})
+        _ext = datajson.setdefault("Params", {}).setdefault("bwameth_extract", {})
         if _ext.get("ignore") is None:
             _ext["ignore"] = 2
 
@@ -2253,7 +2379,7 @@ def runBisulfite(
         outfiles.append(f"{outdir}/QC/1_raw_fastqc/{sample_id}/{sample_id}.fastqc.raw.txt")
         outfiles.append(f"{outdir}/QC/2_trimmed_fastqc/{sample_id}/{sample_id}.fastqc.trimmed.txt")
         outfiles.append(f"{outdir}/common/4_bam/{sample_id}/{sample_id}.bam")
-        outfiles.append(f"{outdir}/common/4_bam/{sample_id}/{sample_id}_bismark_report.txt")
+        outfiles.append(f"{outdir}/common/4_bam/{sample_id}/{sample_id}_alignment_report.txt")
     if assay == "WGBS":
         for sample_id in samples:
             outfiles.append(f"{outdir}/common/5_dedup_bam/{sample_id}/{sample_id}.dedup.bam")
@@ -2261,7 +2387,7 @@ def runBisulfite(
     _extract_suffix = ".dedup" if assay == "WGBS" else ""
     for sample_id in samples:
         outfiles.append(f"{outdir}/results/methylation_call/{sample_id}/{sample_id}{_extract_suffix}.bismark.cov.gz")
-        outfiles.append(f"{outdir}/results/methylation_call/{sample_id}/{sample_id}{_extract_suffix}.CpG_report.txt.gz")
+        outfiles.append(f"{outdir}/results/methylation_call/{sample_id}/{sample_id}{_extract_suffix}.cytosine_context_summary.txt")
 
     _mq_fmts = (datajson.get("Params", {}).get("methyl_qc", {}).get("formats") or ["png"])
     if isinstance(_mq_fmts, str):

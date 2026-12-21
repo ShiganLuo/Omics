@@ -1,8 +1,0 @@
-name: bismark
-channels:
-  - bioconda
-  - conda-forge
-dependencies:
-  - bismark>=0.24
-  - bowtie2
-  - samtools

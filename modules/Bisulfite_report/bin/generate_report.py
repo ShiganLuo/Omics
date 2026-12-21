@@ -408,8 +408,8 @@ def build_title_slide(prs, title, subtitle, date, pipeline, lang):
 
 def build_workflow_slide(prs, samples, lang):
     slide = prs.slides.add_slide(prs.slide_layouts[6]); _bg(slide); _header(slide, t("workflow_title", lang))
-    steps = [("FastQC", "QC"), ("TrimGalore", "Trim"), ("Bismark", "Align"),
-             ("Dedup", "MarkDup"), ("Extract", "Methyl"), ("MethylQC", "QC"),
+    steps = [("FastQC", "QC"), ("TrimGalore", "Trim"), ("bwa-meth", "Align"),
+             ("MarkDup", "Dedup"), ("MethylDackel", "Methyl"), ("MethylQC", "QC"),
              ("DMR", "Diff"), ("Report", "Summary")]
     n = len(steps); box_w = 0.95; box_h = 0.7; gap = 0.15
     total_w = n * box_w + (n - 1) * gap; x0 = MARGIN_L + (CONTENT_W - total_w) / 2

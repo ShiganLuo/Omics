@@ -1,0 +1,16 @@
+{
+  "indir": "/data/16T/luosg/workflow/Omics/assests/test/data/bwameth",
+  "outdir": "/data/16T/luosg/workflow/Omics/assests/test/data/bwameth/output_dedup",
+  "logdir": "/data/16T/luosg/workflow/Omics/assests/test/data/bwameth/logs",
+  "OUTDIR_ROOT": "/data/16T/luosg/workflow/Omics/assests/test/data/bwameth/output_dedup",
+  "ROOT_DIR": "/data/16T/luosg/workflow/Omics",
+  "samples": ["sample1", "sample2"],
+  "bam_dir": "/data/16T/luosg/workflow/Omics/assests/test/data/bwameth/output",
+  "bam_suffix": "",
+  "Procedure": {
+    "samtools": null
+  },
+  "env": {
+    "bwameth": "/data/16T/Database/env/bwameth/bwameth.sif"
+  }
+}

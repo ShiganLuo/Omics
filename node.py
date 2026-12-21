@@ -3304,7 +3304,9 @@ def runFiberseq(
     enable_track = _enabled(datajson, "track")
     enable_coactuation = _enabled(datajson, "coactuation")
     enable_censat = _enabled(datajson, "censat")
-    enable_fiberhmm = _enabled(datajson, "fiberhmm")
+    _fh_cfg = datajson.get("Params", {}).get("fiberhmm", {}) or {}
+    enable_fiberhmm = (bool(_fh_cfg.get("enabled", False))
+                       if isinstance(_fh_cfg, dict) else False)
     enable_rnap = _enabled(datajson, "rnap")
     _rnap_genes_bed = default_ref.get("genes_bed") or ""
     _rnap_gtf = default_ref.get("gtf") or ""

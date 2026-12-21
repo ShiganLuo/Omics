@@ -718,9 +718,16 @@ module fiberseq_fiberhmm:
     snakefile: "../modules/fiberseq/fiberhmm/fiberhmm.smk"
     config: fiberseq_fiberhmm_config
 logger.debug(f"fiberseq_fiberhmm config: {fiberseq_fiberhmm_config}")
-use rule fiberhmm_call from fiberseq_fiberhmm as Fiberseq_fiberhmm_call
-use rule fiberhmm_extract from fiberseq_fiberhmm as Fiberseq_fiberhmm_extract
-use rule fiberhmm_result from fiberseq_fiberhmm as Fiberseq_fiberhmm_result
+_fiberhmm_enabled = bool((params.get("fiberhmm", {}) or {}).get("enabled", False))
+if _fiberhmm_enabled:
+    use rule fiberhmm_call from fiberseq_fiberhmm as Fiberseq_fiberhmm_call
+    use rule fiberhmm_extract from fiberseq_fiberhmm as Fiberseq_fiberhmm_extract
+    use rule fiberhmm_result from fiberseq_fiberhmm as Fiberseq_fiberhmm_result
+else:
+    logger.info(
+        "Fiberseq: fiberhmm module rules are not registered "
+        "(Params.fiberhmm.enabled is false; default off); "
+        "Fiberseq_fiberhmm_* cannot be targeted.")
 
 fiberseq_track_config = {
     "ROOT_DIR": ROOT_DIR,

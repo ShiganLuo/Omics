@@ -92,7 +92,8 @@ run_module.py --snakefile 可测);接入时按 subworkflow.md 的
 fiberhmm 子模块依赖上游 PyPI 包 fiberhmm 3.3.2（含 matplotlib 画 QC 图与
 htslib/bgzip 压 BED），独立镜像 `/data/16T/Database/env/fiberhmm/fiberhmm.sif`
 （其 `fiberhmm.yaml` 仅含该子模块，不与父目录 `fiberseq.yaml` 共享），
-config 的 `env.fiberhmm` 显式映射。
+config 的 `env.fiberhmm` 显式映射。该子模块默认关闭
+（`Params.fiberhmm.enabled=false`），置 true 才注册输出与规则。
 
 ## Sources
 

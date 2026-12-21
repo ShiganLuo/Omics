@@ -7,4 +7,6 @@ dependencies:
   - pip
   - htslib
   - pip:
-      - fiberhmm[all]==3.3.2
+      - fiberhmm==3.3.2
+      - matplotlib>=3.5
+      - h5py>=3.0

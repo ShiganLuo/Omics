@@ -7,8 +7,10 @@ per-read 足迹调用（两状态 HMM + 核小体/TF 召回），写出带 `MA`/
 called BAM、bounded QC 报告与四类 BED12 轨道。已接入 Fiberseq.smk
 （`Fiberseq_fiberhmm_call`/`Fiberseq_fiberhmm_extract`/`Fiberseq_fiberhmm_result`）：
 输入 BAM 由 subworkflow 从 `common/3_align_bam/{sample}/{sample}.fiberseq.fire.sorted.bam`
-注入（`inputs.fiberhmm.bam`），用户配置键为 `Params.fiberhmm`，node.py 按
-`Params.fiberhmm.enabled`（默认 true）注册全部输出。
+注入（`inputs.fiberhmm.bam`），用户配置键为 `Params.fiberhmm`；**默认关闭**
+（`Params.fiberhmm.enabled=false`，需显式置 true 启用），node.py 与
+subworkflow 用同一谓词：未启用时既不注册输出、也不注册
+`Fiberseq_fiberhmm_*` 规则（缺 `Params.fiberhmm` 键的旧配置同样默认关闭）。
 
 ## 1. 模块输入输出与参数
 

@@ -2482,8 +2482,8 @@
       "enabled": {
         "type": "bool",
         "required": false,
-        "default": true,
-        "description": "Gate for fiberhmm (FiberHMM per-read footprint calling on the aligned Fiber-seq BAM + feature BED12 tracks + bounded QC report)."
+        "default": false,
+        "description": "Gate for fiberhmm (FiberHMM per-read footprint calling on the aligned Fiber-seq BAM + feature BED12 tracks + bounded QC report). Default OFF — the full-genome call writes a read-sized called BAM per sample; set true to run."
       },
       "fiberhmm_call": {
         "type": "dict",

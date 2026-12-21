@@ -858,7 +858,7 @@
       }
     },
     "fiberhmm": {
-      "enabled": true,
+      "enabled": false,
       "fiberhmm_call": {
         "enzyme": "hia5",
         "seq": "pacbio",

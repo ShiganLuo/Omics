@@ -19,7 +19,7 @@ bwa-meth 亚硫酸氢盐测序（bisulfite sequencing, BS-Seq）比对模块：�
 
 | 规则 | 输出 | 说明 |
 |---|---|---|
-| `bwameth_index` | `{outdir}/bwameth_index.done` + `{fasta}.c2t.fasta` + `{fasta}.c2t.fasta.bwt` | 完成标记 + 转换参考 + bwa 索引主文件 |
+| `bwameth_index` | `{outdir}/bwameth_index.done` + `{fasta}.bwameth.c2t` + `.amb/.ann/.bwt/.pac/.sa` | 完成标记 + 转换参考 + bwa 索引文件（全部声明为输出，使 snakemake 结束时统一 touch，满足 bwameth.py 的 `.amb/.sa` 不早于 `.c2t` 时间检查） |
 | `bwameth_align` | `{outdir}/{sample_id}/{sample_id}.bam` | 坐标排序 BAM（含 ms/mc 标签） |
 | | `{outdir}/{sample_id}/{sample_id}.bam.bai` | BAM 索引（samtools index） |
 | | `{outdir}/{sample_id}/{sample_id}_alignment_report.txt` | 比对统计（首行 `Sample: <id>`，其后为 `samtools flagstat` 输出） |

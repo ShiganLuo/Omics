@@ -45,9 +45,15 @@ rule bwameth_index:
     input:
         fasta = fasta,
     output:
-        done = outdir + "/bwameth_index.done",
+        # bwameth.py 要求 .amb/.sa 不早于 .c2t,而 snakemake 结束时会把所有声明输出
+        # 统一 touch 成当前时间;故全部索引文件都须声明为输出,保持 mtime 同步。
         c2t = fasta + ".bwameth.c2t",
+        amb = fasta + ".bwameth.c2t.amb",
+        ann = fasta + ".bwameth.c2t.ann",
         bwt = fasta + ".bwameth.c2t.bwt",
+        pac = fasta + ".bwameth.c2t.pac",
+        sa = fasta + ".bwameth.c2t.sa",
+        done = outdir + "/bwameth_index.done",
     log:
         logdir_combine + "/bwameth/bwameth_index.log"
     threads: rule_res("bwameth_index").get("threads", 4)

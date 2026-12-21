@@ -12,26 +12,26 @@ def get_fastqc_input(wildcards):
     function: Dynamically determines the input file type: paired-end or single-end sequencing.
     Based on the paired_samples and single_samples lists.This function is called in the star_align rule.
 
-    param: 
+    param:
         wildcards: Snakemake wildcards object containing the sample_id.
         paired_samples = ['sample1', 'sample2', ...]
         single_samples = ['sample3', 'sample4', ...]
     These lists must be defined in the Snakefile or config file.
 
-    return: A list of input file paths for the STAR alignment step. 
+    return: A list of input file paths for the STAR alignment step.
     """
-    logger.info(f"[get_fastqc_input] called with wildcards: {wildcards}")
+    logger.debug(f"[get_fastqc_input] called with wildcards: {wildcards}")
     paired_r1 = f"{indir}/{wildcards.sample_id}/{wildcards.sample_id}_1.fq.gz"
     paired_r2 = f"{indir}/{wildcards.sample_id}/{wildcards.sample_id}_2.fq.gz"
     single = f"{indir}/{wildcards.sample_id}/{wildcards.sample_id}.single.fq.gz"
 
     if wildcards.sample_id in paired_samples:
-        logger.info(f"双端测序：{[paired_r1, paired_r2]}")
-        logger.info(f"双端测序：{[paired_r1, paired_r2]}")
+        logger.debug(f"双端测序：{[paired_r1, paired_r2]}")
+        logger.debug(f"双端测序：{[paired_r1, paired_r2]}")
         return [paired_r1, paired_r2]
     elif wildcards.sample_id in single_samples:
-        logger.info(f"单端测序：{[single]}")
-        logger.info(f"单端测序：{[single]}")
+        logger.debug(f"单端测序：{[single]}")
+        logger.debug(f"单端测序：{[single]}")
         return [single]
     else:
         logger.error(f"样本 {wildcards.sample_id} 未在 paired_samples 或 single_samples 中定义")

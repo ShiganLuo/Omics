@@ -1,0 +1,37 @@
+{
+  "indir": "common/3_align_bam",
+  "outdir": "fiberseq_analysis/fiberhmm",
+  "logdir": "log",
+  "samples": [],
+  "ROOT_DIR": ".",
+  "inputs": {
+    "fiberhmm": {
+      "bam": {}
+    }
+  },
+  "Procedure": {},
+  "Params": {
+    "fiberseq_fiberhmm": {
+      "fiberhmm_call": {
+        "enzyme": "hia5",
+        "seq": "pacbio",
+        "region_parallel": true,
+        "region_size": 10000000,
+        "skip_scaffolds": false,
+        "min_read_length": 1000,
+        "min_mapq": 0,
+        "prob_threshold": null,
+        "legacy_tags": false
+      },
+      "fiberhmm_extract": {
+        "min_tq": 50,
+        "min_mapq": 0,
+        "prob_threshold": null,
+        "block_scores": false
+      }
+    }
+  },
+  "env": {
+    "fiberhmm": "/data/16T/Database/env/fiberhmm/fiberhmm.sif"
+  }
+}

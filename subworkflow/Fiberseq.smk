@@ -695,6 +695,33 @@ else:
         "genome.references.<version>.genes_bed and no GTF to generate "
         "one); Fiberseq_rnap_* cannot be targeted.")
 
+fiberseq_fiberhmm_config = {
+    "ROOT_DIR": ROOT_DIR,
+    "OUTDIR_ROOT": outdir,
+    "env": config.get("env", {}),
+    "indir": aligned_dir,
+    "outdir": f"{analysis_outdir}/fiberhmm",
+    "logdir": f"{logdir}/sample",
+    "samples": samples,
+    "inputs": {
+        "fiberhmm": {
+            "bam": {s: f"{aligned_dir}/{s}/{s}.fiberseq.fire.sorted.bam"
+                    for s in samples},
+        },
+    },
+    "Params": {
+        "fiberseq_fiberhmm": params.get("fiberhmm", {})
+    },
+    "resources": config.get("resources", {}),
+}
+module fiberseq_fiberhmm:
+    snakefile: "../modules/fiberseq/fiberhmm/fiberhmm.smk"
+    config: fiberseq_fiberhmm_config
+logger.debug(f"fiberseq_fiberhmm config: {fiberseq_fiberhmm_config}")
+use rule fiberhmm_call from fiberseq_fiberhmm as Fiberseq_fiberhmm_call
+use rule fiberhmm_extract from fiberseq_fiberhmm as Fiberseq_fiberhmm_extract
+use rule fiberhmm_result from fiberseq_fiberhmm as Fiberseq_fiberhmm_result
+
 fiberseq_track_config = {
     "ROOT_DIR": ROOT_DIR,
     "OUTDIR_ROOT": outdir,

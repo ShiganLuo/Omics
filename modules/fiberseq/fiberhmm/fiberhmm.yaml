@@ -1,0 +1,10 @@
+name: fiberhmm
+channels:
+  - conda-forge
+  - bioconda
+dependencies:
+  - python=3.11
+  - pip
+  - htslib
+  - pip:
+      - fiberhmm[all]==3.3.2

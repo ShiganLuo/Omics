@@ -2478,6 +2478,121 @@
         }
       }
     },
+    "fiberhmm": {
+      "enabled": {
+        "type": "bool",
+        "required": false,
+        "default": true,
+        "description": "Gate for fiberhmm (FiberHMM per-read footprint calling on the aligned Fiber-seq BAM + feature BED12 tracks + bounded QC report)."
+      },
+      "fiberhmm_call": {
+        "type": "dict",
+        "nullable": true,
+        "required": false,
+        "properties": {
+          "enzyme": {
+            "type": "str",
+            "nullable": true,
+            "required": false,
+            "default": "hia5",
+            "enum": ["hia5", "ddda", "dddb"],
+            "description": "Chemistry preset passed to fiberhmm-call --enzyme (Hia5 Fiber-seq default)."
+          },
+          "seq": {
+            "type": "str",
+            "nullable": true,
+            "required": false,
+            "default": "pacbio",
+            "enum": ["pacbio", "nanopore"],
+            "description": "Sequencing platform passed to fiberhmm-call --seq; selects the bundled emission model."
+          },
+          "region_parallel": {
+            "type": "bool",
+            "nullable": true,
+            "required": false,
+            "default": true,
+            "description": "Run fiberhmm-call --region-parallel (one worker per genomic region; needs a sorted, indexed input BAM)."
+          },
+          "region_size": {
+            "type": "int",
+            "nullable": true,
+            "required": false,
+            "default": 10000000,
+            "description": "Region size (bp) for region-parallel calling."
+          },
+          "skip_scaffolds": {
+            "type": "bool",
+            "nullable": true,
+            "required": false,
+            "default": false,
+            "description": "Skip scaffold/alternative contigs in region-parallel mode. Keep false for genomes with non-standard contig names (e.g. macaque CM* accessions), which --skip-scaffolds would exclude entirely."
+          },
+          "min_read_length": {
+            "type": "int",
+            "nullable": true,
+            "required": false,
+            "default": 1000,
+            "description": "Minimum read length (bp, full SEQ incl. soft clips) passed to fiberhmm-call --min-read-length."
+          },
+          "min_mapq": {
+            "type": "int",
+            "nullable": true,
+            "required": false,
+            "default": 0,
+            "description": "Minimum mapping quality passed to fiberhmm-call --min-mapq."
+          },
+          "prob_threshold": {
+            "type": "int",
+            "nullable": true,
+            "required": false,
+            "default": null,
+            "description": "Optional m6A ML probability threshold override (0-255); null keeps the chemistry preset (128 for PacBio Hia5)."
+          },
+          "legacy_tags": {
+            "type": "bool",
+            "nullable": true,
+            "required": false,
+            "default": false,
+            "description": "Also write legacy ns/nl/nq + as/al tags beside MA/AQ (fibertools <= 0.12 / old FiberBrowser compatibility)."
+          }
+        }
+      },
+      "fiberhmm_extract": {
+        "type": "dict",
+        "nullable": true,
+        "required": false,
+        "properties": {
+          "min_tq": {
+            "type": "int",
+            "nullable": true,
+            "required": false,
+            "default": 50,
+            "description": "Minimum TF footprint quality (tq, 0-255) for the tf BED12 track."
+          },
+          "min_mapq": {
+            "type": "int",
+            "nullable": true,
+            "required": false,
+            "default": 0,
+            "description": "Minimum mapping quality passed to fiberhmm-extract."
+          },
+          "prob_threshold": {
+            "type": "int",
+            "nullable": true,
+            "required": false,
+            "default": null,
+            "description": "Optional m6A ML probability threshold for the m6a track; null keeps the tool default."
+          },
+          "block_scores": {
+            "type": "bool",
+            "nullable": true,
+            "required": false,
+            "default": false,
+            "description": "Append per-block quality columns to the BED12 rows (--block-scores)."
+          }
+        }
+      }
+    },
     "spacing": {
       "enabled": {
         "type": "bool",

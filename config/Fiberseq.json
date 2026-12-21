@@ -857,6 +857,26 @@
         "dpi": 300
       }
     },
+    "fiberhmm": {
+      "enabled": true,
+      "fiberhmm_call": {
+        "enzyme": "hia5",
+        "seq": "pacbio",
+        "region_parallel": true,
+        "region_size": 10000000,
+        "skip_scaffolds": false,
+        "min_read_length": 1000,
+        "min_mapq": 0,
+        "prob_threshold": null,
+        "legacy_tags": false
+      },
+      "fiberhmm_extract": {
+        "min_tq": 50,
+        "min_mapq": 0,
+        "prob_threshold": null,
+        "block_scores": false
+      }
+    },
     "spacing": {
       "enabled": true,
       "pairs_tsv": null,
@@ -1082,6 +1102,7 @@
     "epi_drift": "/data/16T/Database/env/fiberseq/fiberseq.sif",
     "replication": "/data/16T/Database/env/scanpy/scanpy.sif",
     "rnap": "/data/16T/Database/env/scanpy/scanpy.sif",
+    "fiberhmm": "/data/16T/Database/env/fiberhmm/fiberhmm.sif",
     "spacing": "/data/16T/Database/env/scanpy/scanpy.sif",
     "cen_read_level_known_aligned": "/data/16T/Database/env/fiberseq/fiberseq.sif",
     "cen_read_level_scan": "/data/16T/Database/env/fiberseq/fiberseq.sif",
@@ -1255,6 +1276,14 @@
     "epi_drift": {
       "threads": 4,
       "mem_mb": 8000
+    },
+    "fiberhmm_call": {
+      "threads": 16,
+      "mem_mb": 32000
+    },
+    "fiberhmm_extract": {
+      "threads": 4,
+      "mem_mb": 16000
     },
     "telocen_norm": {
       "threads": 16,

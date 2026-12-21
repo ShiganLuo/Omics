@@ -25,6 +25,7 @@ Cell Rep Methods 2024 [1]、Genome Res 2024 [2]、Nat Genet 2025 [3]。
 | `idli/` | idli_run, idli_fig | idli_{footprints,type_summary,horizon,enrichment,triplets,qc}.tsv + idli_{horizon,umap,enrichment}.{fmt}（IDLI 核小体形变分型，Yang 2026） |
 | `spacing/` | spacing_typing, spacing_homotypy | fiber_type{s,_summary,_profiles}.tsv + homotypy/{pair_or,homotypy_score,distance_decay,stratified_tests}.tsv + 图（单分子 NRL 分型 + fiber 同型互作，Zhang 2026 / Ostrowski 2025） |
 | `rnap/` | rnap_footprint, rnap_coupling | rnap_{footprints,gene_reads,nuc_gmm,summary}.tsv + coupling/rnap_pair_coupling.*.tsv（RNAP 足迹分类与转录耦联，Tullius 2024） |
+| `fiberhmm/` | fiberhmm_call, fiberhmm_extract | {sample_id}.fiberhmm.bam + .bai / qc/{sample_id}.fiberhmm.qc.{tsv,json,curves.json,png,pdf} / tracks/{sample_id}.fiberhmm_{nucleosome,msp,tf,m6a}.bed.gz（FiberHMM 3.3.2 per-read 足迹调用 + QC + BED12 轨道，Tullius 2024） |
 | `replication/` | replication_run | accessibility_foldchange / footprint_sizes / type_enrichment / tf_windows / tf_profile .tsv + replicating.{fmt}（新复制染色质成熟动力学，Ostrowski 2025） |
 
 共享脚本在 `bin/`，共享库 `src/common/util/FiberlibUtil.py`。
@@ -83,10 +84,15 @@ conda/SIF 分两层:
   modules/openms 一致),`conda: "<自身目录名>.yaml"`。
 
 idli/spacing 两个子模块以及独立模块 modules/chainet、modules/aging_remodel
-仍为「论文方法落地、暂未接入 Fiberseq.smk」状态(replication、rnap
-已接入;其余 standalone 经
+仍为「论文方法落地、暂未接入 Fiberseq.smk」状态(replication、rnap、
+fiberhmm 已接入;其余 standalone 经
 run_module.py --snakefile 可测);接入时按 subworkflow.md 的
 传参规范补 module + use rule 接线与 node.py 注册。
+
+fiberhmm 子模块依赖上游 PyPI 包 fiberhmm 3.3.2（含 matplotlib 画 QC 图与
+htslib/bgzip 压 BED），独立镜像 `/data/16T/Database/env/fiberhmm/fiberhmm.sif`
+（其 `fiberhmm.yaml` 仅含该子模块，不与父目录 `fiberseq.yaml` 共享），
+config 的 `env.fiberhmm` 显式映射。
 
 ## Sources
 

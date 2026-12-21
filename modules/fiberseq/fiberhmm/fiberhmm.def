@@ -1,0 +1,39 @@
+# Auto-generated Apptainer definition file for fiberhmm conda environment
+# Source YAML: fiberhmm.yaml
+# Build: apptainer build fiberhmm.sif fiberhmm.def
+# Or:   apptainer build <output.sif> <def_file>
+# Backend: micromamba
+# Install mode: in-container solve
+
+Bootstrap: docker
+From: docker.1ms.run/mambaorg/micromamba:latest
+
+%files
+    fiberhmm.yaml /opt/conda/fiberhmm.yaml
+
+%post
+    /bin/bash << 'ENDOFSCRIPT'
+    set -euo pipefail
+    export MAMBA_ROOT_PREFIX="/opt/conda"
+    micromamba env create -f /opt/conda/fiberhmm.yaml --override-channels -c https://mirrors.tuna.tsinghua.edu.cn/anaconda/cloud/conda-forge -c https://mirrors.tuna.tsinghua.edu.cn/anaconda/cloud/bioconda < /dev/null
+    micromamba clean -afy
+    rm /opt/conda/fiberhmm.yaml
+
+    echo 'export PATH="/opt/conda/envs/fiberhmm/bin:$PATH"' >> /etc/profile.d/conda_fiberhmm.sh
+    echo 'export CONDA_DEFAULT_ENV=fiberhmm' >> /etc/profile.d/conda_fiberhmm.sh
+ENDOFSCRIPT
+
+%environment
+    export PATH="/opt/conda/envs/fiberhmm/bin:$PATH"
+    export CONDA_DEFAULT_ENV=fiberhmm
+
+%runscript
+    exec "$@"
+
+%labels
+    Author genomestability
+    EnvName fiberhmm
+
+%help
+    Apptainer image for conda environment 'fiberhmm'.
+    Generated from fiberhmm.yaml.

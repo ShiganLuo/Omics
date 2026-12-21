@@ -1,0 +1,157 @@
+{
+  "indir": {
+    "type": "str",
+    "nullable": true,
+    "required": true
+  },
+  "outdir": {
+    "type": "str",
+    "nullable": true,
+    "required": true
+  },
+  "logdir": {
+    "type": "str",
+    "nullable": true,
+    "required": true
+  },
+  "samples": {
+    "type": "list",
+    "nullable": true,
+    "required": false
+  },
+  "ROOT_DIR": {
+    "type": "str",
+    "nullable": true,
+    "required": false
+  },
+  "inputs": {
+    "type": "dict",
+    "nullable": true,
+    "required": false,
+    "properties": {
+      "fiberhmm": {
+        "type": "dict",
+        "nullable": true,
+        "required": false,
+        "properties": {
+          "bam": {
+            "type": "dict",
+            "nullable": true,
+            "required": false
+          }
+        }
+      }
+    }
+  },
+  "Procedure": {
+    "type": "dict",
+    "nullable": true,
+    "required": false,
+    "properties": {}
+  },
+  "Params": {
+    "type": "dict",
+    "nullable": true,
+    "required": false,
+    "properties": {
+      "fiberseq_fiberhmm": {
+        "type": "dict",
+        "nullable": true,
+        "required": false,
+        "properties": {
+          "fiberhmm_call": {
+            "type": "dict",
+            "nullable": true,
+            "required": false,
+            "properties": {
+              "enzyme": {
+                "type": "str",
+                "nullable": true,
+                "required": false
+              },
+              "seq": {
+                "type": "str",
+                "nullable": true,
+                "required": false
+              },
+              "region_parallel": {
+                "type": "bool",
+                "nullable": true,
+                "required": false
+              },
+              "region_size": {
+                "type": "int",
+                "nullable": true,
+                "required": false
+              },
+              "skip_scaffolds": {
+                "type": "bool",
+                "nullable": true,
+                "required": false
+              },
+              "min_read_length": {
+                "type": "int",
+                "nullable": true,
+                "required": false
+              },
+              "min_mapq": {
+                "type": "int",
+                "nullable": true,
+                "required": false
+              },
+              "prob_threshold": {
+                "type": "int",
+                "nullable": true,
+                "required": false
+              },
+              "legacy_tags": {
+                "type": "bool",
+                "nullable": true,
+                "required": false
+              }
+            }
+          },
+          "fiberhmm_extract": {
+            "type": "dict",
+            "nullable": true,
+            "required": false,
+            "properties": {
+              "min_tq": {
+                "type": "int",
+                "nullable": true,
+                "required": false
+              },
+              "min_mapq": {
+                "type": "int",
+                "nullable": true,
+                "required": false
+              },
+              "prob_threshold": {
+                "type": "int",
+                "nullable": true,
+                "required": false
+              },
+              "block_scores": {
+                "type": "bool",
+                "nullable": true,
+                "required": false
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  "env": {
+    "type": "dict",
+    "nullable": true,
+    "required": false,
+    "properties": {
+      "fiberhmm": {
+        "type": "str",
+        "nullable": true,
+        "required": false
+      }
+    }
+  }
+}

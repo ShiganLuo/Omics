@@ -3304,6 +3304,7 @@ def runFiberseq(
     enable_track = _enabled(datajson, "track")
     enable_coactuation = _enabled(datajson, "coactuation")
     enable_censat = _enabled(datajson, "censat")
+    enable_fiberhmm = _enabled(datajson, "fiberhmm")
     enable_rnap = _enabled(datajson, "rnap")
     _rnap_genes_bed = default_ref.get("genes_bed") or ""
     _rnap_gtf = default_ref.get("gtf") or ""
@@ -3402,6 +3403,18 @@ def runFiberseq(
             outfiles.append(f"{outdir}/fiberseq_analysis/track/{sample_id}/{sample_id}.accessibility.bw")
             outfiles.append(f"{outdir}/fiberseq_analysis/track/{sample_id}/{sample_id}.m6a_density.bw")
             outfiles.append(f"{outdir}/fiberseq_analysis/track/{sample_id}/trackDb.txt")
+        if enable_fiberhmm:
+            _fh_sdir = f"{outdir}/fiberseq_analysis/fiberhmm/{sample_id}"
+            outfiles.append(f"{_fh_sdir}/{sample_id}.fiberhmm.bam")
+            outfiles.append(f"{_fh_sdir}/{sample_id}.fiberhmm.bam.bai")
+            outfiles.append(f"{_fh_sdir}/qc/{sample_id}.fiberhmm.qc.tsv")
+            outfiles.append(f"{_fh_sdir}/qc/{sample_id}.fiberhmm.qc.json")
+            outfiles.append(f"{_fh_sdir}/qc/{sample_id}.fiberhmm.qc.curves.json")
+            outfiles.append(f"{_fh_sdir}/qc/{sample_id}.fiberhmm.qc.png")
+            outfiles.append(f"{_fh_sdir}/qc/{sample_id}.fiberhmm.qc.pdf")
+            for _fh_track in ("nucleosome", "msp", "tf", "m6a"):
+                outfiles.append(
+                    f"{_fh_sdir}/tracks/{sample_id}.fiberhmm_{_fh_track}.bed.gz")
         if enable_rnap:
             _rnap_sdir = f"{outdir}/fiberseq_analysis/rnap/{sample_id}"
             outfiles.append(f"{_rnap_sdir}/{sample_id}.rnap_footprints.tsv")

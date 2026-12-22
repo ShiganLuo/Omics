@@ -1,0 +1,63 @@
+{
+  "indir": "input",
+  "outdir": "output",
+  "logdir": "logs",
+  "samples": [],
+  "sample_groups": {},
+  "pseudobulk_dir": "path/to/pseudobulk",
+  "counter": "scTE",
+  "cell_types_file": "path/to/cell_types.tsv",
+  "outfiles": [
+    "output/krab_zfp_summary_by_celltype.tsv",
+    "output/krab_zfp_stats.tsv",
+    "output/krab_zfp_deg_significant.tsv",
+    "output/krab_zfp_focal_genes.tsv",
+    "output/krab_zfp_expression.png",
+    "output/krab_zfp_expression_panel.png"
+  ],
+  "ROOT_DIR": ".",
+  "tmp_dir": "tmp",
+  "resources": {
+    "krabzfp_run": {
+      "threads": 4,
+      "mem_mb": 16000
+    }
+  },
+  "env": {
+    "env_dir": "/data/16T/Database/env",
+    "KrabZfp": "/data/16T/Database/env/function/function.sif"
+  },
+  "Procedure": {
+    "python3": "python3"
+  },
+  "genome": {},
+  "Params": {
+    "KrabZfp": {
+      "geneset": "path/to/geneset/KRAB_ZFP_mouse.gmt",
+      "tissues": [
+        "Intestine",
+        "Lung",
+        "Muscle"
+      ],
+      "design": "WT_CKO_TRA",
+      "contrast": [
+        "WT",
+        "CKO"
+      ],
+      "focal_genes": [
+        "Trim28",
+        "Setdb1",
+        "Atf7ip",
+        "Zfp809"
+      ],
+      "basemean_min": 10.0,
+      "padj_cutoff": 0.05,
+      "basename": "krab_zfp_expression",
+      "formats": [
+        "png"
+      ],
+      "dpi": 300,
+      "tissue_colors": {}
+    }
+  }
+}

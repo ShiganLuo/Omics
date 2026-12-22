@@ -1,0 +1,10 @@
+name: ProteinConsequence
+channels:
+  - conda-forge
+  - bioconda
+dependencies:
+  - python=3.11
+  - matplotlib-base
+  - numpy
+  - pillow
+  - pymol-open-source

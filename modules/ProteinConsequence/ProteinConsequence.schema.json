@@ -1,0 +1,69 @@
+{
+  "outdir": {
+    "type": "str",
+    "nullable": true,
+    "required": false
+  },
+  "logdir": {
+    "type": "str",
+    "nullable": true,
+    "required": false
+  },
+  "ROOT_DIR": {
+    "type": "str",
+    "nullable": true,
+    "required": false
+  },
+  "program_variant": {
+    "type": "str",
+    "path": "file",
+    "nullable": true,
+    "required": true,
+    "description": "variantmap 产出的 variantmap_program_variant.tsv(程序基因后果表);截短型事件从中选取"
+  },
+  "sample_vep_vcf_dict": {
+    "type": "dict",
+    "nullable": true,
+    "required": true,
+    "description": "样本 -> burden 模块 VEP 注释 VCF(<sample>.vep.vcf)映射;解析 CSQ 取转录本/蛋白位置/外显子"
+  },
+  "gtf": {
+    "type": "str",
+    "path": "file",
+    "nullable": true,
+    "required": true,
+    "description": "GENCODE GTF(须含 CDS 记录);外显子结构与蛋白长度来源"
+  },
+  "genome": {
+    "type": "dict",
+    "nullable": true,
+    "required": true,
+    "description": "基因组参考:{fasta, fai_index};用于重建跳读转录本序列"
+  },
+  "structures_dir": {
+    "type": "str",
+    "nullable": true,
+    "required": false,
+    "description": "AlphaFold 模型目录(文件名 <GENE>.pdb);配置则输出结构后果图,留空则跳过"
+  },
+  "Params": {
+    "type": "dict",
+    "nullable": true,
+    "required": false,
+    "properties": {
+      "ProteinConsequence": {
+        "type": "dict",
+        "nullable": true,
+        "required": false,
+        "properties": {
+          "dpi": {
+            "type": "int",
+            "nullable": true,
+            "required": false,
+            "description": "图像分辨率(dpi)"
+          }
+        }
+      }
+    }
+  }
+}

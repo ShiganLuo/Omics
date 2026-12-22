@@ -1,0 +1,24 @@
+{
+  "outdir": "output/ProteinConsequence",
+  "logdir": "log/group",
+  "ROOT_DIR": ".",
+  "program_variant": "path/to/variantmap_program_variant.tsv",
+  "sample_vep_vcf_dict": {},
+  "gtf": "path/to/gencode.annotation.gtf",
+  "genome": {
+    "fasta": "path/to/genome.fa",
+    "fai_index": "path/to/genome.fa.fai"
+  },
+  "structures_dir": "",
+  "Params": {
+    "ProteinConsequence": {
+      "dpi": 300
+    }
+  },
+  "Procedure": {
+    "python3": "python3"
+  },
+  "env": {
+    "ProteinConsequence": "/data/16T/Database/env/ProteinConsequence/ProteinConsequence.sif"
+  }
+}

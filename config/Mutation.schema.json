@@ -79,6 +79,114 @@
     }
   },
   "Params": {
+    "variantmap": {
+      "variantmap": {
+        "type": "dict",
+        "nullable": true,
+        "required": false,
+        "properties": {
+          "sample_vep_vcf_dict": {
+            "type": "dict",
+            "nullable": true,
+            "required": false,
+            "description": "样本 -> VEP 注释 VCF;缺省由 node.py 从 burden 产出自动派生"
+          },
+          "sample_group_dict": {
+            "type": "dict",
+            "nullable": true,
+            "required": false,
+            "description": "样本 -> 培养条件(组)"
+          },
+          "te_bed": {
+            "type": "string",
+            "nullable": true,
+            "required": false,
+            "description": "rmsk TE 注释 BED"
+          },
+          "gmt": {
+            "type": "string",
+            "nullable": true,
+            "required": false,
+            "description": "程序基因 GMT"
+          },
+          "gene_sets": {
+            "type": "list",
+            "nullable": true,
+            "required": false,
+            "description": "GMT 内取用的基因集名列表;空列表 = 内置 12 条程序通路"
+          },
+          "min_vaf": {
+            "type": "float",
+            "nullable": true,
+            "required": false,
+            "description": "ALT 等位基因最低肿瘤分数"
+          },
+          "contig_scope": {
+            "type": "string",
+            "nullable": true,
+            "required": false,
+            "description": "染色体范围 autosome/all"
+          },
+          "top_n": {
+            "type": "int",
+            "nullable": true,
+            "required": false,
+            "description": "TE 家族图展示数"
+          },
+          "plot": {
+            "type": "dict",
+            "nullable": true,
+            "required": false,
+            "description": "图像输出格式与分辨率"
+          }
+        }
+      }
+    },
+    "ProteinConsequence": {
+      "ProteinConsequence": {
+        "type": "dict",
+        "nullable": true,
+        "required": false,
+        "properties": {
+          "enabled": {
+            "type": "bool",
+            "nullable": true,
+            "required": false,
+            "description": "截短型变异后果分析开关(关闭则不注册输出)"
+          },
+          "program_variant": {
+            "type": "string",
+            "nullable": true,
+            "required": false,
+            "description": "variantmap 程序基因后果表路径;缺省取 variantmap 模块的 variantmap_program_variant.tsv"
+          },
+          "sample_vep_vcf_dict": {
+            "type": "dict",
+            "nullable": true,
+            "required": false,
+            "description": "样本 -> VEP 注释 VCF;缺省由 node.py 从 burden 产出自动派生"
+          },
+          "gtf": {
+            "type": "string",
+            "nullable": true,
+            "required": false,
+            "description": "GENCODE GTF(含 CDS);缺省取 genome 参考的 gtf"
+          },
+          "structures_dir": {
+            "type": "string",
+            "nullable": true,
+            "required": false,
+            "description": "AlphaFold 模型目录(<GENE>.pdb);留空不出结构后果图"
+          },
+          "dpi": {
+            "type": "int",
+            "nullable": true,
+            "required": false,
+            "description": "图像分辨率(dpi)"
+          }
+        }
+      }
+    },
     "trim_galore": {
       "quality": {
         "type": "int",

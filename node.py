@@ -1871,6 +1871,58 @@ def runMutation(
                 or burden_cfg["sample_cnv_dict"]):
             outfiles.append(f"{outdir}/stability/burden/burden_summary.tsv")
 
+    if _enabled(datajson, "variantmap"):
+        _vm_burden = datajson["Params"].setdefault("burden", {})
+        if _vm_burden.get("burden_snv_indel", {}).get("annotate", True):
+            variantmap_cfg = datajson["Params"].setdefault("variantmap", {})
+            if not variantmap_cfg.get("sample_vep_vcf_dict"):
+                variantmap_cfg["sample_vep_vcf_dict"] = {
+                    sample_id: f"{outdir}/stability/burden/{sample_id}/{sample_id}.vep.vcf"
+                    for sample_id in (_vm_burden.get("sample_snv_vcf_dict") or {})
+                }
+            if not variantmap_cfg.get("sample_group_dict"):
+                variantmap_cfg["sample_group_dict"] = sample_group_dict
+            _vm_fmts = (variantmap_cfg.get("plot", {}).get("formats") or ["png"])
+            if isinstance(_vm_fmts, str):
+                _vm_fmts = [_vm_fmts]
+            outfiles.append(f"{outdir}/stability/variantmap/variantmap_te_sample_stats.tsv")
+            outfiles.append(f"{outdir}/stability/variantmap/variantmap_te_family_counts.tsv")
+            outfiles.append(f"{outdir}/stability/variantmap/variantmap_te_distance_bins.tsv")
+            outfiles += _figs(f"{outdir}/stability/variantmap/variantmap_te_distance_hist",
+                              _vm_fmts)
+            outfiles += _figs(f"{outdir}/stability/variantmap/variantmap_te_family_heatmap",
+                              _vm_fmts)
+            outfiles += _figs(f"{outdir}/stability/variantmap/variantmap_te_family_bar",
+                              _vm_fmts)
+            outfiles.append(f"{outdir}/stability/variantmap/variantmap_program_variant.tsv")
+            outfiles.append(f"{outdir}/stability/variantmap/variantmap_program_summary.tsv")
+            outfiles += _figs(f"{outdir}/stability/variantmap/variantmap_program_type_heatmap",
+                              _vm_fmts)
+        else:
+            logger.warning(
+                "Mutation: variantmap skipped - burden VEP annotation is disabled "
+                "(Params.burden.burden_snv_indel.annotate=false), so the "
+                "<sample>.vep.vcf inputs do not exist")
+
+    if _enabled(datajson, "ProteinConsequence"):
+        _pc_cfg = datajson["Params"].setdefault("ProteinConsequence", {})
+        _pc_burden = datajson["Params"].setdefault("burden", {})
+        if (not _enabled(datajson, "variantmap")
+                or not _pc_burden.get("burden_snv_indel", {}).get("annotate", True)):
+            logger.warning(
+                "Mutation: ProteinConsequence skipped - requires Params.variantmap "
+                "and burden VEP annotation (Params.burden.burden_snv_indel.annotate)")
+        else:
+            if not _pc_cfg.get("sample_vep_vcf_dict"):
+                _pc_cfg["sample_vep_vcf_dict"] = {
+                    sample_id: f"{outdir}/stability/burden/{sample_id}/{sample_id}.vep.vcf"
+                    for sample_id in (_pc_burden.get("sample_snv_vcf_dict") or {})
+                }
+            outfiles.append(f"{outdir}/stability/ProteinConsequence/variant_consequence_detail.tsv")
+            outfiles.append(f"{outdir}/stability/ProteinConsequence/variant_readingframe_consequence.png")
+            if _pc_cfg.get("structures_dir"):
+                outfiles.append(f"{outdir}/stability/ProteinConsequence/structure_figures.tsv")
+
     datajson["Params"]["somatic_spectrum"]["sample_somatic_vcf_dict"] = sample_somatic_vcf_dict
     datajson["Params"]["somatic_spectrum"]["sample_group_dict"] = sample_group_dict
 
@@ -4694,6 +4746,26 @@ def runDR(
                 "DR: variantmap skipped - burden VEP annotation is disabled "
                 "(Params.burden.burden_snv_indel.annotate=false), so the "
                 "<sample>.vep.vcf inputs do not exist")
+
+    if _enabled(datajson, "ProteinConsequence"):
+        _pc_cfg = datajson["Params"].setdefault("ProteinConsequence", {})
+        _pc_burden = datajson["Params"].setdefault("burden", {})
+        if (not _enabled(datajson, "variantmap")
+                or not _pc_burden.get("burden_snv_indel", {}).get("annotate", True)):
+            logger.warning(
+                "DR: ProteinConsequence skipped - requires Params.variantmap "
+                "and burden VEP annotation (Params.burden.burden_snv_indel.annotate)")
+        else:
+            if not _pc_cfg.get("sample_vep_vcf_dict"):
+                _pc_cfg["sample_vep_vcf_dict"] = {
+                    sample_id: f"{outdir}/DNA/stability/burden/{sample_id}/{sample_id}.vep.vcf"
+                    for sample_id in (_pc_burden.get("sample_snv_vcf_dict") or {})
+                }
+            outfiles.append(f"{outdir}/DNA/stability/variantmap/variantmap_program_variant.tsv")
+            outfiles.append(f"{outdir}/DNA/stability/ProteinConsequence/variant_consequence_detail.tsv")
+            outfiles.append(f"{outdir}/DNA/stability/ProteinConsequence/variant_readingframe_consequence.png")
+            if _pc_cfg.get("structures_dir"):
+                outfiles.append(f"{outdir}/DNA/stability/ProteinConsequence/structure_figures.tsv")
 
     outfiles.append(f"{outdir}/DNA/QC/sexcheck/sexcheck.tsv")
 

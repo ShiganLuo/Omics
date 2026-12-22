@@ -1,0 +1,39 @@
+# Auto-generated Apptainer definition file for ProteinConsequence conda environment
+# Source YAML: ProteinConsequence.yaml
+# Build: apptainer build ProteinConsequence.sif ProteinConsequence.def
+# Or:   apptainer build <output.sif> <def_file>
+# Backend: micromamba
+# Install mode: explicit spec ProteinConsequence.spec.txt
+
+Bootstrap: docker
+From: docker.1ms.run/mambaorg/micromamba:latest
+
+%files
+    ProteinConsequence.spec.txt /opt/conda/ProteinConsequence.spec.txt
+
+%post
+    /bin/bash << 'ENDOFSCRIPT'
+    set -euo pipefail
+    export MAMBA_ROOT_PREFIX="/opt/conda"
+    micromamba create -y -p /opt/conda/envs/ProteinConsequence -f /opt/conda/ProteinConsequence.spec.txt < /dev/null
+    micromamba clean -afy
+    rm /opt/conda/ProteinConsequence.spec.txt
+
+    echo 'export PATH="/opt/conda/envs/ProteinConsequence/bin:$PATH"' >> /etc/profile.d/conda_ProteinConsequence.sh
+    echo 'export CONDA_DEFAULT_ENV=ProteinConsequence' >> /etc/profile.d/conda_ProteinConsequence.sh
+ENDOFSCRIPT
+
+%environment
+    export PATH="/opt/conda/envs/ProteinConsequence/bin:$PATH"
+    export CONDA_DEFAULT_ENV=ProteinConsequence
+
+%runscript
+    exec "$@"
+
+%labels
+    Author genomestability
+    EnvName ProteinConsequence
+
+%help
+    Apptainer image for conda environment 'ProteinConsequence'.
+    Generated from ProteinConsequence.yaml.

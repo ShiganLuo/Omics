@@ -162,6 +162,29 @@
     "sexcheck": {
       "ratio_xy_threshold": null,
       "y_min_frac": null
+    },
+    "variantmap": {
+      "te_bed": "/data/16T/Database/Reference/mouse/GENCODE/GRCm39/GRCm39_GENCODE_rmsk_TE.bed",
+      "gmt": "/data/16T/Database/Reference/geneset/GSI_mouse.gmt",
+      "gene_sets": [],
+      "min_vaf": 0.05,
+      "contig_scope": "autosome",
+      "top_n": 10,
+      "plot": {
+        "formats": [
+          "png",
+          "pdf"
+        ],
+        "dpi": 300
+      }
+    },
+    "ProteinConsequence": {
+      "enabled": true,
+      "program_variant": "",
+      "sample_vep_vcf_dict": {},
+      "gtf": "/data/16T/Database/Reference/mouse/GENCODE/GRCm39/gencode.vM38.primary_assembly.basic.annotation.gtf",
+      "structures_dir": "/data/16T/Database/Reference/mouse/AlphaFold",
+      "dpi": 300
     }
   },
   "genome": {
@@ -263,7 +286,9 @@
     "msi": "/data/16T/Database/env/msi/msi.sif",
     "qc_summary": "/data/16T/Database/env/report/report.sif",
     "Mutation_report": "/data/16T/Database/env/report/report.sif",
-    "sexcheck": "/data/16T/Database/env/fragment_size/fragment_size.sif"
+    "sexcheck": "/data/16T/Database/env/fragment_size/fragment_size.sif",
+    "variantmap": "/data/16T/Database/env/spectrum/spectrum.sif",
+    "ProteinConsequence": "/data/16T/Database/env/ProteinConsequence/ProteinConsequence.sif"
   },
   "resources": {
     "default": {

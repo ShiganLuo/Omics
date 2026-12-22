@@ -1491,6 +1491,51 @@
           }
         }
       },
+      "ProteinConsequence": {
+        "ProteinConsequence": {
+          "type": "dict",
+          "nullable": true,
+          "required": false,
+          "properties": {
+            "enabled": {
+              "type": "bool",
+              "nullable": true,
+              "required": false,
+              "description": "截短型变异后果分析开关(关闭则不注册输出)"
+            },
+            "program_variant": {
+              "type": "string",
+              "nullable": true,
+              "required": false,
+              "description": "variantmap 程序基因后果表路径;缺省取 variantmap 模块的 variantmap_program_variant.tsv"
+            },
+            "sample_vep_vcf_dict": {
+              "type": "dict",
+              "nullable": true,
+              "required": false,
+              "description": "样本 -> VEP 注释 VCF;缺省由 node.py 从 burden 产出自动派生"
+            },
+            "gtf": {
+              "type": "string",
+              "nullable": true,
+              "required": false,
+              "description": "GENCODE GTF(含 CDS);缺省取 genome 参考的 gtf"
+            },
+            "structures_dir": {
+              "type": "string",
+              "nullable": true,
+              "required": false,
+              "description": "AlphaFold 模型目录(<GENE>.pdb);留空不出结构后果图"
+            },
+            "dpi": {
+              "type": "int",
+              "nullable": true,
+              "required": false,
+              "description": "图像分辨率(dpi)"
+            }
+          }
+        }
+      },
       "TransEffect": {
         "type": "dict",
         "nullable": true,

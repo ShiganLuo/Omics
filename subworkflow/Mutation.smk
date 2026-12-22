@@ -521,6 +521,62 @@ use rule burden_sv from burden as Mutation_burden_sv
 use rule burden_cnv from burden as Mutation_burden_cnv
 use rule burden_aggregate from burden as Mutation_burden_aggregate
 
+variantmap_config = {
+    "resources": config.get("resources", {}),
+    "ROOT_DIR": ROOT_DIR,
+    "OUTDIR_ROOT": outdir,
+    "env": config.get("env", {}),
+    "outdir": f"{outdir}/stability/variantmap",
+    "logdir": f"{logdir}/group",
+    "sample_vep_vcf_dict": config.get("Params", {}).get("variantmap", {}).get("sample_vep_vcf_dict", {}),
+    "sample_group_dict": config.get("Params", {}).get("variantmap", {}).get("sample_group_dict", {}),
+    "te_bed": config.get("Params", {}).get("variantmap", {}).get("te_bed"),
+    "gmt": config.get("Params", {}).get("variantmap", {}).get("gmt"),
+    "gene_sets": config.get("Params", {}).get("variantmap", {}).get("gene_sets", []),
+    "min_vaf": config.get("Params", {}).get("variantmap", {}).get("min_vaf", 0.05),
+    "contig_scope": config.get("Params", {}).get("variantmap", {}).get("contig_scope", "autosome"),
+    "top_n": config.get("Params", {}).get("variantmap", {}).get("top_n", 10),
+    "plot": config.get("Params", {}).get("variantmap", {}).get("plot", {}),
+    "Procedure": {
+        "python3": config.get("Procedure", {}).get("python3") or "python3",
+    },
+}
+module variantmap:
+    snakefile: "../modules/variantmap/variantmap.smk"
+    config: variantmap_config
+use rule * from variantmap as Mutation_variantmap_*
+logger.debug(f"variantmap parameters: {variantmap_config}")
+
+proteinconsequence_config = {
+    "resources": config.get("resources", {}),
+    "ROOT_DIR": ROOT_DIR,
+    "OUTDIR_ROOT": outdir,
+    "env": config.get("env", {}),
+    "outdir": f"{outdir}/stability/ProteinConsequence",
+    "logdir": f"{logdir}/group",
+    "program_variant": f"{outdir}/stability/variantmap/variantmap_program_variant.tsv",
+    "sample_vep_vcf_dict": config.get("Params", {}).get("ProteinConsequence", {}).get("sample_vep_vcf_dict")
+        or config.get("Params", {}).get("variantmap", {}).get("sample_vep_vcf_dict", {}),
+    "gtf": config.get("Params", {}).get("ProteinConsequence", {}).get("gtf")
+        or genome_ref.get("gtf"),
+    "genome": {
+        "fasta": genome_ref.get("fasta"),
+        "fai_index": genome_ref.get("fai_index"),
+    },
+    "structures_dir": config.get("Params", {}).get("ProteinConsequence", {}).get("structures_dir") or "",
+    "Procedure": {
+        "python3": config.get("Procedure", {}).get("python3") or "python3",
+    },
+    "Params": {
+        "ProteinConsequence": config.get("Params", {}).get("ProteinConsequence", {}),
+    },
+}
+module ProteinConsequence:
+    snakefile: "../modules/ProteinConsequence/ProteinConsequence.smk"
+    config: proteinconsequence_config
+use rule * from ProteinConsequence as Mutation_proteinconsequence_*
+logger.debug(f"proteinconsequence parameters: {proteinconsequence_config}")
+
 sexcheck_config = {
     "resources": config.get("resources", {}),
     "ROOT_DIR": ROOT_DIR,

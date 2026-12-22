@@ -32,7 +32,10 @@
       "font_size": 15.0,
       "heatmap_columns": "groups",
       "basename": "replication_stress_overview",
-      "formats": ["png", "pdf"],
+      "formats": [
+        "png",
+        "pdf"
+      ],
       "dpi": 300
     },
     "trim_galore": {
@@ -84,7 +87,10 @@
       "contig_scope": "autosome",
       "top_n": 10,
       "plot": {
-        "formats": ["png", "pdf"],
+        "formats": [
+          "png",
+          "pdf"
+        ],
         "dpi": 300
       }
     },
@@ -524,6 +530,14 @@
       "y_genes": null,
       "y_min_rpkm": null,
       "xist_min_rpkm": null
+    },
+    "ProteinConsequence": {
+      "enabled": true,
+      "program_variant": "",
+      "sample_vep_vcf_dict": {},
+      "gtf": null,
+      "structures_dir": "/data/16T/Database/Reference/mouse/AlphaFold",
+      "dpi": 300
     }
   },
   "genome": {
@@ -597,7 +611,8 @@
     "DESeq2_TElocal_manhattan": "/data/16T/Database/env/DESeq2/tefig.sif",
     "DESeq2_TElocal_locus_boxplot": "/data/16T/Database/env/DESeq2/tefig.sif",
     "DESeq2_TElocal_subfamily_bar": "/data/16T/Database/env/DESeq2/tefig.sif",
-    "tefig": "/data/16T/Database/env/DESeq2/tefig.sif"
+    "tefig": "/data/16T/Database/env/DESeq2/tefig.sif",
+    "ProteinConsequence": "/data/16T/Database/env/ProteinConsequence/ProteinConsequence.sif"
   },
   "resources": {
     "ApplyBQSR": {

@@ -405,6 +405,37 @@ module variantmap:
 use rule * from variantmap as DR_variantmap_*
 logger.debug(f"variantmap parameters: {variantmap_config}")
 
+
+proteinconsequence_config = {
+    "resources": config.get("resources", {}),
+    "ROOT_DIR": ROOT_DIR,
+    "OUTDIR_ROOT": outdir,
+    "env": config.get("env", {}),
+    "outdir": f"{outdir}/DNA/stability/ProteinConsequence",
+    "logdir": f"{logdir}/group",
+    "program_variant": f"{outdir}/DNA/stability/variantmap/variantmap_program_variant.tsv",
+    "sample_vep_vcf_dict": config.get("Params", {}).get("ProteinConsequence", {}).get("sample_vep_vcf_dict")
+        or config.get("Params", {}).get("variantmap", {}).get("sample_vep_vcf_dict", {}),
+    "gtf": config.get("Params", {}).get("ProteinConsequence", {}).get("gtf")
+        or genome_ref.get("gtf"),
+    "genome": {
+        "fasta": genome_ref.get("fasta"),
+        "fai_index": genome_ref.get("fai_index"),
+    },
+    "structures_dir": config.get("Params", {}).get("ProteinConsequence", {}).get("structures_dir") or "",
+    "Procedure": {
+        "python3": config.get("Procedure", {}).get("python3") or "python3",
+    },
+    "Params": {
+        "ProteinConsequence": config.get("Params", {}).get("ProteinConsequence", {}),
+    },
+}
+module ProteinConsequence:
+    snakefile: "../modules/ProteinConsequence/ProteinConsequence.smk"
+    config: proteinconsequence_config
+use rule * from ProteinConsequence as DR_proteinconsequence_*
+logger.debug(f"proteinconsequence parameters: {proteinconsequence_config}")
+
 fragment_size_config = {
     "resources": config.get("resources", {}),
     "ROOT_DIR": ROOT_DIR,

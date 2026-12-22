@@ -99,6 +99,11 @@
             "nullable": true,
             "required": false
           },
+          "min_cond_fibers": {
+            "type": "int",
+            "nullable": true,
+            "required": false
+          },
           "formats": {
             "type": "list",
             "nullable": true,

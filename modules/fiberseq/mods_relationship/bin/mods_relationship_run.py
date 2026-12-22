@@ -6,7 +6,7 @@ Stage 1 (extract): parse MM/ML base-modification calls (jasmine: C+m=5mC,
 C+h=5hmC own-strand, G-h=5hmC partner-strand) per chromosome, assign every
 call to its reference CpG dyad (position p = C of the CG dinucleotide;
 plus-strand C at p, minus-strand C at p+1) and aggregate per-dyad counters
-plus per-10kb-window single-molecule tallies into
+plus per-window (--win, default 10 kb) single-molecule tallies into
 ``<out>/data/<sample>/<sample>.<chrom>.{dyad,window}.npz``.
 
 Stage 2 (aggregate): join the per-chromosome tables across samples and write

@@ -18,7 +18,7 @@ Usage:
   python mods_relationship_fig.py \
       -g '{"youth":["s2"],"aged":["s1"]}' \
       -d /data/.../fiberseq_analysis/mods_relationship \
-      -F png -D 200 --min-obs 50 --min-fibers 20 -l fig.log
+      -F png -D 200 --win 10000 --min-obs 50 --min-fibers 20 --min-cond-fibers 10 -l fig.log
 """
 import argparse
 import collections
@@ -141,6 +141,14 @@ def fmt_p(p):
 def star(p):
     """Significance stars for a p-value (ns is drawn as 'ns')."""
     return "***" if p < 0.001 else ("**" if p < 0.01 else ("*" if p < 0.05 else "ns"))
+
+
+def win_label(win):
+    """Human-readable window size label for axis/title text."""
+    if win >= 1000:
+        kb = win / 1000
+        return f"{int(kb)} kb" if kb == int(kb) else f"{kb:g} kb"
+    return f"{win} bp"
 
 
 def paired_test(a, b, label, out):
@@ -323,10 +331,13 @@ def fig_global(gvals, stats_out, lab, figdir, fmts, dpi, logger):
     plt.close(fig)
 
 
-def fig_relation(win, samples, groups, ok_win, stats_out, figdir, fmts, dpi, logger):
+def fig_relation(win, samples, groups, ok_win, stats_out, figdir, fmts, dpi, logger,
+                 win_bp=10000):
     """fig2: window 5mC rate vs 5hmC rate curves for both groups on one axis."""
     fig, ax = plt.subplots(figsize=(6.8, 4.2))
     n_win = None
+    wlab = win_label(win_bp)
+    pvals = []
     colors = [C_G1, C_G2]
     for gi, (label, ss) in enumerate(groups.items()):
         for s in ss:
@@ -334,6 +345,7 @@ def fig_relation(win, samples, groups, ok_win, stats_out, figdir, fmts, dpi, log
             wh = win[s]["n_h"] / np.maximum(win[s]["n_obs"], 1)
             m = ok_win & (wm > -1) & np.isfinite(wh)
             rho, p = sps.spearmanr(wm[m], wh[m])
+            pvals.append(float(p))
             n_win = int(m.sum())
             binned_curve(ax, wm[m], wh[m], color=colors[gi],
                          label=f"{s} ({label}): Spearman ρ={rho:.3f}")
@@ -341,10 +353,11 @@ def fig_relation(win, samples, groups, ok_win, stats_out, figdir, fmts, dpi, log
                                   test="Spearman (window 5mC rate vs 5hmC rate)",
                                   n_units=int(m.sum()), statistic=float(rho), p=float(p),
                                   effect_median_diff_group2_minus_group1=np.nan))
-    ax.set_xlabel("window 5mC rate (10 kb)")
-    ax.set_ylabel("window 5hmC rate (10 kb)")
+    p_min = min(pvals) if pvals else np.nan
+    ax.set_xlabel(f"window 5mC rate ({wlab})")
+    ax.set_ylabel(f"window 5hmC rate ({wlab})")
     ax.set_title("5hmC rate peaks at intermediate 5mC windows, in both groups alike\n"
-                 f"10 kb windows, binned mean ± sem; n={n_win} windows; Spearman p<2.2e-300", fontsize=10)
+                 f"{wlab} windows, binned mean ± sem; n={n_win} windows; Spearman {fmt_p(p_min)}", fontsize=10)
     ax.legend(frameon=False, fontsize=8, loc="upper left")
     ax.spines[["top", "right"]].set_visible(False)
     fig.tight_layout()
@@ -352,8 +365,10 @@ def fig_relation(win, samples, groups, ok_win, stats_out, figdir, fmts, dpi, log
     plt.close(fig)
 
 
-def fig_delta(win, samples, lab, ok_win, stats_out, figdir, fmts, dpi, logger):
+def fig_delta(win, samples, lab, ok_win, stats_out, figdir, fmts, dpi, logger,
+              win_bp=10000):
     """fig3: window-level deltas (group2 - group1) and baseline-binned shift."""
+    wlab = win_label(win_bp)
 
     def g_rate(num):
         per = {s: win[s][num] / np.maximum(win[s]["n_obs"], 1) for s in samples}
@@ -389,7 +404,7 @@ def fig_delta(win, samples, lab, ok_win, stats_out, figdir, fmts, dpi, logger):
     ax = axes[1]
     binned_curve(ax, wm1[m3], d_h[m3], color="black")
     ax.axhline(0, color="black", lw=0.8)
-    ax.set_xlabel(f"{lab.g1} window 5mC rate (10 kb)")
+    ax.set_xlabel(f"{lab.g1} window 5mC rate ({wlab})")
     ax.set_ylabel(f"Δ window 5hmC rate ({lab.g2} − {lab.g1})")
     ax.set_title("5hmC change binned by baseline 5mC (mean ± sem)", fontsize=10)
     ax.spines[["top", "right"]].set_visible(False)
@@ -436,13 +451,16 @@ def fig_context(ctx, chroms, samples, lab, stats_out, figdir, fmts, dpi, logger)
         plt.close(fig)
 
 
-def fig_single(win, samples, lab, ok_fib, stats_out, figdir, fmts, dpi, logger):
+def fig_single(win, samples, lab, ok_fib, stats_out, figdir, fmts, dpi, logger,
+               win_bp=10000, min_cond_fibers=10):
     """fig6: single-molecule co-occurrence of 5hmC and 5mC."""
+    wlab = win_label(win_bp)
 
     def cond_probs(s):
         nf, nm, nh, nb = win[s]["n_fibers"], win[s]["n_mfib"], win[s]["n_hfib"], win[s]["n_bothfib"]
-        p_h_m = np.where(nm >= 10, nb / np.maximum(nm, 1), np.nan)
-        p_h_nm = np.where((nf - nm) >= 10, (nh - nb) / np.maximum(nf - nm, 1), np.nan)
+        p_h_m = np.where(nm >= min_cond_fibers, nb / np.maximum(nm, 1), np.nan)
+        p_h_nm = np.where((nf - nm) >= min_cond_fibers,
+                          (nh - nb) / np.maximum(nf - nm, 1), np.nan)
         burden = win[s]["sum_h"] / np.maximum(nf, 1)
         return p_h_m, p_h_nm, burden
 
@@ -461,7 +479,7 @@ def fig_single(win, samples, lab, ok_fib, stats_out, figdir, fmts, dpi, logger):
     panels = [
         ("P(5hmC ≥1 | 5mC ≥1) per window", gvals[0][0], gvals[1][0], "single_molecule.P_h_given_m"),
         ("P(5hmC ≥1 | 5mC =0) per window", gvals[0][1], gvals[1][1], "single_molecule.P_h_given_no_m"),
-        ("5hmC calls per fiber (10 kb window)", gvals[0][2], gvals[1][2], "single_molecule.h_burden"),
+        (f"5hmC calls per fiber ({wlab} window)", gvals[0][2], gvals[1][2], "single_molecule.h_burden"),
     ]
     ylabs = ["window fraction", "window fraction", "calls per fiber"]
     fig, axes = plt.subplots(1, 3, figsize=(11, 4.1))
@@ -469,7 +487,7 @@ def fig_single(win, samples, lab, ok_fib, stats_out, figdir, fmts, dpi, logger):
         bar_pair(ax, [vy], [va], [t], yl, "", stats_out, tlab, lab.g1, lab.g2)
         ax.tick_params(axis="x", labelsize=8)
     axes[0].legend(frameon=False, fontsize=8)
-    fig.suptitle("single-molecule co-occurrence (per 10 kb window; chromosome mean ± sd, n=22; "
+    fig.suptitle(f"single-molecule co-occurrence (per {wlab} window; chromosome mean ± sd, n=22; "
                  "paired Wilcoxon signed-rank)", fontsize=10)
     fig.tight_layout(rect=(0, 0, 1, 0.92))
     save_fig(fig, os.path.join(figdir, "fig6_single_molecule"), fmts, dpi, logger)
@@ -486,7 +504,8 @@ class Labels:
         self.chroms = None
 
 
-def run_analysis(datadir, groups, min_obs, min_fibers, skip_context_figs, fmts, dpi, logger):
+def run_analysis(datadir, groups, min_obs, min_fibers, min_cond_fibers, skip_context_figs,
+                 fmts, dpi, logger, win_bp=10000):
     """Orchestrate table loading, statistics and the six conclusion figures."""
     global_rows, ctx, win, samples = load_tables(datadir)
     lab = Labels(groups)
@@ -524,11 +543,14 @@ def run_analysis(datadir, groups, min_obs, min_fibers, skip_context_figs, fmts, 
     for s in samples:
         ok_fib &= (win[s]["n_fibers"] >= min_fibers)
 
-    fig_relation(win, samples, groups, ok_win, stats_out, figdir, fmts, dpi, logger)
-    fig_delta(win, samples, lab, ok_win, stats_out, figdir, fmts, dpi, logger)
+    fig_relation(win, samples, groups, ok_win, stats_out, figdir, fmts, dpi, logger,
+                 win_bp=win_bp)
+    fig_delta(win, samples, lab, ok_win, stats_out, figdir, fmts, dpi, logger,
+              win_bp=win_bp)
     if not skip_context_figs:
         fig_context(ctx, chroms, samples, lab, stats_out, figdir, fmts, dpi, logger)
-    fig_single(win, samples, lab, ok_fib, stats_out, figdir, fmts, dpi, logger)
+    fig_single(win, samples, lab, ok_fib, stats_out, figdir, fmts, dpi, logger,
+               win_bp=win_bp, min_cond_fibers=min_cond_fibers)
 
     holm_adjust(stats_out)
     keys = ["analysis", "test", "n_units", "statistic", "p", "holm_family", "p_holm",
@@ -550,10 +572,16 @@ def parse_args():
     ap.add_argument("-F", "--format", action="append", default=None,
                     help="output figure format, repeatable (default png)")
     ap.add_argument("-D", "--dpi", type=int, default=200, help="figure dpi (default 200)")
+    ap.add_argument("-w", "--win", type=int, default=10000,
+                    help="window size in bp used for the window tables (default 10000); "
+                         "only affects axis/title labels, the tables carry the windows")
     ap.add_argument("-n", "--min-obs", type=int, default=50,
                     help="minimum own-strand observations per window (default 50)")
     ap.add_argument("-b", "--min-fibers", type=int, default=20,
                     help="minimum fibers per window for single-molecule stats (default 20)")
+    ap.add_argument("--min-cond-fibers", type=int, default=10,
+                    help="minimum fibers in the condition / complement group of a window "
+                         "for the conditional-probability panels of fig6 (default 10)")
     ap.add_argument("-s", "--skip-context-figs", action="store_true",
                     help="skip fig4/fig5 when the context annotations were not configured")
     ap.add_argument("-l", "--log", default=None, help="log file path (also logs to stdout)")
@@ -571,7 +599,8 @@ def main():
         raise ValueError(f"--groups must define exactly 2 non-empty groups, got {groups!r}")
     fmts = args.format or ["png"]
     run_analysis(args.datadir, groups, args.min_obs, args.min_fibers,
-                 args.skip_context_figs, fmts, args.dpi, logger)
+                 args.min_cond_fibers, args.skip_context_figs, fmts, args.dpi, logger,
+                 win_bp=args.win)
     logger.info("mods_relationship_fig finished")
 
 

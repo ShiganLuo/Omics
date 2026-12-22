@@ -27,7 +27,7 @@
 | 文件 | 内容 |
 |---|---|
 | `summary/global_stats.tsv` | 全局计数:own-strand 观察数、5mC/5hmC 调用数、概率加权负荷、partner 链 5hmC |
-| `summary/window_rates.tsv` | 每 10 kb 窗口 × 每样本:计数、加权、单分子纤维统计 |
+| `summary/window_rates.tsv` | 每 `win` 窗口(默认 10 kb)× 每样本:计数、加权、单分子纤维统计 |
 | `summary/context_stats_long.tsv` | 每染色体 × 每样本 × 上下文类(genic/TE)聚合(无注释时仅表头) |
 | `summary/stats_summary.tsv` | 全部统计检验行(与图中星号一一对应);`holm_family`/`p_holm` 为按主张分族的 Holm step-down 校正后 p(透明列,星号仍按原始 p) |
 | `data_manifest.tsv` + `data/<sample>/<sample>.<chrom>.{dyad,window}.npz` | 逐二联体计数与逐窗口单分子统计(可复用、可重画) |
@@ -67,9 +67,10 @@ env -u PYTHONPATH PATH="$HOME/miniforge3/envs/smk/bin:$PATH" \
 | threads | `-j/--threads` | 4 | 提取阶段 (样本,染色体) 并行 worker 数 |
 | tau | `-a/--tau` | 0.5 | ML 概率的单通道调用阈值(独立作用于 m/h) |
 | min_mapq | `-m/--min-mapq` | 20 | 比对 MAPQ 下限 |
-| win | `-w/--win` | 10000 | 单分子统计窗口(bp) |
+| win | run `-w/--win`; fig `-w/--win` | 10000 | 窗口大小(bp),贯穿窗口层聚合与图面窗口标注;fig 只用它决定轴上写法,窗口本身由 run 的产物决定。改小窗口(如 1 kb)时 min_obs 要按每窗口观测数重估(1 kb 中位数约 253,min_obs=50 仍过 88% 窗口),min_fibers 因 read 跨多个窗口只小幅下降(1 kb 中位数 38/41 vs 10 kb 59/62) |
 | min_obs | `-n/--min-obs` | 50 | 窗口进入窗口层分析的 own-strand 观察数下限 |
 | min_fibers | run `-F` / fig `-b` | 20 | 单分子统计的窗口纤维数下限 |
+| min_cond_fibers | fig `--min-cond-fibers` | 10 | fig6 条件概率面板的每组纤维数下限(条件组/补集各自);小窗口下补集组(P(5hmC≥1|5mC=0))窗口数急剧减少(33@10 kb → 1@1 kb),阈值调低也无法恢复可解释性 |
 | formats | fig `-F/--format`(可重复) | [png] | 图件格式 |
 | dpi | fig `-D/--dpi` | 200 | 图件 dpi |
 | force_rerun | run `-x/--force-rerun` | false | 已有 npz 也重提 |
@@ -92,7 +93,7 @@ $\mathrm{rate}_{5mC}$ 或 $\mathrm{rate}_{5hmC}$(公式见第 6 步)。整条计
    (无法区分"未修饰"与"未调用"),不计入任何分子分母。
 4. **过阈成调用**:m、h 两通道各自独立与 `tau`(默认 0.5)比较,$p \ge \tau$ 记 1 次
    modified call;同一观察可在两通道各计一次(双调用率约 0.1%,modkit 惯例)。
-5. **聚合**:逐二联体计数后,分别按全局 / 10 kb 窗口 / 染色体 × 上下文求和,得每样本
+5. **聚合**:逐二联体计数后,分别按全局 / `win` 窗口(默认 10 kb)/ 染色体 × 上下文求和,得每样本
    一套 `(n_obs, n_m, n_h, sum_pm, sum_ph)`;多样本组取组内均值。落
    `global_stats.tsv`、`window_rates.tsv`、`context_stats_long.tsv`。
 6. **符号与成率**(图上 y 轴)。设 $i$ 遍历一个聚合单元内的 own-strand 观察:
@@ -122,7 +123,7 @@ ML=230($p=0.90$),5hmC 通道 ML=13($p=0.05$)——该观察计入 $n_{\mathrm{ob
 - fig1:全局三量——5mC rate、5hmC rate、**氧化分数**(公式见 §2 第 6 步)。
 - fig2:窗口 5mC rate 与 5hmC rate 的分箱关系(两组同轴),看 5hmC 是否富集于部分甲基化窗口。
 - fig3:两组间的窗口层**变化**(每窗口 $\Delta$ = 实验组−对照组,两面板回答两个问题)。
-  左图回答"变化是否协同":每个 10 kb 窗口的 Δ5mC 对 Δ5hmC 散点,若失去 5mC 的窗口
+  左图回答"变化是否协同":每个窗口(默认 10 kb)的 Δ5mC 对 Δ5hmC 散点,若失去 5mC 的窗口
   同时获得 5hmC(左上象限集中),提示 TET 氧化介导的去甲基化方向;象限计数给出
   5mC↓5hmC↑ / 5mC↑5hmC↓ / 同升 / 同降 四类窗口的构成,Spearman $\rho$ 为两 $\Delta$ 的协同强度。
   右图回答"变化发生在哪里":Δ5hmC 按对照组基线 5mC rate 分箱(均值±sem),若 5hmC
@@ -130,7 +131,7 @@ ML=230($p=0.90$),5hmC 通道 ML=13($p=0.05$)——该观察计入 $n_{\mathrm{ob
   在变化层面复现。
 - fig4/fig5:5mC/5hmC rate 按 genic(promoter/gene_body/intergenic)与
   TE(SINE/LINE/LTR/DNA/nonTE)上下文的分布与组间差异(率的定义见 §2)。
-- fig6:单分子共现——$P(\mathrm{5hmC}\ge 1 \mid \mathrm{5mC}\ge 1)$ = 同一 10 kb 窗口内含过阈 5mC 调用的纤维中
+- fig6:单分子共现——$P(\mathrm{5hmC}\ge 1 \mid \mathrm{5mC}\ge 1)$ = 同一窗口(默认 10 kb)内含过阈 5mC 调用的纤维中
   再含过阈 5hmC 调用的比例;$P(\mathrm{5hmC}\ge 1 \mid \mathrm{5mC}=0)$ 同理取无 5mC 调用的纤维;第三个面板为
   每纤维 5hmC 调用数(负荷)。
 - 星号 = **染色体层面一致性**(paired Wilcoxon signed-rank,双侧,染色体级配对差 $D_c$ = 实验组−对照组,

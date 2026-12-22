@@ -159,8 +159,10 @@ rule mods_relationship_fig:
         script = ROOT_DIR + "/modules/fiberseq/mods_relationship/bin/mods_relationship_fig.py",
         groups = config.get("Params", {}).get("mods_relationship", {}).get("groups") or {},
         dpi = config.get("Params", {}).get("mods_relationship", {}).get("dpi", 200),
+        win = config.get("Params", {}).get("mods_relationship", {}).get("win", 10000),
         min_obs = config.get("Params", {}).get("mods_relationship", {}).get("min_obs", 50),
         min_fibers = config.get("Params", {}).get("mods_relationship", {}).get("min_fibers", 20),
+        min_cond_fibers = config.get("Params", {}).get("mods_relationship", {}).get("min_cond_fibers", 10),
         formats = formats,
     run:
         log_path = str(log)
@@ -180,8 +182,10 @@ rule mods_relationship_fig:
                 "--groups", json.dumps(params.groups),
                 "--datadir", outdir,
                 "--dpi", str(params.dpi),
+                "--win", str(params.win),
                 "--min-obs", str(params.min_obs),
                 "--min-fibers", str(params.min_fibers),
+                "--min-cond-fibers", str(params.min_cond_fibers),
                 "--log", log_path,
             ]
             for fmt in params.formats:

@@ -20,6 +20,7 @@
       "win": 10000,
       "min_obs": 50,
       "min_fibers": 20,
+      "min_cond_fibers": 10,
       "formats": ["png"],
       "dpi": 200,
       "force_rerun": false

@@ -2839,6 +2839,12 @@
         "default": 20,
         "description": "Minimum fibers per window for single-molecule statistics."
       },
+      "min_cond_fibers": {
+        "type": "int",
+        "required": false,
+        "default": 10,
+        "description": "Minimum fibers in the condition / complement group of a window for the conditional-probability panels of fig6; scale down for smaller win (e.g. 1 for 1 kb)."
+      },
       "formats": {
         "type": "list",
         "required": false,

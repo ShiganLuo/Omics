@@ -188,50 +188,88 @@ def chain_design_inputs(wildcards):
                          .get(**wildcards).output.sig_sets)}
 
 
-def set_locus_chain_units(wildcards, figure=None):
-    """Chain files of one comparison x cell type x set (from chains.tsv).
+_CHAINS_INDEX_CACHE = {}
 
-    `figure` selects the method row ("set_locus" / "concordance"); rows the
-    discovery policy assigned to another method or skipped fail fast.
+
+def _figure_for_stem(stem):
+    return "set_locus" if stem == "set_locus_chain" else "concordance"
+
+
+def _load_chains_all(chains_file):
+    """Load policy chains.tsv once per (path, mtime) into lookup structures.
+
+    The file can carry >3e5 rows; re-scanning it per wildcard job makes DAG
+    build quadratic, so cache: row index, ordered rows and per-unit figure
+    buckets.
     """
-    chains_file = (checkpoints.pseudobulk_ora_gsea_set_locus_policy
-                   .get(**wildcards).output.chains)
+    try:
+        mtime = os.path.getmtime(chains_file)
+    except OSError:
+        mtime = None
+    cached = _CHAINS_INDEX_CACHE.get(chains_file)
+    if cached is not None and cached[0] == mtime:
+        return cached[1], cached[2], cached[3]
+    index, rows, by_unit = {}, [], {}
     with open(chains_file) as fh:
         fh.readline()
-        rows = [ln.rstrip("\n").split("\t") for ln in fh if ln.strip()]
-    for row in rows:
-        if (row[0] == wildcards.counter and row[1] == wildcards.mode
-                and row[2] == wildcards.tissue
-                and row[3] == wildcards.comparison
-                and row[4] == wildcards.cell_type
-                and path_set(row[5]) == wildcards.set):
-            if figure is not None and row[7] != figure:
-                raise ValueError(
-                    f"chain row {wildcards.comparison}/"
-                    f"{wildcards.cell_type}/{wildcards.set} uses figure "
-                    f"{row[7]!r} ({row[10]}), not {figure!r}")
-            contrasts = row[6].split(",")
-            design = os.path.join(root, wildcards.tissue, wildcards.counter,
-                                  "compare_design.json")
-            unit_dir = (outdir + f"/function/go_kegg/{wildcards.counter}"
-                        f"/{wildcards.mode}/{wildcards.tissue}")
-            return {
-                "design": design,
-                "focus_done": [
-                    unit_dir + f"/{c}/{wildcards.cell_type}/set_focus.done"
-                    for c in contrasts],
-                "gsea": [unit_dir + f"/{c}/{wildcards.cell_type}/GSEA/gsea.csv"
-                         for c in contrasts],
-                "degs": [deg_table(wildcards, c) for c in contrasts],
-                "ups": [unit_dir + f"/{c}/{wildcards.cell_type}/up_genes.txt"
-                        for c in contrasts],
-                "downs": [unit_dir + f"/{c}/{wildcards.cell_type}/down_genes.txt"
-                          for c in contrasts],
-            }
-    raise ValueError(
-        f"no set_locus_chain row for {wildcards.comparison}/"
-        f"{wildcards.cell_type}/{wildcards.set} in {chains_file}")
+        for ln in fh:
+            if not ln.strip():
+                continue
+            row = ln.rstrip("\n").split("\t")
+            rows.append(row)
+            index[(row[0], row[1], row[2], row[3], row[4], path_set(row[5]))] = row
+            unit = (row[0], row[1], row[2], row[3], row[4])
+            by_unit.setdefault(unit, {}).setdefault(row[7], []).append(row)
+    _CHAINS_INDEX_CACHE[chains_file] = (mtime, index, rows, by_unit)
+    return index, rows, by_unit
 
+
+def chain_rows_index(chains_file):
+    return _load_chains_all(chains_file)[0]
+
+
+def chain_rows_list(chains_file):
+    return _load_chains_all(chains_file)[1]
+
+
+def chain_unit_rows(chains_file, unit, figure):
+    return _load_chains_all(chains_file)[2].get(
+        (unit[0], unit[1], unit[2], unit[3], unit[4]), {}).get(figure, [])
+
+
+def set_locus_unit_inputs(wildcards):
+    """Common chain inputs of one comparison x cell x stem batch job."""
+    chains_file = (checkpoints.pseudobulk_ora_gsea_set_locus_policy
+                   .get(**wildcards).output.chains)
+    figure = _figure_for_stem(wildcards.stem)
+    rows = chain_unit_rows(
+        chains_file,
+        (wildcards.counter, wildcards.mode, wildcards.tissue,
+         wildcards.comparison, wildcards.cell_type),
+        figure)
+    if not rows:
+        raise ValueError(
+            f"no {figure} chain rows for {wildcards.comparison}/"
+            f"{wildcards.cell_type} in {chains_file}")
+    contrasts = rows[0][6].split(",")
+    design = os.path.join(root, wildcards.tissue, wildcards.counter,
+                          "compare_design.json")
+    unit_dir = (outdir + f"/function/go_kegg/{wildcards.counter}"
+                f"/{wildcards.mode}/{wildcards.tissue}")
+    return {
+        "design": design,
+        "chains": chains_file,
+        "focus_done": [
+            unit_dir + f"/{c}/{wildcards.cell_type}/set_focus.done"
+            for c in contrasts],
+        "gsea": [unit_dir + f"/{c}/{wildcards.cell_type}/GSEA/gsea.csv"
+                 for c in contrasts],
+        "degs": [deg_table(wildcards, c) for c in contrasts],
+        "ups": [unit_dir + f"/{c}/{wildcards.cell_type}/up_genes.txt"
+                for c in contrasts],
+        "downs": [unit_dir + f"/{c}/{wildcards.cell_type}/down_genes.txt"
+                  for c in contrasts],
+    }
 
 wildcard_constraints:
     mode="(all|gene|te)",
@@ -834,27 +872,6 @@ checkpoint pseudobulk_ora_gsea_set_locus_chain_index:
             rule_logger.info(f"pseudobulk_ora_gsea_set_focus_fig finished at "
                              f"{time.strftime('%Y%m%d_%H%M%S', time.localtime())} "
                              f"(elapsed {elapsed:.1f}s)")
-def set_locus_focus_dirs(wildcards):
-    """Per-contrast set_focus dirs of one chain row (engine --focus-dirs)."""
-    chains_file = (checkpoints.pseudobulk_ora_gsea_set_locus_policy
-                   .get(**wildcards).output.chains)
-    with open(chains_file) as fh:
-        fh.readline()
-        rows = [ln.rstrip("\n").split("\t") for ln in fh if ln.strip()]
-    for row in rows:
-        if (row[0] == wildcards.counter and row[1] == wildcards.mode
-                and row[2] == wildcards.tissue
-                and row[3] == wildcards.comparison
-                and row[4] == wildcards.cell_type
-                and path_set(row[5]) == wildcards.set):
-            unit_dir = (outdir + f"/function/go_kegg/{wildcards.counter}"
-                        f"/{wildcards.mode}/{wildcards.tissue}")
-            return [unit_dir + "/" + c + "/" + wildcards.cell_type
-                    + "/set_focus/" + wildcards.set
-                    for c in row[6].split(",")]
-    return []
-
-
 def set_locus_policy_inputs(wildcards):
     """Stats files of the raw chain rows' units (TE-level rows excluded:
     gene sets do not apply to TE-level DEG tables).  Per unit: the six
@@ -979,24 +996,19 @@ checkpoint pseudobulk_ora_gsea_set_locus_policy:
                              f"{time.strftime('%Y%m%d_%H%M%S', time.localtime())} "
                              f"(elapsed {elapsed:.1f}s)")
 rule pseudobulk_ora_gsea_set_locus:
-    """Set-locus figure for one design comparison chain x cell type x set.
+    """Batch set-locus / concordance figure for one comparison x cell x stem.
 
-    One rule serves both methods the discovery policy may assign in
-    chains.tsv: {stem}=set_locus_chain (stacked set-locus panels; policy
-    reason "chain >= 3 contrasts" or "GSEA significant in every contrast")
-    and {stem}=set_locus_concordance (single coordinate system A x B log2FC,
-    ORA significant but GSEA not). The policy decides the stem, the engine
-    renders accordingly (--figures set_locus|concordance)."""
+    Walks every set rostered by chains.tsv for this unit/stem inside one job
+    (per-set mtime cache) and declares only a marker file — per-set figures
+    under set_locus_chain/{comparison}/{cell_type}/{set}/{stem}.{fmt} stay
+    regular deliverables, not DAG nodes (avoids 1e4-1e5 wildcard jobs)."""
     input:
-        unpack(lambda wildcards: set_locus_chain_units(
-            wildcards,
-            "set_locus" if wildcards.stem == "set_locus_chain"
-            else "concordance"))
+        unpack(set_locus_unit_inputs)
     output:
-        plots=[outdir + "/function/go_kegg/{counter}/{mode}/{tissue}/set_locus_chain/{comparison}/{cell_type}/{set}/{stem}." + fmt for fmt in focus_formats],
+        done=outdir + "/function/go_kegg/{counter}/{mode}/{tissue}/set_locus_chain/{comparison}/{cell_type}/{stem}.done"
     log:
-        logdir + "/function/{counter}/{mode}/{tissue}/{comparison}/{cell_type}/pseudobulk_ora_gsea_set_locus_{stem}_{set}.log"
-    benchmark: logdir + "/function/{counter}/{mode}/{tissue}/{comparison}/{cell_type}/pseudobulk_ora_gsea_set_locus_{stem}_{set}.benchmark.tsv"
+        logdir + "/function/{counter}/{mode}/{tissue}/{comparison}/{cell_type}/pseudobulk_ora_gsea_set_locus_{stem}.log"
+    benchmark: logdir + "/function/{counter}/{mode}/{tissue}/{comparison}/{cell_type}/pseudobulk_ora_gsea_set_locus_{stem}.benchmark.tsv"
     threads: rule_res("pseudobulk_ora_gsea_set_locus").get("threads", 1)
     resources:
         mem_mb=rule_res("pseudobulk_ora_gsea_set_locus").get("mem_mb", 8000),
@@ -1005,67 +1017,70 @@ rule pseudobulk_ora_gsea_set_locus:
     container:
         sif("../function.yaml", "pseudobulk_ora_gsea_set_locus")
     params:
-        set_name=lambda wildcards: wildcards.set,
-        focus_dirs=lambda wildcards: set_locus_focus_dirs(wildcards),
         python=config.get("Procedure", {}).get("python") or "python",
         script=ROOT_DIR + "/modules/function/bin/set_locus_chain.py",
+        unit=lambda wildcards: (f"{wildcards.counter}/{wildcards.mode}"
+                                f"/{wildcards.tissue}/{wildcards.comparison}"
+                                f"/{wildcards.cell_type}"),
+        stem=lambda wildcards: wildcards.stem,
+        focus_root=lambda wildcards: (outdir + f"/function/go_kegg/"
+                                      f"{wildcards.counter}/{wildcards.mode}"
+                                      f"/{wildcards.tissue}"),
         legend=config.get("Params", {}).get("function", {}).get("pseudobulk_ora_gsea", {}).get("set_focus", {}).get("legend") or "Gene-set",
         value_col=gsea_value_col,
         max_labels=set_focus_chain_max_labels,
         formats=focus_formats,
         dpi=config.get("Params", {}).get("function", {}).get("pseudobulk_ora_gsea", {}).get("set_focus", {}).get("dpi", 300),
-        figure=lambda wildcards: ("set_locus" if wildcards.stem == "set_locus_chain"
-                                  else "concordance"),
+        force_rerun=bool(config.get("Params", {}).get("function", {}).get("pseudobulk_ora_gsea", {}).get("set_focus", {}).get("force_rerun", False)),
     run:
         log_path = str(log)
         open(log_path, "a").close()
         rule_logger = setup_logger(
             "pseudobulk_ora_gsea_set_locus", log_file=log_path)
         unit = (f"{wildcards.counter}/{wildcards.mode}/{wildcards.tissue}"
-                f"/{wildcards.comparison}/{wildcards.cell_type}"
-                f"/{wildcards.set}")
+                f"/{wildcards.comparison}/{wildcards.cell_type}/{wildcards.stem}")
         start_ts = time.time()
         try:
             current_time = time.strftime("%Y%m%d_%H%M%S", time.localtime())
             rule_logger.info(
-                f"Start set_locus figure ({wildcards.stem}) for {unit} "
+                f"Start batch set_locus figure ({wildcards.stem}) for {unit} "
                 f"at {current_time}")
-            unit_outdir = os.path.dirname(str(output.plots[0]))
-            os.makedirs(unit_outdir, exist_ok=True)
-            out_base = os.path.join(unit_outdir, wildcards.stem)
+            cell_outdir = os.path.dirname(str(output.done))
+            os.makedirs(cell_outdir, exist_ok=True)
             cmd = [
                 params.python, params.script,
                 "--design", str(input.design),
                 "--tissue", wildcards.tissue,
                 "--comparison", wildcards.comparison,
-                "--set", params.set_name,
-                "--legend-prefix", params.legend,
-                "--focus-dirs", *[str(x) for x in params.focus_dirs],
+                "--sets-roster", str(input.chains),
+                "--unit", str(params.unit),
+                "--stem", str(params.stem),
+                "--focus-root", str(params.focus_root),
                 "--gsea-tables", *[str(x) for x in input.gsea],
-                "--figures", params.figure,
                 "--degs", *[str(x) for x in input.degs],
                 "--up-lists", *[str(x) for x in input.ups],
                 "--down-lists", *[str(x) for x in input.downs],
-                "--concordance-out", out_base,
+                "--legend-prefix", str(params.legend),
                 "--value-col", str(params.value_col),
                 "--max-labels", str(params.max_labels),
-                "-o", out_base,
+                "-o", cell_outdir,
+                "--done-file", str(output.done),
             ]
+            if params.force_rerun:
+                cmd += ["--force-rerun"]
             for fmt in params.formats:
                 cmd += ["-f", str(fmt)]
             cmd += ["--dpi", str(params.dpi)]
             script = receipt_script(
                 f"pseudobulk_ora_gsea_set_locus_{wildcards.stem}_"
                 f"{wildcards.counter}_{wildcards.mode}_{wildcards.tissue}_"
-                f"{wildcards.comparison}_{wildcards.cell_type}_"
-                f"{wildcards.set}_{current_time}.sh")
+                f"{wildcards.comparison}_{wildcards.cell_type}_{current_time}.sh")
             plain_script = os.path.join(
-                unit_outdir,
+                cell_outdir,
                 receipt_basename(
                     f"pseudobulk_ora_gsea_set_locus_{wildcards.stem}_"
                     f"{wildcards.counter}_{wildcards.mode}_{wildcards.tissue}_"
-                    f"{wildcards.comparison}_{wildcards.cell_type}_"
-                    f"{wildcards.set}.sh"))
+                    f"{wildcards.comparison}_{wildcards.cell_type}.sh"))
             with open(script, "w") as f:
                 f.write("#!/bin/bash\nset -euo pipefail\n")
                 f.write(f"export OMP_NUM_THREADS={threads}\n")
@@ -1082,19 +1097,19 @@ rule pseudobulk_ora_gsea_set_locus:
                 shell(f"bash {shlex.quote(plain_script)} >> {shlex.quote(log_path)} 2>&1")
         except Exception as e:
             rule_logger.error(
-                f"Error occurred during set_locus figure for {unit}: {e}")
+                f"Error occurred during batch set_locus figure for {unit}: {e}")
             raise RuntimeError(
-                f"Error occurred during set_locus figure for {unit}: "
+                f"Error occurred during batch set_locus figure for {unit}: "
                 f"{e}, you can check the log file {log_path} for more details.")
-
-
         finally:
             elapsed = time.time() - start_ts
             rule_logger.info(f"pseudobulk_ora_gsea_set_locus finished at "
                              f"{time.strftime('%Y%m%d_%H%M%S', time.localtime())} "
                              f"(elapsed {elapsed:.1f}s)")
-def set_locus_overview_inputs(wildcards):
-    """Selected chain rows' stats of one comparison x set (overview figures)."""
+
+
+def set_locus_overview_unit_inputs(wildcards):
+    """Stats files of every selected chain row of one comparison batch."""
     policy = checkpoints.pseudobulk_ora_gsea_set_locus_policy.get(**wildcards)
     chains_file = policy.output.chains
     manifest = policy.output.stats
@@ -1102,50 +1117,40 @@ def set_locus_overview_inputs(wildcards):
                           "compare_design.json")
     stat_oras, stat_gseas, stat_gmts = [], [], []
     seen = set()
-    with open(chains_file) as fh:
-        fh.readline()
-        for ln in fh:
-            if not ln.strip():
-                continue
-            row = ln.rstrip("\n").split("\t")
-            if (row[0] == wildcards.counter and row[1] == wildcards.mode
-                    and row[2] == wildcards.tissue
-                    and row[3] == wildcards.comparison
-                    and path_set(row[5]) == wildcards.set
-                    and row[7] in ("set_locus", "concordance")):
-                for contrast in row[6].split(","):
-                    key = (contrast, row[4])
-                    if key in seen:
-                        continue
-                    seen.add(key)
-                    unit_dir = (outdir + f"/function/go_kegg/{row[0]}"
-                                f"/{row[1]}/{row[2]}/{contrast}/{row[4]}")
-                    stat_gseas.append(unit_dir + "/GSEA/gsea.csv")
-                    stat_gmts.append(unit_dir + "/go_kegg_sets.gmt")
-                    stat_oras += [unit_dir + f"/{stem}.csv" for stem in
-                                  ("go_up", "go_down", "kegg_up",
-                                   "kegg_down", "gset_up", "gset_down")]
+    for row in chain_rows_list(chains_file):
+        if (row[0] == wildcards.counter and row[1] == wildcards.mode
+                and row[2] == wildcards.tissue
+                and row[3] == wildcards.comparison
+                and row[7] in ("set_locus", "concordance")):
+            for contrast in row[6].split(","):
+                key = (contrast, row[4])
+                if key in seen:
+                    continue
+                seen.add(key)
+                unit_dir = (outdir + f"/function/go_kegg/{row[0]}"
+                            f"/{row[1]}/{row[2]}/{contrast}/{row[4]}")
+                stat_gseas.append(unit_dir + "/GSEA/gsea.csv")
+                stat_gmts.append(unit_dir + "/go_kegg_sets.gmt")
+                stat_oras += [unit_dir + f"/{stem}.csv" for stem in
+                              ("go_up", "go_down", "kegg_up",
+                               "kegg_down", "gset_up", "gset_down")]
     return {"chains": chains_file, "manifest": manifest, "design": design,
             "stat_oras": stat_oras, "stat_gseas": stat_gseas,
             "stat_gmts": stat_gmts}
 
 
 rule pseudobulk_ora_gsea_set_locus_overview:
-    """Chain response-pattern overview of one gene set across cell types.
+    """Batch chain response-pattern overview for one comparison.
 
-    NES trajectory slope panel + ORA padj matrix (nes_slope_matrix) over
-    the discovery policy's selected rows, plus summary.tsv with the
-    plotted statistics. Legend entries render only categories present."""
+    Loops every set with selected chain rows covering >=2 cell types in one
+    job (per-set mtime cache); outputs marker _overview.done."""
     input:
-        unpack(set_locus_overview_inputs)
+        unpack(set_locus_overview_unit_inputs)
     output:
-        plots=[outdir + "/function/go_kegg/{counter}/{mode}/{tissue}/set_locus_chain/{comparison}/_overview/{set}/" + stem + "." + fmt
-               for stem in ("nes_slope_matrix",)
-               for fmt in focus_formats],
-        summary=outdir + "/function/go_kegg/{counter}/{mode}/{tissue}/set_locus_chain/{comparison}/_overview/{set}/summary.tsv",
+        done=outdir + "/function/go_kegg/{counter}/{mode}/{tissue}/set_locus_chain/{comparison}/_overview.done"
     log:
-        logdir + "/function/{counter}/{mode}/{tissue}/{comparison}/pseudobulk_ora_gsea_set_locus_overview_{set}.log"
-    benchmark: logdir + "/function/{counter}/{mode}/{tissue}/{comparison}/pseudobulk_ora_gsea_set_locus_overview_{set}.benchmark.tsv"
+        logdir + "/function/{counter}/{mode}/{tissue}/{comparison}/pseudobulk_ora_gsea_set_locus_overview.log"
+    benchmark: logdir + "/function/{counter}/{mode}/{tissue}/{comparison}/pseudobulk_ora_gsea_set_locus_overview.benchmark.tsv"
     threads: rule_res("pseudobulk_ora_gsea_set_locus_overview").get("threads", 1)
     resources:
         mem_mb=rule_res("pseudobulk_ora_gsea_set_locus_overview").get("mem_mb", 8000),
@@ -1156,27 +1161,27 @@ rule pseudobulk_ora_gsea_set_locus_overview:
     params:
         python=config.get("Procedure", {}).get("python") or "python",
         script=ROOT_DIR + "/modules/function/bin/overview_patterns.py",
-        set_name=lambda wildcards: wildcards.set,
         formats=focus_formats,
         dpi=config.get("Params", {}).get("function", {}).get("pseudobulk_ora_gsea", {}).get("set_focus", {}).get("dpi", 300),
+        force_rerun=bool(config.get("Params", {}).get("function", {}).get("pseudobulk_ora_gsea", {}).get("set_focus", {}).get("force_rerun", False)),
     run:
         log_path = str(log)
         open(log_path, "a").close()
         rule_logger = setup_logger(
             "pseudobulk_ora_gsea_set_locus_overview", log_file=log_path)
         unit = (f"{wildcards.counter}/{wildcards.mode}/{wildcards.tissue}"
-                f"/{wildcards.comparison}/{wildcards.set}")
+                f"/{wildcards.comparison}")
         start_ts = time.time()
         try:
             current_time = time.strftime("%Y%m%d_%H%M%S", time.localtime())
             rule_logger.info(
-                f"Start set_locus pattern overview for {unit} "
+                f"Start batch set_locus pattern overview for {unit} "
                 f"at {current_time}")
-            out_dir = os.path.dirname(str(output.summary))
-            os.makedirs(out_dir, exist_ok=True)
+            comp_outdir = os.path.dirname(str(output.done))
+            overview_root = os.path.join(comp_outdir, "_overview")
+            os.makedirs(overview_root, exist_ok=True)
             cmd = [
                 params.python, params.script,
-                "--set", params.set_name,
                 "--chains", str(input.chains),
                 "--stat-manifest", str(input.manifest),
                 "--design", str(input.design),
@@ -1184,21 +1189,25 @@ rule pseudobulk_ora_gsea_set_locus_overview:
                 "--counter", wildcards.counter,
                 "--mode", wildcards.mode,
                 "--tissue", wildcards.tissue,
-                "--outdir", out_dir,
+                "--outdir", overview_root,
+                "--batch",
+                "--done-file", str(output.done),
                 "--dpi", str(params.dpi),
             ]
+            if params.force_rerun:
+                cmd += ["--force-rerun"]
             for fmt in params.formats:
                 cmd += ["--format", str(fmt)]
             script = receipt_script(
                 f"pseudobulk_ora_gsea_set_locus_overview_"
                 f"{wildcards.counter}_{wildcards.mode}_{wildcards.tissue}_"
-                f"{wildcards.comparison}_{wildcards.set}_{current_time}.sh")
+                f"{wildcards.comparison}_{current_time}.sh")
             plain_script = os.path.join(
-                out_dir,
+                comp_outdir,
                 receipt_basename(
                     f"pseudobulk_ora_gsea_set_locus_overview_"
-                f"{wildcards.counter}_{wildcards.mode}_{wildcards.tissue}_"
-                f"{wildcards.comparison}_{wildcards.set}.sh"))
+                    f"{wildcards.counter}_{wildcards.mode}_"
+                    f"{wildcards.tissue}_{wildcards.comparison}.sh"))
             with open(script, "w") as f:
                 f.write("#!/bin/bash\nset -euo pipefail\n")
                 f.write(f"export OMP_NUM_THREADS={threads}\n")
@@ -1215,18 +1224,17 @@ rule pseudobulk_ora_gsea_set_locus_overview:
                 shell(f"bash {shlex.quote(plain_script)} >> {shlex.quote(log_path)} 2>&1")
         except Exception as e:
             rule_logger.error(
-                f"Error during set_locus pattern overview for {unit}: {e}")
+                f"Error during batch set_locus pattern overview for {unit}: {e}")
             raise RuntimeError(
-                f"Error during set_locus pattern overview for {unit}: "
+                f"Error during batch set_locus pattern overview for {unit}: "
                 f"{e}, you can check the log file {log_path} for more details.")
-
-
-
         finally:
             elapsed = time.time() - start_ts
             rule_logger.info(f"pseudobulk_ora_gsea_set_locus_overview finished at "
                              f"{time.strftime('%Y%m%d_%H%M%S', time.localtime())} "
                              f"(elapsed {elapsed:.1f}s)")
+
+
 def cross_cell_inputs(wildcards):
     """gsea.csv + the six go-kegg.r ORA tables of this contrast's units.
 
@@ -1577,52 +1585,39 @@ def set_focus_targets(wildcards):
 
 
 def set_locus_chain_targets(wildcards):
-    """Chain figure of every discovered chain row (empty = unconfigured)."""
+    """Marker file of every comparison x cell x stem with >=1 selected row."""
     if not set_focus_chain:
         return []
     chains_file = (checkpoints.pseudobulk_ora_gsea_set_locus_policy
                    .get(**wildcards).output.chains)
-    with open(chains_file) as fh:
-        fh.readline()
-        rows = [ln.rstrip("\n").split("\t") for ln in fh if ln.strip()]
     stem_by_figure = {"set_locus": "set_locus_chain",
                       "concordance": "set_locus_concordance"}
-    return [outdir + f"/function/go_kegg/{r[0]}/{r[1]}/{r[2]}/"
-            f"set_locus_chain/{r[3]}/{r[4]}/{path_set(r[5])}/"
-            f"{stem_by_figure[r[7]]}.{fmt}"
-            for r in rows if r[7] in stem_by_figure
-            for fmt in focus_formats]
+    units = {}
+    for r in chain_rows_list(chains_file):
+        if r[7] in stem_by_figure:
+            units[(r[0], r[1], r[2], r[3], r[4],
+                   stem_by_figure[r[7]])] = True
+    return [outdir + f"/function/go_kegg/{c}/{m}/{t}/set_locus_chain/"
+            f"{comp}/{cell}/{stem}.done"
+            for (c, m, t, comp, cell, stem) in sorted(units)]
 
 
 def set_locus_overview_targets(wildcards):
-    """Pattern-overview figures of every comparison x set with selected rows
-    covering >= 2 cell types.
-
-    A single significant cell type carries no cross-cell pattern story, so
-    (comparison x set) combos below two cell types get no target at all --
-    neither nes_slope_matrix nor summary.tsv (same skip semantics as the
-    cross_cell single_significant_cell rows; the chains.tsv rows keep the
-    record, no marker files)."""
+    """Marker file of every comparison with any set covering >= 2 cells."""
     if not set_focus_chain:
         return []
     chains_file = (checkpoints.pseudobulk_ora_gsea_set_locus_policy
                    .get(**wildcards).output.chains)
     cells = {}
-    with open(chains_file) as fh:
-        fh.readline()
-        for ln in fh:
-            if not ln.strip():
-                continue
-            row = ln.rstrip("\n").split("\t")
-            if row[7] in ("set_locus", "concordance"):
-                key = (row[0], row[1], row[2], row[3], path_set(row[5]))
-                cells.setdefault(key, set()).add(row[4])
+    for r in chain_rows_list(chains_file):
+        if r[7] in ("set_locus", "concordance"):
+            key = (r[0], r[1], r[2], r[3], path_set(r[5]))
+            cells.setdefault(key, set()).add(r[4])
+    comps = {(c, m, t, comp) for (c, m, t, comp, _s), cs in cells.items()
+             if len(cs) >= 2}
     return [outdir + f"/function/go_kegg/{c}/{m}/{t}/set_locus_chain/"
-            f"{comp}/_overview/{s}/{stem}.{fmt}"
-            for (c, m, t, comp, s) in sorted(k for k, cs in cells.items()
-                                             if len(cs) >= 2)
-            for stem in ("nes_slope_matrix",)
-            for fmt in focus_formats]
+            f"{comp}/_overview.done"
+            for (c, m, t, comp) in sorted(comps)]
 
 
 rule pseudobulk_ora_gsea_done:

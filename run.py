@@ -796,7 +796,16 @@ def _expand_wildcard_rule_targets(
                 or os.path.exists(t)):
             expanded.append(t)
             continue
-        instances = _enumerate_rule_instances(root_dir, smk, input_json, t, logger)
+        try:
+            instances = _enumerate_rule_instances(
+                root_dir, smk, input_json, t, logger)
+        except ValueError as exc:
+            if "has no jobs in the current DAG" in str(exc):
+                logger.warning(
+                    "[%s] %s — skipping this --forcerun target",
+                    wf_name, exc)
+                continue
+            raise
         wildcarded = [inst for inst in instances if inst]
         if not wildcarded:
             expanded.append(t)

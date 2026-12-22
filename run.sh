@@ -135,8 +135,8 @@ python ${SCRIPT_DIR}/run.py \
     --Params.workflow.aligner cellranger \
     --rerun-triggers mtime \
     --design /data/16T/luosg/data/scRNAseq/design_scRNAseq_mouse.json \
-    --dry-run \
     --forcerun pseudobulk_ora_gsea_cross_cell
+    # --dry-run \
 
 # python ${SCRIPT_DIR}/run.py \
 #   -m /data/16T/luosg/data/meta_Fiberseq_Totipotency.tsv \

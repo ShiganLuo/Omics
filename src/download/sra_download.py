@@ -628,6 +628,142 @@ def aria2c_download_single(
     return True
 
 
+_ENA_ERROR_MARKER = b"<Error><Code>"
+
+
+def _scan_ena_error_spans(path: Path, chunk_size: int = 8 << 20) -> List[Tuple[int, int]]:
+    """扫描落盘数据里被注入的 ENA 错误 XML 片段。
+
+    Parameters
+    ----------
+    path : Path
+        File to scan.
+    chunk_size : int, default=8MiB
+        Read chunk size.
+
+    Returns
+    -------
+    List[Tuple[int, int]]
+        Inclusive (start, end) byte offsets of each injected error XML.
+    """
+    spans: List[Tuple[int, int]] = []
+    with path.open("rb") as fh:
+        pos = 0
+        carry = b""
+        while True:
+            buf = fh.read(chunk_size)
+            if not buf:
+                break
+            data = carry + buf
+            base = pos - len(carry)
+            idx = 0
+            while True:
+                i = data.find(_ENA_ERROR_MARKER, idx)
+                if i < 0:
+                    break
+                end = data.find(b"</Error>", i)
+                if end < 0:
+                    break
+                spans.append((base + i, base + end + len(b"</Error>") - 1))
+                idx = end + 8
+            pos += len(buf)
+            carry = data[-len(_ENA_ERROR_MARKER):]
+    return spans
+
+
+def _repair_ena_error_spans(path: Path, url: str, pad: int = 4096, max_rounds: int = 3) -> bool:
+    """重新抓取含 ENA 错误 XML 的字节段并回填原位。
+
+    ENA 在传输中断时会把 ``<Error><Code>...`` 响应体写进数据流，aria2c/curl
+    会把它当作 payload 落盘。这里按偏移量重抓覆盖该处的字节段。
+
+    Parameters
+    ----------
+    path : Path
+        Local file repaired in place.
+    url : str
+        Remote URL of the same file.
+    pad : int, default=4096
+        Extra bytes refetched on each side of an error span.
+    max_rounds : int, default=3
+        Maximum scan/repair rounds.
+
+    Returns
+    -------
+    bool
+        True when no injected error XML remains.
+    """
+    for _ in range(max_rounds):
+        spans = _scan_ena_error_spans(path)
+        if not spans:
+            return True
+        size = path.stat().st_size
+        for start, end in spans:
+            lo = max(0, start - pad)
+            hi = min(size - 1, end + pad)
+            for attempt in range(3):
+                tmp = path.with_name(f"{path.name}.patch{attempt}")
+                if not _curl_download_range(url, tmp, (lo, hi)):
+                    tmp.unlink(missing_ok=True)
+                    continue
+                data = tmp.read_bytes()
+                tmp.unlink(missing_ok=True)
+                if len(data) != hi - lo + 1 or _ENA_ERROR_MARKER in data:
+                    continue
+                with path.open("r+b") as fh:
+                    fh.seek(lo)
+                    fh.write(data)
+                logger.info(f"[repair] {path.name} 回填 {lo}-{hi} ({hi - lo + 1}B)")
+                break
+            else:
+                return False
+    return not _scan_ena_error_spans(path)
+
+
+def _aria2c_fetch_verified(local: Path, url: str, dest: Path) -> bool:
+    """下载单个 fastq.gz 并做 gzip 校验。
+
+    Parameters
+    ----------
+    local : Path
+        Local target file path.
+    url : str
+        Remote URL of this file.
+    dest : Path
+        Destination directory passed to aria2c.
+
+    Returns
+    -------
+    bool
+        True when the local file passes gzip validation.
+
+    Notes
+    -----
+    aria2c 非 0 退出表示文件未下完，保留 .gz 与 .aria2 控制文件，下一次尝试
+    由 aria2c --continue 续传；aria2c 退出 0 但 gzip 校验失败时，先尝试回填
+    ENA 注入的错误 XML（见 :func:`_repair_ena_error_spans`），修补无效才删除重下。
+    """
+    if local.exists() and verify_fastq_gzip(local):
+        return True
+    if local.exists() and not Path(str(local) + ".aria2").exists():
+        if _repair_ena_error_spans(local, url) and verify_fastq_gzip(local):
+            logger.info(f"[aria2c] {local.name} 已有文件的错误片段回填后 gzip 校验通过")
+            return True
+    completed = aria2c_download_single(url, dest)
+    if completed and verify_fastq_gzip(local):
+        return True
+    if completed:
+        if _repair_ena_error_spans(local, url) and verify_fastq_gzip(local):
+            logger.info(f"[aria2c] {local.name} 错误片段回填后 gzip 校验通过")
+            return True
+        logger.warning(f"[aria2c] {local.name} 已下完但 gzip 校验失败，删除后重下")
+        local.unlink(missing_ok=True)
+        Path(str(local) + ".aria2").unlink(missing_ok=True)
+    else:
+        logger.warning(f"[aria2c] {local.name} 未下完，保留断点文件，下次续传")
+    return False
+
+
 def aria2c_download_single_srr(srr_id: str, library_type: str, dest: Path) -> bool:
     """从 ENA HTTP 使用 aria2c 多线程下载单个 SRR 的 fastq.gz
 
@@ -651,37 +787,30 @@ def aria2c_download_single_srr(srr_id: str, library_type: str, dest: Path) -> bo
     logger.info(f"[aria2c] {srr_id} 候选 URL:\n    " + "\n    ".join(urls))
 
     if library_type == "PAIRED":
-        ok1 = (local[0].exists() and verify_fastq_gzip(local[0])) or aria2c_download_single(urls[0], dest)
-        if ok1 and verify_fastq_gzip(local[0]):
-            ok2 = (local[1].exists() and verify_fastq_gzip(local[1])) or aria2c_download_single(urls[1], dest)
-            if ok2 and verify_fastq_gzip(local[1]):
+        ok1 = _aria2c_fetch_verified(local[0], urls[0], dest)
+        if ok1:
+            ok2 = _aria2c_fetch_verified(local[1], urls[1], dest)
+            if ok2:
                 return True
             logger.warning(f"[aria2c] {srr_id}_2 下载失败，尝试 single-end fallback")
-            local[1].unlink(missing_ok=True)
         else:
             logger.warning(f"[aria2c] {srr_id}_1 下载失败，尝试 single-end fallback")
-            local[0].unlink(missing_ok=True)
 
         if probe_ena_http_file(urls[2]) == "file":
-            if aria2c_download_single(urls[2], dest):
-                if verify_fastq_gzip(local[2]):
-                    local[0].unlink(missing_ok=True)
-                    local[1].unlink(missing_ok=True)
-                    return True
+            if _aria2c_fetch_verified(local[2], urls[2], dest):
+                local[0].unlink(missing_ok=True)
+                local[1].unlink(missing_ok=True)
+                return True
         else:
             logger.warning(f"[aria2c] {srr_id}.fastq.gz 不在 ENA 上，跳过 single-end 回退")
         return False
     else:
         for i in (2, 0, 1):
-            if aria2c_download_single(urls[i], dest):
-                if verify_fastq_gzip(local[i]):
-                    for j in range(3):
-                        if j != i:
-                            local[j].unlink(missing_ok=True)
-                    return True
-                else:
-                    logger.warning(f"[aria2c] {local[i].name} gzip 校验失败，删除后尝试下一个候选")
-                    local[i].unlink(missing_ok=True)
+            if _aria2c_fetch_verified(local[i], urls[i], dest):
+                for j in range(3):
+                    if j != i:
+                        local[j].unlink(missing_ok=True)
+                return True
         return False
 
 
@@ -1078,7 +1207,7 @@ def sra_download_single_srr(srr_id: str, library_type: str, dest: Path) -> bool:
 
 
 
-def spin_until_success(try_func, desc: str, sleep_base: int, sleep_max: int, max_retries: int = 10) -> bool:
+def spin_until_success(try_func, desc: str, sleep_base: int, sleep_max: int, max_retries: int = 3) -> bool:
     """Spin with exponential backoff until try_func succeeds or retries run out.
 
     Parameters
@@ -1091,7 +1220,7 @@ def spin_until_success(try_func, desc: str, sleep_base: int, sleep_max: int, max
         Initial retry interval in seconds.
     sleep_max : int
         Upper bound of the retry interval in seconds.
-    max_retries : int, default=10
+    max_retries : int, default=3
         Maximum number of attempts.
 
     Returns
@@ -1153,7 +1282,7 @@ def download_spin(
     method: str,
     sleep_base: int,
     sleep_max: int,
-    max_retries: int = 10,
+    max_retries: int = 3,
     key: Optional[Path] = None,
     globus_tc: Optional["globus_sdk.TransferClient"] = None,
     globus_src_ep: Optional[str] = None,
@@ -1326,7 +1455,7 @@ def parse_args():
     p.add_argument("--jobs", type=int, default=1)
     p.add_argument("--sleep-base", type=int, default=10)
     p.add_argument("--sleep-max", type=int, default=300)
-    p.add_argument("--max-retries", type=int, default=10, help="单个 SRR 最大重试次数 (默认: 10)")
+    p.add_argument("--max-retries", type=int, default=3, help="单个 SRR 最大重试次数 (默认: 3)")
     p.add_argument("--default-layout", default=None, choices=["PAIRED", "SINGLE"],
                    help="layout 列缺失值时的默认值 (缺省 PAIRED)")
 

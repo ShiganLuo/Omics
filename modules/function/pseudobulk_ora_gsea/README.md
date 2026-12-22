@@ -191,6 +191,8 @@ pipeline 配置(`config/scRNAseq.json` 的
 （每单元 GSEA，恒定调度）→ `pseudobulk_ora_gsea_set_focus`
 （每单元一批：遍历 `sig_sets.tsv` 名册该单元显著集,产出全部 `set_focus/<set>/`
 表与图,只声明哨兵 `set_focus.done` 为 Snakemake output）→
+`pseudobulk_ora_gsea_set_locus`（每 comparison×cell×stem 一批,遍历 chains.tsv 选中集合,只声明 `<stem>.done`）→
+`pseudobulk_ora_gsea_set_locus_overview`（每 comparison 一批,只声明 `_overview.done`）→
 `pseudobulk_ora_gsea_set_locus_chain_index`（checkpoint，发现设计链，读
 `compare_design.json`）→ `pseudobulk_ora_gsea_set_locus_chain`（每链每细胞
 类型每集合的堆叠 set-locus 图，仅 `chain` 为 true 时
@@ -271,7 +273,8 @@ python workflow/Omics/run_module.py \
 | `pseudobulk_ora_gsea_go_kegg` | 1 单元 | \|units.txt\| | 单元发现层(modes/counters/include_subclusters) |
 | `pseudobulk_ora_gsea_gsea` | 1 单元 | \|units.txt\|(gsea_targets 再过滤一次) | 同上 |
 | `pseudobulk_ora_gsea_set_focus` | 1 单元(批处理):名册该单元全部显著集的 ora.tsv + 数据表 + figures×formats 图 | 有 ≥1 显著集的单元数(名册 sig_cells 组合在各单元内折叠) | set_focus_targets:modes/counters + sig_cells 门控;单元内按集合走 mtime 缓存 |
-| `pseudobulk_ora_gsea_set_locus_chain` | 1 (对比×细胞×集合),堆叠链图 | set_locus_chains.tsv 行数×stem×格式 | 链形裁剪(set_locus_policy) |
+| `pseudobulk_ora_gsea_set_locus` | 1 (counter/mode/tissue/comparison/cell_type/stem) 批处理:遍历 chains.tsv 该单元全部选中集合,按集合 mtime 缓存,只声明 `<stem>.done` 标记 | 有选中行的单元数×stem(如 mouse 151 个,旧逐集合展开为 23,252×格式) | 链形裁剪(set_locus_policy) + 输出层 gate |
+| `pseudobulk_ora_gsea_set_locus_overview` | 1 (counter/mode/tissue/comparison) 批处理:遍历该对比下 ≥2 细胞类型的选中集合,只声明 `_overview.done` 标记 | 有 ≥2 细胞集合的对比数(如 mouse 6 个,旧逐集合展开为 4,756) | 链形裁剪 + 输出层 ≥2 细胞门控 |
 | `pseudobulk_ora_gsea_cross_cell` | 1 (对比×集合×图型×格式) | cross_cell_index.tsv 行×图型×格式 | discover_cross_cell(连续对比经 --designs 排除) |
 | 收尾 | go_done / go_result / set_locus_policy | 各 1 | — |
 

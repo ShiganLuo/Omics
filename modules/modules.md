@@ -422,6 +422,10 @@ set_focus 1.2M 文件/11 万目录/18GB metadata，单次解析 >1 小时)。
    建节点，且缺文件时建图期即失败)。
 
 判断标准：输出数 = 父单元×子项且子项数可达万级 → 必须批处理。
+实例补充：pseudobulk_ora_gsea 的 set_locus（151 个 单元×stem 批作业替代 23,252 行逐集合作业）与
+set_locus_overview（6 个 comparison 批作业替代 4,756 个集合作业）按同一模式改造；
+批作业引擎按子项 mtime 缓存，且共用大表（chains.tsv/gsea.csv）须一次性加载或按
+(path, mtime) 缓存索引，不能在每个 wildcard 输入函数/每个子项里重扫。
 
 # temp 中间产物规范(强制)
 

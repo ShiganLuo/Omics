@@ -58,11 +58,25 @@ def step_nature(up, down, nes, gp):
     return "none"
 
 
-def collect(args):
-    with open(args.chains) as fh:
+def load_stats(path):
+    stats = {}
+    with open(path) as fh:
         fh.readline()
-        rows = [ln.rstrip("\n").split("\t") for ln in fh if ln.strip()]
-    rows = [r for r in rows
+        for ln in fh:
+            (unit, gsea, gmt, go_up, go_down, kegg_up, kegg_down,
+             gset_up, gset_down) = ln.rstrip("\n").split("\t")
+            stats[unit] = ora_source.UnitOra(
+                gmt, gsea, [go_up, kegg_up, gset_up],
+                [go_down, kegg_down, gset_down])
+    return stats
+
+
+def collect(args, rows_cache=None, stats=None, gsea_cache=None):
+    if rows_cache is None:
+        with open(args.chains) as fh:
+            fh.readline()
+            rows_cache = [ln.rstrip("\n").split("\t") for ln in fh if ln.strip()]
+    rows = [r for r in rows_cache
             if r[0] == args.counter and r[1] == args.mode
             and r[2] == args.tissue and r[3] == args.comparison
             and r[5] == args.set_name and r[7] in ("set_locus", "concordance")]
@@ -75,15 +89,8 @@ def collect(args):
             f"{len(cell_types)} cell type(s) ({', '.join(sorted(cell_types))}); "
             "a chain response-pattern overview needs >= 2 cell types "
             "(matches the cross_cell single_significant_cell skip)")
-    stats = {}
-    with open(args.stat_manifest) as fh:
-        fh.readline()
-        for ln in fh:
-            (unit, gsea, gmt, go_up, go_down, kegg_up, kegg_down,
-             gset_up, gset_down) = ln.rstrip("\n").split("\t")
-            stats[unit] = ora_source.UnitOra(
-                gmt, gsea, [go_up, kegg_up, gset_up],
-                [go_down, kegg_down, gset_down])
+    if stats is None:
+        stats = load_stats(args.stat_manifest)
     contrasts = rows[0][6].split(",")
     with open(args.design) as fh:
         design = json.load(fh)[args.tissue]
@@ -99,8 +106,14 @@ def collect(args):
             unit = f"{args.counter}/{args.mode}/{args.tissue}/{contrast}/{cell_type}"
             entry = stats[unit]
             pair = entry.stats(args.set_name)
-            g = pd.read_csv(entry.gsea_csv)
-            g = g[g["pathway"] == args.set_name].iloc[0]
+            if gsea_cache is not None:
+                g_all = gsea_cache.get(entry.gsea_csv)
+                if g_all is None:
+                    g_all = pd.read_csv(entry.gsea_csv)
+                    gsea_cache[entry.gsea_csv] = g_all
+            else:
+                g_all = pd.read_csv(entry.gsea_csv)
+            g = g_all[g_all["pathway"] == args.set_name].iloc[0]
             rec = {"cell_type": cell_type, "contrast": contrast,
                    "contrast_label": labels[contrast]}
             for d in ("up", "down"):
@@ -282,9 +295,79 @@ def draw_slope(df, contrasts, labels, out_base, fmts, dpi):
     plt.close(fig)
 
 
+args_set_name = ""
+
+
+def run_batch(args, fmts):
+    global args_set_name
+    with open(args.chains) as fh:
+        fh.readline()
+        rows = [ln.rstrip("\n").split("\t") for ln in fh if ln.strip()]
+    stats = load_stats(args.stat_manifest)
+    sets = {}
+    for r in rows:
+        if (r[0] == args.counter and r[1] == args.mode
+                and r[2] == args.tissue and r[3] == args.comparison
+                and r[7] in ("set_locus", "concordance")):
+            sets.setdefault(r[5], set()).add(r[4])
+    names = sorted([n for n, cells in sets.items() if len(cells) >= 2],
+                   key=lambda s: path_set(s))
+    print(f"[overview] batch {args.comparison}: {len(names)} set(s) with >=2 cell types")
+    os.makedirs(args.outdir, exist_ok=True)
+    shared_paths = [args.chains, args.stat_manifest, args.design]
+    seen_units = set()
+    for r in rows:
+        if (r[0] == args.counter and r[1] == args.mode
+                and r[2] == args.tissue and r[3] == args.comparison
+                and r[7] in ("set_locus", "concordance")):
+            for c in r[6].split(","):
+                unit = f"{r[0]}/{r[1]}/{r[2]}/{c}/{r[4]}"
+                if unit in seen_units or unit not in stats:
+                    continue
+                seen_units.add(unit)
+                e = stats[unit]
+                shared_paths += [e.gmt, e.gsea_csv] + e.up_files + e.down_files
+    newest = max((os.path.getmtime(p) for p in shared_paths
+                  if p and os.path.exists(p)), default=0.0)
+    gsea_cache = {}
+    processed = skipped = 0
+    for set_name in names:
+        out_dir = os.path.join(args.outdir, path_set(set_name))
+        expected = [os.path.join(out_dir, "summary.tsv"),
+                    os.path.join(out_dir, "nes_slope_matrix." + fmts[0])]
+        expected += [os.path.join(out_dir, "nes_slope_matrix." + f) for f in fmts[1:]]
+        if (not args.force_rerun and expected
+                and all(os.path.isfile(p) and os.path.getmtime(p) >= newest
+                        for p in expected)):
+            skipped += 1
+            continue
+        args.set_name = set_name
+        args_set_name = set_name
+        os.makedirs(out_dir, exist_ok=True)
+        df, contrasts, labels = collect(args, rows_cache=rows, stats=stats,
+                                        gsea_cache=gsea_cache)
+        df = df.sort_values(
+            ["group", "cell_type", "contrast_tag"],
+            key=lambda s: (s.map({g: i for i, g in enumerate(GROUP_ORDER)})
+                           if s.name == "group" else s))
+        df.to_csv(os.path.join(out_dir, "summary.tsv"), sep="\t", index=False)
+        draw_slope(df, contrasts, labels,
+                   os.path.join(out_dir, "nes_slope_matrix"), fmts, args.dpi)
+        processed += 1
+    print(f"[overview] batch {args.comparison}: processed={processed} cached={skipped} total={len(names)}")
+    if args.done_file:
+        done = os.path.abspath(args.done_file)
+        os.makedirs(os.path.dirname(done), exist_ok=True)
+        with open(done, "w") as fh:
+            fh.write(__import__("time").strftime("%Y%m%d_%H%M%S") + "\n")
+
+
 def main():
     ap = argparse.ArgumentParser()
-    ap.add_argument("--set", required=True, dest="set_name")
+    ap.add_argument("--set", required=False, default=None, dest="set_name")
+    ap.add_argument("--batch", action="store_true", default=False)
+    ap.add_argument("--done-file", default="")
+    ap.add_argument("--force-rerun", action="store_true", default=False)
     ap.add_argument("--chains", required=True)
     ap.add_argument("--stat-manifest", required=True)
     ap.add_argument("--design", required=True)
@@ -298,6 +381,10 @@ def main():
                     help="figure format, repeatable (default: png pdf)")
     ap.add_argument("--dpi", type=int, default=300)
     args = ap.parse_args()
+    fmts = args.format or ["png", "pdf"]
+    if args.batch:
+        run_batch(args, fmts)
+        return
     with open(args.chains) as fh:
         fh.readline()
         names = []
@@ -317,7 +404,6 @@ def main():
         args.set_name = names[0]
     global args_set_name
     args_set_name = args.set_name
-    fmts = args.format or ["png", "pdf"]
     os.makedirs(args.outdir, exist_ok=True)
     df, contrasts, labels = collect(args)
     df = df.sort_values(

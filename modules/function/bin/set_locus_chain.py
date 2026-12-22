@@ -686,7 +686,20 @@ def parse_args(argv: _t.List[str]) -> argparse.Namespace:
                              '"experimental": ...}, ...] in chain order; '
                              'when given, --design/--tissue/--comparison '
                              'are unused (RNAseq layout)')
-    parser.add_argument("--set", required=True, dest="set_name")
+    parser.add_argument("--set", required=False, default=None, dest="set_name")
+    parser.add_argument("--sets-roster", default="",
+                        help="batch mode: chains.tsv policy roster; process "
+                             "every selected set of --unit and --stem")
+    parser.add_argument("--unit", default="",
+                        help="batch mode unit: "
+                             "counter/mode/tissue/comparison/cell_type")
+    parser.add_argument("--stem", default="",
+                        help="batch mode stem: set_locus_chain | "
+                             "set_locus_concordance")
+    parser.add_argument("--focus-root", default="",
+                        help="batch mode: function/go_kegg/<counter>/<mode>/<tissue>")
+    parser.add_argument("--force-rerun", action="store_true", default=False)
+    parser.add_argument("--done-file", default="")
     parser.add_argument("--legend-prefix", default="Gene-set")
     parser.add_argument("--members", nargs="+", required=False, default=None,
                         help="data_ranked_set_members.tsv per contrast (chain order)")
@@ -739,19 +752,34 @@ def norm_set(name):
     """Comparison key that ignores the per-unit '(ID)' collision suffix."""
     return _ID_SUFFIX.sub("", str(name))
 
+_PATHWAY_CACHE = {}
+
+
 def _resolve_set(token_or_name: str, gsea_tables) -> str:
     """Accept the .smk's path token as well as the official set name."""
     import csv as _csv
-    candidates = []
-    for path in (gsea_tables or [])[:1]:
+    candidates = None
+    if gsea_tables:
+        path = gsea_tables[0]
         try:
-            with open(path, newline="") as fh:
-                for row in _csv.DictReader(fh):
-                    name = row.get("pathway")
-                    if name and name not in candidates:
-                        candidates.append(name)
+            key = (path, os.path.getmtime(path))
+            cached = _PATHWAY_CACHE.get(path)
+            if cached is not None and cached[0] == key[1]:
+                candidates = cached[1]
         except OSError:
             pass
+        if candidates is None:
+            candidates = []
+            try:
+                with open(path, newline="") as fh:
+                    for row in _csv.DictReader(fh):
+                        name = row.get("pathway")
+                        if name and name not in candidates:
+                            candidates.append(name)
+                _PATHWAY_CACHE[path] = (os.path.getmtime(path), candidates)
+            except OSError:
+                pass
+    candidates = candidates or []
     if token_or_name in candidates:
         return token_or_name
     if token_or_name in candidates:
@@ -770,24 +798,12 @@ def _resolve_set(token_or_name: str, gsea_tables) -> str:
     return hits[0] if len(hits) == 1 else token_or_name
 
 
-def main() -> None:
-    args = parse_args(sys.argv[1:])
-    if args.focus_dirs:
-        args.members = [os.path.join(d, "data_ranked_set_members.tsv")
-                        for d in args.focus_dirs]
-        args.es_curves = [os.path.join(d, "data_es_curve.tsv")
-                          for d in args.focus_dirs]
-        args.ora_tables = [os.path.join(d, "ora.tsv")
-                           for d in args.focus_dirs]
-    if not (args.members and args.es_curves and args.ora_tables):
-        raise ValueError(
-            "either --members/--es-curves/--ora-tables or --focus-dirs "
-            "must be given")
-    args.set_name = _resolve_set(args.set_name, args.gsea_tables)
-    if args.legend_prefix == "Gene-set":
-        args.legend_prefix = args.set_name
-    if args.log:
-        os.makedirs(os.path.dirname(os.path.abspath(args.log)), exist_ok=True)
+def _path_token(name: str) -> str:
+    return (str(name).replace(" ", "_").replace("/", "_")
+            .replace(",", "_").replace(chr(39), "").replace(chr(34), ""))
+
+
+def _setup_logger():
     import logging
     logger = logging.getLogger("set_locus_chain")
     if not logger.handlers:
@@ -796,23 +812,32 @@ def main() -> None:
                                                "| %(name)s | %(message)s"))
         logger.addHandler(handler)
     logger.setLevel(logging.INFO)
+    return logger
 
+
+def _load_chain(args: argparse.Namespace) -> list:
     if args.chain_json:
         chain = json.loads(args.chain_json)
         for item in chain:
             item.setdefault("unit_contrast", item["contrast"])
-    else:
-        if not (args.design and args.tissue and args.comparison):
-            raise ValueError(
-                "either --chain-json or all of --design/--tissue/--comparison "
-                "must be given")
-        with open(args.design) as fh:
-            design = json.load(fh)
-        chain = chain_from_design(design, args.tissue, args.comparison)
-        if not chain:
-            raise ValueError(
-                f"comparison {args.comparison!r} not found in {args.design} "
-                f"tissue {args.tissue!r}")
+        return chain
+    if not (args.design and args.tissue and args.comparison):
+        raise ValueError(
+            "either --chain-json or all of --design/--tissue/--comparison "
+            "must be given")
+    with open(args.design) as fh:
+        design = json.load(fh)
+    chain = chain_from_design(design, args.tissue, args.comparison)
+    if not chain:
+        raise ValueError(
+            f"comparison {args.comparison!r} not found in {args.design} "
+            f"tissue {args.tissue!r}")
+    return chain
+
+
+def render_one(args: argparse.Namespace, chain: list, logger,
+               gsea_cache: _t.Optional[dict] = None) -> None:
+    """Render the selected figure method for the current args.set_name."""
     n = len(chain)
     if not (len(args.members) == len(args.es_curves)
             == len(args.ora_tables) == len(args.gsea_tables) == n):
@@ -837,7 +862,12 @@ def main() -> None:
                 f"ES curve length {len(running)} != ranked list length "
                 f"{len(ranked)} for {item['contrast']}")
         ora = pd.read_csv(args.ora_tables[i], sep="\t")
-        table = load_gsea_table(args.gsea_tables[i])
+        if gsea_cache is not None and args.gsea_tables[i] in gsea_cache:
+            table = gsea_cache[args.gsea_tables[i]]
+        else:
+            table = load_gsea_table(args.gsea_tables[i])
+            if gsea_cache is not None:
+                gsea_cache[args.gsea_tables[i]] = table
         row = gsea_row(table, args.set_name)
         letter = chr(ord("A") + i) if n > 1 else ""
         tag = letter
@@ -897,6 +927,116 @@ def main() -> None:
                            gene_col=args.gene_col,
                            logfc_col=args.logfc_col,
                            padj_col=args.padj_col)
+
+
+def _files_newest_mtime(paths: _t.List[str]) -> float:
+    return max((os.path.getmtime(p) for p in paths if p and os.path.exists(p)),
+               default=0.0)
+
+
+def run_batch(args: argparse.Namespace, chain: list, logger) -> None:
+    """Batch one comparison/cell/stem: walk rostered sets, render + cache."""
+    if args.stem not in ("set_locus_chain", "set_locus_concordance"):
+        raise ValueError(f"unknown --stem {args.stem!r}")
+    figure = "set_locus" if args.stem == "set_locus_chain" else "concordance"
+    args.figures = [figure]
+    parts = args.unit.split("/")
+    if len(parts) != 5:
+        raise ValueError(
+            f"--unit must be counter/mode/tissue/comparison/cell_type: "
+            f"{args.unit!r}")
+    counter, mode, tissue, comparison, cell_type = parts
+    rows = []
+    with open(args.sets_roster) as fh:
+        fh.readline()
+        for ln in fh:
+            if not ln.strip():
+                continue
+            r = ln.rstrip("\n").split("\t")
+            if (r[0] == counter and r[1] == mode and r[2] == tissue
+                    and r[3] == comparison and r[4] == cell_type
+                    and r[7] == figure):
+                rows.append(r)
+    seen = set()
+    tokens = []
+    for r in rows:
+        tok = _path_token(r[5])
+        if tok not in seen:
+            seen.add(tok)
+            tokens.append((tok, r[5], r[6].split(",")))
+    logger.info(f"batch {args.unit} [{args.stem}]: {len(tokens)} set(s)")
+    os.makedirs(args.out, exist_ok=True)
+    out_root = args.out
+    formats = args.formats or ["png"]
+    force = bool(args.force_rerun)
+    default_legend = args.legend_prefix == "Gene-set"
+    gsea_cache = {}
+    shared_inputs = [args.design, args.sets_roster] + list(args.gsea_tables or [])
+    if figure == "concordance":
+        shared_inputs += list(args.degs or []) + list(args.up_lists or []) + list(args.down_lists or [])
+    processed = skipped = 0
+    for token, set_name, contrasts in tokens:
+        focus_dirs = [os.path.join(args.focus_root, c, cell_type,
+                                   "set_focus", token) for c in contrasts]
+        args.members = [os.path.join(d, "data_ranked_set_members.tsv") for d in focus_dirs]
+        args.es_curves = [os.path.join(d, "data_es_curve.tsv") for d in focus_dirs]
+        args.ora_tables = [os.path.join(d, "ora.tsv") for d in focus_dirs]
+        for p in args.members + args.es_curves + args.ora_tables:
+            if not os.path.isfile(p):
+                raise FileNotFoundError(f"set_focus input missing: {p}")
+        out_base = os.path.join(args.out, token, args.stem)
+        os.makedirs(os.path.dirname(out_base), exist_ok=True)
+        expected = [f"{out_base}.{fmt}" for fmt in formats]
+        newest = _files_newest_mtime(shared_inputs + args.members + args.es_curves + args.ora_tables)
+        if (not force and expected
+                and all(os.path.isfile(p) and os.path.getmtime(p) >= newest
+                        for p in expected)):
+            skipped += 1
+            continue
+        args.set_name = _resolve_set(set_name, args.gsea_tables)
+        args.legend_prefix = args.set_name if default_legend else args.legend_prefix
+        args.out = out_base
+        args.concordance_out = out_base
+        render_one(args, chain, logger, gsea_cache=gsea_cache)
+        args.out = out_root
+        args.legend_prefix = "Gene-set" if default_legend else args.legend_prefix
+        processed += 1
+    logger.info(f"batch {args.unit} [{args.stem}]: processed={processed} "
+                f"cached={skipped} total={len(tokens)}")
+    if args.done_file:
+        done_path = os.path.abspath(args.done_file)
+        os.makedirs(os.path.dirname(done_path), exist_ok=True)
+        with open(done_path, "w") as fh:
+            fh.write(__import__("time").strftime("%Y%m%d_%H%M%S") + "\n")
+
+
+def main() -> None:
+    args = parse_args(sys.argv[1:])
+    if args.log:
+        os.makedirs(os.path.dirname(os.path.abspath(args.log)), exist_ok=True)
+    import logging
+    logger = _setup_logger()
+    chain = _load_chain(args)
+    if args.sets_roster:
+        run_batch(args, chain, logger)
+        return
+    if args.focus_dirs:
+        args.members = [os.path.join(d, "data_ranked_set_members.tsv")
+                        for d in args.focus_dirs]
+        args.es_curves = [os.path.join(d, "data_es_curve.tsv")
+                          for d in args.focus_dirs]
+        args.ora_tables = [os.path.join(d, "ora.tsv")
+                           for d in args.focus_dirs]
+    if not (args.members and args.es_curves and args.ora_tables):
+        raise ValueError(
+            "either --members/--es-curves/--ora-tables or --focus-dirs "
+            "must be given")
+    if not args.set_name:
+        raise ValueError("--set is required outside batch mode")
+    args.set_name = _resolve_set(args.set_name, args.gsea_tables)
+    if args.legend_prefix == "Gene-set":
+        args.legend_prefix = args.set_name
+    render_one(args, chain, logger)
 
 
 if __name__ == "__main__":

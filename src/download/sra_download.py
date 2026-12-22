@@ -519,6 +519,28 @@ def ascp_download(remote: str, dest: Path, key: Path) -> bool:
     return True
 
 
+def _verified_with_repair(local: Path, http_url: str) -> bool:
+    """gzip 校验；失败时回填 ENA 注入的错误 XML 后再校验。
+
+    Parameters
+    ----------
+    local : Path
+        Local file to verify.
+    http_url : str
+        ENA HTTPS URL of the same file, used to refetch corrupted spans.
+
+    Returns
+    -------
+    bool
+        True when the file passes gzip validation.
+    """
+    if verify_fastq_gzip(local):
+        return True
+    if local.exists() and _repair_ena_error_spans(local, http_url):
+        return verify_fastq_gzip(local)
+    return False
+
+
 def ena_download_single_srr(
     srr_id: str,
     library_type: str,
@@ -526,6 +548,7 @@ def ena_download_single_srr(
     key: Path,
 ):
     paths = build_ena_paths(srr_id)
+    urls = build_ena_http_urls(srr_id)
     local = [dest / Path(p).name for p in paths]
     dest.mkdir(parents=True, exist_ok=True)
     logger.info(f"[ascp] {srr_id} 候选远端路径:\n    " + "\n    ".join(paths))
@@ -533,17 +556,18 @@ def ena_download_single_srr(
     if library_type == "PAIRED":
         if ascp_download(paths[0], dest, key) and \
                 ascp_download(paths[1], dest, key):
-            return verify_fastq_gzip(local[0]) and verify_fastq_gzip(local[1])
-        if probe_ena_http_file(build_ena_http_urls(srr_id)[2]) == "file":
+            return _verified_with_repair(local[0], urls[0]) and _verified_with_repair(local[1], urls[1])
+        probe = probe_ena_http_file(urls[2])
+        if probe in ("file", "unknown"):
             if ascp_download(paths[2], dest, key):
-                return verify_fastq_gzip(local[2])
+                return _verified_with_repair(local[2], urls[2])
         else:
-            logger.warning(f"[ascp] {srr_id}.fastq.gz 不在 ENA 上，跳过 single-end 回退")
+            logger.warning(f"[ascp] {srr_id}.fastq.gz 不在 ENA 上 (probe={probe})，跳过 single-end 回退")
         return False
     else:
         for i in (2, 0, 1):
             if ascp_download(paths[i], dest, key):
-                if verify_fastq_gzip(local[i]):
+                if _verified_with_repair(local[i], urls[i]):
                     return True
         return False
 
@@ -796,13 +820,14 @@ def aria2c_download_single_srr(srr_id: str, library_type: str, dest: Path) -> bo
         else:
             logger.warning(f"[aria2c] {srr_id}_1 下载失败，尝试 single-end fallback")
 
-        if probe_ena_http_file(urls[2]) == "file":
+        probe = probe_ena_http_file(urls[2])
+        if probe in ("file", "unknown"):
             if _aria2c_fetch_verified(local[2], urls[2], dest):
                 local[0].unlink(missing_ok=True)
                 local[1].unlink(missing_ok=True)
                 return True
         else:
-            logger.warning(f"[aria2c] {srr_id}.fastq.gz 不在 ENA 上，跳过 single-end 回退")
+            logger.warning(f"[aria2c] {srr_id}.fastq.gz 不在 ENA 上 (probe={probe})，跳过 single-end 回退")
         return False
     else:
         for i in (2, 0, 1):

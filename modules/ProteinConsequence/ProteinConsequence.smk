@@ -61,6 +61,8 @@ rule proteinconsequence_analyze:
         unpack(pc_analyze_inputs),
     output:
         detail = outdir + "/variant_consequence_detail.tsv",
+        wildtype_fasta = outdir + "/protein_sequences_wildtype.fasta",
+        mutant_fasta = outdir + "/protein_sequences_mutant.fasta",
     log:
         logdir + "/proteinconsequence_analyze.log"
     threads: rule_res("proteinconsequence_analyze").get("threads", 1)
@@ -129,7 +131,7 @@ rule proteinconsequence_figures:
     input:
         unpack(pc_figures_inputs),
     output:
-        readingframe = outdir + "/variant_readingframe_consequence.png",
+        readingframe = outdir + "/readingframe_figures.tsv",
         structure = (outdir + "/structure_figures.tsv") if structures_dir else [],
     log:
         logdir + "/proteinconsequence_figures.log"
@@ -196,5 +198,7 @@ rule proteinconsequence_result:
     """Result aggregation rule for subworkflow use rule import."""
     input:
         detail = outdir + "/variant_consequence_detail.tsv",
-        readingframe = outdir + "/variant_readingframe_consequence.png",
+        wildtype_fasta = outdir + "/protein_sequences_wildtype.fasta",
+        mutant_fasta = outdir + "/protein_sequences_mutant.fasta",
+        readingframe = outdir + "/readingframe_figures.tsv",
         structure = (outdir + "/structure_figures.tsv") if structures_dir else [],

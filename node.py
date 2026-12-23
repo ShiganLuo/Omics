@@ -1919,7 +1919,9 @@ def runMutation(
                     for sample_id in (_pc_burden.get("sample_snv_vcf_dict") or {})
                 }
             outfiles.append(f"{outdir}/stability/ProteinConsequence/variant_consequence_detail.tsv")
-            outfiles.append(f"{outdir}/stability/ProteinConsequence/variant_readingframe_consequence.png")
+            outfiles.append(f"{outdir}/stability/ProteinConsequence/protein_sequences_wildtype.fasta")
+            outfiles.append(f"{outdir}/stability/ProteinConsequence/protein_sequences_mutant.fasta")
+            outfiles.append(f"{outdir}/stability/ProteinConsequence/readingframe_figures.tsv")
             if _pc_cfg.get("structures_dir"):
                 outfiles.append(f"{outdir}/stability/ProteinConsequence/structure_figures.tsv")
 
@@ -4763,7 +4765,9 @@ def runDR(
                 }
             outfiles.append(f"{outdir}/DNA/stability/variantmap/variantmap_program_variant.tsv")
             outfiles.append(f"{outdir}/DNA/stability/ProteinConsequence/variant_consequence_detail.tsv")
-            outfiles.append(f"{outdir}/DNA/stability/ProteinConsequence/variant_readingframe_consequence.png")
+            outfiles.append(f"{outdir}/DNA/stability/ProteinConsequence/protein_sequences_wildtype.fasta")
+            outfiles.append(f"{outdir}/DNA/stability/ProteinConsequence/protein_sequences_mutant.fasta")
+            outfiles.append(f"{outdir}/DNA/stability/ProteinConsequence/readingframe_figures.tsv")
             if _pc_cfg.get("structures_dir"):
                 outfiles.append(f"{outdir}/DNA/stability/ProteinConsequence/structure_figures.tsv")
 

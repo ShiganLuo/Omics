@@ -64,6 +64,15 @@ def write_tsv(path, columns, rows):
             w.writerow(r)
 
 
+def write_fasta(path, records):
+    """Write FASTA records; records = [(header_without_gt, sequence), ...]."""
+    with open(path, "w") as fh:
+        for header, seq in records:
+            fh.write(">%s\n" % header)
+            for k in range(0, len(seq), 60):
+                fh.write(seq[k:k + 60] + "\n")
+
+
 class Fasta:
     """Region reader on a FASTA with a .fai index."""
 
@@ -261,6 +270,7 @@ def analyze(args):
                           {v.get("Feature", "") for v in csq.values()})
 
     out = []
+    wt_records, mut_records = [], []
     for r in events:
         loc, sub = r["variant"].split()
         chrom, pos = loc.split(":")
@@ -285,12 +295,22 @@ def analyze(args):
                "hu_protein": (cs.get("SWISSPROT") or cs.get("TREMBL") or "").split(".")[0]}
 
         p = int(pos)
+        token = f"{r['gene']}_{r['sample_id']}_{pos}_{ref}{alt}"
         if term == "stop_gained":
             idx = [k for k, (a, b) in enumerate(ex) if a <= p <= b][0]
             rank = ranks[idx]
             pp = int(cs["Protein_position"].split("-")[0])
             last = ex[order[-1]]
             dist = ((last[0] - 1) - p) if d["strand"] == "+" else (p - (last[1] + 1))
+            wt_pep, _ = translate(transcript_sequence(fasta, d)[cds_offset(d):])
+            mut_pep = wt_pep[:pp - 1]
+            wt_records.append((f"{token}_WT {r['gene']} {r['variant']} {term} "
+                               f"transcript={tid} aa={prot_aa}",
+                               wt_pep))
+            mut_records.append((f"{token}_MUT {r['gene']} {r['variant']} {term} "
+                                f"transcript={tid} stop_at_codon={pp} "
+                                f"aa={len(mut_pep)}",
+                                mut_pep))
             row.update(affected_exon=rank, protein_pos=pp,
                        retained_frac=round(pp / prot_aa, 3), jul_dist_bp=dist,
                        nmd="escape" if (rank == n or dist <= 55) else "prone")
@@ -316,6 +336,14 @@ def analyze(args):
                     break
                 shared += 1
             junc, junc_end = exon_cds_codon_range(d, idx)
+            wt_records.append((f"{token}_WT {r['gene']} {r['variant']} {term} "
+                               f"transcript={tid} aa={prot_aa}",
+                               wt_pep))
+            mut_records.append((f"{token}_MUT {r['gene']} {r['variant']} {term} "
+                                f"transcript={tid} exon{rank}_skipped "
+                                f"frame={'in-frame' if elen % 3 == 0 else 'frameshift'} "
+                                f"aa={len(pep)}",
+                                pep))
             row.update(affected_exon=rank, affected_exon_len=elen,
                        frame="in-frame" if elen % 3 == 0 else "frameshift",
                        skip_peptide_aa=len(pep), skip_stop_aa=stop_i,
@@ -329,6 +357,10 @@ def analyze(args):
     os.makedirs(args.outdir, exist_ok=True)
     write_tsv(os.path.join(args.outdir, "variant_consequence_detail.tsv"),
               DETAIL_COLUMNS, out)
+    write_fasta(os.path.join(args.outdir, "protein_sequences_wildtype.fasta"),
+                wt_records)
+    write_fasta(os.path.join(args.outdir, "protein_sequences_mutant.fasta"),
+                mut_records)
     print(f"analyze: {len(out)} truncating events -> "
           f"{os.path.join(args.outdir, 'variant_consequence_detail.tsv')}")
 
@@ -428,7 +460,8 @@ def plt_rect(xy, w, h, **kw):
     return Rectangle(xy, w, h, **kw)
 
 
-def readingframe_figure(detail, gtf, fasta_path, outdir, dpi):
+def readingframe_figures(detail, gtf, fasta_path, outdir, dpi):
+    """One codon-level reading-frame PNG per gene + readingframe_figures.tsv."""
     import matplotlib
     matplotlib.use("Agg")
     import matplotlib.pyplot as plt
@@ -438,116 +471,137 @@ def readingframe_figure(detail, gtf, fasta_path, outdir, dpi):
     fasta = Fasta(fasta_path)
     tx = load_transcripts(gtf, {r["gene"] for r in events},
                           {r["transcript"] for r in events})
+    per_gene = OrderedDict()
+    for row in events:
+        per_gene.setdefault(row["gene"], []).append(row)
+    manifest = []
+    for gene, rows in per_gene.items():
+        n_ev = len(rows)
+        per_in = 2.45
+        fig_h = per_in * n_ev + 0.35
+        fig = plt.figure(figsize=(6.1, fig_h))
+        for k, row in enumerate(rows):
+            tid = row["transcript"]
+            d = tx[tid]
+            rank = int(row["affected_exon"])
+            elen = int(row["affected_exon_len"])
+            junc = int(row["exon_codon_start"])
+            elen_end = int(row["exon_codon_end"])
+            wt = transcript_sequence(fasta, d)[cds_offset(d):]
+            sk = transcript_sequence(fasta, d, skip_rank=rank)[cds_offset(d):]
+            prot = int(row["protein_aa"])
+            lo = max(1, junc - 4)
+            hi = junc + 6
+            top = 0.08 + k * per_in
+            y_head = 1.0 - top / fig_h
+            axis_h = 1.55 / fig_h
+            y_ax = 1.0 - (top + 0.32 + 1.55) / fig_h
+            ax = fig.add_axes([0.135, y_ax, 0.85, axis_h])
 
-    n_ev = len(events)
-    per_in = 2.45
-    fig_h = per_in * n_ev + 0.35
-    fig = plt.figure(figsize=(6.1, fig_h))
-    for k, row in enumerate(events):
-        tid = row["transcript"]
-        d = tx[tid]
-        rank = int(row["affected_exon"])
-        elen = int(row["affected_exon_len"])
-        junc = int(row["exon_codon_start"])
-        elen_end = int(row["exon_codon_end"])
-        wt = transcript_sequence(fasta, d)[cds_offset(d):]
-        sk = transcript_sequence(fasta, d, skip_rank=rank)[cds_offset(d):]
-        prot = int(row["protein_aa"])
-        lo = max(1, junc - 4)
-        hi = junc + 6
-        top = 0.08 + k * per_in
-        y_head = 1.0 - top / fig_h
-        axis_h = 1.55 / fig_h
-        y_ax = 1.0 - (top + 0.32 + 1.55) / fig_h
-        ax = fig.add_axes([0.135, y_ax, 0.85, axis_h])
+            if row["frame"] == "in-frame":
+                del_aa = elen // 3
+                after = junc + del_aa
+                wt_items = (_codon_items(wt, lo, junc - 1, "same",
+                                         {lo: lo, junc - 1: junc - 1})
+                            + [dict(kind="block", width=3.0,
+                                    text=f"exon {rank}\naa {junc}\u2013{junc + del_aa - 1}",
+                                    facecolor=STYLE["exon"]["bg"],
+                                    edgecolor=STYLE["exon"]["edge"])]
+                            + _codon_items(wt, after, after + 6, "same",
+                                           {after: after, after + 6: after + 6})
+                            + [dict(kind="note", width=1.5,
+                                    text=f"\u2192 {prot} aa")])
+                mut_items = (_codon_items(sk, lo, junc - 1, "same",
+                                          {lo: lo, junc - 1: junc - 1})
+                             + [dict(kind="block", width=3.0,
+                                     text=f"deleted\n{del_aa} aa",
+                                     facecolor="white", edgecolor="#9E9E9E",
+                                     hatch="////")]
+                             + _codon_items(sk, junc, junc + 6, "same",
+                                            {junc: after, junc + 6: after + 6})
+                             + [dict(kind="note", width=1.5,
+                                     text=f"\u2192 {prot - del_aa} aa")])
+                jx = junc - lo
+                ncod = 4 + 3.0 + 7 + 1.5 + 0.4
+                desc = (f"{elen} bp skipped = {del_aa} complete codons: the frame is preserved, "
+                        f"residues {junc}\u2013{junc + del_aa - 1} are deleted\n"
+                        f"and codon {after} directly follows codon {junc - 1} "
+                        f"({prot} \u2192 {prot - del_aa} aa)")
+                junc_wt = f"exon {rank - 1} | exon {rank}"
+                junc_mut = f"exon {rank - 1} | exon {rank + 1}"
+            else:
+                stop_i = int(row["skip_stop_aa"]) + 1
+                shared = int(row["skip_shared_aa"])
+                end_hi = min(hi, stop_i - 1)
+                wt_items = (_codon_items(wt, lo, junc - 1, "same", {lo: lo, junc - 1: junc - 1})
+                            + _codon_items(wt, junc, hi, "exon", {junc: junc, hi: hi})
+                            + [dict(kind="block", width=0.9, text="\u2026",
+                                    facecolor="white", edgecolor="#C8C8C8")]
+                            + _codon_items(wt, stop_i, stop_i, "exon", {stop_i: stop_i})
+                            + [dict(kind="note", width=1.5,
+                                    text=f"\u2192 {prot} aa")])
+                mut_items = (_codon_items(sk, lo, junc - 1, "same", {lo: lo, junc - 1: junc - 1})
+                             + _codon_items(sk, junc, end_hi, "alt",
+                                            {junc: junc, end_hi: end_hi})
+                             + [dict(kind="block", width=0.9, text="\u2026",
+                                     facecolor="white", edgecolor="#C8C8C8")]
+                             + [dict(kind="codon", seq=sk[3 * (stop_i - 1):3 * stop_i],
+                                     aa="*", style="stop", num=stop_i)]
+                             + [dict(kind="note", width=1.5,
+                                     text=f"\u2192 ends: {row['skip_peptide_aa']} aa")])
+                jx = junc - lo
+                ncod = (hi - lo + 1) + 0.9 + 1 + 1.5 + 0.4
+                desc = (f"{elen} bp skipped = {elen // 3} codons + {elen % 3} nt: the frame shifts by "
+                        f"{elen % 3} nt after codon {shared}, so mutant codons {junc}\u2013{end_hi}\n"
+                        f"differ from wild type at the same position; the new frame ends at a stop "
+                        f"codon ({row['skip_peptide_aa']} aa peptide, not {prot} aa)")
+                junc_wt = f"exon {rank - 1} | exon {rank}  ({junc}\u2013{elen_end})"
+                junc_mut = f"exon {rank - 1} | exon {rank + 1}"
 
-        if row["frame"] == "in-frame":
-            del_aa = elen // 3
-            after = junc + del_aa
-            wt_items = (_codon_items(wt, lo, junc - 1, "same",
-                                     {lo: lo, junc - 1: junc - 1})
-                        + [dict(kind="block", width=3.0,
-                                text=f"exon {rank}\naa {junc}\u2013{junc + del_aa - 1}",
-                                facecolor=STYLE["exon"]["bg"],
-                                edgecolor=STYLE["exon"]["edge"])]
-                        + _codon_items(wt, after, after + 6, "same",
-                                       {after: after, after + 6: after + 6})
-                        + [dict(kind="note", width=1.5,
-                                text=f"\u2192 {prot} aa")])
-            mut_items = (_codon_items(sk, lo, junc - 1, "same",
-                                      {lo: lo, junc - 1: junc - 1})
-                         + [dict(kind="block", width=3.0,
-                                 text=f"deleted\n{del_aa} aa",
-                                 facecolor="white", edgecolor="#9E9E9E",
-                                 hatch="////")]
-                         + _codon_items(sk, junc, junc + 6, "same",
-                                        {junc: after, junc + 6: after + 6})
-                         + [dict(kind="note", width=1.5,
-                                 text=f"\u2192 {prot - del_aa} aa")])
-            jx = junc - lo
-            ncod = 4 + 3.0 + 7 + 1.5 + 0.4
-            desc = (f"{elen} bp skipped = {del_aa} complete codons: the frame is preserved, "
-                    f"residues {junc}\u2013{junc + del_aa - 1} are deleted\n"
-                    f"and codon {after} directly follows codon {junc - 1} "
-                    f"({prot} \u2192 {prot - del_aa} aa)")
-            junc_wt = f"exon {rank - 1} | exon {rank}"
-            junc_mut = f"exon {rank - 1} | exon {rank + 1}"
-        else:
-            stop_i = int(row["skip_stop_aa"]) + 1
-            shared = int(row["skip_shared_aa"])
-            end_hi = min(hi, stop_i - 1)
-            wt_items = (_codon_items(wt, lo, junc - 1, "same", {lo: lo, junc - 1: junc - 1})
-                        + _codon_items(wt, junc, hi, "exon", {junc: junc, hi: hi})
-                        + [dict(kind="block", width=0.9, text="\u2026",
-                                facecolor="white", edgecolor="#C8C8C8")]
-                        + _codon_items(wt, stop_i, stop_i, "exon", {stop_i: stop_i})
-                        + [dict(kind="note", width=1.5,
-                                text=f"\u2192 {prot} aa")])
-            mut_items = (_codon_items(sk, lo, junc - 1, "same", {lo: lo, junc - 1: junc - 1})
-                         + _codon_items(sk, junc, end_hi, "alt",
-                                        {junc: junc, end_hi: end_hi})
-                         + [dict(kind="block", width=0.9, text="\u2026",
-                                 facecolor="white", edgecolor="#C8C8C8")]
-                         + [dict(kind="codon", seq=sk[3 * (stop_i - 1):3 * stop_i],
-                                 aa="*", style="stop", num=stop_i)]
-                         + [dict(kind="note", width=1.5,
-                                 text=f"\u2192 ends: {row['skip_peptide_aa']} aa")])
-            jx = junc - lo
-            ncod = (hi - lo + 1) + 0.9 + 1 + 1.5 + 0.4
-            desc = (f"{elen} bp skipped = {elen // 3} codons + {elen % 3} nt: the frame shifts by "
-                    f"{elen % 3} nt after codon {shared}, so mutant codons {junc}\u2013{end_hi}\n"
-                    f"differ from wild type at the same position; the new frame ends at a stop "
-                    f"codon ({row['skip_peptide_aa']} aa peptide, not {prot} aa)")
-            junc_wt = f"exon {rank - 1} | exon {rank}  ({junc}\u2013{elen_end})"
-            junc_mut = f"exon {rank - 1} | exon {rank + 1}"
+            _draw_row(ax, 2.55, wt_items)
+            _draw_row(ax, 0.75, mut_items)
+            ax.plot([jx] * 2, [2.50, 3.55], color="#333333", lw=0.8, ls=(0, (3, 2)), zorder=6)
+            ax.plot([jx] * 2, [0.70, 1.75], color="#333333", lw=0.8, ls=(0, (3, 2)), zorder=6)
+            ax.text(jx - 0.08, 3.80, junc_wt, ha="right", va="bottom", fontsize=6.8)
+            ax.text(jx + 0.08, -0.10, junc_mut, ha="left", va="top", fontsize=6.8)
+            ax.set_yticks([2.95, 1.15])
+            ax.set_yticklabels(["wild type", "exon skipped"], fontsize=7.4)
+            ax.tick_params(axis="y", length=0, pad=5)
+            ax.set_xticks([])
+            ax.set_xlim(-0.2, ncod + 0.2)
+            ax.set_ylim(-0.75, 4.15)
+            for sp in ax.spines.values():
+                sp.set_visible(False)
+            title = (f"{row['gene']}   {row['consequence'].replace('_', ' ')} "
+                     f"{row.get('cds_hgvsc', '').split(':')[-1]}   (wild type {prot} aa)")
+            fig.text(0.012, y_head, "ABCDEFGHIJKLMNOP"[k % 16], fontsize=11,
+                     fontweight="bold", va="top")
+            fig.text(0.055, y_head - 0.003, title, fontsize=8.4, va="top")
+            fig.text(0.075, 1.0 - (top + 0.32 + 1.55 + 0.08) / fig_h, desc, fontsize=7.4,
+                     va="top", linespacing=1.3)
 
-        _draw_row(ax, 2.55, wt_items)
-        _draw_row(ax, 0.75, mut_items)
-        ax.plot([jx] * 2, [2.50, 3.55], color="#333333", lw=0.8, ls=(0, (3, 2)), zorder=6)
-        ax.plot([jx] * 2, [0.70, 1.75], color="#333333", lw=0.8, ls=(0, (3, 2)), zorder=6)
-        ax.text(jx - 0.08, 3.80, junc_wt, ha="right", va="bottom", fontsize=6.8)
-        ax.text(jx + 0.08, -0.10, junc_mut, ha="left", va="top", fontsize=6.8)
-        ax.set_yticks([2.95, 1.15])
-        ax.set_yticklabels(["wild type", "exon skipped"], fontsize=7.4)
-        ax.tick_params(axis="y", length=0, pad=5)
-        ax.set_xticks([])
-        ax.set_xlim(-0.2, ncod + 0.2)
-        ax.set_ylim(-0.75, 4.15)
-        for sp in ax.spines.values():
-            sp.set_visible(False)
-        title = (f"{row['gene']}   {row['consequence'].replace('_', ' ')} "
-                 f"{row.get('cds_hgvsc', '').split(':')[-1]}   (wild type {prot} aa)")
-        fig.text(0.012, y_head, "ABCDEFGHIJKLMNOP"[k % 16], fontsize=11,
-                 fontweight="bold", va="top")
-        fig.text(0.055, y_head - 0.003, title, fontsize=8.4, va="top")
-        fig.text(0.075, 1.0 - (top + 0.32 + 1.55 + 0.08) / fig_h, desc, fontsize=7.4,
-                 va="top", linespacing=1.3)
-
-    _probe(fig, "readingframe")
-    path = os.path.join(outdir, "variant_readingframe_consequence.png")
-    fig.savefig(path, dpi=dpi)
-    plt.close(fig)
-    return path
+        _probe(fig, f"readingframe:{gene}")
+        name = f"readingframe_{gene}.png"
+        path = os.path.join(outdir, name)
+        fig.savefig(path, dpi=dpi)
+        plt.close(fig)
+        for row in rows:
+            manifest.append({"gene": gene, "file": name,
+                             "sample": row["sample"], "variant": row["variant"],
+                             "consequence": row["consequence"],
+                             "transcript": row["transcript"],
+                             "wildtype_aa": row["protein_aa"],
+                             "product_aa": row["skip_peptide_aa"],
+                             "frame": row["frame"]})
+    mpath = os.path.join(outdir, "readingframe_figures.tsv")
+    with open(mpath, "w", newline="") as fh:
+        w = csv.DictWriter(fh, fieldnames=["gene", "file", "sample", "variant",
+                                           "consequence", "transcript",
+                                           "wildtype_aa", "product_aa", "frame"],
+                           delimiter="\t", lineterminator="\n")
+        w.writeheader()
+        w.writerows(manifest)
+    return mpath
 
 
 AA3 = {"Ala": "A", "Arg": "R", "Asn": "N", "Asp": "D", "Cys": "C", "Gln": "Q",
@@ -605,7 +659,7 @@ def structure_figures(detail, structures_dir, outdir, dpi, tmpdir):
     for row in detail:
         gene = row["gene"]
         if row["consequence"] == "stop_gained":
-            plot_cut = int(row["protein_pos"])
+            plot_cut = int(row["protein_pos"]) - 1
             hgvsp = short_hgvsp((row.get("hgvsp") or "").split(":")[-1]) or f"p.{plot_cut}*"
             e = per_gene.setdefault(gene, {"stop": [], "hgvsp": [], "aa": int(row["protein_aa"]),
                                            "variants": []})
@@ -695,7 +749,7 @@ def structure_figures(detail, structures_dir, outdir, dpi, tmpdir):
 def figures(args):
     detail = read_tsv(args.detail)
     os.makedirs(args.outdir, exist_ok=True)
-    readingframe_figure(detail, args.gtf, args.fasta, args.outdir, args.dpi)
+    readingframe_figures(detail, args.gtf, args.fasta, args.outdir, args.dpi)
     if args.structures_dir:
         import shutil
         import tempfile

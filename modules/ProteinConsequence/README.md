@@ -43,7 +43,7 @@ DR_proteinconsequence_*` / `Mutation_proteinconsequence_*`），各自传入独�
 | `variant_consequence_detail.tsv` | TSV | 逐截短事件后果表，行序按 `gene, sample, variant` 排序；列定义见下表 |
 | `protein_sequences_wildtype.fasta` | FASTA | 每个截短事件的**野生型**蛋白全长序列（与 `transcript` 一致，无终止密码子） |
 | `protein_sequences_mutant.fasta` | FASTA | 每个截短事件的**变异后产物**蛋白序列（无义=1..p−1；移码=shared+新 C 端；in-frame=去除受累外显子对应的密码子段），可直接送建模（ColabFold / ESMFold） |
-| `readingframe_<GENE>.png` | PNG（每个基因一张） | 经典剪接事件的密码子级阅读框图：同基因的事件每块一块（自上而下），块内 `wild type` / `exon skipped` 两行逐列对齐 |
+| `readingframe_<GENE>.png` | PNG（每个基因一张） | 截短事件的密码子级阅读框图（无义 + 经典剪接）：同基因事件每块一块，块内 `wild type` / `mutant`（无义）或 `exon skipped`（剪接）两行逐列对齐 |
 | `readingframe_figures.tsv` | TSV | 阅读框图清单（gene / file / sample / variant / consequence / transcript / wildtype_aa / product_aa / frame），作为 figures 该图的声明输出 |
 | `structure_<GENE>.png` | PNG（每个基因一张） | 结构后果图（需 `structures_dir` 且命中模型）：左 `A` 野生型模型（灰=保留，半透明红=缺失/移码改变），右 `B` 产物模型（仅保留段，青色）；5.8×3.0 in，`dpi` 可调 |
 | `structure_figures.tsv` | TSV | 结构图清单，同时作为 `proteinconsequence_figures` 的声明输出（避免依赖动态文件名） |
@@ -200,8 +200,10 @@ $p=543$ → $r=543/4836=0.112$；`affected_exon`=13/93；$d=130754$ bp > 55 → 
 
 ### 3.1 `readingframe_<GENE>.png`（每个基因一张，图像结构与元件含义）
 
-整体：每个经典剪接基因一张 6.1 in 宽的图（高度随该基因事件数，每事件 2.45 in）；
-同基因的经典剪接事件各占一块，自上而下排列（顺序同明细表）；块左上有分块字母
+整体：每个有截短事件的基因一张 6.1 in 宽的图（高度随该基因事件数，每事件 2.45 in）；
+同基因的无义 / 经典剪接事件各占一块，自上而下排列（顺序同明细表）；
+剪接块的两行是 `wild type` / `exon skipped`，无义块的两行是 `wild type` / `mutant`
+（`mutant` 行把目标密码子换成深红终止密码子），其余元件与配色见下表；块左上有分块字母
 `A, B, C …` 与标题（基因 / 后果类型 / `HGVSc` / 野生型长度）。每块主体是一个横向
 密码子格：上行 `wild type`，下行 `exon skipped`；两行同一竖列位置对齐（同一位置
 的密码子在一列），竖直虚线标出外显子连接处。
@@ -265,7 +267,7 @@ $p=543$ → $r=543/4836=0.112$；`affected_exon`=13/93；$d=130754$ bp > 55 → 
 | `sample` / `variant` / `consequence` / `transcript` | 事件标识与所用转录本 |
 | `wildtype_aa` | 野生型蛋白长度 |
 | `product_aa` | 外显子跳读产物肽链长度（`skip_peptide_aa`） |
-| `frame` | `in-frame` / `frameshift` |
+| `frame` | `in-frame` / `frameshift`；无义事件记 `nonsense`（`product_aa = 密码子编号 - 1`） |
 
 ## 4. 算法原理与生物学意义
 
@@ -309,6 +311,9 @@ loss-of-function 的主要来源之一。本模块把 VEP 的序列后果落到�
 
 ## 5. 局限与已知问题
 
+- **无义阅读框块**：按所选转录本的密码子编号绘制；当 VEP 注释转录本不在本地 GTF、回退到其他转录本时（如 Blm），
+  块标题仍显示 VEP HGVSp（如 p.E978*），图中 codon 编号为回退转录本编号并在说明里同时注明
+  `(transcript codon X; VEP codon Y)`，`product_aa` 按回退转录本计算。
 - **外显子跳读假设**：剪接后果按“受累外显子整段跳过”预测；真实产物可能是内含子
   保留、隐蔽剪接位点激活或部分跳跃，需 RT-PCR / 长读长测序确认。
 - **NMD 只是序列规则**：`nmd` 为 55 nt 规则判定，不等于已测定的降解；不同组织/

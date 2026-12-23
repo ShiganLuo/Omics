@@ -52,6 +52,12 @@
         "type": "str",
         "nullable": true,
         "required": false
+      },
+      "RenewalBaseline": {
+        "type": "str",
+        "nullable": true,
+        "required": false,
+        "description": "RenewalBaseline 模块 SIF 路径(sif(\"RenewalBaseline.yaml\") 的 config[env] 映射)"
       }
     }
   },
@@ -430,6 +436,20 @@
           "required": false
         }
       }
+    },
+    "renewal_baseline_figure": {
+      "type": "dict",
+      "required": false,
+      "properties": {
+        "threads": {
+          "type": "int",
+          "required": false
+        },
+        "mem_mb": {
+          "type": "int",
+          "required": false
+        }
+      }
     }
   },
   "genome": {
@@ -540,6 +560,12 @@
         "type": "dict",
         "nullable": true,
         "required": false
+      },
+      "sample_groups": {
+        "type": "dict",
+        "nullable": true,
+        "required": false,
+        "description": "样本分组 group -> [sample ids],由 node.py 从 meta 的 group 列派生;供 RenewalBaseline 等按组取样本的模块消费"
       },
       "design": {
         "type": "dict",
@@ -1941,6 +1967,107 @@
           "type": "int",
           "required": false,
           "default": 300
+        }
+      }
+    },
+    "RenewalBaseline": {
+      "type": "dict",
+      "nullable": true,
+      "required": false,
+      "properties": {
+        "enabled": {
+          "type": "bool",
+          "required": false,
+          "default": false,
+          "description": "true 时 node.py 注册 diff/renewal_baseline 产物,renewal_baseline_figure 进入 DAG"
+        },
+        "counter": {
+          "type": "str",
+          "nullable": true,
+          "required": false,
+          "default": "scTE",
+          "description": "计数工具子目录名(pseudobulk 下 {tissue}/{counter}/pseudobulk_counts_gene)"
+        },
+        "geneset_gmt": {
+          "type": "str",
+          "nullable": true,
+          "required": false,
+          "description": "含增殖基因集的 GMT(如 replication_stress_mouse.gmt)"
+        },
+        "proliferation_set": {
+          "type": "str",
+          "nullable": true,
+          "required": false,
+          "default": "Proliferation load (E2F/G2M, Hallmark)",
+          "description": "面板 B 使用的基因集名(须在 geneset_gmt 中)"
+        },
+        "baseline_group": {
+          "type": "str",
+          "nullable": true,
+          "required": false,
+          "description": "面板 B 参照组名(须在 sample_params.sample_groups 中)"
+        },
+        "group_order": {
+          "type": "list",
+          "nullable": true,
+          "required": false,
+          "default": [],
+          "description": "组显示顺序(面板 A 横向偏移与图例);[] = sample_groups 键序"
+        },
+        "group_labels": {
+          "type": "dict",
+          "nullable": true,
+          "required": false,
+          "default": {},
+          "description": "组名 -> 图面显示标签(如 WT -> control)"
+        },
+        "group_colors": {
+          "type": "dict",
+          "nullable": true,
+          "required": false,
+          "default": {},
+          "description": "组名 -> 颜色"
+        },
+        "renewing_cell_types": {
+          "type": "dict",
+          "nullable": true,
+          "required": false,
+          "default": {},
+          "description": "更新区室定义 {tissue: [cell type, ...]};细胞类型名须与 pseudobulk 表一致"
+        },
+        "seed": {
+          "type": "int",
+          "required": false,
+          "default": 20261223,
+          "description": "面板 B 抖动 RNG 种子"
+        },
+        "min_genes": {
+          "type": "int",
+          "required": false,
+          "default": 10,
+          "description": "面板 B 细胞类型最低检出基因集基因数"
+        },
+        "dpi": {
+          "type": "int",
+          "required": false,
+          "default": 300,
+          "description": "位图分辨率"
+        },
+        "formats": {
+          "type": "list",
+          "nullable": true,
+          "required": false,
+          "default": [
+            "png"
+          ],
+          "description": "图件格式列表(多种同时输出)"
+        },
+        "basename": {
+          "type": "str",
+          "nullable": true,
+          "required": false,
+          "default": "renewal_baseline",
+          "description": "图文件名前缀(不含扩展名)"
         }
       }
     }

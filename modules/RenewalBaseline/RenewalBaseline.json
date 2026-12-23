@@ -1,0 +1,38 @@
+{
+  "indir": "path/to/5_combine_h5ad",
+  "outdir": "output",
+  "logdir": "logs",
+  "ROOT_DIR": ".",
+  "OUTDIR_ROOT": "output",
+  "tissues": [
+    "TissueA"
+  ],
+  "sample_groups": {},
+  "Params": {
+    "RenewalBaseline": {
+      "enabled": false,
+      "counter": "scTE",
+      "geneset_gmt": "path/to/geneset/replication_stress_mouse.gmt",
+      "proliferation_set": "Proliferation load (E2F/G2M, Hallmark)",
+      "baseline_group": "ctrl",
+      "group_order": [],
+      "group_labels": {},
+      "group_colors": {},
+      "renewing_cell_types": {},
+      "seed": 20261223,
+      "min_genes": 10,
+      "dpi": 300,
+      "formats": [
+        "png"
+      ],
+      "basename": "renewal_baseline"
+    }
+  },
+  "env": {
+    "env_dir": "/data/16T/Database/env",
+    "RenewalBaseline": "/data/16T/Database/env/scanpy/scanpy.sif"
+  },
+  "Procedure": {
+    "python": "python"
+  }
+}

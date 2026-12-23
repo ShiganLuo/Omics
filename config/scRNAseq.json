@@ -296,6 +296,36 @@
       "formats": ["png", "pdf"],
       "use_cache": false
     },
+    "RenewalBaseline": {
+      "enabled": true,
+      "counter": "scTE",
+      "geneset_gmt": "/data/16T/Database/Reference/geneset/replication_stress_mouse.gmt",
+      "proliferation_set": "Proliferation load (E2F/G2M, Hallmark)",
+      "baseline_group": "WT",
+      "group_order": ["WT", "CKO", "TRA", "E2"],
+      "group_labels": {
+        "WT": "control",
+        "CKO": "ovariectomy",
+        "TRA": "ovarian transplantation",
+        "E2": "estrogen"
+      },
+      "group_colors": {
+        "WT": "#4C4C4C",
+        "CKO": "#C0392B",
+        "TRA": "#2E7D32",
+        "E2": "#B8860B"
+      },
+      "renewing_cell_types": {
+        "Intestine": ["Lgr5 stem cell", "Transit amplifying cell", "Revival stem cell"],
+        "Lung": ["Proliferating cell"],
+        "Muscle": []
+      },
+      "seed": 20261223,
+      "min_genes": 10,
+      "dpi": 300,
+      "formats": ["png"],
+      "basename": "renewal_baseline"
+    },
     "teposition": {
       "enabled": false,
       "rmsk_gtf": null,
@@ -462,6 +492,7 @@
     "tedominant": "/data/16T/Database/env/scanpy/scanpy.sif",
     "markerexpr": "/data/16T/Database/env/scanpy/scanpy.sif",
     "teprofile": "/data/16T/Database/env/scanpy/scanpy.sif",
+    "RenewalBaseline": "/data/16T/Database/env/scanpy/scanpy.sif",
     "teposition": "/data/16T/Database/env/fiberseq/fiberseq.sif",
     "star": "/data/16T/Database/env/star/star.sif",
     "scTE": "/data/16T/Database/env/scTE/scTE.sif",
@@ -646,6 +677,10 @@
     "pseudobulk_overlap_run": {
       "threads": 1,
       "mem_mb": 4000
+    },
+    "renewal_baseline_figure": {
+      "threads": 4,
+      "mem_mb": 8000
     }
   },
   "Procedure": {

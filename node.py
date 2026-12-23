@@ -3174,6 +3174,12 @@ def runscRNAseq(
             if tissue in ca:
                 outfiles.append(f"{outdir}/common/5_combine_h5ad/{tissue}/{tissue}_{counter}_auto.h5ad.reannotated")
     datajson["sample_params"]["tissue_samples"] = tissue_samples
+    sample_groups = {}
+    for sid in paired_samples + single_samples:
+        group = (getattr(samples_info_dict.get(sid), "group", None) or "").strip()
+        if group:
+            sample_groups.setdefault(group, []).append(sid)
+    datajson["sample_params"]["sample_groups"] = sample_groups
     pbgo_cfg = (datajson["Params"].get("function", {}) or {}).get("pseudobulk_ora_gsea", {}) or {}
     if pbgo_cfg.get("enabled"):
         _fill_pseudobulk_ora_gsea_species(datajson, "scRNAseq")
@@ -3231,6 +3237,17 @@ def runscRNAseq(
             for fmt in tep_formats:
                 outfiles.append(f"{outdir}/diff/te_profile/te_fraction_cross_tissue.{fmt}")
             outfiles.append(f"{outdir}/diff/te_profile/te_fraction_compare_design.json")
+    rnb_cfg = datajson["Params"].get("RenewalBaseline", {}) or {}
+    if rnb_cfg.get("enabled"):
+        rnb_formats = rnb_cfg.get("formats") or ["png"]
+        if isinstance(rnb_formats, str):
+            rnb_formats = [rnb_formats]
+        rnb_base = rnb_cfg.get("basename") or "renewal_baseline"
+        outfiles += _figs(f"{outdir}/stability/{rnb_base}", rnb_formats)
+        outfiles.append(
+            f"{outdir}/stability/renewing_compartment_fraction.tsv")
+        outfiles.append(
+            f"{outdir}/stability/baseline_proliferation.tsv")
     pbo_cfg = datajson["Params"].get("pseudobulk_overlap", {}) or {}
     pbo_run = pbo_cfg.get("pseudobulk_overlap_run", {}) or {}
     pbo_overlap: Dict[str, Any] = {}

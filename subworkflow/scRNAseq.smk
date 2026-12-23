@@ -439,6 +439,30 @@ logger.debug(f"Using teprofile for TE expression profiling. config: {teprofile_c
 
 use rule * from teprofile as scRNAseq_*
 
+renewal_baseline_config = {
+    "ROOT_DIR": ROOT_DIR,
+    "OUTDIR_ROOT": outdir,
+    "env": config.get("env", {}),
+    "resources": config.get("resources", {}),
+    "indir": combine_dir,
+    "outdir": f"{outdir}/stability",
+    "logdir": f"{logdir}/group",
+    "tissues": _tedom_tissues(),
+    "sample_groups": config.get("sample_params", {}).get("sample_groups", {}) or {},
+    "Params": {
+        "RenewalBaseline": config.get("Params", {}).get("RenewalBaseline", {}),
+    },
+    "Procedure": {
+        "python": config.get("Procedure", {}).get("python") or "python",
+    },
+}
+module renewal_baseline:
+    snakefile: "../modules/RenewalBaseline/RenewalBaseline.smk"
+    config: renewal_baseline_config
+logger.debug(f"Using RenewalBaseline for renewing-compartment / baseline proliferation figure. config: {renewal_baseline_config}")
+
+use rule * from renewal_baseline as scRNAseq_*
+
 # pseudobulk DEG 集合重叠(overlap/pseudobulk_overlap 子模块)。overlap_analyses /
 # deg_inputs 由 node.py runscRNAseq 解析(design overlap 块 + 各成员的 pseudobulk
 # DEG 表路径)并挂 sample_params;deg_inputs 为空 = 节点层判定不接入(enabled、

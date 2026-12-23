@@ -1,0 +1,202 @@
+{
+  "indir": {
+    "type": "str",
+    "nullable": true,
+    "required": true,
+    "path": "dir",
+    "description": "combine h5ad 目录(scanpy_merge 的 outdir,如 {outdir}/common/5_combine_h5ad);引擎按 {indir}/{tissue}/{tissue}_{counter}_auto.h5ad 读取"
+  },
+  "outdir": {
+    "type": "str",
+    "nullable": true,
+    "required": true,
+    "default": "output",
+    "description": "输出目录:图 + 两张源表 + 回执"
+  },
+  "logdir": {
+    "type": "str",
+    "nullable": true,
+    "required": true,
+    "default": "logs"
+  },
+  "ROOT_DIR": {
+    "type": "str",
+    "nullable": true,
+    "required": false
+  },
+  "OUTDIR_ROOT": {
+    "type": "str",
+    "nullable": true,
+    "required": false
+  },
+  "tissues": {
+    "type": "list",
+    "nullable": true,
+    "required": true,
+    "default": [],
+    "description": "组织名列表(按面板 x 轴顺序);同时是输入子目录名与组织标签"
+  },
+  "sample_groups": {
+    "type": "dict",
+    "nullable": true,
+    "required": false,
+    "description": "样本分组 group -> [sample ids](即 sample_params.sample_groups,由 meta group 列派生);组键序 = 默认组显示顺序"
+  },
+  "env": {
+    "type": "dict",
+    "nullable": true,
+    "required": false,
+    "properties": {
+      "env_dir": {
+        "type": "str",
+        "nullable": true,
+        "required": false
+      },
+      "RenewalBaseline": {
+        "type": "str",
+        "nullable": true,
+        "required": false,
+        "description": "SIF 路径(sif(\"RenewalBaseline.yaml\") 的 config[env] 映射)"
+      }
+    }
+  },
+  "Procedure": {
+    "type": "dict",
+    "nullable": true,
+    "required": false,
+    "properties": {
+      "python": {
+        "type": "str",
+        "nullable": true,
+        "required": false,
+        "description": "python 可执行文件(容器/conda 环境内);缺省回退 python"
+      }
+    }
+  },
+  "Params": {
+    "type": "dict",
+    "nullable": true,
+    "required": false,
+    "properties": {
+      "RenewalBaseline": {
+        "type": "dict",
+        "nullable": true,
+        "required": false,
+        "properties": {
+          "enabled": {
+            "type": "bool",
+            "required": false,
+            "default": false,
+            "description": "true 时 node.py 注册产物,renewal_baseline_figure 进入 DAG"
+          },
+          "counter": {
+            "type": "str",
+            "nullable": true,
+            "required": false,
+            "default": "scTE",
+            "description": "计数工具目录名(pseudobulk 下 {tissue}/{counter}/pseudobulk_counts_gene)"
+          },
+          "geneset_gmt": {
+            "type": "str",
+            "nullable": false,
+            "required": true,
+            "path": "file",
+            "description": "含增殖负荷基因集的 GMT(如 replication_stress_mouse.gmt)"
+          },
+          "proliferation_set": {
+            "type": "str",
+            "nullable": true,
+            "required": false,
+            "default": "Proliferation load (E2F/G2M, Hallmark)",
+            "description": "面板 B 使用的基因集名(须在 geneset_gmt 中)"
+          },
+          "baseline_group": {
+            "type": "str",
+            "nullable": false,
+            "required": true,
+            "description": "面板 B 的参照组(须在 sample_groups 中;如 WT)"
+          },
+          "group_order": {
+            "type": "list",
+            "nullable": true,
+            "required": false,
+            "default": [],
+            "items": {
+              "type": "str"
+            },
+            "description": "组显示顺序(面板 A 横向偏移与图例顺序);[] = sample_groups 键序"
+          },
+          "group_labels": {
+            "type": "dict",
+            "nullable": true,
+            "required": false,
+            "default": {},
+            "description": "组名 -> 图面显示标签(如 WT -> control);缺项直接用组名"
+          },
+          "group_colors": {
+            "type": "dict",
+            "nullable": true,
+            "required": false,
+            "default": {},
+            "description": "组名 -> 颜色 {group: #RRGGBB};缺项用内置调色板"
+          },
+          "renewing_cell_types": {
+            "type": "dict",
+            "nullable": true,
+            "required": false,
+            "default": {},
+            "description": "更新区室定义 {tissue: [cell type, ...]}(细胞类型名须与 pseudobulk 表一致);缺项/[] = 该组织无更新区室"
+          },
+          "seed": {
+            "type": "int",
+            "required": false,
+            "default": 20261223,
+            "description": "面板 B 抖动 RNG 种子"
+          },
+          "min_genes": {
+            "type": "int",
+            "required": false,
+            "default": 10,
+            "description": "面板 B 细胞类型最低基因集检出基因数;不足则该细胞类型不入图"
+          },
+          "dpi": {
+            "type": "int",
+            "required": false,
+            "default": 300,
+            "description": "位图(png)分辨率"
+          },
+          "formats": {
+            "type": "list",
+            "nullable": true,
+            "required": false,
+            "default": [
+              "png"
+            ],
+            "description": "图片格式(多种同时输出);合法值: png pdf svg ps eps tif tiff jpg jpeg pgf raw rgba",
+            "enum": [
+              "png",
+              "pdf",
+              "svg",
+              "ps",
+              "eps",
+              "tif",
+              "tiff",
+              "jpg",
+              "jpeg",
+              "pgf",
+              "raw",
+              "rgba"
+            ]
+          },
+          "basename": {
+            "type": "str",
+            "nullable": true,
+            "required": false,
+            "default": "renewal_baseline",
+            "description": "图文件名前缀(不含扩展名)"
+          }
+        }
+      }
+    }
+  }
+}

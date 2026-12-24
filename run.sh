@@ -7,12 +7,13 @@ SCRIPT_DIR=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
 # --sdm apptainer \
 # --singularity-args '--bind /home/luosg/Database,/home/luosg/Data/genomeStability,/tmp'
 
-# python ${SCRIPT_DIR}/run.py \
-#     -m /data/16T/luosg/data/meta_RNAseq_Totipotency.tsv \
-#     -w RNAseq \
-#     -o /data/16T/luosg/results/46 \
-#     --log /data/16T/luosg/log/RNAseq_Totipotency.log \
-#     --sdm
+python ${SCRIPT_DIR}/run.py \
+    -m /data/16T/luosg/data/meta_RNAseq_Totipotency.tsv \
+    -w RNAseq \
+    -o /data/16T/luosg/results/46 \
+    --log /data/16T/luosg/log/RNAseq_Totipotency.log \
+    --sdm \
+    --forcerun function_gsea
 
 # python ${SCRIPT_DIR}/run.py \
 #     -m /data/16T/luosg/data/meta_ATACseq_mESC.tsv \
@@ -51,7 +52,7 @@ SCRIPT_DIR=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
 #     --log /data/16T/luosg/log/DR_Totipotency.log \
 #     --sdm \
 #     --rerun-triggers mtime \
-#     --dry-run
+#     --forcerun function_gsea
 
 # python ${SCRIPT_DIR}/run.py \
 #     -m /data/16T/luosg/data/meta_DR_mESC.tsv \
@@ -125,17 +126,17 @@ SCRIPT_DIR=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
         #         scanpy_auto:tissue=Uterus,counter=scTE \
         # scanpy_auto:tissue=Uterus,counter=cellranger
 
-python ${SCRIPT_DIR}/run.py \
-    -m /data/16T/luosg/data/meta_scRNAseq_mouse.tsv \
-    -w scRNAseq \
-    -o /data/16T/luosg/output/luancao_mouse \
-    --log /data/16T/luosg/log/mouse_scRNAseq.log \
-    --sdm \
-    --Params.workflow.counters scTE cellranger \
-    --Params.workflow.aligner cellranger \
-    --rerun-triggers mtime \
-    --design /data/16T/luosg/data/scRNAseq/design_scRNAseq_mouse.json \
-    --forcerun pseudobulk_ora_gsea_cross_cell
+# python ${SCRIPT_DIR}/run.py \
+#     -m /data/16T/luosg/data/meta_scRNAseq_mouse.tsv \
+#     -w scRNAseq \
+#     -o /data/16T/luosg/output/luancao_mouse \
+#     --log /data/16T/luosg/log/mouse_scRNAseq.log \
+#     --sdm \
+#     --Params.workflow.counters scTE cellranger \
+#     --Params.workflow.aligner cellranger \
+#     --rerun-triggers mtime \
+#     --design /data/16T/luosg/data/scRNAseq/design_scRNAseq_mouse.json \
+#     --forcerun pseudobulk_ora_gsea_cross_cell
     # --dry-run \
 
 # python ${SCRIPT_DIR}/run.py \

@@ -336,7 +336,7 @@
           "dpi": 300
         },
         "function_gsea": {
-          "gmt": "/data/16T/Database/Reference/geneset/8C_human.gmt",
+          "gmt": "/data/16T/Database/Reference/geneset/GSI_human.gmt",
           "formats": [
             "png",
             "pdf"
@@ -386,7 +386,7 @@
           "dpi": 300
         },
         "function_gsea": {
-          "gmt": "/data/16T/Database/Reference/geneset/2C_mouse.gmt",
+          "gmt": "/data/16T/Database/Reference/geneset/GSI_mouse.gmt",
           "formats": [
             "png",
             "pdf"

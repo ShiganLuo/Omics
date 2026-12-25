@@ -147,6 +147,7 @@ rule function_gsea:
     params:
         gsea_script = ROOT_DIR + "/modules/function/bin/gsea.r",
         formats = _gsea_formats,
+        order_by = config.get("Params", {}).get("function", {}).get("function_gsea", {}).get("order_by", "fixed"),
     conda:
         "function.yaml"
     container:
@@ -185,6 +186,7 @@ rule function_gsea:
             ]
             for fmt in params.formats:
                 cmd += ["--format", str(fmt)]
+            cmd += ["--order-by", str(params.order_by)]
 
             script = receipt_script(f"gsea_{wildcards.contrast}_{current_time}.sh")
             os.makedirs(os.path.dirname(script), exist_ok=True)

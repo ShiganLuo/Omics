@@ -49,6 +49,7 @@ gsva.py)。
 | `Params.function.<genome>.go_kegg.formats` | `--format`(可重复) | `[png]` | 输出图片格式(多种同时输出);合法值 png pdf svg ps eps tif tiff jpg jpeg pgf raw rgba(matplotlib 全集;R 侧 ggsave 设备集)。go-kegg.r 为 R 脚本,仅受理 ggsave 设备集,pgf/raw/rgba 传入即报错 |
 | `Params.function.<genome>.gsea.gmt` | `-g` | 必需 | GSEA 基因集 |
 | `Params.function.<genome>.gsea.formats` | `--format`(可重复) | `[jpeg]` | GSEA 图输出格式(gsea.r 为 R 脚本,ggsave 设备集) |
+| `Params.function.<genome>.function_gsea.order_by` | `-s`/`--order-by` | `fixed` | GSEA 瀑布图通路纵轴顺序:`fixed`=通路名字典序(固定,跨对比一致)、`NES`=按 NES 降序、`padj`=按 padj 升序、`pval`=按 pval 升序(padj/pval 并列时按 NES 降序,再按通路名);只影响瀑布图,top5 富集小图仍按 NES 取前 5 |
 | `Params.function.<genome>.gsva.gmt` | `-g` | 必需 | GSVA 基因集 |
 | `Params.function.<genome>.gsva.formats` | `-f`/`--format`(可重复) | `[png]` | GSVA 热图输出格式(matplotlib 全集) |
 | `ROOT_DIR` | — | `.` | 拼父目录 `modules/function/bin/` 脚本 |

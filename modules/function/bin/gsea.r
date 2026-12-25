@@ -381,6 +381,24 @@ empty_fgsea <- function() {
   )
 }
 
+## Pathway order (top-to-bottom) on the waterfall plot. "fixed" is the
+## pathway-name lexical order (radix/C-locale so every contrast and machine
+## yields the same order); NES orders by descending NES; padj/pval order by
+## ascending value with ties broken by descending NES and then pathway name.
+order_pathways <- function(df, order_by) {
+  idx <- switch(
+    order_by,
+    fixed = order(df$pathway, method = "radix"),
+    NES = order(-df$NES, df$pathway, method = "radix"),
+    padj = order(df$padj, -df$NES, df$pathway, na.last = TRUE,
+                 method = "radix"),
+    pval = order(df$pval, -df$NES, df$pathway, na.last = TRUE,
+                 method = "radix"),
+    stop(sprintf("Unsupported order_by: %s", order_by))
+  )
+  df$pathway[idx]
+}
+
 waterfall_plot <- function(rnk,
                            geneset,
                            out_base,
@@ -389,7 +407,8 @@ waterfall_plot <- function(rnk,
                            formats = "jpeg",
                            dpi = 300,
                            min_size = 15,
-                           max_size = 500) {
+                           max_size = 500,
+                           order_by = "fixed") {
 
   log_msg("INFO", "Running fgsea")
 
@@ -432,9 +451,17 @@ waterfall_plot <- function(rnk,
 
   fgsea_res <- fgsea_res %>%
     filter(!is.na(pval)) %>%
-    arrange(desc(NES)) %>%
-    select(pathway, padj, NES) %>%
+    select(pathway, pval, padj, NES) %>%
     mutate(short_name = wrap_pathway(str_remove(pathway, "^HALLMARK_")))
+
+  ## Factor levels fix the vertical order; the first level sits at the bottom
+  ## after coord_flip, so levels are the reverse of the desired top-to-bottom.
+  pathway_order <- order_pathways(fgsea_res, order_by)
+  short_of <- setNames(fgsea_res$short_name, fgsea_res$pathway)
+  fgsea_res$short_name <- factor(
+    fgsea_res$short_name,
+    levels = rev(unname(short_of[pathway_order]))
+  )
 
   if (nrow(fgsea_res) == 0) {
     log_msg("WARN", "No gene set remained; writing placeholder plot")
@@ -468,7 +495,7 @@ waterfall_plot <- function(rnk,
   }
 
   p <- ggplot(plot_df,
-              aes(reorder(short_name, NES), NES)) +
+              aes(short_name, NES)) +
     geom_col(aes(fill = signif)) +
     scale_fill_manual(
       values = c("significant" = "#D73027", "ns" = "grey65"),
@@ -649,6 +676,13 @@ parser$add_argument("--format", action = "append", dest = "formats", type = "cha
                     help = "Output image format (png/pdf/svg/ps/eps/tif/tiff/jpg/jpeg; repeatable). Default: jpeg")
 parser$add_argument("--dpi", type = "integer", default = 300,
                     help = "Output resolution for raster formats (default: 300)")
+parser$add_argument("-s", "--order-by", dest = "order_by", type = "character",
+                    default = "fixed",
+                    choices = c("fixed", "NES", "padj", "pval"),
+                    help = paste0("Pathway order on the waterfall plot: fixed ",
+                                  "(pathway-name lexical order, default), ",
+                                  "NES (descending), padj (ascending) or ",
+                                  "pval (ascending)"))
 parser$add_argument("--ora-up", action = "append", dest = "ora_up",
                     type = "character", metavar = "TSV",
                     help = "go-kegg.r up-side ORA table (go_up.csv / kegg_up.csv / gset_up.csv); repeatable. Annotates gsea.csv with ora_up_* columns")
@@ -732,7 +766,8 @@ if (args$mode == "Gene") {
     formats = formats,
     dpi = args$dpi,
     min_size = args$min_size,
-    max_size = args$max_size
+    max_size = args$max_size,
+    order_by = args$order_by
   )
 
   annotate_ora(out_fgsea, args$gmt,

@@ -215,6 +215,7 @@ rule function_gsea:
         gsea_script = ROOT_DIR + "/modules/function/bin/gsea.r",
         formats = _gsea_formats,
         dpi = lambda wildcards: config.get("Params", {}).get("function", {}).get(wildcards.genome, {}).get("function_gsea", {}).get("dpi", 300),
+        order_by = lambda wildcards: config.get("Params", {}).get("function", {}).get(wildcards.genome, {}).get("function_gsea", {}).get("order_by", "fixed"),
     conda:
         "../function.yaml"
     container:
@@ -253,6 +254,7 @@ rule function_gsea:
             for fmt in params.formats:
                 cmd += ["--format", str(fmt)]
             cmd += ["--dpi", str(params.dpi)]
+            cmd += ["--order-by", str(params.order_by)]
 
             with open(script, 'w') as f:
                 f.write("#!/bin/bash\nset -euo pipefail\n")

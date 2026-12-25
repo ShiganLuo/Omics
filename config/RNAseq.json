@@ -272,7 +272,8 @@
             "png",
             "pdf"
           ],
-          "dpi": 300
+          "dpi": 300,
+          "order_by": "fixed"
         },
         "function_gsva": {
           "gmt": "/data/16T/Database/Reference/geneset/GSI_human.gmt",
@@ -350,7 +351,8 @@
             "png",
             "pdf"
           ],
-          "dpi": 300
+          "dpi": 300,
+          "order_by": "fixed"
         },
         "function_gsva": {
           "gmt": "/data/16T/Database/Reference/geneset/GSI_mouse.gmt",

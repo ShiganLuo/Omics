@@ -32,7 +32,8 @@
           "gmt": null,
           "formats": [
             "jpeg"
-          ]
+          ],
+          "order_by": "fixed"
         },
         "function_gsva": {
           "gmt": null,
@@ -76,7 +77,8 @@
           "gmt": null,
           "formats": [
             "jpeg"
-          ]
+          ],
+          "order_by": "fixed"
         },
         "function_gsva": {
           "gmt": null,

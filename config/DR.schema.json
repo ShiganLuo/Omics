@@ -2569,6 +2569,13 @@
                   "type": "int",
                   "required": false,
                   "default": 300
+                },
+                "order_by": {
+                  "type": "str",
+                  "required": false,
+                  "default": "fixed",
+                  "enum": ["fixed", "NES", "padj", "pval"],
+                  "description": "GSEA 瀑布图通路顺序:fixed=通路名字典序(固定,默认)/NES=按 NES 降序/padj=按 padj 升序/pval=按 pval 升序;只改图的纵轴顺序,top5 富集小图仍按 NES 取前 5"
                 }
               }
             },

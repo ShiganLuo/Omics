@@ -1,0 +1,48 @@
+# Apptainer definition for the hrd conda environment (modules/hrd/hrd.yaml)
+# Build: apptainer build --fakeroot --force /data/16T/Database/env/hrd/hrd.sif hrd.def
+#
+# scarHRD needs the patched upstream packages (not the conda BBuilds):
+#   copynumber (aroneklund/copynumber, has hg38 chrominfo)
+#   sequenza   (buschlab/sequenza, iotools CH.PARALLEL fix + assembly arg)
+#   scarHRD    (sztup/scarHRD master, readr edition + info_seg fixes)
+# Their source tarballs are vendored beside the yaml under src/ and installed
+# with R CMD INSTALL inside the image, replacing the conda build of copynumber.
+
+Bootstrap: docker
+From: docker.m.daocloud.io/continuumio/miniconda3:latest
+
+%files
+    hrd.yaml /opt/conda/hrd.yaml
+    src/copynumber.tar.gz /opt/src/copynumber.tar.gz
+    src/sequenza.tar.gz /opt/src/sequenza.tar.gz
+    src/scarHRD.tar.gz /opt/src/scarHRD.tar.gz
+
+%post
+    conda env create -f /opt/conda/hrd.yaml < /dev/null
+    conda clean -afy
+    rm /opt/conda/hrd.yaml
+    mkdir -p /opt/src/copynumber /opt/src/sequenza /opt/src/scarHRD
+    tar xzf /opt/src/copynumber.tar.gz -C /opt/src/copynumber --strip-components=1
+    tar xzf /opt/src/sequenza.tar.gz -C /opt/src/sequenza --strip-components=1
+    tar xzf /opt/src/scarHRD.tar.gz -C /opt/src/scarHRD --strip-components=1
+    /opt/conda/envs/hrd/bin/R CMD INSTALL -l /opt/conda/envs/hrd/lib/R/library /opt/src/copynumber < /dev/null
+    /opt/conda/envs/hrd/bin/R CMD INSTALL -l /opt/conda/envs/hrd/lib/R/library /opt/src/sequenza < /dev/null
+    /opt/conda/envs/hrd/bin/R CMD INSTALL -l /opt/conda/envs/hrd/lib/R/library /opt/src/scarHRD < /dev/null
+    rm -rf /opt/src
+
+    echo 'export PATH="/opt/conda/envs/hrd/bin:$PATH"' >> /etc/profile.d/conda_hrd.sh
+    echo 'export CONDA_DEFAULT_ENV=hrd' >> /etc/profile.d/conda_hrd.sh
+
+%environment
+    export PATH="/opt/conda/envs/hrd/bin:$PATH"
+    export CONDA_DEFAULT_ENV=hrd
+
+%runscript
+    exec "$@"
+
+%labels
+    Author genomestability
+    EnvName hrd
+
+%help
+    Apptainer image for conda environment 'hrd' (scarHRD + sequenza-utils).

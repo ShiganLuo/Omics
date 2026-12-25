@@ -2,7 +2,9 @@
 """Breakpoint-sharing family figure for ecDNA circles.
 
 One row per family: sample-colored circle tracks, shared/private breakpoint
-lines, and (optionally) GENCODE gene models below.
+lines, and (optionally) GENCODE gene models below. Families can be supplied
+as the breakpoint_families.py TSV (--families-tsv) or re-derived from the
+decoil BED files.
 """
 from __future__ import annotations
 
@@ -10,9 +12,6 @@ import argparse
 import colorsys
 import csv
 import itertools
-import logging
-
-logger = logging.getLogger(__name__)
 import os
 import re
 from collections import defaultdict
@@ -24,6 +23,10 @@ matplotlib.use("Agg")
 import matplotlib.patheffects as pe
 import matplotlib.pyplot as plt
 from matplotlib.patches import Rectangle
+
+from _ecdnalib import setup_logger
+
+logger = setup_logger("ecdna_plot_breakpoint_families")
 
 
 def parse_args(argv: Optional[List[str]] = None) -> argparse.Namespace:
@@ -51,6 +54,12 @@ def parse_args(argv: Optional[List[str]] = None) -> argparse.Namespace:
     parser.add_argument("-o", "--out-prefix", default="breakpoint_families")
     parser.add_argument("-f", "--format", action="append", dest="formats",
                         help="图片格式,可重复。默认 png。")
+    parser.add_argument("--families-tsv", default=None,
+                        help="Optional breakpoint_families TSV; when given, "
+                             "families are read from it instead of re-clustering")
+    parser.add_argument("--dpi", type=float, default=300.0,
+                        help="Output resolution for raster formats (default: 300)")
+    parser.add_argument("-l", "--log", default=None, help="Optional log file path")
     return parser.parse_args(argv)
 
 
@@ -90,6 +99,39 @@ def load_circles(decoil_dir: str, samples: List[str]) -> Dict[Tuple[str, str], L
                 circles.setdefault((s, f[3]), []).append(
                     (f[0], int(f[1]), int(f[2])))
     return circles
+
+
+def load_families_tsv(tsv_path: str) -> List[List[Tuple[str, str]]]:
+    """Load breakpoint-sharing families from a breakpoint_families.py TSV.
+
+    Returns families in TSV row order; each family is a list of
+    ``(sample_id, circle_id)`` keys parsed from the ``members`` column.
+    """
+    families: List[List[Tuple[str, str]]] = []
+    with open(tsv_path) as fh:
+        for row in csv.DictReader(fh, delimiter="\t"):
+            members_txt = row.get("members") or ""
+            if not members_txt:
+                continue
+            members: List[Tuple[str, str]] = []
+            for item in members_txt.split(";"):
+                sample, circ = item.split(":circ", 1)
+                members.append((sample, circ))
+            families.append(members)
+    return families
+
+
+def write_placeholder(out_prefix: str, formats: Optional[List[str]],
+                      message: str) -> None:
+    """Write a placeholder figure when no ecDNA family is available."""
+    fig, ax = plt.subplots(figsize=(6, 3))
+    ax.text(0.5, 0.5, message, ha="center", va="center", fontsize=11)
+    ax.set_axis_off()
+    for fmt in (formats or ["png"]):
+        path = f"{out_prefix}.{fmt}"
+        fig.savefig(path, dpi=300, bbox_inches="tight")
+        logger.info("saved placeholder %s", path)
+    plt.close(fig)
 
 
 def load_genes(gtf_path: Optional[str]) -> List[tuple]:
@@ -780,6 +822,7 @@ def plot(
     scale_inches_per_unit: float = 0.25,
     row_gap_inches: float = 0.24,
     color_saturation: float = 0.9,
+    dpi: float = 300.0,
 ) -> None:
     """Compute layouts, draw every family panel, and save the combined figure.
 
@@ -943,7 +986,7 @@ def plot(
                bbox_to_anchor=(0.08, 0.01), ncol=3)
     for fmt in (formats or ["png"]):
         path = f"{out_prefix}.{fmt}"
-        fig.savefig(path, dpi=300, bbox_inches="tight")
+        fig.savefig(path, dpi=dpi, bbox_inches="tight")
         logger.info("saved %s", path)
     plt.close(fig)
 
@@ -968,20 +1011,25 @@ def main(argv: Optional[List[str]] = None) -> int:
         OSError: If required input files cannot be read or outputs cannot be
             written.
     """
-    logging.basicConfig(
-        level=logging.INFO,
-        format="%(asctime)s | %(levelname)s | %(name)s | %(message)s",
-    )
     args = parse_args(argv)
+    logger = setup_logger("ecdna_plot_breakpoint_families", log_file=args.log)
     circles = load_circles(args.decoil_dir, args.samples)
     logger.info("Loaded %d circles", len(circles))
-    families = group_families(circles, args.tolerance, args.min_shared)
-    logger.info("%d families", len(families))
+    if args.families_tsv:
+        families = load_families_tsv(args.families_tsv)
+        logger.info("%d families loaded from %s", len(families),
+                    args.families_tsv)
+    else:
+        families = group_families(circles, args.tolerance, args.min_shared)
+        logger.info("%d families", len(families))
+    if not families:
+        write_placeholder(args.out_prefix, args.formats, "No ecDNA detected")
+        return 0
     genes = load_genes(args.gtf)
     if genes:
         logger.info("Loaded %d gene models from GTF", len(genes))
     plot(families, circles, args.samples, args.out_prefix, args.formats,
-         genes=genes)
+         genes=genes, dpi=args.dpi)
     return 0
 
 

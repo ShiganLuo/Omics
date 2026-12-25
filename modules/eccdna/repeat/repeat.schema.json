@@ -1,0 +1,218 @@
+{
+  "indir": {
+    "type": "str",
+    "nullable": true,
+    "required": false
+  },
+  "outdir": {
+    "type": "str",
+    "nullable": true,
+    "required": true
+  },
+  "logdir": {
+    "type": "str",
+    "nullable": true,
+    "required": true
+  },
+  "logdir_combine": {
+    "type": "str",
+    "nullable": true,
+    "required": false
+  },
+  "samples": {
+    "type": "list",
+    "nullable": true,
+    "required": false
+  },
+  "ROOT_DIR": {
+    "type": "str",
+    "nullable": true,
+    "required": false
+  },
+  "ecdna_dir": {
+    "type": "str",
+    "nullable": true,
+    "required": false
+  },
+  "env": {
+    "type": "dict",
+    "nullable": true,
+    "required": false,
+    "properties": {}
+  },
+  "genome": {
+    "type": "dict",
+    "nullable": true,
+    "required": false,
+    "properties": {
+      "fasta": {
+        "type": "str",
+        "nullable": true,
+        "required": false
+      },
+      "rmsk_gtf": {
+        "type": "str",
+        "nullable": true,
+        "required": false
+      },
+      "fai": {
+        "type": "str",
+        "nullable": true,
+        "required": false
+      }
+    }
+  },
+  "Params": {
+    "type": "dict",
+    "nullable": true,
+    "required": false,
+    "properties": {
+      "eccdna": {
+        "type": "dict",
+        "nullable": true,
+        "required": false,
+        "properties": {
+          "repeat": {
+            "type": "dict",
+            "nullable": true,
+            "required": false,
+            "properties": {
+              "enabled": {
+                "type": "bool",
+                "nullable": true,
+                "required": false,
+                "default": true
+              },
+              "formats": {
+                "type": "list",
+                "nullable": true,
+                "required": false,
+                "default": [
+                  "png"
+                ]
+              },
+              "dpi": {
+                "type": "int",
+                "nullable": true,
+                "required": false,
+                "default": 200
+              },
+              "breakpoint": {
+                "type": "dict",
+                "nullable": true,
+                "required": false,
+                "properties": {
+                  "windows": {
+                    "type": "str",
+                    "nullable": true,
+                    "required": false,
+                    "default": "0,25,50,100,250,500,1000,2000,5000"
+                  },
+                  "comp_window": {
+                    "type": "int",
+                    "nullable": true,
+                    "required": false,
+                    "default": 500
+                  },
+                  "tolerance": {
+                    "type": "int",
+                    "nullable": true,
+                    "required": false,
+                    "default": 200
+                  },
+                  "local_flank": {
+                    "type": "int",
+                    "nullable": true,
+                    "required": false,
+                    "default": 50000
+                  },
+                  "n_draws": {
+                    "type": "int",
+                    "nullable": true,
+                    "required": false,
+                    "default": 1000
+                  },
+                  "seed": {
+                    "type": "int",
+                    "nullable": true,
+                    "required": false,
+                    "default": 0
+                  }
+                }
+              },
+              "enrichment": {
+                "type": "dict",
+                "nullable": true,
+                "required": false,
+                "properties": {
+                  "n_draws": {
+                    "type": "int",
+                    "nullable": true,
+                    "required": false,
+                    "default": 1000
+                  },
+                  "seed": {
+                    "type": "int",
+                    "nullable": true,
+                    "required": false,
+                    "default": 0
+                  }
+                }
+              },
+              "microhomology": {
+                "type": "dict",
+                "nullable": true,
+                "required": false,
+                "properties": {
+                  "flank": {
+                    "type": "int",
+                    "nullable": true,
+                    "required": false,
+                    "default": 50
+                  },
+                  "tolerance": {
+                    "type": "int",
+                    "nullable": true,
+                    "required": false,
+                    "default": 200
+                  },
+                  "n_draws": {
+                    "type": "int",
+                    "nullable": true,
+                    "required": false,
+                    "default": 1000
+                  },
+                  "seed": {
+                    "type": "int",
+                    "nullable": true,
+                    "required": false,
+                    "default": 0
+                  }
+                }
+              },
+              "figure": {
+                "type": "dict",
+                "nullable": true,
+                "required": false,
+                "properties": {
+                  "min_family_bp": {
+                    "type": "int",
+                    "nullable": true,
+                    "required": false,
+                    "default": 5000
+                  },
+                  "top_n": {
+                    "type": "int",
+                    "nullable": true,
+                    "required": false,
+                    "default": 10
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+}

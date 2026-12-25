@@ -1,0 +1,16 @@
+name: hrd
+channels:
+  - conda-forge
+  - bioconda
+dependencies:
+  - python=3.10
+  - sequenza-utils=3.0.0
+  - samtools
+  - r-base=4.2
+  - r-data.table
+  - r-readr
+  - r-iotools
+  - r-pbapply
+  - r-seqminer
+  - r-squash
+  - bioconductor-copynumber

@@ -1,0 +1,41 @@
+{
+  "indir": "input",
+  "outdir": "output",
+  "logdir": "logs",
+  "samples": [],
+  "counts_dir": "path/to/counts/featureCounts",
+  "genomes": [
+    "GRCm39"
+  ],
+  "gene_maps": {},
+  "outfiles": [
+    "output/GRCm39/hUSI_scores.tsv",
+    "output/GRCm39/hUSI_scores_barplot.png"
+  ],
+  "ROOT_DIR": ".",
+  "tmp_dir": "tmp",
+  "resources": {
+    "husi_run": {
+      "threads": 1,
+      "mem_mb": 8000
+    }
+  },
+  "env": {
+    "env_dir": "/data/16T/Database/env",
+    "hUSI": "/data/16T/Database/env/hUSI/hUSI.sif"
+  },
+  "Procedure": {
+    "Rscript": "Rscript"
+  },
+  "genome": {},
+  "Params": {
+    "hUSI": {
+      "features_rdata": "path/to/geneset/hUSI/SenOCLR_features.rdata",
+      "method": "SSE",
+      "formats": [
+        "png"
+      ],
+      "dpi": 300
+    }
+  }
+}

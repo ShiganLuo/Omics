@@ -28,25 +28,23 @@ Parameters
 --n-draws : null draws (default 1000)
 --seed : RNG seed (default 0)
 --out-dir : output directory
+--log : optional log file path
 """
 from __future__ import annotations
 
 import argparse
-import logging
 import os
 import random
 import statistics
 import sys
 from dataclasses import dataclass
 
-sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from repeat_utils import (FastaReader, Junction, empirical_p,  # noqa: E402
+from _ecdnalib import setup_logger
+from repeat_utils import (FastaReader, Junction, empirical_p,
                           load_fragments, load_junctions, revcomp,
                           sample_map, sample_path_spec)
 
-logging.basicConfig(level=logging.INFO,
-                    format="%(asctime)s | %(levelname)s | %(name)s | %(message)s")
-logger = logging.getLogger("ecdna_junction_microhomology")
+logger = setup_logger("ecdna_junction_microhomology")
 
 THRESHOLDS = (1, 2, 3, 5, 8, 10)
 
@@ -87,6 +85,7 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     parser.add_argument("--seed", type=int, default=0,
                         help="RNG seed (default: 0)")
     parser.add_argument("--out-dir", required=True, help="Output directory")
+    parser.add_argument("-l", "--log", default=None, help="Optional log file path")
     args = parser.parse_args(argv)
     try:
         args.ecdna_bed = sample_map(args.ecdna_bed)
@@ -156,8 +155,26 @@ def random_flank(rng: random.Random, chrom: str, sizes: dict[str, int],
     return fa.fetch(chrom, p, p + w)
 
 
+def write_empty_outputs(out_dir: str) -> None:
+    """Write header-only result tables when no junction is present."""
+    os.makedirs(out_dir, exist_ok=True)
+    headers = {
+        "junction_microhomology.tsv":
+            "sample\tcirc\tup_chrom\tup_pos\tdown_chrom\tdown_pos\t"
+            "mh_len\tup_flank_tail\tdown_flank_head\tunique_representative\n",
+        "microhomology_summary.tsv":
+            "threshold\tobs_n\tnull_mean_n\tenrichment\tp_emp\n",
+    }
+    for name, header in headers.items():
+        path = os.path.join(out_dir, name)
+        with open(path, "w") as fh:
+            fh.write(header)
+        logger.warning("No ecDNA junctions found; wrote header-only %s", path)
+
+
 def main(argv: list[str] | None = None) -> int:
     args = parse_args(argv)
+    logger = setup_logger("ecdna_junction_microhomology", log_file=args.log)
     os.makedirs(args.out_dir, exist_ok=True)
     rng = random.Random(args.seed)
     fa = FastaReader(args.genome_fasta)
@@ -171,6 +188,9 @@ def main(argv: list[str] | None = None) -> int:
     junctions = load_junctions(args.ecdna_links, fragments)
     logger.info(f"{len(junctions)} junctions from "
                 f"{len(args.ecdna_links)} samples")
+    if not junctions:
+        write_empty_outputs(args.out_dir)
+        return 0
 
     records: list[JuncRecord] = []
     seen: dict[JunctionKey, JuncRecord] = {}

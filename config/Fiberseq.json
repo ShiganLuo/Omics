@@ -773,9 +773,10 @@
       "dpi": 200,
       "force_rerun": false
     },
-    "repeat_accessibility": {
+    "repeatome": {
       "enabled": true,
       "groups": {},
+      "mod": ["m6A", "5mC", "5hmC"],
       "threads": 8,
       "random_windows_n": 200,
       "random_seed": 20261213,
@@ -1290,7 +1291,7 @@
       "threads": 16,
       "mem_mb": 8000
     },
-    "repeat_accessibility": {
+    "repeatome": {
       "threads": 8,
       "mem_mb": 8000
     },

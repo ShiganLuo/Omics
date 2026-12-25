@@ -45,14 +45,14 @@ SCRIPT_DIR=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
 #     --rerun-triggers mtime \
 #     --forcerun somatic_spectrum somatic_signature_refit somatic_signature_nmf
 
-python ${SCRIPT_DIR}/run.py \
-    -m /data/16T/luosg/data/meta_DR_Totipotency.tsv \
-    -w DR \
-    -o /data/16T/luosg/output/Totipotency \
-    --log /data/16T/luosg/log/DR_Totipotency.log \
-    --sdm \
-    --rerun-triggers mtime \
-    --forcerun function_gsea
+# python ${SCRIPT_DIR}/run.py \
+#     -m /data/16T/luosg/data/meta_DR_Totipotency.tsv \
+#     -w DR \
+#     -o /data/16T/luosg/output/Totipotency \
+#     --log /data/16T/luosg/log/DR_Totipotency.log \
+#     --sdm \
+#     --rerun-triggers mtime \
+#     --forcerun function_gsea
 
 # python ${SCRIPT_DIR}/run.py \
 #     -m /data/16T/luosg/data/meta_DR_mESC.tsv \
@@ -80,15 +80,14 @@ python ${SCRIPT_DIR}/run.py \
 #     --Params.cutadapt.maximum_length 110 \
 
 
-# python ${SCRIPT_DIR}/run.py \
-#     -m /data/pub/zhousha/20260207_Exome/data/PacBio/samplesheet.csv \
-#     -w PacVar \
-#     -o /data/pub/zhousha/20260207_Exome/output \
-#     -t 48 \
-#     --log /data/pub/zhousha/20260207_Exome/log/PacVar.log \
-#     --rerun-trigger mtime \
-#     --sdm apptainer \
-#     --dry-run
+python ${SCRIPT_DIR}/run.py \
+    -m /data/16T/luosg/data/meta_PacVar_iteration_totipotency.tsv \
+    -w PacVar \
+    -o /data/16T/luosg/results/45 \
+    --log /data/16T/luosg/log/PacVar.log \
+    --rerun-trigger mtime \
+    --sdm apptainer
+    # --dry-run
 
 # python ${SCRIPT_DIR}/run.py \
 #     -m /data/16T/luosg/data/meta_PXDO53575.tsv \
@@ -158,5 +157,6 @@ python ${SCRIPT_DIR}/run.py \
 #   --sdm apptainer \
 #   --rerun-triggers mtime \
 #   --genome.default Mmul_T2T \
-#   --forcerun mods_relationship_result
+#   --forcerun repeatome_result \
+#   --dry-run
 ##########################

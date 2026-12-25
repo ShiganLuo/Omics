@@ -22,24 +22,22 @@ Parameters
 --seed : RNG seed (default 0)
 --cache-dir : optional pickle cache dir for the parsed rmsk index
 --out-dir : output directory
+--log : optional log file path
 """
 from __future__ import annotations
 
 import argparse
-import logging
 import os
 import random
 import statistics
 import sys
 from collections import defaultdict
 
-sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from repeat_utils import (RmskIndex, RmskKey, bh_fdr, empirical_p,  # noqa: E402
+from _ecdnalib import setup_logger
+from repeat_utils import (RmskIndex, RmskKey, bh_fdr, empirical_p,
                           load_fragments, sample_map, sample_path_spec)
 
-logging.basicConfig(level=logging.INFO,
-                    format="%(asctime)s | %(levelname)s | %(name)s | %(message)s")
-logger = logging.getLogger("ecdna_repeat_enrichment")
+logger = setup_logger("ecdna_repeat_enrichment")
 
 
 def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
@@ -58,6 +56,7 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     parser.add_argument("--cache-dir", default=None,
                         help="Optional pickle cache dir for the rmsk index")
     parser.add_argument("--out-dir", required=True, help="Output directory")
+    parser.add_argument("-l", "--log", default=None, help="Optional log file path")
     args = parser.parse_args(argv)
     try:
         args.ecdna_bed = sample_map(args.ecdna_bed)
@@ -113,14 +112,40 @@ def covered_bp(rmsk: RmskIndex, regions: list[tuple[str, int, int]],
     return sum(rmsk.overlap_bp(c, s, e, key) for c, s, e in regions)
 
 
+def write_empty_outputs(out_dir: str) -> None:
+    """Write header-only result tables when no ecDNA fragment is present."""
+    os.makedirs(out_dir, exist_ok=True)
+    headers = {
+        "ecdna_regions.tsv": "chrom\tstart\tend\tlength\n",
+        "ecdna_repeat_enrichment_class.tsv":
+            "key\tclass\tecdna_bp\tecdna_frac\tbg_frac_mean\tenrichment\t"
+            "p_emp\tp_emp_low\tp_fdr\tgenome_frac\tenrichment_vs_genome\n",
+        "ecdna_repeat_enrichment_family.tsv":
+            "key\tclass\tecdna_bp\tecdna_frac\tbg_frac_mean\tenrichment\t"
+            "p_emp\tp_emp_low\tp_fdr\tgenome_frac\tenrichment_vs_genome\n",
+        "ecdna_repeat_per_sample.tsv":
+            "sample\tecdna_bp\tfrac_any\tfrac_class_LINE\tfrac_class_SINE\t"
+            "frac_class_LTR\tfrac_class_DNA\n",
+    }
+    for name, header in headers.items():
+        path = os.path.join(out_dir, name)
+        with open(path, "w") as fh:
+            fh.write(header)
+        logger.warning("No ecDNA fragments found; wrote header-only %s", path)
+
+
 def main(argv: list[str] | None = None) -> int:
     args = parse_args(argv)
+    logger = setup_logger("ecdna_repeat_enrichment", log_file=args.log)
     os.makedirs(args.out_dir, exist_ok=True)
     rng = random.Random(args.seed)
 
     fragments = load_fragments(args.ecdna_bed)
     regions_by_label = eccdna_regions(fragments)
     regions = regions_by_label["all"]
+    if not regions:
+        write_empty_outputs(args.out_dir)
+        return 0
     total_bp = sum(e - s for _, s, e in regions)
     logger.info(f"eccDNA region set: {len(regions)} merged intervals, "
                 f"{total_bp / 1e6:.2f} Mb")
@@ -211,10 +236,13 @@ def main(argv: list[str] | None = None) -> int:
         cls_of = {c: ("cls", i) for i, c in enumerate(rmsk.classes)}
         for label, regs in per_sample.items():
             tbp = sum(e - s for _, s, e in regs)
-            fracs = [covered_bp(rmsk, regs, "any") / tbp]
-            for cname in ("LINE", "SINE", "LTR", "DNA"):
-                k = cls_of.get(cname)
-                fracs.append(covered_bp(rmsk, regs, k) / tbp if k else 0.0)
+            if tbp == 0:
+                fracs = [0.0] * 5
+            else:
+                fracs = [covered_bp(rmsk, regs, "any") / tbp]
+                for cname in ("LINE", "SINE", "LTR", "DNA"):
+                    k = cls_of.get(cname)
+                    fracs.append(covered_bp(rmsk, regs, k) / tbp if k else 0.0)
             fh.write(f"{label}\t{tbp}\t" + "\t".join(f"{f:.4f}" for f in fracs)
                      + "\n")
     logger.info(f"Wrote {sample_path}")

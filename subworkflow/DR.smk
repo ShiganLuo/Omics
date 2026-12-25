@@ -323,6 +323,44 @@ use rule msi_call from msi as DR_msi_call
 use rule msi_plot from msi as DR_msi_plot
 use rule msi_result from msi as DR_msi_result
 
+hrd_pairs = {
+    rec["experimental"]: rec["control"]
+    for rec in config.get("sample_params", {}).get("paired_design", [])
+    if rec.get("experimental") and rec.get("control")
+}
+hrd_config = {
+    "resources": config.get("resources", {}),
+    "ROOT_DIR": ROOT_DIR,
+    "OUTDIR_ROOT": outdir,
+    "env": config.get("env", {}),
+    "indir": gatk_prepare_config["outdir"],
+    "outdir": f"{outdir}/DNA/stability/hrd",
+    "logdir": f"{logdir}/sample",
+    "logdir_combine": f"{logdir}/group",
+    "bam_substring": "sorted_markdup",
+    "pairs": hrd_pairs,
+    "Procedure": {
+        "python3": config.get("Procedure", {}).get("python3"),
+        "Rscript": config.get("Procedure", {}).get("Rscript"),
+        "sequenza-utils": config.get("Procedure", {}).get("sequenza-utils"),
+    },
+    "Params": {
+        "hrd": config.get("Params", {}).get("hrd", {}),
+    },
+    "genome": {
+        "fasta": genome_ref.get("fasta"),
+        "fai": genome_ref.get("fai_index"),
+    },
+}
+module hrd:
+    snakefile: "../modules/hrd/hrd.smk"
+    config: hrd_config
+logger.debug(f"hrd_config: {hrd_config}")
+use rule hrd_gc from hrd as DR_hrd_gc
+use rule hrd_score from hrd as DR_hrd_score
+use rule hrd_summary from hrd as DR_hrd_summary
+use rule hrd_result from hrd as DR_hrd_result
+
 gatk_germline_config = {
     "tmp_dir": config.get("tmp_dir") or "/tmp",
     "resources": config.get("resources", {}),

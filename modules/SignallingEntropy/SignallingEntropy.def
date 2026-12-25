@@ -1,0 +1,39 @@
+# Auto-generated Apptainer definition file for SignallingEntropy conda environment
+# Source YAML: SignallingEntropy.yaml
+# Build: apptainer build SignallingEntropy.sif SignallingEntropy.def
+# Or:   apptainer build <output.sif> <def_file>
+# Backend: micromamba
+# Install mode: explicit spec SignallingEntropy.spec.txt
+
+Bootstrap: docker
+From: docker.1ms.run/mambaorg/micromamba:latest
+
+%files
+    SignallingEntropy.spec.txt /opt/conda/SignallingEntropy.spec.txt
+
+%post
+    /bin/bash << 'ENDOFSCRIPT'
+    set -euo pipefail
+    export MAMBA_ROOT_PREFIX="/opt/conda"
+    micromamba create -y -p /opt/conda/envs/SignallingEntropy -f /opt/conda/SignallingEntropy.spec.txt < /dev/null
+    micromamba clean -afy
+    rm /opt/conda/SignallingEntropy.spec.txt
+
+    echo 'export PATH="/opt/conda/envs/SignallingEntropy/bin:$PATH"' >> /etc/profile.d/conda_SignallingEntropy.sh
+    echo 'export CONDA_DEFAULT_ENV=SignallingEntropy' >> /etc/profile.d/conda_SignallingEntropy.sh
+ENDOFSCRIPT
+
+%environment
+    export PATH="/opt/conda/envs/SignallingEntropy/bin:$PATH"
+    export CONDA_DEFAULT_ENV=SignallingEntropy
+
+%runscript
+    exec "$@"
+
+%labels
+    Author genomestability
+    EnvName SignallingEntropy
+
+%help
+    Apptainer image for conda environment 'SignallingEntropy'.
+    Generated from SignallingEntropy.yaml.

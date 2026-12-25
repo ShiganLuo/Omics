@@ -34,6 +34,26 @@
       "formats": ["png", "pdf"],
       "dpi": 300
     },
+    "SignallingEntropy": {
+      "enabled": true,
+      "networks": {
+        "GRCm39": "/data/16T/Database/Reference/mouse/STRING/GRCm39/GRCm39_string_edges.tsv.gz",
+        "GRCh38": "/data/16T/Database/Reference/human/STRING/GRCh38/GRCh38_string_edges.tsv.gz"
+      },
+      "score_cutoff": 0,
+      "min_expression": 1e-06,
+      "normalize_max_sr": true,
+      "force_rerun": false,
+      "formats": ["png", "pdf"],
+      "dpi": 300
+    },
+    "hUSI": {
+      "enabled": true,
+      "features_rdata": "/data/16T/Database/Reference/geneset/hUSI/SenOCLR_features.rdata",
+      "method": "SSE",
+      "formats": ["png", "pdf"],
+      "dpi": 300
+    },
     "trim_galore": {
       "trimming_Paired": {
         "quality": 25
@@ -517,6 +537,8 @@
     "DESeq2": "/data/16T/Database/env/DESeq2/DESeq2.sif",
     "RNAseq_report": "/data/16T/Database/env/report/report.sif",
     "ReplicationStress": "/data/16T/Database/env/function/function.sif",
+    "SignallingEntropy": "/data/16T/Database/env/SignallingEntropy/SignallingEntropy.sif",
+    "hUSI": "/data/16T/Database/env/hUSI/hUSI.sif",
     "qc_summary": "/data/16T/Database/env/report/report.sif",
     "RmrRNA": "/data/16T/Database/env/RmrRNA/RmrRNA.sif",
     "StringTie": "/data/16T/Database/env/StringTie/StringTie.sif",
@@ -878,6 +900,14 @@
     "trimmomatic_Single": {
       "threads": 6,
       "mem_mb": 4000
+    },
+    "signallingentropy_run": {
+      "threads": 4,
+      "mem_mb": 16000
+    },
+    "husi_run": {
+      "threads": 1,
+      "mem_mb": 8000
     },
     "vcf_filter": {
       "threads": 8,

@@ -533,6 +533,63 @@ use rule decoil_compare from decoil as PacVar_decoil_compare
 use rule decoil_igv from decoil as PacVar_decoil_igv
 use rule decoil_ucsc from decoil as PacVar_decoil_ucsc
 
+eccdna_family_config = {
+    "resources": config.get("resources", {}),
+    "ROOT_DIR": ROOT_DIR,
+    "OUTDIR_ROOT": outdir,
+    "env": config.get("env", {}),
+    "outdir": f"{outdir}/eccdna",
+    "logdir": f"{logdir}/group",
+    "logdir_combine": f"{logdir}/group",
+    "samples": samples,
+    "ecdna_dir": decoil_config["outdir"],
+    "genome": {
+        "gtf": genome_ref.get("gtf"),
+    },
+    "Params": {
+        "eccdna": {
+            "family": config.get("Params", {}).get("eccdna", {}).get("family", {}),
+        },
+    },
+}
+module eccdna_family:
+    snakefile: "../modules/eccdna/family/family.smk"
+    config: eccdna_family_config
+logger.debug(f"eccdna_family_config: {eccdna_family_config}")
+use rule eccdna_family_cluster from eccdna_family as PacVar_eccdna_family_cluster
+use rule eccdna_family_genes from eccdna_family as PacVar_eccdna_family_genes
+use rule eccdna_family_figure from eccdna_family as PacVar_eccdna_family_figure
+
+eccdna_repeat_config = {
+    "resources": config.get("resources", {}),
+    "ROOT_DIR": ROOT_DIR,
+    "OUTDIR_ROOT": outdir,
+    "env": config.get("env", {}),
+    "outdir": f"{outdir}/eccdna",
+    "logdir": f"{logdir}/group",
+    "logdir_combine": f"{logdir}/group",
+    "samples": samples,
+    "ecdna_dir": decoil_config["outdir"],
+    "genome": {
+        "fasta": genome_ref.get("fasta"),
+        "rmsk_gtf": genome_ref.get("rmsk_gtf"),
+        "fai": genome_ref.get("fai_index"),
+    },
+    "Params": {
+        "eccdna": {
+            "repeat": config.get("Params", {}).get("eccdna", {}).get("repeat", {}),
+        },
+    },
+}
+module eccdna_repeat:
+    snakefile: "../modules/eccdna/repeat/repeat.smk"
+    config: eccdna_repeat_config
+logger.debug(f"eccdna_repeat_config: {eccdna_repeat_config}")
+use rule eccdna_repeat_breakpoint from eccdna_repeat as PacVar_eccdna_repeat_breakpoint
+use rule eccdna_repeat_body from eccdna_repeat as PacVar_eccdna_repeat_body
+use rule eccdna_repeat_microhomology from eccdna_repeat as PacVar_eccdna_repeat_microhomology
+use rule eccdna_repeat_figure from eccdna_repeat as PacVar_eccdna_repeat_figure
+
 sv_params = config.get("Params", {}).get("sv", {})
 _mei = sv_params.get("mei", {})
 if isinstance(_mei.get("te_buckets"), dict):

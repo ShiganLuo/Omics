@@ -505,6 +505,48 @@
         "locus": ""
       }
     },
+    "eccdna": {
+      "family": {
+        "enabled": true,
+        "tolerance": 200,
+        "min_shared": 2,
+        "formats": [
+          "png",
+          "pdf"
+        ],
+        "dpi": 300
+      },
+      "repeat": {
+        "enabled": true,
+        "formats": [
+          "png",
+          "pdf"
+        ],
+        "dpi": 200,
+        "breakpoint": {
+          "windows": "0,25,50,100,250,500,1000,2000,5000",
+          "comp_window": 500,
+          "tolerance": 200,
+          "local_flank": 50000,
+          "n_draws": 1000,
+          "seed": 0
+        },
+        "enrichment": {
+          "n_draws": 1000,
+          "seed": 0
+        },
+        "microhomology": {
+          "flank": 50,
+          "tolerance": 200,
+          "n_draws": 1000,
+          "seed": 0
+        },
+        "figure": {
+          "min_family_bp": 5000,
+          "top_n": 10
+        }
+      }
+    },
     "function": {
       "enabled": false,
       "species": "human",
@@ -552,6 +594,7 @@
         "subtel_ref": null,
         "gtf": "/data/16T/Database/Reference/human/GENCODE/GRCh38/gencode.v49.primary_assembly.basic.annotation.gtf",
         "repeat_bed": null,
+        "rmsk_gtf": "/data/16T/Database/Reference/human/GENCODE/GRCh38/GRCh38_GENCODE_rmsk_TE.sorted.gtf.gz",
         "te_lib": "/data/16T/Database/Reference/famdb/human_te_lib.fa",
         "fai_index": "/data/16T/Database/Reference/human/GENCODE/GRCh38/GRCh38.primary_assembly.genome.fa.fai",
         "dict_index": "/data/16T/Database/Reference/human/GENCODE/GRCh38/GRCh38.primary_assembly.genome.dict",
@@ -566,6 +609,7 @@
         "subtel_ref": null,
         "gtf": "/data/16T/Database/Reference/mouse/GENCODE/GRCm39/gencode.vM38.primary_assembly.basic.annotation.gtf",
         "repeat_bed": null,
+        "rmsk_gtf": "/data/16T/Database/Reference/mouse/GENCODE/GRCm39/GRCm39_GENCODE_rmsk_TE.sorted.gtf.gz",
         "te_lib": "/data/16T/Database/Reference/famdb/mouse_te_lib.fa",
         "fai_index": "/data/16T/Database/Reference/mouse/GENCODE/GRCm39/GRCm39.primary_assembly.genome.fa.fai",
         "dict_index": "/data/16T/Database/Reference/mouse/GENCODE/GRCm39/GRCm39.primary_assembly.genome.dict",
@@ -580,6 +624,7 @@
         "subtel_ref": "/data/16T/Database/Reference/mulatta/NCBI/Mmul_T2T/telogator-ref-macaca_mulatta.fa.gz",
         "gtf": "/data/16T/Database/Reference/mulatta/NCBI/Mmul_T2T/GCF_049350105.2_T2T-MMU8v2.0_genomic.gtf",
         "repeat_bed": "/data/16T/Database/Reference/mulatta/NCBI/Mmul_T2T/rheMac10_rmsk_TE.lifted.bed",
+        "rmsk_gtf": null,
         "custom_gtf": "/data/16T/Database/Reference/mulatta/NCBI/Mmul_T2T/GCF_049350105.2_T2T-MMU8v2.0_genomic.sorted.gtf.gz",
         "custom_fasta": "/data/16T/Database/Reference/mulatta/NCBI/Mmul_T2T/GCF_049350105.2_T2T-MMU8v2.0_genomic.fa",
         "te_lib": "/data/16T/Database/Reference/famdb/rhesus_te_lib.fa",
@@ -619,6 +664,7 @@
         "subtel_ref": null,
         "gtf": "/data/16T/Database/Reference/mulatta/ENSEMBL/Mmul_10/Macaca_mulatta.Mmul_10.116.gtf",
         "repeat_bed": null,
+        "rmsk_gtf": "/data/16T/Database/Reference/mulatta/ENSEMBL/Mmul_10/rheMac10_rmsk_TE.gtf",
         "custom_gtf": "/data/16T/Database/Reference/mulatta/ENSEMBL/Mmul_10/Macaca_mulatta.Mmul_10.116.sorted.gtf.gz",
         "custom_fasta": "/data/16T/Database/Reference/mulatta/ENSEMBL/Mmul_10/Macaca_mulatta.Mmul_10.dna.toplevel.fa",
         "te_lib": "/data/16T/Database/Reference/famdb/rhesus_te_lib.fa",
@@ -667,6 +713,7 @@
     "deeptools": "/data/16T/Database/env/deeptools/deeptools.sif",
     "deepvariant": "/data/16T/Database/env/deepvariant/deepvariant.sif",
     "decoil": "/data/16T/Database/env/decoil/decoil.sif",
+    "eccdna": "/data/16T/Database/env/function/function.sif",
     "gatk": "/data/16T/Database/env/gatk/gatk4.sif",
     "hiphase": "/data/16T/Database/env/hiphase/hiphase.sif",
     "pbmm2": "/data/16T/Database/env/pbmm2/pbmm2.sif",
@@ -754,6 +801,34 @@
     "deepvariant_run": {
       "threads": 8,
       "mem_mb": 32000
+    },
+    "eccdna_family_cluster": {
+      "threads": 1,
+      "mem_mb": 4000
+    },
+    "eccdna_family_genes": {
+      "threads": 1,
+      "mem_mb": 8000
+    },
+    "eccdna_family_figure": {
+      "threads": 1,
+      "mem_mb": 4000
+    },
+    "eccdna_repeat_breakpoint": {
+      "threads": 1,
+      "mem_mb": 16000
+    },
+    "eccdna_repeat_body": {
+      "threads": 1,
+      "mem_mb": 16000
+    },
+    "eccdna_repeat_microhomology": {
+      "threads": 1,
+      "mem_mb": 8000
+    },
+    "eccdna_repeat_figure": {
+      "threads": 1,
+      "mem_mb": 4000
     },
     "extract_smallrna": {
       "threads": 1

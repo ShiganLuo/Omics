@@ -1,0 +1,30 @@
+{
+  "indir": "input",
+  "outdir": "output",
+  "logdir": "logs",
+  "logdir_combine": "logs",
+  "pairs": {
+    "sample1": "normal1"
+  },
+  "bam_substring": "",
+  "Procedure": {
+    "python3": null,
+    "Rscript": null,
+    "sequenza-utils": null
+  },
+  "Params": {
+    "hrd": {
+      "reference": "grch38",
+      "window": 50,
+      "min_loh_mb": 15.0,
+      "chroms": []
+    }
+  },
+  "genome": {
+    "fasta": null,
+    "fai": null
+  },
+  "env": {
+    "hrd": "/data/16T/Database/env/hrd/hrd.sif"
+  }
+}

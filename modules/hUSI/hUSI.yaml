@@ -1,0 +1,10 @@
+name: hUSI
+channels:
+  - conda-forge
+  - bioconda
+dependencies:
+  - r-base=4.3
+  - r-data.table
+  - r-dplyr
+  - r-mclust
+  - r-argparse

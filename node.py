@@ -35,6 +35,12 @@ GENOME_VEP_SPECIES = {
     "Mmul_10": ("macaca_mulatta", "Mmul_10"),
 }
 
+GENOME_HRD_REFERENCE = {
+    "GRCh38": "grch38",
+    "GRCh37": "grch37",
+    "GRCm39": "mouse",
+}
+
 GENOME_RM_SPECIES = {
     "GRCh38": "Homo sapiens",
     "GRCm39": "Mus musculus",
@@ -1472,9 +1478,51 @@ def runPacVar(
         outfiles += _figs(f"{outdir}/eccdna/compare/decoil_compare",
                           _decoil_compare_fmts)
         outfiles.append(f"{outdir}/eccdna/compare/decoil_compare_shared_unique.tsv")
+
+        # eccdna/family subtool: cohort-level breakpoint families + gene annotation + figure
+        _ecc_family = (params.get("eccdna", {}).get("family", {}) or {})
+        if _ecc_family.get("enabled", True):
+            outfiles += [
+                f"{outdir}/eccdna/family/breakpoint_families.tsv",
+                f"{outdir}/eccdna/family/breakpoint_family_genes.tsv",
+                f"{outdir}/eccdna/family/breakpoint_family_genes_structures.tsv",
+            ]
+            _ecc_family_fmts = _ecc_family.get("formats") or ["png"]
+            if isinstance(_ecc_family_fmts, str):
+                _ecc_family_fmts = [_ecc_family_fmts]
+            outfiles += _figs(f"{outdir}/eccdna/family/breakpoint_families",
+                              _ecc_family_fmts)
+
+        # eccdna/repeat subtool: repeat content at breakpoints / bodies / junctions + figure
+        _ecc_repeat = (params.get("eccdna", {}).get("repeat", {}) or {})
+        if _ecc_repeat.get("enabled", True):
+            if _genome_ref.get("rmsk_gtf"):
+                outfiles += [
+                    f"{outdir}/eccdna/repeat/breakpoint_loci.tsv",
+                    f"{outdir}/eccdna/repeat/breakpoint_window_summary.tsv",
+                    f"{outdir}/eccdna/repeat/breakpoint_family_composition.tsv",
+                    f"{outdir}/eccdna/repeat/ecdna_regions.tsv",
+                    f"{outdir}/eccdna/repeat/ecdna_repeat_enrichment_class.tsv",
+                    f"{outdir}/eccdna/repeat/ecdna_repeat_enrichment_family.tsv",
+                    f"{outdir}/eccdna/repeat/ecdna_repeat_per_sample.tsv",
+                    f"{outdir}/eccdna/repeat/junction_microhomology.tsv",
+                    f"{outdir}/eccdna/repeat/microhomology_summary.tsv",
+                ]
+                _ecc_repeat_fmts = _ecc_repeat.get("formats") or ["png"]
+                if isinstance(_ecc_repeat_fmts, str):
+                    _ecc_repeat_fmts = [_ecc_repeat_fmts]
+                outfiles += _figs(
+                    f"{outdir}/eccdna/repeat/eccdna_repeats_summary",
+                    _ecc_repeat_fmts)
+            else:
+                logger.warning(
+                    "PacVar: Params.eccdna.repeat.enabled=true but "
+                    "genome.references.<g>.rmsk_gtf is missing; skipping "
+                    "eccDNA repeat outfiles."
+                )
     elif enable_eccdna:
         logger.warning(
-            "PacVar: Params.eccdna.enabled=true but genome.gtf is missing; "
+            "PacVar: Params.decoil.enabled=true but genome.gtf is missing; "
             "Decoil requires a gene annotation GTF. Skipping eccDNA outfiles."
         )
 
@@ -1807,6 +1855,28 @@ def runMutation(
         if isinstance(_msi_fmts, str):
             _msi_fmts = [_msi_fmts]
         outfiles += _figs(f"{outdir}/stability/msi/msi_barplot", _msi_fmts)
+
+    if _enabled(datajson, "hrd") and designPairs:
+        _hrd_cfg = datajson.setdefault("Params", {}).setdefault("hrd", {})
+        if not _hrd_cfg.get("reference"):
+            _hrd_genome = str(datajson.get("genome", {}).get("default") or "")
+            _hrd_reference = GENOME_HRD_REFERENCE.get(_hrd_genome)
+            if not _hrd_reference:
+                raise ValueError(
+                    f"genome '{_hrd_genome}' has no GENOME_HRD_REFERENCE entry in "
+                    "node.py; set Params.hrd.reference (grch38/grch37/mouse) "
+                    "explicitly in the config JSON — never guess a reference build"
+                )
+            _hrd_cfg["reference"] = _hrd_reference
+            logger.info(f"hrd reference: {_hrd_reference} (from genome.default={_hrd_genome})")
+        for designPair in designPairs:
+            outfiles.append(
+                f"{outdir}/stability/hrd/{designPair.exp_sample_id}/"
+                f"{designPair.exp_sample_id}.seqz.gz")
+            outfiles.append(
+                f"{outdir}/stability/hrd/{designPair.exp_sample_id}/"
+                f"{designPair.exp_sample_id}_hrd.tsv")
+        outfiles.append(f"{outdir}/stability/hrd/hrd_summary.tsv")
 
     if _enabled(datajson, "cnvkit"):
         if _cnv_mode == "paired":
@@ -2930,6 +3000,34 @@ def runRNAseq(
             outfiles.append(f"{outdir}/function/replication_stress/module_scores_group_mean.tsv")
             outfiles.append(f"{outdir}/function/replication_stress/module_scores_by_group.tsv")
             outfiles.append(f"{outdir}/function/replication_stress/te_reads_fraction.tsv")
+    _se = datajson.get("Params", {}).get("SignallingEntropy", {})
+    if _se.get("enabled", False):
+        _se_fmts = _se.get("formats") or ["png"]
+        if isinstance(_se_fmts, str):
+            _se_fmts = [_se_fmts]
+        _se_nets = _se.get("networks") or {}
+        for organism in sorted(Organisms):
+            if not _se_nets.get(organism):
+                logger.warning(f"SignallingEntropy enabled but no network configured "
+                               f"for organism {organism}")
+                continue
+            outfiles.append(f"{outdir}/function/signalling_entropy/{organism}/signalling_entropy.tsv")
+            outfiles += _figs(f"{outdir}/function/signalling_entropy/{organism}/signalling_entropy",
+                              _se_fmts)
+    _hu = datajson.get("Params", {}).get("hUSI", {})
+    if (_hu.get("enabled", False) and _hu.get("features_rdata")):
+        _hu_fmts = _hu.get("formats") or ["png"]
+        if isinstance(_hu_fmts, str):
+            _hu_fmts = [_hu_fmts]
+        _hu_refs = (datajson.get("genome", {}) or {}).get("references", {}) or {}
+        for organism in sorted(Organisms):
+            if not (_hu_refs.get(organism) or {}).get("geneIDAnno"):
+                logger.warning(f"hUSI enabled but no geneIDAnno configured "
+                               f"for organism {organism}")
+                continue
+            outfiles.append(f"{outdir}/function/husi/{organism}/hUSI_scores.tsv")
+            outfiles += _figs(f"{outdir}/function/husi/{organism}/hUSI_scores_barplot",
+                              _hu_fmts)
     outfiles.append(f"{outdir}/QC/sexcheck/sexcheck.tsv")
     outfiles.append(f"{outdir}/QC/qc_summary/qc_summary.tsv")
     outfiles.append(f"{outdir}/QC/qc_summary/qc_summary.html")
@@ -3635,7 +3733,7 @@ def runFiberseq(
 
     _run_compare = {}
     for _step in ("telocen_norm", "epi_drift", "cen_read_level",
-                  "repeat_accessibility", "mods_relationship"):
+                  "repeatome", "mods_relationship"):
         if not _enabled(datajson, _step):
             _run_compare[_step] = False
             continue
@@ -3724,12 +3822,21 @@ def runFiberseq(
         outfiles += _figs(f"{_cl_out}/fig1_attrition_abundance", _cl_fmts)
         outfiles += _figs(f"{_cl_out}/fig2_accessibility", _cl_fmts)
         outfiles += _figs(f"{_cl_out}/fig3_mcpg", _cl_fmts)
-    if _run_compare.get("repeat_accessibility"):
+    if _run_compare.get("repeatome"):
         _ra_out = f"{outdir}/fiberseq_analysis/repeatome"
-        for _ra_tsv in ("random_windows.bed", "random_windows.tsv",
-                        "telocen_regions_quant.tsv", "sat_arrays_quant.tsv",
-                        "te_family_quant.tsv", "class_summary.tsv"):
-            outfiles.append(f"{_ra_out}/{_ra_tsv}")
+        _rt_mods = (datajson.get("Params", {}).get("repeatome", {})
+                    .get("mod") or ["m6A", "5mC", "5hmC"])
+        if isinstance(_rt_mods, str):
+            _rt_mods = [_rt_mods]
+        _rt_tags = [{"m6A": "_m6A", "5mC": "_5mC", "5hmC": "_5hmC",
+                     "5mC+5hmC": "_5mC_5hmC"}.get(m, "_" + m)
+                    for m in _rt_mods]
+        outfiles.append(f"{_ra_out}/random_windows.bed")
+        for _rt_tag in _rt_tags:
+            for _ra_tsv in ("random_windows", "telocen_regions_quant",
+                            "sat_arrays_quant", "te_family_quant",
+                            "class_summary"):
+                outfiles.append(f"{_ra_out}/{_ra_tsv}{_rt_tag}.tsv")
 
     enable_replication = _enabled(datajson, "replication")
     _rep_labeled = ((datajson.get("Params", {}).get("replication", {}) or {})
@@ -4626,6 +4733,28 @@ def runDR(
         if isinstance(_msi_fmts, str):
             _msi_fmts = [_msi_fmts]
         outfiles += _figs(f"{outdir}/DNA/stability/msi/msi_barplot", _msi_fmts)
+
+    if _enabled(datajson, "hrd") and paired_design:
+        _hrd_cfg = datajson.setdefault("Params", {}).setdefault("hrd", {})
+        if not _hrd_cfg.get("reference"):
+            _hrd_genome = str(datajson.get("genome", {}).get("default") or "")
+            _hrd_reference = GENOME_HRD_REFERENCE.get(_hrd_genome)
+            if not _hrd_reference:
+                raise ValueError(
+                    f"genome '{_hrd_genome}' has no GENOME_HRD_REFERENCE entry in "
+                    "node.py; set Params.hrd.reference (grch38/grch37/mouse) "
+                    "explicitly in the config JSON — never guess a reference build"
+                )
+            _hrd_cfg["reference"] = _hrd_reference
+            logger.info(f"hrd reference: {_hrd_reference} (from genome.default={_hrd_genome})")
+        for rec in paired_design:
+            outfiles.append(
+                f"{outdir}/DNA/stability/hrd/{rec['experimental']}/"
+                f"{rec['experimental']}.seqz.gz")
+            outfiles.append(
+                f"{outdir}/DNA/stability/hrd/{rec['experimental']}/"
+                f"{rec['experimental']}_hrd.tsv")
+        outfiles.append(f"{outdir}/DNA/stability/hrd/hrd_summary.tsv")
 
     _cnv_cfg = datajson["Params"].setdefault("cnvkit", {})
     if _dna_assays:

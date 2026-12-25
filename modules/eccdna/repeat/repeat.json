@@ -1,0 +1,50 @@
+{
+  "indir": "input",
+  "outdir": "output",
+  "logdir": "log",
+  "logdir_combine": "log",
+  "samples": [],
+  "ROOT_DIR": ".",
+  "ecdna_dir": null,
+  "env": {
+    "eccdna": "/data/16T/Database/env/function/function.sif"
+  },
+  "genome": {
+    "fasta": null,
+    "rmsk_gtf": null,
+    "fai": null
+  },
+  "Params": {
+    "eccdna": {
+      "repeat": {
+        "enabled": true,
+        "formats": [
+          "png"
+        ],
+        "dpi": 200,
+        "breakpoint": {
+          "windows": "0,25,50,100,250,500,1000,2000,5000",
+          "comp_window": 500,
+          "tolerance": 200,
+          "local_flank": 50000,
+          "n_draws": 1000,
+          "seed": 0
+        },
+        "enrichment": {
+          "n_draws": 1000,
+          "seed": 0
+        },
+        "microhomology": {
+          "flank": 50,
+          "tolerance": 200,
+          "n_draws": 1000,
+          "seed": 0
+        },
+        "figure": {
+          "min_family_bp": 5000,
+          "top_n": 10
+        }
+      }
+    }
+  }
+}

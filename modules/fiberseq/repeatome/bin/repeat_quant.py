@@ -1,8 +1,16 @@
 #!/usr/bin/env python3
-"""Genome-wide repeatome m6A / mCpG accessibility quantification (two groups).
+"""Genome-wide repeatome modification-channel quantification (two groups).
 
-Quantifies Hia5-m6A (accessibility footprint) and endogenous mCpG mark
-densities per aligned Mb over four unit sets of Mmul_T2T, youth vs aged:
+Quantifies modification-mark densities per aligned Mb over four unit sets of
+Mmul_T2T, youth vs aged.  Every selected channel is emitted as its own tagged
+result set (--mod list, default all three):
+
+  m6A         Hia5 accessibility footprint  (MM code A+a)
+  5mC         endogenous 5-methylcytosine  (MM codes C+m / G-m)
+  5hmC        endogenous 5-hydroxymethylcytosine (MM codes C+h / G-h)
+  5mC+5hmC    optional combined channel = C+m/C+h/G-m/G-h (telocen_norm mCpG)
+
+Unit sets:
 
   telocen_regions  Mmul_T2T.telocen_regions.bed     154 regions  (4 classes)
   sat_arrays       Mmul_T2T.sat_arrays.bed          9700 arrays  (5 classes)
@@ -18,10 +26,11 @@ are directly comparable and reproduce its published log2FC anchors:
                      supplementary); NO MAPQ filter on the metrics
   * aligned_bp       sum of pysam get_blocks() clipped to the unit
                      (= integral of the per-base aligned depth)
-  * m6a / mcpg marks MM-tag entries parsed exactly like telocen_norm.mm_positions
-                     (C+m/C+h, G-m/G-h -> mCpG; A+a -> m6A, no strand check on A),
-                     query positions mapped to the reference through M/=/X
-                     cigar blocks (== get_aligned_pairs(matches_only=True))
+  * marks            MM-tag entries parsed exactly like telocen_norm.mm_positions,
+                     then split by modification code: A+a -> m6A, C+m/G-m -> 5mC,
+                     C+h/G-h -> 5hmC (5mC+5hmC = both cytosine codes).  Query
+                     positions are mapped to the reference through M/=/X cigar
+                     blocks (== get_aligned_pairs(matches_only=True))
   * density          marks / aligned_bp * 1e6   (NA when aligned_bp == 0)
 
 On top of the metrics the engine adds the measurement-admission audit of
@@ -54,13 +63,15 @@ Statistics (see README):
   TE families  pooled rate-ratio test with exposure = aligned bp
                (conditional binomial == exact Poisson rate ratio)
 
-Outputs (all written atomically: temp file + os.replace):
-  <outdir>/random_windows.bed       window coordinates (kept on disk)
-  <outdir>/random_windows.tsv       per-window two-sample metrics + verdict
-  <outdir>/telocen_regions_quant.tsv
-  <outdir>/sat_arrays_quant.tsv
-  <outdir>/te_family_quant.tsv
-  <outdir>/class_summary.tsv
+Outputs (all written atomically: temp file + os.replace; {tag} is the
+modification tag _m6A / _5mC / _5hmC / _5mC_5hmC, one result set per
+selected --mod entry):
+  <outdir>/random_windows.bed          window coordinates (kept on disk)
+  <outdir>/random_windows{tag}.tsv     per-window two-sample metrics + verdict
+  <outdir>/telocen_regions_quant{tag}.tsv
+  <outdir>/sat_arrays_quant{tag}.tsv
+  <outdir>/te_family_quant{tag}.tsv
+  <outdir>/class_summary{tag}.tsv
 
 Usage:
   env -u PYTHONPATH /home/luosg/miniforge3/bin/python repeat_quant.py \
@@ -108,8 +119,12 @@ MM_RE = re.compile(r"([ACGTN])([+-])([a-z]+)(\.?)")
 _EMPTY_I64 = np.empty(0, dtype=np.int64)
 
 SMALL_SETS = ("tel", "sat", "win")
-FAM_KEYS = ("aligned", "m6a", "mcpg", "reads", "mapq", "nelem",
-            "nelem_m6a", "nelem_mcpg")
+MOD_NAMES = ("m6A", "5mC", "5hmC", "5mC+5hmC")
+DEFAULT_MODS = ("m6A", "5mC", "5hmC")
+MOD_TAGS = {"m6A": "m6A", "5mC": "5mC", "5hmC": "5hmC", "5mC+5hmC": "5mC_5hmC"}
+MOD_SLUGS = {"m6A": "m6a", "5mC": "5mc", "5hmC": "5hmc", "5mC+5hmC": "5mc_5hmc"}
+MOD_PARTS = {"m6A": ("m6A",), "5mC": ("5mC",), "5hmC": ("5hmC",),
+             "5mC+5hmC": ("5mC", "5hmC")}
 VERDICTS = ("comparable", "mappable_subset", "not_measurable", "not_audited")
 
 
@@ -194,9 +209,11 @@ def resolve_group_bams(bams: Dict[str, str], groups: Dict[str, List[str]]) -> No
 def parse_cli() -> argparse.Namespace:
     """Parse and validate the command line."""
     ap = argparse.ArgumentParser(
-        description="Genome-wide repeatome m6A/mCpG per-aligned-Mb quantification "
-                    "for two groups (telocen regions, satellite arrays, TE "
-                    "families, random windows) + admission audit + class summary.")
+        description="Genome-wide repeatome modification-channel per-aligned-Mb "
+                    "quantification for two groups (telocen regions, satellite "
+                    "arrays, TE families, random windows; --mod default "
+                    "m6A/5mC/5hmC, optional 5mC+5hmC) + admission audit + "
+                    "class summary.")
     ap.add_argument("--regions", required=True,
                     help="BED: chrom start end region_class (telocen regions)")
     ap.add_argument("--sat-arrays", required=True,
@@ -211,6 +228,10 @@ def parse_cli() -> argparse.Namespace:
                     help="JSON object: label -> [samples]; exactly 2 groups, "
                          "first group is the reference (youth)")
     ap.add_argument("--outdir", required=True)
+    ap.add_argument("-m", "--mod", action="append", choices=MOD_NAMES,
+                    default=None,
+                    help="modification channel to quantify, repeatable; "
+                         "default all three: m6A, 5mC, 5hmC")
     ap.add_argument("--threads", type=int, default=8,
                     help="worker processes (I/O bound; 4-8 saturates one HDD)")
     ap.add_argument("--windows", type=int, default=200, help="random window count")
@@ -241,7 +262,6 @@ def parse_cli() -> argparse.Namespace:
     ap.add_argument("--selftest", action="store_true",
                     help="run built-in equivalence tests and exit (no BAM needed)")
     return ap.parse_args()
-
 
 # ---------------------------------------------------------------------------
 # input loading
@@ -449,33 +469,34 @@ def mm_positions_fast(entry: str, seq_arr: np.ndarray) -> np.ndarray:
     return idx[cur]
 
 
-def parse_mm(mm_tag: str, seq_arr: np.ndarray) -> Tuple[np.ndarray, np.ndarray]:
-    """Split an MM tag into (m6A query positions, mCpG query positions).
+def parse_mm_channels(mm_tag: str, seq_arr: np.ndarray) -> Dict[str, np.ndarray]:
+    """Split an MM tag into per-channel query positions.
 
-    Classification is byte-identical to telocen_norm.work(): C+m/C+h and
-    G-m/G-h are mCpG, A+a is m6A (no strand check on A), everything else is
-    ignored.
+    The entry classifier is byte-identical to telocen_norm.work(), except the
+    cytosine family is split by modification code: C+m/G-m -> 5mC,
+    C+h/G-h -> 5hmC, A+a -> m6A (no strand check on A).  The combined
+    cytosine channel (5mC+5hmC) is the concatenation of the two, which equals
+    the legacy telocen_norm mCpG count entry for entry.
     """
-    m6a: List[np.ndarray] = []
-    cpg: List[np.ndarray] = []
+    parts: Dict[str, List[np.ndarray]] = {"m6A": [], "5mC": [], "5hmC": []}
     for entry in mm_tag.split(";"):
         if len(entry) < 3:
             continue
         base, strand, mod = entry[0], entry[1], entry[2]
-        if base == "C" and strand == "+" and mod in "mh":
-            kind = "cpg"
-        elif base == "G" and strand == "-" and mod in "mh":
-            kind = "cpg"
+        if base in ("C", "G") and strand in ("+", "-") and mod in "mh":
+            if not ((base == "C" and strand == "+") or
+                    (base == "G" and strand == "-")):
+                continue
+            kind = "5mC" if mod == "m" else "5hmC"
         elif base == "A" and mod == "a":
-            kind = "m6a"
+            kind = "m6A"
         else:
             continue
         pos = mm_positions_fast(entry, seq_arr)
         if pos.size:
-            (cpg if kind == "cpg" else m6a).append(pos)
-    m6a_out = np.concatenate(m6a) if m6a else _EMPTY_I64
-    cpg_out = np.concatenate(cpg) if cpg else _EMPTY_I64
-    return m6a_out, cpg_out
+            parts[kind].append(pos)
+    return {k: (np.concatenate(v) if v else _EMPTY_I64)
+            for k, v in parts.items()}
 
 
 def cigar_query_blocks(cigartuples: Sequence[Tuple[int, int]],
@@ -545,14 +566,13 @@ def _init_worker(ctx: Dict[str, Any]) -> None:
 class SetAcc:
     """Global-size accumulators for one unit set."""
 
-    __slots__ = ("aligned", "m6a", "mcpg", "reads", "mapq", "fibers",
+    __slots__ = ("aligned", "marks", "reads", "mapq", "fibers",
                  "covered", "seen")
 
-    def __init__(self, n: int):
+    def __init__(self, n: int, mods: Sequence[str]):
         z = lambda: np.zeros(n, dtype=np.int64)
         self.aligned = z()
-        self.m6a = z()
-        self.mcpg = z()
+        self.marks = {m: z() for m in mods}
         self.reads = z()
         self.mapq = z()
         self.fibers = z()
@@ -696,13 +716,16 @@ def run_task(task: Tuple[str, str]) -> Dict[str, Any]:
     t0 = time.time()
     ctx = CTX
     bam = ctx["bams"][sample]
+    mods: Sequence[str] = ctx["mods"]
+    needed_bases = sorted({p for m in mods for p in MOD_PARTS[m]})
     tel: UnitSet = ctx["tel"]
     sat: UnitSet = ctx["sat"]
     win: UnitSet = ctx["win"]
     rep: RepeatUniverse = ctx["rep"]
     n_pairs = rep.n_pairs
 
-    accs = {"tel": SetAcc(tel.n), "sat": SetAcc(sat.n), "win": SetAcc(win.n)}
+    accs = {name: SetAcc(us.n, mods)
+            for name, us in (("tel", tel), ("sat", sat), ("win", win))}
     views = {"tel": tel.view(chrom), "sat": sat.view(chrom), "win": win.view(chrom)}
     covers = {"tel": CoverAcc(tel.n), "sat": CoverAcc(sat.n),
               "win": CoverAcc(win.n)}
@@ -710,10 +733,12 @@ def run_task(task: Tuple[str, str]) -> Dict[str, Any]:
         if view is not None:
             accs[name].seen[view[0]] = True
 
-    fam = {k: np.zeros(n_pairs, dtype=np.float64) for k in
-           ("aligned", "m6a", "mcpg")}
-    fam.update({k: np.zeros(n_pairs, dtype=np.int64) for k in
-                ("reads", "mapq", "nelem", "nelem_m6a", "nelem_mcpg")})
+    fam = {"aligned": np.zeros(n_pairs, dtype=np.float64)}
+    for k in ("reads", "mapq", "nelem"):
+        fam[k] = np.zeros(n_pairs, dtype=np.int64)
+    for mod in mods:
+        fam[f"marks_{mod}"] = np.zeros(n_pairs, dtype=np.float64)
+        fam[f"nelem_marks_{mod}"] = np.zeros(n_pairs, dtype=np.int64)
     fam_seen = np.zeros(n_pairs, dtype=bool)
 
     rep_view = rep.view(chrom)
@@ -723,19 +748,16 @@ def run_task(task: Tuple[str, str]) -> Dict[str, Any]:
         counts = np.bincount(r_pairs, minlength=n_pairs)
         fam["nelem"] += counts
         fam_seen |= counts > 0
-        iv_m6a = np.zeros(n_iv, dtype=np.int64)
-        iv_mcpg = np.zeros(n_iv, dtype=np.int64)
-        sink_m6a = MarkSink(r_starts, r_ends, iv_m6a, n_iv)
-        sink_mcpg = MarkSink(r_starts, r_ends, iv_mcpg, n_iv)
+        iv_marks = {mod: np.zeros(n_iv, dtype=np.int64) for mod in mods}
+        sinks = {mod: MarkSink(r_starts, r_ends, iv_marks[mod], n_iv)
+                 for mod in mods}
     else:
         r_starts = r_ends = r_pairs = None
-        sink_m6a = sink_mcpg = None
-        iv_m6a = iv_mcpg = None
+        iv_marks = sinks = None
 
     af = pysam.AlignmentFile(bam, "rb", threads=ctx["bam_threads"])
     n_reads = 0
-    n_m6a = 0
-    n_mcpg = 0
+    mod_totals = {mod: 0 for mod in mods}
     try:
         for r in af.fetch(chrom):
             if r.is_unmapped or r.is_secondary or r.is_supplementary:
@@ -754,23 +776,32 @@ def run_task(task: Tuple[str, str]) -> Dict[str, Any]:
             be = np.fromiter((b[1] for b in blocks), dtype=np.int64,
                              count=n_blocks)
 
-            # --- MM tags -> reference positions (telocen_norm semantics) ---
-            m6a_ref = _EMPTY_I64
-            mcpg_ref = _EMPTY_I64
+            # --- MM tags -> reference positions per selected channel ---
+            mod_ref: Dict[str, np.ndarray] = {}
             if r.has_tag("MM"):
                 seq = r.query_sequence
                 if seq:
                     seq_arr = np.frombuffer(seq.encode("ascii"), dtype=np.uint8)
-                    m6a_q, mcpg_q = parse_mm(r.get_tag("MM"), seq_arr)
-                    if m6a_q.size or mcpg_q.size:
+                    ch_q = parse_mm_channels(r.get_tag("MM"), seq_arr)
+                    if any(ch_q[b].size for b in needed_bases):
                         q0, r0, ln = cigar_query_blocks(r.cigartuples,
                                                         r.reference_start)
-                        if m6a_q.size:
-                            m6a_ref = qpos_to_ref(m6a_q, q0, r0, ln)
-                        if mcpg_q.size:
-                            mcpg_ref = qpos_to_ref(mcpg_q, q0, r0, ln)
-            n_m6a += int(m6a_ref.size)
-            n_mcpg += int(mcpg_ref.size)
+                        base_ref = {b: (qpos_to_ref(ch_q[b], q0, r0, ln)
+                                        if ch_q[b].size else _EMPTY_I64)
+                                    for b in needed_bases}
+                        for mod in mods:
+                            parts = [base_ref[p] for p in MOD_PARTS[mod]
+                                     if base_ref[p].size]
+                            if not parts:
+                                mod_ref[mod] = _EMPTY_I64
+                            elif len(parts) == 1:
+                                mod_ref[mod] = parts[0]
+                            else:
+                                mod_ref[mod] = np.concatenate(parts)
+            marks_here = [(mod, mod_ref[mod]) for mod in mods
+                          if mod_ref.get(mod, _EMPTY_I64).size]
+            for mod, pos in marks_here:
+                mod_totals[mod] += int(pos.size)
 
             # --- telocen regions / satellite arrays / random windows ---
             for name in SMALL_SETS:
@@ -799,12 +830,9 @@ def run_task(task: Tuple[str, str]) -> Dict[str, Any]:
                         acc.mapq[gid] += 1
                     if ov >= SPAN_FRAC * min(e0 - s0, read_aln):
                         acc.fibers[gid] += 1
-                    if m6a_ref.size:
-                        acc.m6a[gid] += int(np.count_nonzero(
-                            (m6a_ref >= s0) & (m6a_ref < e0)))
-                    if mcpg_ref.size:
-                        acc.mcpg[gid] += int(np.count_nonzero(
-                            (mcpg_ref >= s0) & (mcpg_ref < e0)))
+                    for mod, pos in marks_here:
+                        acc.marks[mod][gid] += int(np.count_nonzero(
+                            (pos >= s0) & (pos < e0)))
                     for a, b in zip(lo[hit].tolist(), hi[hit].tolist()):
                         sink.add(gid, a, b)
 
@@ -844,34 +872,31 @@ def run_task(task: Tuple[str, str]) -> Dict[str, Any]:
                     fam["reads"][hit] += 1
                     if mapq_ok:
                         fam["mapq"][hit] += 1
-                if m6a_ref.size:
-                    sink_m6a.add(m6a_ref)
-                if mcpg_ref.size:
-                    sink_mcpg.add(mcpg_ref)
+                for mod, pos in marks_here:
+                    sinks[mod].add(pos)
     finally:
         af.close()
 
-    if sink_m6a is not None:
-        sink_m6a.flush()
-        sink_mcpg.flush()
-        fam["m6a"] += np.bincount(r_pairs, weights=iv_m6a, minlength=n_pairs)
-        fam["mcpg"] += np.bincount(r_pairs, weights=iv_mcpg, minlength=n_pairs)
-        # bincount(..., weights=...) returns float64: cast the integer counts
-        fam["nelem_m6a"] += np.bincount(
-            r_pairs, weights=(iv_m6a > 0).astype(np.int64),
-            minlength=n_pairs).astype(np.int64)
-        fam["nelem_mcpg"] += np.bincount(
-            r_pairs, weights=(iv_mcpg > 0).astype(np.int64),
-            minlength=n_pairs).astype(np.int64)
+    if sinks is not None:
+        for mod in mods:
+            sinks[mod].flush()
+            fam[f"marks_{mod}"] += np.bincount(r_pairs, weights=iv_marks[mod],
+                                               minlength=n_pairs)
+            # bincount(..., weights=...) returns float64: cast the int counts
+            fam[f"nelem_marks_{mod}"] += np.bincount(
+                r_pairs, weights=(iv_marks[mod] > 0).astype(np.int64),
+                minlength=n_pairs).astype(np.int64)
 
     for name in SMALL_SETS:
         accs[name].covered += covers[name].finish()
 
     elapsed = time.time() - t0
-    logger.info(f"  [{sample}] {chrom}: {n_reads} reads, {n_m6a} m6A + "
-                f"{n_mcpg} mCpG marks, {elapsed:.1f}s")
+    mark_txt = ", ".join(f"{mod} {mod_totals[mod]}" for mod in mods)
+    logger.info(f"  [{sample}] {chrom}: {n_reads} reads, {mark_txt} marks, "
+                f"{elapsed:.1f}s")
     out: Dict[str, Any] = {"sample": sample, "chrom": chrom, "reads": n_reads,
-                           "elapsed": elapsed, "fam_seen": fam_seen}
+                           "elapsed": elapsed, "fam_seen": fam_seen,
+                           "mods": mods}
     out.update(accs)
     out.update({f"fam_{k}": v for k, v in fam.items()})
     return out
@@ -879,19 +904,23 @@ def run_task(task: Tuple[str, str]) -> Dict[str, Any]:
 
 def merge_result(acc: Dict[str, Any], res: Dict[str, Any]) -> None:
     """Add one worker result into the parent accumulators (in place)."""
+    mods = acc["mods"]
     for name in SMALL_SETS:
         t = acc[name]
         r = res[name]
         t.aligned += r.aligned
-        t.m6a += r.m6a
-        t.mcpg += r.mcpg
+        for mod in mods:
+            t.marks[mod] += r.marks[mod]
         t.reads += r.reads
         t.mapq += r.mapq
         t.fibers += r.fibers
         t.covered += r.covered
         t.seen |= r.seen
     acc["fam_seen"] |= res["fam_seen"]
-    for k in FAM_KEYS:
+    keys = ["aligned", "reads", "mapq", "nelem"]
+    keys += [f"marks_{m}" for m in mods]
+    keys += [f"nelem_marks_{m}" for m in mods]
+    for k in keys:
         acc[f"fam_{k}"] += res[f"fam_{k}"]
 
 
@@ -1054,13 +1083,13 @@ def tsv_text(header: Sequence[Any], rows: Sequence[Sequence[Any]]) -> str:
     return buf.getvalue()
 
 
-def sample_columns(samples: Sequence[str]) -> List[str]:
-    """Per-sample metric columns, reference sample first."""
+def sample_columns(samples: Sequence[str], slug: str) -> List[str]:
+    """Per-sample metric columns for one channel, reference sample first."""
     cols: List[str] = []
     for s in samples:
         cols += [f"{s}.n_reads", f"{s}.n_reads_mapq20", f"{s}.n_fibers",
-                 f"{s}.breadth", f"{s}.aligned_bp", f"{s}.m6a_marks",
-                 f"{s}.mcpg_marks", f"{s}.m6a_per_mb", f"{s}.mcpg_per_mb"]
+                 f"{s}.breadth", f"{s}.aligned_bp",
+                 f"{s}.{slug}_marks", f"{s}.{slug}_per_mb"]
     return cols
 
 
@@ -1087,6 +1116,26 @@ def _mm_positions_reference(entry: str, seq: str) -> List[int]:
             out.append(idx[cur])
         else:
             break
+    return out
+
+
+def _mm_channels_reference(mm_tag: str, seq: str) -> Dict[str, List[int]]:
+    """Reference per-channel MM split (telocen_norm parser + code split)."""
+    out: Dict[str, List[int]] = {"m6A": [], "5mC": [], "5hmC": []}
+    for entry in mm_tag.split(";"):
+        if len(entry) < 3:
+            continue
+        base, strand, mod = entry[0], entry[1], entry[2]
+        if base in ("C", "G") and strand in ("+", "-") and mod in "mh":
+            if not ((base == "C" and strand == "+") or
+                    (base == "G" and strand == "-")):
+                continue
+            kind = "5mC" if mod == "m" else "5hmC"
+        elif base == "A" and mod == "a":
+            kind = "m6A"
+        else:
+            continue
+        out[kind].extend(_mm_positions_reference(entry, seq))
     return out
 
 
@@ -1118,6 +1167,31 @@ def run_selftest() -> None:
             logger.error(f"selftest MM mismatch: {e!r} got={got} want={want}")
     logger.info(f"selftest 1/4 MM parsing: {len(entries)} entries, "
                 f"{failures} mismatches")
+
+    # 1b) channel split (m6A / 5mC / 5hmC) and combined == legacy mCpG
+    n_bad = 0
+    for _ in range(300):
+        entries_c = []
+        for _ in range(rng.randint(1, 8)):
+            b = rng.choice(["A", "C", "G", "T"])
+            strand = rng.choice("+-")
+            mod = rng.choice(["a", "m", "h", "x"])
+            deltas = [rng.randint(0, 30) for _ in range(rng.randint(1, 4))]
+            entries_c.append(f"{b}{strand}{mod},{','.join(map(str, deltas))}")
+        tag = ";".join(entries_c)
+        got = parse_mm_channels(tag, seq_arr)
+        want = _mm_channels_reference(tag, seq)
+        for k in ("m6A", "5mC", "5hmC"):
+            if got[k].tolist() != want[k]:
+                n_bad += 1
+        legacy = sorted(_mm_channels_reference(tag, seq)["5mC"]
+                        + _mm_channels_reference(tag, seq)["5hmC"])
+        if sorted(got["5mC"].tolist() + got["5hmC"].tolist()) != legacy:
+            n_bad += 1
+    if n_bad:
+        failures += n_bad
+        logger.error(f"selftest 1b channel split: {n_bad} mismatches")
+    logger.info(f"selftest 1b channel split: {n_bad} mismatches")
 
     # 2) candidate lookup vs brute force on nested/overlapping intervals
     n_bad = 0
@@ -1236,6 +1310,8 @@ def main() -> None:
     if args.selftest:
         run_selftest()
         return
+    mods = list(dict.fromkeys(args.mod)) if args.mod else list(DEFAULT_MODS)
+    logger.info("mod channels: " + ", ".join(mods))
 
     bams = parse_json_map(args.bams, "bams")
     groups = parse_groups(args.groups)
@@ -1269,17 +1345,23 @@ def main() -> None:
 
     CTX.clear()
     CTX.update({"bams": bams, "tel": tel, "sat": sat, "win": win, "rep": rep,
-                "bam_threads": args.bam_threads})
+                "bam_threads": args.bam_threads, "mods": mods})
 
     accs: Dict[str, Dict[str, Any]] = {}
     for s in samples:
-        a: Dict[str, Any] = {"tel": SetAcc(tel.n), "sat": SetAcc(sat.n),
-                             "win": SetAcc(win.n),
+        a: Dict[str, Any] = {"tel": SetAcc(tel.n, mods),
+                             "sat": SetAcc(sat.n, mods),
+                             "win": SetAcc(win.n, mods),
+                             "mods": mods,
                              "fam_seen": np.zeros(rep.n_pairs, dtype=bool)}
-        for k in FAM_KEYS:
-            a[f"fam_{k}"] = np.zeros(rep.n_pairs, dtype=np.float64
-                                     if k in ("aligned", "m6a", "mcpg")
-                                     else np.int64)
+        fam_keys = ["aligned", "reads", "mapq", "nelem"]
+        fam_keys += [f"marks_{m}" for m in mods]
+        fam_keys += [f"nelem_marks_{m}" for m in mods]
+        for k in fam_keys:
+            a[f"fam_{k}"] = np.zeros(
+                rep.n_pairs,
+                dtype=np.float64 if k == "aligned" or k.startswith("marks_")
+                else np.int64)
         accs[s] = a
 
     tasks = [(s, c) for s in samples for c, _ in fai
@@ -1304,16 +1386,24 @@ def main() -> None:
 
     scanned = {c for _, c in tasks}
     os.makedirs(args.outdir, exist_ok=True)
-    write_windows(args, win, accs, samples, ref_label, other_label, scanned)
-    write_unit_table(os.path.join(args.outdir, "telocen_regions_quant.tsv"),
-                     tel, "tel", accs, samples, scanned)
-    write_unit_table(os.path.join(args.outdir, "sat_arrays_quant.tsv"),
-                     sat, "sat", accs, samples, scanned)
-    write_family_table(os.path.join(args.outdir, "te_family_quant.tsv"),
-                       rep, accs, samples, ref_label, other_label)
-    write_class_summary(os.path.join(args.outdir, "class_summary.tsv"),
-                        tel, sat, win, rep, accs, samples,
-                        ref_label, other_label, scanned)
+    write_windows(args, win, accs, samples, ref_label, other_label, scanned,
+                  mods)
+    for mod in mods:
+        tag = "_" + MOD_TAGS[mod]
+        slug = MOD_SLUGS[mod]
+        write_unit_table(
+            os.path.join(args.outdir, f"telocen_regions_quant{tag}.tsv"),
+            tel, "tel", accs, samples, scanned, mod, slug)
+        write_unit_table(
+            os.path.join(args.outdir, f"sat_arrays_quant{tag}.tsv"),
+            sat, "sat", accs, samples, scanned, mod, slug)
+        write_family_table(
+            os.path.join(args.outdir, f"te_family_quant{tag}.tsv"),
+            rep, accs, samples, ref_label, other_label, mod, slug)
+        write_class_summary(
+            os.path.join(args.outdir, f"class_summary{tag}.tsv"),
+            tel, sat, win, rep, accs, samples,
+            ref_label, other_label, scanned, mod, slug)
     logger.info(f"wrote tables to {args.outdir}")
     logger.close()
 
@@ -1359,12 +1449,12 @@ def unit_dicts(us: UnitSet, scanned: set) -> List[Dict[str, Any]]:
 
 def write_unit_table(path: str, us: UnitSet, set_name: str,
                      accs: Dict[str, Any], samples: Sequence[str],
-                     scanned: set) -> None:
-    """Wide per-unit table (telocen regions / satellite arrays / windows)."""
+                     scanned: set, mod: str, slug: str) -> None:
+    """Wide per-unit table for one modification channel."""
     units = unit_dicts(us, scanned)
     verdicts = build_verdicts(units, accs, samples, set_name)
     header = ["unit_id", "class", "chrom", "start", "end", "length"] + \
-        sample_columns(samples) + ["verdict", "admission_detail"]
+        sample_columns(samples, slug) + ["verdict", "admission_detail"]
     rows = []
     for u, (vd, detail) in zip(units, verdicts):
         row: List[Any] = [u["unit_id"], u["class"], u["chrom"], u["start"],
@@ -1375,10 +1465,10 @@ def write_unit_table(path: str, us: UnitSet, set_name: str,
             aln = int(a.aligned[i])
             length = u["end"] - u["start"]
             br = float(a.covered[i]) / length if length > 0 else 0.0
+            marks = int(a.marks[mod][i])
             row += [int(a.reads[i]), int(a.mapq[i]), int(a.fibers[i]),
-                    f"{br:.4f}", aln, int(a.m6a[i]), int(a.mcpg[i]),
-                    fmt_d(dens(int(a.m6a[i]), aln)),
-                    fmt_d(dens(int(a.mcpg[i]), aln))]
+                    f"{br:.4f}", aln, marks,
+                    fmt_d(dens(marks, aln))]
         row += [vd, detail]
         rows.append(row)
     atomic_write(path, tsv_text(header, rows))
@@ -1387,31 +1477,33 @@ def write_unit_table(path: str, us: UnitSet, set_name: str,
 
 def write_windows(args: argparse.Namespace, win: UnitSet, accs: Dict[str, Any],
                   samples: Sequence[str], ref_label: str, other_label: str,
-                  scanned: set) -> None:
-    """random_windows.bed (coordinates) + random_windows.tsv (metrics)."""
+                  scanned: set, mods: Sequence[str]) -> None:
+    """random_windows.bed (coordinates) + one metrics tsv per mod."""
     bed = "".join(f"{win.chrom[i]}\t{int(win.starts[i])}\t{int(win.ends[i])}\t"
                   f"{win.unit_id[i]}\n" for i in range(win.n))
     atomic_write(os.path.join(args.outdir, "random_windows.bed"), bed)
-    write_unit_table(os.path.join(args.outdir, "random_windows.tsv"),
-                     win, "win", accs, samples, scanned)
+    for mod in mods:
+        write_unit_table(
+            os.path.join(args.outdir,
+                         f"random_windows_{MOD_TAGS[mod]}.tsv"),
+            win, "win", accs, samples, scanned, mod, MOD_SLUGS[mod])
     logger.info(f"wrote random_windows.bed ({win.n} coordinates) "
                 f"[{ref_label} vs {other_label}]")
 
 
 def write_family_table(path: str, rep: RepeatUniverse, accs: Dict[str, Any],
                        samples: Sequence[str], ref_label: str,
-                       other_label: str) -> None:
-    """te_family_quant.tsv: pooled per-(class_id, family_id) two-sample values."""
+                       other_label: str, mod: str, slug: str) -> None:
+    """te_family_quant{tag}.tsv: pooled per-(class_id, family_id) values."""
     header = ["class_id", "family_id", "n_elements",
-              f"n_elements_m6a_{samples[0]}", f"n_elements_m6a_{samples[1]}",
-              f"n_elements_mcpg_{samples[0]}", f"n_elements_mcpg_{samples[1]}"]
+              f"n_elements_{slug}_{samples[0]}",
+              f"n_elements_{slug}_{samples[1]}"]
     for s in samples:
-        header += [f"{s}.aligned_bp", f"{s}.m6a_marks", f"{s}.mcpg_marks",
+        header += [f"{s}.aligned_bp", f"{s}.{slug}_marks",
                    f"{s}.n_reads", f"{s}.n_reads_mapq20",
-                   f"{s}.m6a_per_mb", f"{s}.mcpg_per_mb"]
-    header += ["log2fc_m6a", "log2fc_mcpg", "rate_ratio_m6a",
-               "rate_ratio_mcpg", "rate_ratio_p_m6a", "rate_ratio_p_mcpg",
-               "verdict", "admission_detail"]
+                   f"{s}.{slug}_per_mb"]
+    header += [f"log2fc_{slug}", f"rate_ratio_{slug}",
+               f"rate_ratio_p_{slug}", "verdict", "admission_detail"]
 
     a0, a1 = accs[samples[0]], accs[samples[1]]
     rows = []
@@ -1420,32 +1512,25 @@ def write_family_table(path: str, rep: RepeatUniverse, accs: Dict[str, Any],
         nelem = int(a0["fam_nelem"][p])
         row: List[Any] = [
             cls, fam, nelem,
-            int(a0["fam_nelem_m6a"][p]), int(a1["fam_nelem_m6a"][p]),
-            int(a0["fam_nelem_mcpg"][p]), int(a1["fam_nelem_mcpg"][p])]
+            int(a0[f"fam_nelem_marks_{mod}"][p]),
+            int(a1[f"fam_nelem_marks_{mod}"][p])]
         aln = []
-        m6a = []
-        mcpg = []
+        marks = []
         for a in (a0, a1):
             al = int(a["fam_aligned"][p])
-            m6 = int(round(a["fam_m6a"][p]))
-            mc = int(round(a["fam_mcpg"][p]))
+            mk = int(round(a[f"fam_marks_{mod}"][p]))
             aln.append(al)
-            m6a.append(m6)
-            mcpg.append(mc)
-            row += [al, m6, mc, int(a["fam_reads"][p]), int(a["fam_mapq"][p]),
-                    fmt_d(dens(m6, al)), fmt_d(dens(mc, al))]
+            marks.append(mk)
+            row += [al, mk, int(a["fam_reads"][p]), int(a["fam_mapq"][p]),
+                    fmt_d(dens(mk, al))]
         audited = bool(a0["fam_seen"][p] and a1["fam_seen"][p])
         vd, detail = pooled_verdict(audited, int(a0["fam_reads"][p]),
                                     int(a1["fam_reads"][p]),
                                     int(a0["fam_mapq"][p]), int(a1["fam_mapq"][p]))
-        d6 = [dens(m6a[0], aln[0]), dens(m6a[1], aln[1])]
-        dc = [dens(mcpg[0], aln[0]), dens(mcpg[1], aln[1])]
-        rr6 = (d6[1] / d6[0]) if d6[0] and d6[1] else None
-        rrc = (dc[1] / dc[0]) if dc[0] and dc[1] else None
-        row += [fmt_g(log2fc(d6[0], d6[1])), fmt_g(log2fc(dc[0], dc[1])),
-                fmt_g(rr6), fmt_g(rrc),
-                fmt_g(rate_ratio_test(m6a[0], aln[0], m6a[1], aln[1])),
-                fmt_g(rate_ratio_test(mcpg[0], aln[0], mcpg[1], aln[1])),
+        dm = [dens(marks[0], aln[0]), dens(marks[1], aln[1])]
+        rr = (dm[1] / dm[0]) if dm[0] and dm[1] else None
+        row += [fmt_g(log2fc(dm[0], dm[1])), fmt_g(rr),
+                fmt_g(rate_ratio_test(marks[0], aln[0], marks[1], aln[1])),
                 vd, detail]
         rows.append(row)
     atomic_write(path, tsv_text(header, rows))
@@ -1455,10 +1540,12 @@ def write_family_table(path: str, rep: RepeatUniverse, accs: Dict[str, Any],
 def write_class_summary(path: str, tel: UnitSet, sat: UnitSet, win: UnitSet,
                         rep: RepeatUniverse, accs: Dict[str, Any],
                         samples: Sequence[str], ref_label: str,
-                        other_label: str, scanned: set) -> None:
-    """class_summary.tsv: per class x metric group means, log2FC, tests."""
+                        other_label: str, scanned: set, mod: str,
+                        slug: str) -> None:
+    """class_summary{tag}.tsv: per class x metric group means, log2FC, tests."""
     rows: List[List[Any]] = []
     s_ref, s_alt = samples[0], samples[1]
+    metric = f"{slug}_per_mb"
 
     def big_rows(unit_type: str, us: UnitSet, set_name: str) -> None:
         units = unit_dicts(us, scanned)
@@ -1467,50 +1554,43 @@ def write_class_summary(path: str, tel: UnitSet, sat: UnitSet, win: UnitSet,
         for c in us.label:
             if c not in classes:
                 classes.append(c)
-        for metric in ("m6a_per_mb", "mcpg_per_mb"):
-            d_ref = [dens(int(accs[s_ref][set_name].m6a[i] if metric == "m6a_per_mb"
-                              else accs[s_ref][set_name].mcpg[i]),
-                          int(accs[s_ref][set_name].aligned[i]))
-                     for i in range(us.n)]
-            d_alt = [dens(int(accs[s_alt][set_name].m6a[i] if metric == "m6a_per_mb"
-                              else accs[s_alt][set_name].mcpg[i]),
-                          int(accs[s_alt][set_name].aligned[i]))
-                     for i in range(us.n)]
-            for cls in classes:
-                idx = [i for i in range(us.n) if us.label[i] == cls]
-                quant = [i for i in idx
-                         if d_ref[i] is not None and d_alt[i] is not None]
-                comp = [i for i in idx if verdicts[i] == "comparable"
-                        and d_ref[i] is not None and d_alt[i] is not None]
-                my = float(np.mean([d_ref[i] for i in quant])) if quant else None
-                ma = float(np.mean([d_alt[i] for i in quant])) if quant else None
-                myc = float(np.mean([d_ref[i] for i in comp])) if comp else None
-                mac = float(np.mean([d_alt[i] for i in comp])) if comp else None
-                p_ref = [int(accs[s_ref][set_name].m6a[i]
-                             if metric == "m6a_per_mb"
-                             else accs[s_ref][set_name].mcpg[i]) for i in quant]
-                p_alt = [int(accs[s_alt][set_name].m6a[i]
-                             if metric == "m6a_per_mb"
-                             else accs[s_alt][set_name].mcpg[i]) for i in quant]
-                e_ref = [int(accs[s_ref][set_name].aligned[i]) for i in quant]
-                e_alt = [int(accs[s_alt][set_name].aligned[i]) for i in quant]
-                pooled_y = (sum(p_ref) / sum(e_ref) * 1e6) if sum(e_ref) else None
-                pooled_a = (sum(p_alt) / sum(e_alt) * 1e6) if sum(e_alt) else None
-                counts = {v: sum(1 for i in idx if verdicts[i] == v)
-                          for v in VERDICTS}
-                rows.append(_summary_row(
-                    unit_type=unit_type, cls=cls, metric=metric,
-                    n_total=len(idx), n_quant=len(quant), n_comp=len(comp),
-                    counts=counts, mean_y=my, mean_a=ma, lfc=log2fc(my, ma),
-                    mean_yc=myc, mean_ac=mac, lfc_c=log2fc(myc, mac),
-                    wilcoxon_p=paired_wilcoxon([d_ref[i] for i in comp],
-                                               [d_alt[i] for i in comp]),
-                    dir_q=sum(1 for i in quant if d_ref[i] > d_alt[i]),
-                    dir_qn=len(quant),
-                    dir_c=sum(1 for i in comp if d_ref[i] > d_alt[i]),
-                    dir_cn=len(comp), pooled_y=pooled_y, pooled_a=pooled_a,
-                    lfc_pooled=log2fc(pooled_y, pooled_a), pooled_p=None,
-                    note="unit_mean; wilcoxon over comparable units"))
+        d_ref = [dens(int(accs[s_ref][set_name].marks[mod][i]),
+                      int(accs[s_ref][set_name].aligned[i]))
+                 for i in range(us.n)]
+        d_alt = [dens(int(accs[s_alt][set_name].marks[mod][i]),
+                      int(accs[s_alt][set_name].aligned[i]))
+                 for i in range(us.n)]
+        for cls in classes:
+            idx = [i for i in range(us.n) if us.label[i] == cls]
+            quant = [i for i in idx
+                     if d_ref[i] is not None and d_alt[i] is not None]
+            comp = [i for i in idx if verdicts[i] == "comparable"
+                    and d_ref[i] is not None and d_alt[i] is not None]
+            my = float(np.mean([d_ref[i] for i in quant])) if quant else None
+            ma = float(np.mean([d_alt[i] for i in quant])) if quant else None
+            myc = float(np.mean([d_ref[i] for i in comp])) if comp else None
+            mac = float(np.mean([d_alt[i] for i in comp])) if comp else None
+            p_ref = [int(accs[s_ref][set_name].marks[mod][i]) for i in quant]
+            p_alt = [int(accs[s_alt][set_name].marks[mod][i]) for i in quant]
+            e_ref = [int(accs[s_ref][set_name].aligned[i]) for i in quant]
+            e_alt = [int(accs[s_alt][set_name].aligned[i]) for i in quant]
+            pooled_y = (sum(p_ref) / sum(e_ref) * 1e6) if sum(e_ref) else None
+            pooled_a = (sum(p_alt) / sum(e_alt) * 1e6) if sum(e_alt) else None
+            counts = {v: sum(1 for i in idx if verdicts[i] == v)
+                      for v in VERDICTS}
+            rows.append(_summary_row(
+                unit_type=unit_type, cls=cls, metric=metric,
+                n_total=len(idx), n_quant=len(quant), n_comp=len(comp),
+                counts=counts, mean_y=my, mean_a=ma, lfc=log2fc(my, ma),
+                mean_yc=myc, mean_ac=mac, lfc_c=log2fc(myc, mac),
+                wilcoxon_p=paired_wilcoxon([d_ref[i] for i in comp],
+                                           [d_alt[i] for i in comp]),
+                dir_q=sum(1 for i in quant if d_ref[i] > d_alt[i]),
+                dir_qn=len(quant),
+                dir_c=sum(1 for i in comp if d_ref[i] > d_alt[i]),
+                dir_cn=len(comp), pooled_y=pooled_y, pooled_a=pooled_a,
+                lfc_pooled=log2fc(pooled_y, pooled_a), pooled_p=None,
+                note="unit_mean; wilcoxon over comparable units"))
 
     def family_rows() -> None:
         a0, a1 = accs[s_ref], accs[s_alt]
@@ -1518,50 +1598,48 @@ def write_class_summary(path: str, tel: UnitSet, sat: UnitSet, win: UnitSet,
         for c in rep.pair_class:
             if c not in te_classes:
                 te_classes.append(c)
-        for metric in ("m6a_per_mb", "mcpg_per_mb"):
-            key = "m6a" if metric == "m6a_per_mb" else "mcpg"
-            d_ref = [dens(int(round(a0[f"fam_{key}"][p])),
-                          int(a0["fam_aligned"][p])) for p in range(rep.n_pairs)]
-            d_alt = [dens(int(round(a1[f"fam_{key}"][p])),
-                          int(a1["fam_aligned"][p])) for p in range(rep.n_pairs)]
-            verdicts = []
-            for p in range(rep.n_pairs):
-                audited = bool(a0["fam_seen"][p] and a1["fam_seen"][p])
-                verdicts.append(pooled_verdict(
-                    audited, int(a0["fam_reads"][p]), int(a1["fam_reads"][p]),
-                    int(a0["fam_mapq"][p]), int(a1["fam_mapq"][p]))[0])
-            for cls in te_classes:
-                idx = [p for p in range(rep.n_pairs) if rep.pair_class[p] == cls]
-                quant = [p for p in idx
-                         if d_ref[p] is not None and d_alt[p] is not None]
-                comp = [p for p in idx if verdicts[p] == "comparable"
-                        and d_ref[p] is not None and d_alt[p] is not None]
-                e_ref = sum(int(a0["fam_aligned"][p]) for p in quant)
-                e_alt = sum(int(a1["fam_aligned"][p]) for p in quant)
-                m_ref = sum(int(round(a0[f"fam_{key}"][p])) for p in quant)
-                m_alt = sum(int(round(a1[f"fam_{key}"][p])) for p in quant)
-                pooled_y = m_ref / e_ref * 1e6 if e_ref else None
-                pooled_a = m_alt / e_alt * 1e6 if e_alt else None
-                my = float(np.mean([d_ref[p] for p in quant])) if quant else None
-                ma = float(np.mean([d_alt[p] for p in quant])) if quant else None
-                myc = float(np.mean([d_ref[p] for p in comp])) if comp else None
-                mac = float(np.mean([d_alt[p] for p in comp])) if comp else None
-                counts = {v: sum(1 for i in idx if verdicts[i] == v)
-                          for v in VERDICTS}
-                rows.append(_summary_row(
-                    unit_type="te_class", cls=cls, metric=metric,
-                    n_total=len(idx), n_quant=len(quant), n_comp=len(comp),
-                    counts=counts, mean_y=pooled_y, mean_a=pooled_a,
-                    lfc=log2fc(pooled_y, pooled_a), mean_yc=myc, mean_ac=mac,
-                    lfc_c=log2fc(myc, mac), wilcoxon_p=None,
-                    dir_q=sum(1 for p in quant if d_ref[p] > d_alt[p]),
-                    dir_qn=len(quant),
-                    dir_c=sum(1 for p in comp if d_ref[p] > d_alt[p]),
-                    dir_cn=len(comp), pooled_y=pooled_y, pooled_a=pooled_a,
-                    lfc_pooled=log2fc(pooled_y, pooled_a),
-                    pooled_p=rate_ratio_test(m_ref, e_ref, m_alt, e_alt),
-                    note="pooled_rate_ratio over families "
-                         "(exposure = aligned bp); mean_* = pooled"))
+        d_ref = [dens(int(round(a0[f"fam_marks_{mod}"][p])),
+                      int(a0["fam_aligned"][p])) for p in range(rep.n_pairs)]
+        d_alt = [dens(int(round(a1[f"fam_marks_{mod}"][p])),
+                      int(a1["fam_aligned"][p])) for p in range(rep.n_pairs)]
+        verdicts = []
+        for p in range(rep.n_pairs):
+            audited = bool(a0["fam_seen"][p] and a1["fam_seen"][p])
+            verdicts.append(pooled_verdict(
+                audited, int(a0["fam_reads"][p]), int(a1["fam_reads"][p]),
+                int(a0["fam_mapq"][p]), int(a1["fam_mapq"][p]))[0])
+        for cls in te_classes:
+            idx = [p for p in range(rep.n_pairs) if rep.pair_class[p] == cls]
+            quant = [p for p in idx
+                     if d_ref[p] is not None and d_alt[p] is not None]
+            comp = [p for p in idx if verdicts[p] == "comparable"
+                    and d_ref[p] is not None and d_alt[p] is not None]
+            e_ref = sum(int(a0["fam_aligned"][p]) for p in quant)
+            e_alt = sum(int(a1["fam_aligned"][p]) for p in quant)
+            m_ref = sum(int(round(a0[f"fam_marks_{mod}"][p])) for p in quant)
+            m_alt = sum(int(round(a1[f"fam_marks_{mod}"][p])) for p in quant)
+            pooled_y = m_ref / e_ref * 1e6 if e_ref else None
+            pooled_a = m_alt / e_alt * 1e6 if e_alt else None
+            my = float(np.mean([d_ref[p] for p in quant])) if quant else None
+            ma = float(np.mean([d_alt[p] for p in quant])) if quant else None
+            myc = float(np.mean([d_ref[p] for p in comp])) if comp else None
+            mac = float(np.mean([d_alt[p] for p in comp])) if comp else None
+            counts = {v: sum(1 for i in idx if verdicts[i] == v)
+                      for v in VERDICTS}
+            rows.append(_summary_row(
+                unit_type="te_class", cls=cls, metric=metric,
+                n_total=len(idx), n_quant=len(quant), n_comp=len(comp),
+                counts=counts, mean_y=pooled_y, mean_a=pooled_a,
+                lfc=log2fc(pooled_y, pooled_a), mean_yc=myc, mean_ac=mac,
+                lfc_c=log2fc(myc, mac), wilcoxon_p=None,
+                dir_q=sum(1 for p in quant if d_ref[p] > d_alt[p]),
+                dir_qn=len(quant),
+                dir_c=sum(1 for p in comp if d_ref[p] > d_alt[p]),
+                dir_cn=len(comp), pooled_y=pooled_y, pooled_a=pooled_a,
+                lfc_pooled=log2fc(pooled_y, pooled_a),
+                pooled_p=rate_ratio_test(m_ref, e_ref, m_alt, e_alt),
+                note="pooled_rate_ratio over families "
+                     "(exposure = aligned bp); mean_* = pooled"))
 
     big_rows("telocen_region", tel, "tel")
     big_rows("sat_array", sat, "sat")

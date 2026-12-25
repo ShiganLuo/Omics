@@ -1,8 +1,13 @@
-# fiberseq/repeat_accessibility — 全重复组 m6A/mCpG 可及性量化（两组比较）
+# fiberseq/repeatome — 全重复组修饰通道量化（m6A / 5mC / 5hmC，两组比较）
 
-对两个样本组（第一组=对照）在 Mmul_T2T 的四类重复组单元上计算 Hia5-m6A
-（可及性足迹）与内源 mCpG 的**每比对 Mb 密度**，附四条测量准入审计与类层汇总。
-纯表交付（无图）：6 张产物全部落 `{outdir}/fiberseq_analysis/repeatome/`。
+对两个样本组（第一组=对照）在 Mmul_T2T 的四类重复组单元上计算修饰通道的
+**每比对 Mb 密度**，附四条测量准入审计与类层变化趋势汇总。修饰通道由
+`Params.repeatome.mod` 列表选择（默认同时输出 m6A、5mC、5hmC 三种；可选
+`5mC+5hmC` 合并通道），每个条目输出一套带 tag 的结果集（`_m6A` / `_5mC` /
+`_5hmC` / `_5mC_5hmC`）：m6A = Hia5 可及性足迹（MM `A+a`），5mC = 内源
+5-甲基胞嘧啶（MM `C+m`/`G-m`），5hmC = 内源 5-羟甲基胞嘧啶（MM `C+h`/`G-h`）。
+纯表交付（无图）：`random_windows.bed` + 每通道 5 张表，全部落
+`{outdir}/fiberseq_analysis/repeatome/`。
 
 引擎 `bin/repeat_quant.py` 自包含（标准库 + numpy/pysam/scipy，规范 #0），
 测量口径逐条复制 `modules/fiberseq/telocen_norm/bin/telocen_norm.py`，
@@ -14,59 +19,62 @@
 
 | rule | 类型 | 输出 |
 |---|---|---|
-| `repeat_accessibility` | 跨样本（组级） | `random_windows.bed`、`random_windows.tsv`、`telocen_regions_quant.tsv`、`sat_arrays_quant.tsv`、`te_family_quant.tsv`、`class_summary.tsv` |
-| `repeat_accessibility_result` | 收尾聚合 | 无产物，仅声明上表 6 个输入，供 node.py / DAG 聚合 |
+| `repeatome` | 跨样本（组级） | 每个 `mod` 条目一套：`random_windows{tag}.tsv`、`telocen_regions_quant{tag}.tsv`、`sat_arrays_quant{tag}.tsv`、`te_family_quant{tag}.tsv`、`class_summary{tag}.tsv`；另有共享的 `random_windows.bed`（`{tag}` = `_m6A` / `_5mC` / `_5hmC` / `_5mC_5hmC`） |
+| `repeatome_result` | 收尾聚合 | 无产物，仅声明上表全部输出，供 node.py / DAG 聚合 |
 
-日志与 benchmark 走组级路径 `logdir/repeat_accessibility/repeat_accessibility.{log,benchmark.tsv}`
+日志与 benchmark 走组级路径 `logdir/repeatome/repeatome.{log,benchmark.tsv}`
 （本模块只有组级规则，不设 `logdir_combine`）。
 
 ### 1.2 输入
 
 | config 键 | 形态 | 由谁拼接 / 默认取值 |
 |---|---|---|
-| `inputs.repeat_accessibility.bam` | `{sample_id: <aligned .fiberseq.fire.sorted.bam>}` dict | subworkflow 用 `aligned_dir` 拼（`{aligned_dir}/{s}/{s}.fiberseq.fire.sorted.bam`）；规则 input 函数按 `groups` 取出两组样本的 BAM，逐个 `_require` |
-| `Params.repeat_accessibility.groups` | `{label: [sample_id, ...]}`，**恰好 2 组** | 留空时 node.py 从 meta 设计列（ctrl_/exp_）自动推导，对照在前、实验在后；手工配置覆盖推导值 |
+| `inputs.repeatome.bam` | `{sample_id: <aligned .fiberseq.fire.sorted.bam>}` dict | subworkflow 用 `aligned_dir` 拼（`{aligned_dir}/{s}/{s}.fiberseq.fire.sorted.bam`）；规则 input 函数按 `groups` 取出两组样本的 BAM，逐个 `_require` |
+| `Params.repeatome.groups` | `{label: [sample_id, ...]}`，**恰好 2 组** | 留空时 node.py 从 meta 设计列（ctrl_/exp_）自动推导，对照在前、实验在后；手工配置覆盖推导值 |
+| `Params.repeatome.mod` | 字符串列表，取值为全称 `m6A` / `5mC` / `5hmC` / `5mC+5hmC` | 默认 `["m6A", "5mC", "5hmC"]`（三种都输出）；`5mC+5hmC` 为合并胞嘧啶通道（= 旧 telocen_norm mCpG 口径）；单值字符串按单元素列表处理 |
 | `genome.telocen_bed` | 4 列 BED（chrom start end region_class） | `/data/16T/Database/Reference/mulatta/NCBI/Mmul_T2T/Mmul_T2T.telocen_regions.bed`（154 区域，4 类） |
 | `genome.sat_arrays_bed` | 4 列 BED（chrom start end class） | `/data/16T/Database/Reference/mulatta/NCBI/Mmul_T2T/Mmul_T2T.sat_arrays.bed`（9700 阵列，5 类，**跨度口径**） |
 | `genome.repeat_universe_bed` | 6 列 BED（chrom start end source class_id family_id），**行间互斥** | `/data/16T/Database/Reference/mulatta/NCBI/Mmul_T2T/repeat_universe.bed`（7,496,583 互斥分段；由 `rheMac10_rmsk_TE.lifted.bed` + `Mmul_T2T.sat_arrays.bed` + fai 经 `build_repeat_universe.py` 拆分去重得到，md5 `c0f4296b2fb41b46c050caa8797a2559`，2026-12-13 注册进 Database） |
 | `genome.fai_index` | genome `.fai`（contig 顺序与长度） | `/data/16T/Database/Reference/mulatta/NCBI/Mmul_T2T/GCF_049350105.2_T2T-MMU8v2.0_genomic.fa.fai` |
-| `env.fiberseq` | SIF 映射 | `/data/16T/Database/env/fiberseq/fiberseq.sif`（`sif("../fiberseq.yaml", "repeat_accessibility")` 经 yaml stem `fiberseq` 解析；模块无自建 yaml，继承族级 `modules/fiberseq/fiberseq.yaml`） |
+| `env.fiberseq` | SIF 映射 | `/data/16T/Database/env/fiberseq/fiberseq.sif`（`sif("../fiberseq.yaml", "repeatome")` 经 yaml stem `fiberseq` 解析；模块无自建 yaml，继承族级 `modules/fiberseq/fiberseq.yaml`） |
 
 四条参考路径全部经 `_require()` 在 input 函数里校验：为空即抛
-`Missing reference file for repeat_accessibility: set '<key>' ...`，缺文件在建图期
+`Missing reference file for repeatome: set '<key>' ...`，缺文件在建图期
 （DAG build）由 Snakemake 的 `MissingInputException` 拦截，不会跑到任务中途。
 
 ### 1.3 输出（含列含义与读法）
 
 输出根：`{outdir}/fiberseq_analysis/repeatome/`（workflow 里 = `{Fiberseq outdir}/fiberseq_analysis/repeatome/`）。
 
-| 文件 | 行 | 说明 |
+每个 `mod` 条目（tag `_m6A` / `_5mC` / `_5hmC` / `_5mC_5hmC`）输出一套 5 张表，
+同目录共存互不覆盖；`random_windows.bed` 为共享坐标文件（与通道无关）：
+
+| 文件（`{tag}` = `_m6A` / `_5mC` / `_5hmC` / `_5mC_5hmC`） | 行 | 说明 |
 |---|---|---|
 | `random_windows.bed` | 200 | 抽中的随机窗坐标（chrom/start/end/`win_XXXX`），**落盘可复用** |
-| `random_windows.tsv` | 200 | 每窗 × 双样本全指标 + 准入 verdict |
-| `telocen_regions_quant.tsv` | 154 | 端粒/着丝粒区域 × 双样本全指标 + verdict |
-| `sat_arrays_quant.tsv` | 9700 | 卫星阵列 × 双样本全指标 + verdict |
-| `te_family_quant.tsv` | 108 | (class_id, family_id) 池化层双样本指标 + 率比检验 + verdict |
-| `class_summary.tsv` | 54 | 单元类型 × 类 × 指标：组均值、log2FC、检验、方向计数、准入计数 |
+| `random_windows{tag}.tsv` | 200 | 每窗 × 双样本该通道指标 + 准入 verdict |
+| `telocen_regions_quant{tag}.tsv` | 154 | 端粒/着丝粒区域 × 双样本该通道指标 + verdict |
+| `sat_arrays_quant{tag}.tsv` | 9700 | 卫星阵列 × 双样本该通道指标 + verdict |
+| `te_family_quant{tag}.tsv` | 108 | (class_id, family_id) 池化层双样本该通道指标 + 率比检验 + verdict |
+| `class_summary{tag}.tsv` | 27 | 单元类型 × 类 × 该通道：组均值、log2FC（变化趋势）、检验、方向计数、准入计数 |
 
-三张单元表（窗/区域/阵列）列结构相同：
+三张单元表（窗/区域/阵列）列结构相同（`{slug}` = `m6a` / `5mc` / `5hmc` / `5mc_5hmc`）：
 
 - 标识：`unit_id`、`class`、`chrom`、`start`、`end`、`length`
-- 每样本 9 列（**对照样本在前**）：`<s>.n_reads`（单元内至少 1 个比对碱基的 primary 读段数）、
+- 每样本 7 列（**对照样本在前**）：`<s>.n_reads`（单元内至少 1 个比对碱基的 primary 读段数）、
   `<s>.n_reads_mapq20`（其中 MAPQ≥`mapq_min` 的读段数）、`<s>.n_fibers`（进聚类纤维数）、
   `<s>.breadth`（比对块并集 / 单元长度，4 位小数）、`<s>.aligned_bp`（分母）、
-  `<s>.m6a_marks`、`<s>.mcpg_marks`（分子）、`<s>.m6a_per_mb`、`<s>.mcpg_per_mb`
+  `<s>.{slug}_marks`（该通道分子）、`<s>.{slug}_per_mb`
   （marks / aligned_bp × 1e6，4 位小数；`aligned_bp=0` 记 `NA`）
 - 审计：`verdict`（四态，见 §2.4）、`admission_detail`（逐条 pass/fail 字符串）
 
-`te_family_quant.tsv`：`class_id`、`family_id`、`n_elements`（互斥**分段**数，非原始 TE
-element 数）、`n_elements_m6a_<s>` / `n_elements_mcpg_<s>`（池内 ≥1 个标记的分段数，稀疏诊断）、
-每样本 `aligned_bp / m6a_marks / mcpg_marks / n_reads / n_reads_mapq20 / m6a_per_mb / mcpg_per_mb`、
-`log2fc_m6a`、`log2fc_mcpg`、`rate_ratio_m6a`、`rate_ratio_mcpg`、
-`rate_ratio_p_m6a`、`rate_ratio_p_mcpg`、`verdict`、`admission_detail`。
+`te_family_quant{tag}.tsv`：`class_id`、`family_id`、`n_elements`（互斥**分段**数，非原始 TE
+element 数）、`n_elements_{slug}_<s>`（池内 ≥1 个该通道标记的分段数，稀疏诊断）、
+每样本 `aligned_bp / {slug}_marks / n_reads / n_reads_mapq20 / {slug}_per_mb`、
+`log2fc_{slug}`、`rate_ratio_{slug}`、`rate_ratio_p_{slug}`、`verdict`、`admission_detail`。
 
-`class_summary.tsv`（27 列）：`unit_type`（telocen_region / sat_array / random_window / te_class）、
-`class`、`metric`（m6a_per_mb / mcpg_per_mb）、`n_units_total`、`n_units_quantifiable`、
+`class_summary{tag}.tsv`（27 列）：`unit_type`（telocen_region / sat_array / random_window / te_class）、
+`class`、`metric`（`{slug}_per_mb`）、`n_units_total`、`n_units_quantifiable`、
 `n_units_comparable`、`v_comparable / v_mappable_subset / v_not_measurable / v_not_audited`
 （四态计数）、`mean_youth / mean_aged / log2fc`（**quantifiable 口径**）、
 `mean_youth_comparable / mean_aged_comparable / log2fc_comparable`（**comparable 口径**）、
@@ -75,35 +83,37 @@ element 数）、`n_elements_m6a_<s>` / `n_elements_mcpg_<s>`（池内 ≥1 个�
 
 **读法要点**：`log2fc` 负值 = 第二组 aged 更低（即对照侧更高）；显著性只看
 `wilcoxon_p_comparable`（大单元）与 `pooled_rate_ratio_p`（TE 池）；两个均值口径并存时
-（如 alphaSat mCpG），以 `*_comparable` 口径下结论；`v_not_measurable` /
-`v_not_audited` 的类不入结论。
+（如 alphaSat 5mC），以 `*_comparable` 口径下结论；`v_not_measurable` /
+`v_not_audited` 的类不入结论。变化趋势按通道分别读 `class_summary{tag}.tsv`，
+跨通道对照（例如 m6A 下降的同时 5mC/5hmC 的趋势）需逐通道对表。
 
 ### 1.4 参数表（config 键 ↔ 引擎 CLI ↔ 默认值 ↔ 说明）
 
 | config 键 | 引擎 CLI | 默认 | 说明 |
 |---|---|---|---|
-| `Params.repeat_accessibility.enabled` | — | `true` | node.py 门控；false 时不注册 outfiles、不进 DAG |
-| `Params.repeat_accessibility.groups` | `--groups`（JSON，规则传入） | `{}` | 恰好 2 组，第一组=对照（log2FC 分母） |
-| `Params.repeat_accessibility.threads` | `--threads` | `8` | 引擎 worker 进程数（I/O 受限，4–8 打满一块 HDD）；规则 `threads:` 同源 `rule_res` |
-| `Params.repeat_accessibility.random_windows_n` | `--windows` | `200` | 随机窗个数（长度加权抽样，窗间不重叠） |
-| `Params.repeat_accessibility.random_seed` | `--seed` | `20261213` | 随机窗抽样种子，同种子复现同一窗集 |
-| `Params.repeat_accessibility.mapq_min` | `--mapq-min` | `20` | 准入第 2 条的 MAPQ 下限，也是 `n_reads_mapq20` 列的口径；**指标本身不过滤 MAPQ** |
-| `Params.repeat_accessibility.min_reads` | `--min-reads` | `10` | 准入第 1 条：两样本单元内比对读段均 ≥10 |
-| `Params.repeat_accessibility.min_mapq_reads` | `--min-mapq-reads` | `10` | 准入第 2 条：两样本 MAPQ≥`mapq_min` 读段均 ≥10 |
-| `Params.repeat_accessibility.min_breadth` | `--min-breadth` | `0.9` | 准入第 3 条：两样本覆盖广度均 ≥90% |
-| `Params.repeat_accessibility.min_fibers` | `--min-fibers` | `1` | 准入第 4 条：两样本进聚类纤维均 >0 |
+| `Params.repeatome.enabled` | — | `true` | node.py 门控；false 时不注册 outfiles、不进 DAG |
+| `Params.repeatome.groups` | `--groups`（JSON，规则传入） | `{}` | 恰好 2 组，第一组=对照（log2FC 分母） |
+| `Params.repeatome.mod` | `--mod`（可重复；smk 逐条目传入） | `["m6A","5mC","5hmC"]` | 修饰通道列表（全称）：`m6A`（MM `A+a`）、`5mC`（`C+m`/`G-m`）、`5hmC`（`C+h`/`G-h`）、可选 `5mC+5hmC`（合并）；每个条目输出一套带 tag 文件 |
+| `Params.repeatome.threads` | `--threads` | `8` | 引擎 worker 进程数（I/O 受限，4–8 打满一块 HDD）；规则 `threads:` 同源 `rule_res` |
+| `Params.repeatome.random_windows_n` | `--windows` | `200` | 随机窗个数（长度加权抽样，窗间不重叠） |
+| `Params.repeatome.random_seed` | `--seed` | `20261213` | 随机窗抽样种子，同种子复现同一窗集 |
+| `Params.repeatome.mapq_min` | `--mapq-min` | `20` | 准入第 2 条的 MAPQ 下限，也是 `n_reads_mapq20` 列的口径；**指标本身不过滤 MAPQ** |
+| `Params.repeatome.min_reads` | `--min-reads` | `10` | 准入第 1 条：两样本单元内比对读段均 ≥10 |
+| `Params.repeatome.min_mapq_reads` | `--min-mapq-reads` | `10` | 准入第 2 条：两样本 MAPQ≥`mapq_min` 读段均 ≥10 |
+| `Params.repeatome.min_breadth` | `--min-breadth` | `0.9` | 准入第 3 条：两样本覆盖广度均 ≥90% |
+| `Params.repeatome.min_fibers` | `--min-fibers` | `1` | 准入第 4 条：两样本进聚类纤维均 >0 |
 | —（引擎侧默认） | `--window-size` | `5000` | 随机窗长度（bp） |
 | —（引擎侧默认） | `--chroms` | 未设 | 冒烟模式：只扫列出的 contig，其余单元判 `not_audited`，随机窗只在这些 contig 上抽样 |
 | —（引擎侧默认） | `--bam-threads` | `2` | 每个 BAM 句柄的 BGZF 解压线程 |
 | —（引擎侧默认） | `--log` | 未设 | 日志文件（规则传 `log_path`） |
-| —（引擎侧默认） | `--selftest` | — | 跑内置 4 项等价性自检后退出（需同时给齐必填参数） |
-| `resources.repeat_accessibility.threads` | — | `8` | workflow `resources` 段，经 `rule_res("repeat_accessibility")` 进规则 |
-| `resources.repeat_accessibility.mem_mb` | — | `8000` | 同上，规则回退值 8000 |
+| —（引擎侧默认） | `--selftest` | — | 跑内置 4 项等价性自检（含 1b 通道拆分自检）后退出（需同时给齐必填参数） |
+| `resources.repeatome.threads` | — | `8` | workflow `resources` 段，经 `rule_res("repeatome")` 进规则 |
+| `resources.repeatome.mem_mb` | — | `8000` | 同上，规则回退值 8000 |
 
-四个准入/抽样旋钮（`random_windows_n`、`random_seed`、`mapq_min`、准入四条阈值）在
-**四处同步**：模块模板 `repeat_accessibility.json`、项目 `config/Fiberseq.json` 的
-`Params.repeat_accessibility`、双 schema（`repeat_accessibility.schema.json` +
-`config/Fiberseq.schema.json`）与本 README §1.4；smk 读点一律写全嵌套路径并带 `or <默认>`。
+四个准入/抽样旋钮（`random_windows_n`、`random_seed`、`mapq_min`、准入四条阈值）与
+通道旋钮 `mod` 在 **五处同步**：模块模板 `repeatome.json`、项目 `config/Fiberseq.json` 的
+`Params.repeatome`、双 schema（`repeatome.schema.json` + `config/Fiberseq.schema.json`）
+与本 README §1.4；smk 读点一律写全嵌套路径并带 `or <默认>`。
 
 ### 1.5 直接调用引擎
 
@@ -111,7 +121,7 @@ element 数）、`n_elements_m6a_<s>` / `n_elements_mcpg_<s>`（池内 ≥1 个�
 
 ```bash
 env -u PYTHONPATH /home/luosg/miniforge3/bin/python \
-  /data/16T/luosg/workflow/Omics/modules/fiberseq/repeat_accessibility/bin/repeat_quant.py \
+  /data/16T/luosg/workflow/Omics/modules/fiberseq/repeatome/bin/repeat_quant.py \
   --regions  /data/16T/Database/Reference/mulatta/NCBI/Mmul_T2T/Mmul_T2T.telocen_regions.bed \
   --sat-arrays /data/16T/Database/Reference/mulatta/NCBI/Mmul_T2T/Mmul_T2T.sat_arrays.bed \
   --repeat-universe /data/16T/Database/Reference/mulatta/NCBI/Mmul_T2T/repeat_universe.bed \
@@ -122,8 +132,12 @@ env -u PYTHONPATH /home/luosg/miniforge3/bin/python \
   --outdir /data/16T/luosg/output/luanchao_mulatta/Fiberseq/fiberseq_analysis/repeatome \
   --threads 8 --windows 200 --seed 20261213 \
   --mapq-min 20 --min-reads 10 --min-mapq-reads 10 --min-breadth 0.9 --min-fibers 1 \
+  --mod m6A --mod 5mC --mod 5hmC \
   --log /data/16T/luosg/output/luanchao_mulatta/Fiberseq/fiberseq_analysis/repeatome/repeat_quant.log
 ```
+
+`--mod` 可省略（默认输出 m6A / 5mC / 5hmC 三种）；只挑部分通道时重复传 `--mod`
+即可（如 `--mod m6A --mod 5mC`），需要旧合并口径时加 `--mod 5mC+5hmC`。
 
 冒烟（单 contig + 10 窗）：在上命令后加 `--chroms NC_133406.1 --windows 10`。
 自检：`repeat_quant.py --regions /dev/null --sat-arrays /dev/null --repeat-universe /dev/null
@@ -135,23 +149,23 @@ env -u PYTHONPATH /home/luosg/miniforge3/bin/python \
 # 单模块 DAG / 回执
 env -u PYTHONPATH PATH="$HOME/miniforge3/envs/smk/bin:$PATH" \
   ~/miniforge3/envs/smk/bin/python run_module.py --test dag \
-  --snakefile modules/fiberseq/repeat_accessibility/repeat_accessibility.smk \
-  --config module_test/fiberseq_repeat_accessibility_repeat_accessibility/config.json \
-  -o module_test/fiberseq_repeat_accessibility_repeat_accessibility
+  --snakefile modules/fiberseq/repeatome/repeatome.smk \
+  --config module_test/fiberseq_repeatome_repeatome/config.json \
+  -o module_test/fiberseq_repeatome_repeatome
 # workflow 级（node.py 注册 + subworkflow 接线 + DAG）
 env -u PYTHONPATH PATH="$HOME/miniforge3/envs/smk/bin:$PATH" \
   ~/miniforge3/envs/smk/bin/python run.py --test dag -w Fiberseq
 ```
 
 `run_module.py --test shell` 生成的回执形如（单条引擎命令 + 5 条线程限流导出，
-双写 `repeat_accessibility.sh` 与 `log/cmd/repeat_accessibility_<时间戳>.sh`）：
+双写 `repeatome.sh` 与 `log/cmd/repeatome_<时间戳>.sh`）：
 
 ```bash
 python .../bin/repeat_quant.py --regions <telocen_bed> --sat-arrays <sat_bed> \
   --repeat-universe <universe_bed> --fai <fai> --outdir <outdir> --threads 8 \
   --windows 200 --seed 20261213 --mapq-min 20 --min-reads 10 --min-mapq-reads 10 \
   --min-breadth 0.9 --min-fibers 1 --log <log_path> \
-  --groups '<json>' --bams '<json>'
+  --groups '<json>' --bams '<json>' --mod m6A --mod 5mC --mod 5hmC
 ```
 
 ## 2. 算法原理与生物学意义（怎么算）
@@ -163,16 +177,22 @@ python .../bin/repeat_quant.py --regions <telocen_bed> --sat-arrays <sat_bed> \
 | 读段过滤 | 只留 primary（丢 unmapped/secondary/supplementary）；**指标不过滤 MAPQ**，MAPQ 只进准入审计列 |
 | `aligned_bp`（分母） | 单元内 `pysam get_blocks()` 裁剪后的碱基数 = 逐碱基比对深度的积分；相邻等信息的 M/=/X 块先合并，指标不变、每读段工作量降两个数量级 |
 | `m6a_marks`（分子） | MM 标签 `A+a` 位点（不查 strand），经 CIGAR 的 M/=/X 块映射到参考坐标后落在单元内的个数；软剪、插入、缺失内的位点丢弃，等价 `get_aligned_pairs(matches_only=True)` |
-| `mcpg_marks`（分子） | MM 标签 `C+m/C+h`、`G-m/G-h` 位点，同上映射 |
-| `*_per_mb` | `marks / aligned_bp × 1e6`；`aligned_bp = 0` 记 `NA`（4 位小数，与 telocen_norm 同） |
+| `5mc_marks`（分子） | MM 标签 `C+m`、`G-m` 位点，同上映射（按修饰代码 `m` 拆分） |
+| `5hmc_marks`（分子） | MM 标签 `C+h`、`G-h` 位点，同上映射（按修饰代码 `h` 拆分） |
+| `5mc_5hmc_marks`（可选合并通道） | `5mc_marks + 5hmc_marks`（`C+m/C+h/G-m/G-h` 全部胞嘧啶代码位点），与旧 telocen_norm mCpG 口径逐条一致 |
+| `{slug}_per_mb` | `marks / aligned_bp × 1e6`；`aligned_bp = 0` 记 `NA`（4 位小数，与 telocen_norm 同） |
 
 MM 解析规则（`mm_positions_fast`，与 telocen_norm 逐字节等价）：条目形如
 `BASE[±]mod` + 逗号分隔 delta 列表（可带 `?`/`,` 前缀，解析时剥掉）。解码：取读段
 序列上该碱基（大小写不敏感）的出现序号数组 `idx`；首个 delta 为绝对下标
 `cur[0] = d0`，其后 `cur[i] = di + cumsum(d0..d[i-1] + 1)`（即每个 delta 是
 `+1+d` 的间隔），`idx[cur]` 越界即截断于首个非法项，畸形条目（正则不匹配 / 无
-数字）返回空位点。分类：`C+m/C+h`、`G-m/G-h` → mCpG（链特异），`A+a` → m6A
-（不查链），其余条目忽略。
+数字）返回空位点。分类（`parse_mm_channels`）：`C+m/G-m` → 5mC，`C+h/G-h` → 5hmC
+（均链特异，只看 `C+`/`G-` 前缀内的修饰代码 `m`/`h`），`A+a` → m6A（不查链），
+其余条目忽略；可选合并通道 `5mC+5hmC` = 5mC 与 5hmC 位点数组拼接，因此与旧
+`mCpG`（`mod in "mh"`）逐条计数等价。**5mC/5hmC 按 MM 标签代码位点计数，不按 ML
+概率阈值二值化**（与 telocen_norm / epi_drift 的文本 MM 解析同口径——双列位点
+`C+m` 与 `C+h` 同时出现时两通道各计一次，故 5mC+5hmC = 两者之和）。
 
 ### 2.2 四个单元集
 
@@ -208,9 +228,9 @@ MM 解析规则（`mm_positions_fast`，与 telocen_norm 逐字节等价）：�
 
 - 任务 = (sample, contig) 笛卡尔积;`multiprocessing` **fork** 进程池,只读的单元集经
   池初始化器放入全局 CTX,靠 fork 的 copy-on-write 共享,**不 pickle**;
-- 每任务局部累加器:`SetAcc`(每单元 aligned/m6a/mcpg/reads/mapq/fibers/covered/seen
-  共 8 个数组)、`CoverAcc`(覆盖并集)、`MarkSink`×2(TE 分段标记)、`fam_*` 数组;
-  回到父进程用 `merge_result` 逐数组相加、seen 位或。
+- 每任务局部累加器:`SetAcc`(每单元 aligned + 每通道一个 marks 数组 + reads/mapq/
+  fibers/covered/seen)、`CoverAcc`(覆盖并集)、每通道一个 `MarkSink`(TE 分段标记)、
+  每通道的 `fam_*` 数组;回到父进程用 `merge_result` 逐数组相加、seen 位或。
 - **确定性**:所有累加值为整数(int64,或装整数的 float64 < 2^53),加法可交换,
   任务完成顺序不影响输出——同参数重跑输出字节级一致。
 
@@ -255,7 +275,7 @@ MM 解析规则（`mm_positions_fast`，与 telocen_norm 逐字节等价）：�
 - 标记:位点先进 `MarkSink` 缓冲,累计 **40 万位点 flush 一次**
   (concatenate → `searchsorted('right')` 单包含定位 → 区间内校验 → bincount 到
   分段计数),contig 扫完末次 flush,分段计数再按 pair id `bincount` 到池;
-  `nelem_m6a/_mcpg` = 池内 ≥1 标记的分段数(稀疏诊断)。
+  `nelem_marks_{mod}` = 池内 ≥1 个该通道标记的分段数(稀疏诊断)。
 
 **步骤 6 — 汇总、判定、写表**
 
@@ -263,7 +283,7 @@ MM 解析规则（`mm_positions_fast`，与 telocen_norm 逐字节等价）：�
   log2FC = log2(mean_aged / mean_youth),任一 ≤ 0 → `NA`(**NA 不画、不入结论、不给替代值**);
 - 写表全部临时文件 + `os.replace` 原子替换;密度 4 位小数、p 值 6 位有效数字;
   p 打印 `0` = 下溢 < 1e-300,不是"未算";
-- 日志逐 (sample, contig) 回报读段数、m6A/mCpG 标记数与耗时。
+- 日志逐 (sample, contig) 回报读段数与各选中通道的标记数、耗时。
 
 **复杂度与实测**:每读段 O(块数 + 候选单元数 + 标记数·log 分段数);全量 = 2 样本 ×
 22 contig = 44 任务,8 worker,实测扫描 79 min(I/O 受限,单机 HDD ~213 MB/s,
@@ -317,8 +337,10 @@ Bioinformatics 34:3094–3096）。重复区读段多重比对严重，MAPQ 是�
   暴露量 = 比对 bp；显著性为条件二项精确检验（= 精确 Poisson 率比检验）：给定总标记数
   `T`，`marks_y ~ Binomial(T, E_y/(E_y+E_a))`。`rate_ratio_p` 打印 `0` 表示
   p < 1e-300（下溢），不是"未算"。
-- **m5CpG 阴性对照**：内源甲基化不随可及性变化，且与 m6A 共用同一分母，
-  干净情形 `log2FC ≈ 0`；偏离 0 = 深度/归一化假象警报（覆盖稀疏的类除外）。
+- **通道间对照**：m6A（Hia5 可及性足迹）与 5mC/5hmC（内源修饰）共享同一
+  `aligned_bp` 分母，因此当同一单元上 m6A 的 log2FC 显著偏离 0 而 5mC/5hmC 接近 0
+  时，可排除深度/归一化假象（覆盖稀疏的类除外）；反之 5mC/5hmC 自身的 log2FC
+  即内源胞嘧啶修饰的变化趋势（5hmC 措辞限于“特征位移”，不写“通路/程序激活”）。
 - **显著才进结论**：Wilcoxon p<0.05（comparable 单元）或率比 p<0.05 才写入结论。
 
 ### 2.6 统计口径与适用条件、局限
@@ -326,7 +348,9 @@ Bioinformatics 34:3094–3096）。重复区读段多重比对严重，MAPQ 是�
 - **n=1/组**（youth、aged 各 1 只动物，且为两个体）：Wilcoxon / 率比 p 只反映
   "方向在单元间是否一致"，**不是样本层显著性**；结论只能写"在可比对子集上观察到
   组水平趋势"，不作衰老因果表述。
-- **6mA（Hia5 沉积）= 染色质可及性足迹**，不是内源 DNA 修饰；mCpG 是内源对照。
+- **6mA（Hia5 沉积）= 染色质可及性足迹**，不是内源 DNA 修饰；5mC / 5hmC 是内源
+  胞嘧啶修饰（按 MM 标签代码位点计数，不做 ML 阈值二值化；ML 侧未参与计算）。
+  `5mC+5hmC` 合并通道复现旧 telocen_norm mCpG 口径（锚点见下）。
 - **可比对性**：重复区读段多为多重比对，`aligned_bp` 与标记只来自"能比对上"的分子；
   严格表述为"可比对部分的可及性下降"，不写"重复拷贝本身"。cen_core 等高度多重比对区
   的 MAPQ 准入最紧（见 verdict 计数）。
@@ -335,27 +359,35 @@ Bioinformatics 34:3094–3096）。重复区读段多重比对严重，MAPQ 是�
 - **家族层无广度/纤维**（见 §2.4）；家族层 `not_measurable` 只由池化读段数判定。
 - **quantifiable 与 comparable 两个均值口径并存**：两者差异大的行以 comparable 口径下结论。
 - **随机窗不排重复区**，因此它不是"单拷贝背景"，只是长度加权的基因组抽样基线。
-- 引擎侧自检与等价性：`--selftest` 4/4（MM 解析 vs telocen_norm `mm_positions` 407 条含
-  边界用例、候选区间检索 vs 暴力枚举 300 组、qpos→refpos vs
+- 引擎侧自检与等价性：`--selftest` 4/4 + 1b 通道拆分自检（MM 解析 vs telocen_norm
+  `mm_positions` 407 条含边界用例、1b：`parse_mm_channels` 三通道 vs 独立参考实现 +
+  合并通道 = 旧 mCpG 口径、候选区间检索 vs 暴力枚举 300 组、qpos→refpos vs
   `pysam.get_aligned_pairs(matches_only=True)`、覆盖并集 vs 暴力合并 300 组）；
   chr27 七区域 × 双样本的 `aligned_bp / m6a_marks / mcpg_marks` 与
   `fiberseq_analysis/telocen_norm/region_normalized.tsv` 逐字段相同（924 字段 0 处不一致）。
-  本次接入只新增 CLI 旋钮，默认值与原常量逐一核对一致（`--help` 默认：
-  200 / 20261213 / 20 / 10 / 10 / 0.9 / 1），测量语义未动。
-- 锚点复现（引擎交付 README §7，telocen_norm 原锚点为 youth/aged 口径、此处按本定义换算取反，容差 0.02，实测最大偏差 0.0005）：m6A cen_core
-  −0.2477、cen_flank −0.1928、subtelomere −0.1294、telomere_core −0.6075；
-  mCpG +0.0049 / +0.0220 / −0.0047 / −1.0564（telomere_core 覆盖稀疏判 not_measurable）。
+  m6A 与 `5mC+5hmC` 合并通道的标记计数与旧引擎逐字段对平（m6A = 旧 m6a_marks，
+  5mC+5hmC = 旧 mcpg_marks，合成 BAM 双样本三单元表与 TE 池表核对全等）。
+- 锚点复现（引擎交付 README §7，telocen_norm 原锚点为 youth/aged 口径、此处按本定义换算取反，容差 0.02，实测最大偏差 0.0005）：
+  m6A 通道 cen_core −0.2477、cen_flank −0.1928、subtelomere −0.1294、telomere_core −0.6075；
+  `5mC+5hmC` 合并通道 +0.0049 / +0.0220 / −0.0047 / −1.0564（telomere_core 覆盖稀疏判 not_measurable）。
 
 ### 2.7 生物学意义
 
 重复区可及性下降究竟是衰老的普遍规律、还是卵巢/生殖道特异现象，是本模块要回答的
 Q1 前提。6mA（Hia5 沉积）在重复组单元上的密度 = 该处染色质的可及性足迹，因此
-`class_summary.tsv` 的 log2FC 直接对应"两个体之间重复区开放程度的组水平差异"：
+`class_summary_m6A.tsv` 的 log2FC 直接对应"两个体之间重复区开放程度的组水平差异"：
 在可比较范围内，端粒/着丝粒四类区域、5 个卫星类中的 4 个、随机窗与 108 个 TE 池
 的绝大多数，m6A 均为 aged 侧更低（cen_flank −0.193、subtelomere −0.129、
-otherSat −0.110、LINE −0.140、200 随机窗 −0.138），而内源 mCpG 对照 ≈0
+otherSat −0.110、LINE −0.140、200 随机窗 −0.138），而旧 mCpG 合并对照 ≈0
 （−0.005 ~ +0.022），说明该方向不是深度或归一化假象——与"重复区可及性随年龄下降"
-的普遍预期同向、量级一致。由于 n=1/组，这一步只能作为**个体间描述性趋势**；
+的普遍预期同向、量级一致。
+
+本模块同时给出 5mC 与 5hmC 两个内源胞嘧啶修饰通道的变化趋势
+（`class_summary_5mC.tsv` / `class_summary_5hmC.tsv`）：同一批重复组单元、同一
+`aligned_bp` 分母与同一套准入 verdict，类层 `log2fc` 即两组的修饰密度相对变化
+（负值 = 第二组 aged 侧更低）。5hmC 的变化只表述为"特征位移 / 修饰密度相对变化"，
+不作通路或程序激活的推断；5mC 与 5hmC 的趋势须逐通道看，并结合 `5mC+5hmC` 合并
+口径核对与旧锚点的一致性。由于 n=1/组，这一步只能作为**个体间描述性趋势**；
 它同时给出边界：telomere_core 覆盖稀疏、cen_core 可比对性最差，两者的"梯度最深"
 候选措辞须等逐区域 MAPQ 全量审计（roadmap T1/T2）通过后才能升级为结论。
 

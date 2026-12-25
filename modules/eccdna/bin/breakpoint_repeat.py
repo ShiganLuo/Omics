@@ -35,24 +35,22 @@ Parameters
 --seed : RNG seed (default 0)
 --cache-dir : optional pickle cache dir for the parsed rmsk index
 --out-dir : output directory
+--log : optional log file path
 """
 from __future__ import annotations
 
 import argparse
-import logging
 import os
 import random
 import statistics
 import sys
 from collections import defaultdict
 
-sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from repeat_utils import (RmskIndex, RmskKey, bh_fdr, empirical_p,  # noqa: E402
+from _ecdnalib import setup_logger
+from repeat_utils import (RmskIndex, RmskKey, bh_fdr, empirical_p,
                           load_fragments, sample_map, sample_path_spec)
 
-logging.basicConfig(level=logging.INFO,
-                    format="%(asctime)s | %(levelname)s | %(name)s | %(message)s")
-logger = logging.getLogger("ecdna_breakpoint_repeat")
+logger = setup_logger("ecdna_breakpoint_repeat")
 
 
 def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
@@ -79,6 +77,7 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     parser.add_argument("--cache-dir", default=None,
                         help="Optional pickle cache dir for the rmsk index")
     parser.add_argument("--out-dir", required=True, help="Output directory")
+    parser.add_argument("-l", "--log", default=None, help="Optional log file path")
     args = parser.parse_args(argv)
     try:
         args.ecdna_bed = sample_map(args.ecdna_bed)
@@ -188,15 +187,42 @@ def random_position(rng, chrom: str, sizes: dict[str, int],
     return circle_iv[-1][1] - 1
 
 
+def write_empty_outputs(out_dir: str) -> None:
+    """Write header-only result tables when no ecDNA fragment is present."""
+    os.makedirs(out_dir, exist_ok=True)
+    headers = {
+        "breakpoint_loci.tsv":
+            "locus_id\tchrom\tpos\tn_breakpoints\tnearest_repeat_bp\tmembers\n",
+        "breakpoint_window_summary.tsv":
+            "window_bp\tkey\tobs_frac\tn_loci_hit\tnull\tnull_mean_frac\t"
+            "enrichment\tp_emp\tp_emp_low\n",
+        "breakpoint_family_composition.tsv":
+            "family\tclass\tobs_locus_frac\tn_loci_hit\tnull\t"
+            "null_mean_frac\tenrichment\tp_emp\tp_fdr\n",
+    }
+    for name, header in headers.items():
+        path = os.path.join(out_dir, name)
+        with open(path, "w") as fh:
+            fh.write(header)
+        logger.warning("No ecDNA fragments found; wrote header-only %s", path)
+
+
 def main(argv: list[str] | None = None) -> int:
     args = parse_args(argv)
+    logger = setup_logger("ecdna_breakpoint_repeat", log_file=args.log)
     os.makedirs(args.out_dir, exist_ok=True)
     rng = random.Random(args.seed)
     windows = sorted(int(w) for w in args.windows.split(","))
 
     fragments = load_fragments(args.ecdna_bed)
+    if not any(fragments.values()):
+        write_empty_outputs(args.out_dir)
+        return 0
     recs = collect_breakpoints(fragments)
     loci = cluster_loci(recs, args.tolerance)
+    if not loci:
+        write_empty_outputs(args.out_dir)
+        return 0
     logger.info(f"{len(recs)} fragment boundaries -> {len(loci)} breakpoint "
                 f"loci (tolerance {args.tolerance} bp)")
 

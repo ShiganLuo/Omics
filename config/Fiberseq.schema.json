@@ -2992,18 +2992,25 @@
         }
       }
     },
-    "repeat_accessibility": {
+    "repeatome": {
       "enabled": {
         "type": "bool",
         "required": false,
         "default": true,
-        "description": "Gate for repeat_accessibility (whole-repeatome m6A/mCpG per-aligned-Mb quantification over telocen regions, satellite arrays, TE family pools and random windows, two groups + admission audit). Default ON; skipped with a warning when no groups can be determined (Params.repeat_accessibility.groups unset and the meta design yields no single contrast)."
+        "description": "Gate for repeatome (whole-repeatome modification-channel per-aligned-Mb quantification over telocen regions, satellite arrays, TE family pools and random windows, two groups + admission audit; channels selected by Params.repeatome.mod). Default ON; skipped with a warning when no groups can be determined (Params.repeatome.groups unset and the meta design yields no single contrast)."
       },
       "groups": {
         "type": "dict",
         "required": false,
         "default": {},
         "description": "Exactly 2 groups: {label: [sample_id,...]}, first label is the reference (log2FC = log2(reference/other), positive = lower in the second group). Samples must have BAMs in the workflow's aligned BAM dir. 手工覆盖两组样本表(第一组=对照);留空时由 node.py 从 meta 设计(ctr_/exp_)自动推导,对照在前、实验在后——正常情况下留空。"
+      },
+      "mod": {
+        "type": "list",
+        "required": false,
+        "default": ["m6A", "5mC", "5hmC"],
+        "enum": ["m6A", "5mC", "5hmC", "5mC+5hmC"],
+        "description": "Modification channels quantified per aligned Mb, one tagged result set per entry: m6A (Hia5 accessibility, MM A+a), 5mC (MM C+m/G-m), 5hmC (MM C+h/G-h), optional 5mC+5hmC (both cytosine codes combined, telocen_norm mCpG convention). Default all three channels; every entry labels its output basenames (_m6A / _5mC / _5hmC / _5mC_5hmC)."
       },
       "threads": {
         "type": "int",
@@ -3104,7 +3111,7 @@
           }
         }
       },
-      "repeat_accessibility": {
+      "repeatome": {
         "type": "dict",
         "required": false,
         "properties": {

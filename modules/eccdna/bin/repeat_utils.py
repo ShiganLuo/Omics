@@ -12,6 +12,9 @@ Provides three data access layers used by the sibling scripts
 - circle loaders — decoil `reconstruct.ecDNA.filtered.bed` fragments and
   `reconstruct.links.ecDNA.filtered.txt` junctions.
 
+Ported verbatim from src/eccDNA/repeat_utils.py; setup_logger is copied from
+src/common/util/LogUtil.py via _ecdnalib (module self-containment rule).
+
 Notes
 -----
 Node ids in the links file are 1-based data-row indices of the matching
@@ -34,7 +37,9 @@ from bisect import bisect_left, bisect_right
 from collections import defaultdict
 from dataclasses import dataclass, field
 
-logger = logging.getLogger("ecdna_repeat_utils")
+from _ecdnalib import setup_logger
+
+logger = setup_logger("ecdna_repeat_utils")
 
 RmskKey = str | tuple[str, int]
 

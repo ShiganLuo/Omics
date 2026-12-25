@@ -1734,6 +1734,104 @@
             }
           }
         }
+      },
+      "eccdna_family_cluster": {
+        "type": "dict",
+        "required": false,
+        "properties": {
+          "threads": {
+            "type": "int",
+            "required": false
+          },
+          "mem_mb": {
+            "type": "int",
+            "required": false
+          }
+        }
+      },
+      "eccdna_family_genes": {
+        "type": "dict",
+        "required": false,
+        "properties": {
+          "threads": {
+            "type": "int",
+            "required": false
+          },
+          "mem_mb": {
+            "type": "int",
+            "required": false
+          }
+        }
+      },
+      "eccdna_family_figure": {
+        "type": "dict",
+        "required": false,
+        "properties": {
+          "threads": {
+            "type": "int",
+            "required": false
+          },
+          "mem_mb": {
+            "type": "int",
+            "required": false
+          }
+        }
+      },
+      "eccdna_repeat_breakpoint": {
+        "type": "dict",
+        "required": false,
+        "properties": {
+          "threads": {
+            "type": "int",
+            "required": false
+          },
+          "mem_mb": {
+            "type": "int",
+            "required": false
+          }
+        }
+      },
+      "eccdna_repeat_body": {
+        "type": "dict",
+        "required": false,
+        "properties": {
+          "threads": {
+            "type": "int",
+            "required": false
+          },
+          "mem_mb": {
+            "type": "int",
+            "required": false
+          }
+        }
+      },
+      "eccdna_repeat_microhomology": {
+        "type": "dict",
+        "required": false,
+        "properties": {
+          "threads": {
+            "type": "int",
+            "required": false
+          },
+          "mem_mb": {
+            "type": "int",
+            "required": false
+          }
+        }
+      },
+      "eccdna_repeat_figure": {
+        "type": "dict",
+        "required": false,
+        "properties": {
+          "threads": {
+            "type": "int",
+            "required": false
+          },
+          "mem_mb": {
+            "type": "int",
+            "required": false
+          }
+        }
       }
     }
   },
@@ -1865,7 +1963,12 @@
                     "type": "str",
                     "required": false,
                     "nullable": true,
-                    "enum": ["consecutive", "vs_ref", "all_pairs", "helmert"],
+                    "enum": [
+                      "consecutive",
+                      "vs_ref",
+                      "all_pairs",
+                      "helmert"
+                    ],
                     "default": "consecutive",
                     "description": "对比编码:consecutive=相邻两两(前者参照)/vs_ref=其余每组对 ref/all_pairs=全两两(顺序前当参照)/helmert=第 k 组对此前 k-1 组均值(参照名 prev_mean)"
                   }
@@ -1891,7 +1994,11 @@
             "nullable": true,
             "items": {
               "type": "str",
-              "enum": ["pairwise", "omnibus", "trend"]
+              "enum": [
+                "pairwise",
+                "omnibus",
+                "trend"
+              ]
             },
             "description": "检验种类声明;当前仅 pairwise 消费(pseudobulk 两两 DE + sccoda 对基线),omnibus/trend 保留声明、未消费不传参"
           }
@@ -1913,6 +2020,186 @@
         "keep_intermediates": {
           "type": "bool",
           "required": false
+        }
+      }
+    },
+    "eccdna": {
+      "type": "dict",
+      "required": false,
+      "properties": {
+        "family": {
+          "type": "dict",
+          "required": false,
+          "properties": {
+            "enabled": {
+              "type": "bool",
+              "required": false,
+              "default": true,
+              "description": "Gate for the eccdna family subtool (cross-sample breakpoint-sharing families, gene annotation, family figure)."
+            },
+            "tolerance": {
+              "type": "int",
+              "required": false,
+              "default": 200,
+              "description": "Breakpoint match tolerance in bp for linking circles across samples."
+            },
+            "min_shared": {
+              "type": "int",
+              "required": false,
+              "default": 2,
+              "description": "Minimum shared breakpoints to link two circles into a family."
+            },
+            "formats": {
+              "type": "list",
+              "required": false,
+              "default": [
+                "png",
+                "pdf"
+              ],
+              "description": "Breakpoint-family figure output formats (matplotlib savefig formats)."
+            },
+            "dpi": {
+              "type": "int",
+              "required": false,
+              "default": 300,
+              "description": "Output resolution for raster figure formats."
+            }
+          }
+        },
+        "repeat": {
+          "type": "dict",
+          "required": false,
+          "properties": {
+            "enabled": {
+              "type": "bool",
+              "required": false,
+              "default": true,
+              "description": "Gate for the eccdna repeat subtool (breakpoint repeats, body repeat enrichment, junction microhomology, summary figure). Needs genome.references.<g>.rmsk_gtf."
+            },
+            "formats": {
+              "type": "list",
+              "required": false,
+              "default": [
+                "png",
+                "pdf"
+              ],
+              "description": "Repeat summary figure output formats (matplotlib savefig formats)."
+            },
+            "dpi": {
+              "type": "int",
+              "required": false,
+              "default": 200,
+              "description": "Output resolution for raster figure formats."
+            },
+            "breakpoint": {
+              "type": "dict",
+              "required": false,
+              "properties": {
+                "windows": {
+                  "type": "str",
+                  "required": false,
+                  "default": "0,25,50,100,250,500,1000,2000,5000",
+                  "description": "Comma-separated half-window sizes (bp) around breakpoints."
+                },
+                "comp_window": {
+                  "type": "int",
+                  "required": false,
+                  "default": 500,
+                  "description": "Half-window (bp) for repeat family composition."
+                },
+                "tolerance": {
+                  "type": "int",
+                  "required": false,
+                  "default": 200,
+                  "description": "Cross-sample breakpoint collapse distance (bp)."
+                },
+                "local_flank": {
+                  "type": "int",
+                  "required": false,
+                  "default": 50000,
+                  "description": "Flank (bp) around the circle span for the local null model."
+                },
+                "n_draws": {
+                  "type": "int",
+                  "required": false,
+                  "default": 1000,
+                  "description": "Permutation draws per null model."
+                },
+                "seed": {
+                  "type": "int",
+                  "required": false,
+                  "default": 0,
+                  "description": "RNG seed."
+                }
+              }
+            },
+            "enrichment": {
+              "type": "dict",
+              "required": false,
+              "properties": {
+                "n_draws": {
+                  "type": "int",
+                  "required": false,
+                  "default": 1000,
+                  "description": "Matched-background placements per interval."
+                },
+                "seed": {
+                  "type": "int",
+                  "required": false,
+                  "default": 0,
+                  "description": "RNG seed."
+                }
+              }
+            },
+            "microhomology": {
+              "type": "dict",
+              "required": false,
+              "properties": {
+                "flank": {
+                  "type": "int",
+                  "required": false,
+                  "default": 50,
+                  "description": "Flank length (bp) on each side of a junction."
+                },
+                "tolerance": {
+                  "type": "int",
+                  "required": false,
+                  "default": 200,
+                  "description": "Junction collapse distance (bp)."
+                },
+                "n_draws": {
+                  "type": "int",
+                  "required": false,
+                  "default": 1000,
+                  "description": "Null draws."
+                },
+                "seed": {
+                  "type": "int",
+                  "required": false,
+                  "default": 0,
+                  "description": "RNG seed."
+                }
+              }
+            },
+            "figure": {
+              "type": "dict",
+              "required": false,
+              "properties": {
+                "min_family_bp": {
+                  "type": "int",
+                  "required": false,
+                  "default": 5000,
+                  "description": "Minimum eccDNA bp for families drawn in panel C."
+                },
+                "top_n": {
+                  "type": "int",
+                  "required": false,
+                  "default": 10,
+                  "description": "Families drawn per bar panel."
+                }
+              }
+            }
+          }
         }
       }
     },

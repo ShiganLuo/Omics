@@ -11,30 +11,33 @@ Outputs a TSV (per-family breakpoint table) and a summary to stdout.
 
 Parameters
 ----------
---decoil-dir : directory containing <sample>/decoil/reconstruct.json
+--decoil-dir : directory containing <sample>/decoil/reconstruct.ecDNA.filtered.bed
 --samples : sample names (repeatable)
 --tolerance : breakpoint match tolerance in bp (default 200)
 --min-shared : minimum shared breakpoints to link two circles (default 2)
 --out : output TSV path
+--log : optional log file path
 """
 from __future__ import annotations
 
 import argparse
 import csv
 import itertools
-import logging
 import os
 from collections import defaultdict
 
-logging.basicConfig(level=logging.INFO,
-                    format="%(asctime)s | %(levelname)s | %(name)s | %(message)s")
-logger = logging.getLogger("ecdna_breakpoint_families")
+from _ecdnalib import setup_logger
+
+FAMILY_FIELDS = ("family", "n_circles", "n_samples", "locus", "members",
+                 "n_shared_bps", "bp_detail", "singletons")
+
+logger = setup_logger("ecdna_breakpoint_families")
 
 
 def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     parser = argparse.ArgumentParser(description=(__doc__ or "").splitlines()[0])
     parser.add_argument("--decoil-dir", required=True,
-                        help="Directory containing <sample>/decoil/reconstruct.json")
+                        help="Directory containing <sample>/decoil/reconstruct.ecDNA.filtered.bed")
     parser.add_argument("--samples", action="append", required=True,
                         help="Sample name, repeatable")
     parser.add_argument("--tolerance", type=int, default=200,
@@ -42,6 +45,7 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     parser.add_argument("--min-shared", type=int, default=2,
                         help="Min shared breakpoints to link two circles (default: 2)")
     parser.add_argument("--out", required=True, help="Output TSV path")
+    parser.add_argument("-l", "--log", default=None, help="Optional log file path")
     return parser.parse_args(argv)
 
 
@@ -102,8 +106,17 @@ class UnionFind:
             self.parent[ra] = rb
 
 
+def write_empty_families(out_path: str) -> None:
+    """Write a header-only family table when no ecDNA circles were found."""
+    os.makedirs(os.path.dirname(os.path.abspath(out_path)), exist_ok=True)
+    with open(out_path, "w", newline="") as fh:
+        csv.DictWriter(fh, fieldnames=list(FAMILY_FIELDS), delimiter="\t").writeheader()
+    logger.warning("No ecDNA circles found; wrote header-only %s", out_path)
+
+
 def main(argv: list[str] | None = None) -> int:
     args = parse_args(argv)
+    logger = setup_logger("ecdna_breakpoint_families", log_file=args.log)
     circles = load_circles(args.decoil_dir, args.samples)
     logger.info("Loaded %d ecDNA circles from %d samples",
                 len(circles), len(args.samples))
@@ -168,9 +181,13 @@ def main(argv: list[str] | None = None) -> int:
             "singletons": "" if len(members) > 1 else members[0][0],
         })
 
+    if not rows:
+        write_empty_families(args.out)
+        return 0
+
     os.makedirs(os.path.dirname(os.path.abspath(args.out)), exist_ok=True)
     with open(args.out, "w", newline="") as fh:
-        w = csv.DictWriter(fh, fieldnames=list(rows[0]), delimiter="\t")
+        w = csv.DictWriter(fh, fieldnames=list(FAMILY_FIELDS), delimiter="\t")
         w.writeheader()
         w.writerows(rows)
     logger.info("Wrote %s", args.out)

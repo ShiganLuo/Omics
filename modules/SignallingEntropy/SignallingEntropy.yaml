@@ -1,0 +1,15 @@
+name: SignallingEntropy
+channels:
+  - conda-forge
+  - bioconda
+dependencies:
+  - r-base=4.3
+  - r-data.table
+  - r-matrix
+  - r-igraph
+  - r-future
+  - r-future.apply
+  - r-argparse
+  - r-ggplot2
+  - r-digest
+  - r-r.utils

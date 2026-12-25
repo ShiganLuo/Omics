@@ -1688,6 +1688,96 @@
           }
         }
       },
+      "SignallingEntropy": {
+        "type": "dict",
+        "required": false,
+        "properties": {
+          "enabled": {
+            "type": "bool",
+            "required": false,
+            "default": false,
+            "description": "信号熵计算开关"
+          },
+          "networks": {
+            "type": "dict",
+            "required": false,
+            "additionalProperties": {
+              "type": "str"
+            },
+            "description": "基因组标签 -> STRING 基因级边表 TSV(.gz) (gene1, gene2, combined_score)"
+          },
+          "score_cutoff": {
+            "type": "float",
+            "required": false,
+            "default": 0,
+            "description": "STRING combined_score 最低阈值(0 = 不过滤)"
+          },
+          "min_expression": {
+            "type": "float",
+            "required": false,
+            "default": 1e-06,
+            "description": "每样本表达下限(TPM)"
+          },
+          "normalize_max_sr": {
+            "type": "bool",
+            "required": false,
+            "default": true,
+            "description": "true = SR/log(lambda_max) 归一化"
+          },
+          "force_rerun": {
+            "type": "bool",
+            "required": false,
+            "default": false,
+            "description": "忽略逐样本缓存重新计算"
+          },
+          "formats": {
+            "type": "list",
+            "required": false,
+            "default": ["png", "pdf"],
+            "description": "图片格式;合法值 png pdf svg ps eps tif tiff jpg jpeg"
+          },
+          "dpi": {
+            "type": "int",
+            "required": false,
+            "default": 300
+          }
+        }
+      },
+      "hUSI": {
+        "type": "dict",
+        "required": false,
+        "properties": {
+          "enabled": {
+            "type": "bool",
+            "required": false,
+            "default": false,
+            "description": "hUSI 衰老指数计算开关"
+          },
+          "features_rdata": {
+            "type": "str",
+            "required": false,
+            "default": "/data/16T/Database/Reference/geneset/hUSI/SenOCLR_features.rdata",
+            "description": "SenOCLR 特征 RData 文件(含 SenOCLR$w 命名权重向量)"
+          },
+          "method": {
+            "type": "str",
+            "required": false,
+            "default": "SSE",
+            "description": "敏感性分类方法: SSE(最小化二分类平方误差阈值) 或 GMM(高斯混合聚类)"
+          },
+          "formats": {
+            "type": "list",
+            "required": false,
+            "default": ["png", "pdf"],
+            "description": "图片格式;合法值 png pdf svg ps eps tif tiff jpg jpeg"
+          },
+          "dpi": {
+            "type": "int",
+            "required": false,
+            "default": 300
+          }
+        }
+      },
       "overlap": {
         "type": "dict",
         "required": false,

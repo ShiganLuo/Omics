@@ -5,15 +5,16 @@
   "samples": [],
   "ROOT_DIR": ".",
   "inputs": {
-    "repeat_accessibility": {
+    "repeatome": {
       "bam": {}
     }
   },
   "Procedure": {},
   "Params": {
-    "repeat_accessibility": {
+    "repeatome": {
       "enabled": true,
       "groups": {},
+      "mod": ["m6A", "5mC", "5hmC"],
       "threads": 8,
       "random_windows_n": 200,
       "random_seed": 20261213,

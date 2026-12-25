@@ -480,7 +480,7 @@ module fiberseq_telocen_norm:
 logger.debug(f"fiberseq_telocen_norm config: {fiberseq_telocen_norm_config}")
 use rule telocen_norm from fiberseq_telocen_norm as Fiberseq_telocen_norm
 
-fiberseq_repeat_accessibility_config = {
+fiberseq_repeatome_config = {
     "ROOT_DIR": ROOT_DIR,
     "OUTDIR_ROOT": outdir,
     "env": config.get("env", {}),
@@ -489,13 +489,13 @@ fiberseq_repeat_accessibility_config = {
     "logdir": f"{logdir}/group",
     "samples": samples,
     "inputs": {
-        "repeat_accessibility": {
+        "repeatome": {
             "bam": {s: f"{aligned_dir}/{s}/{s}.fiberseq.fire.sorted.bam"
                     for s in samples},
         },
     },
     "Params": {
-        "repeat_accessibility": params.get("repeat_accessibility", {})
+        "repeatome": params.get("repeatome", {})
     },
     "genome": {
         "telocen_bed": genome_ref.get("telocen_bed"),
@@ -505,11 +505,11 @@ fiberseq_repeat_accessibility_config = {
     },
     "resources": config.get("resources", {}),
 }
-module fiberseq_repeat_accessibility:
-    snakefile: "../modules/fiberseq/repeat_accessibility/repeat_accessibility.smk"
-    config: fiberseq_repeat_accessibility_config
-logger.debug(f"fiberseq_repeat_accessibility config: {fiberseq_repeat_accessibility_config}")
-use rule repeat_accessibility from fiberseq_repeat_accessibility as Fiberseq_repeat_accessibility
+module fiberseq_repeatome:
+    snakefile: "../modules/fiberseq/repeatome/repeatome.smk"
+    config: fiberseq_repeatome_config
+logger.debug(f"fiberseq_repeatome config: {fiberseq_repeatome_config}")
+use rule * from fiberseq_repeatome as Fiberseq_*
 
 fiberseq_epi_drift_config = {
     "ROOT_DIR": ROOT_DIR,

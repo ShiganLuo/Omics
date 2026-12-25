@@ -127,6 +127,7 @@ rule decoil_reconstruct:
         reconstruct_all      = outdir + "/{sample_id}/decoil/reconstruct.bed",
         reconstruct_ecdna    = outdir + "/{sample_id}/decoil/reconstruct.ecDNA.bed",
         reconstruct_filtered = outdir + "/{sample_id}/decoil/reconstruct.ecDNA.filtered.bed",
+        links_filtered       = outdir + "/{sample_id}/decoil/reconstruct.links.ecDNA.filtered.txt",
         summary              = outdir + "/{sample_id}/decoil/summary.txt",
     log:
         logdir + "/{sample_id}/decoil_reconstruct.log"

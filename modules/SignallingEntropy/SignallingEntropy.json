@@ -1,0 +1,46 @@
+{
+  "indir": "input",
+  "outdir": "output",
+  "logdir": "logs",
+  "samples": [],
+  "counts_dir": "path/to/counts/featureCounts",
+  "genomes": [
+    "GRCm39"
+  ],
+  "outfiles": [
+    "output/GRCm39/signalling_entropy.tsv",
+    "output/GRCm39/signalling_entropy.png"
+  ],
+  "ROOT_DIR": ".",
+  "tmp_dir": "tmp",
+  "resources": {
+    "signallingentropy_run": {
+      "threads": 4,
+      "mem_mb": 16000
+    }
+  },
+  "env": {
+    "env_dir": "/data/16T/Database/env",
+    "SignallingEntropy": "/data/16T/Database/env/SignallingEntropy/SignallingEntropy.sif"
+  },
+  "Procedure": {
+    "Rscript": "Rscript"
+  },
+  "genome": {},
+  "Params": {
+    "SignallingEntropy": {
+      "networks": {
+        "GRCm39": "path/to/STRING/GRCm39_string_edges.tsv.gz",
+        "GRCh38": "path/to/STRING/GRCh38_string_edges.tsv.gz"
+      },
+      "score_cutoff": 0,
+      "min_expression": 1e-06,
+      "normalize_max_sr": true,
+      "force_rerun": false,
+      "formats": [
+        "png"
+      ],
+      "dpi": 300
+    }
+  }
+}

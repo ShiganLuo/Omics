@@ -193,6 +193,13 @@
         "dpi": 300
       }
     },
+    "hrd": {
+      "enabled": true,
+      "reference": null,
+      "window": 50,
+      "min_loh_mb": 15.0,
+      "chroms": []
+    },
     "cnvkit": {
       "enabled": true,
       "cnvkit_reference": {
@@ -592,6 +599,7 @@
     "manta": "/data/16T/Database/env/manta/manta.sif",
     "msisensor-pro": "/data/16T/Database/env/msisensor-pro/msisensor-pro.sif",
     "msi": "/data/16T/Database/env/msi/msi.sif",
+    "hrd": "/data/16T/Database/env/hrd/hrd.sif",
     "spectrum": "/data/16T/Database/env/spectrum/spectrum.sif",
     "variantmap": "/data/16T/Database/env/spectrum/spectrum.sif",
     "qc_summary": "/data/16T/Database/env/report/report.sif",
@@ -799,6 +807,25 @@
     "manta_run_somatic": {
       "mem_mb": 32000
     },
+    "hrd_gc": {
+      "threads": 1,
+      "mem_mb": 8000
+    },
+    "hrd_score": {
+      "threads": 8,
+      "mem_mb": 32000,
+      "scale": {
+        "size_metric": "bam_mb",
+        "ref_input_size": 9000,
+        "fixed_frac": 0.5,
+        "min_mem_mb": 16000,
+        "max_mem_mb": 200000
+      }
+    },
+    "hrd_summary": {
+      "threads": 1,
+      "mem_mb": 4000
+    },
     "msi_call": {
       "threads": 4,
       "mem_mb": 16000
@@ -963,6 +990,8 @@
     "manta": null,
     "msisensorpro": "msisensor-pro",
     "python3": "python3",
+    "Rscript": null,
+    "sequenza-utils": null,
     "samtools": null,
     "trim_galore": null,
     "TEcount": null,

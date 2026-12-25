@@ -29,7 +29,7 @@
     "nullable": true,
     "required": false,
     "properties": {
-      "repeat_accessibility": {
+      "repeatome": {
         "type": "dict",
         "nullable": true,
         "required": false,
@@ -54,7 +54,7 @@
     "nullable": true,
     "required": false,
     "properties": {
-      "repeat_accessibility": {
+      "repeatome": {
         "type": "dict",
         "nullable": true,
         "required": false,
@@ -68,6 +68,17 @@
             "type": "dict",
             "nullable": true,
             "required": false
+          },
+          "mod": {
+            "type": "list",
+            "nullable": true,
+            "required": false,
+            "values": [
+              "m6A",
+              "5mC",
+              "5hmC",
+              "5mC+5hmC"
+            ]
           },
           "threads": {
             "type": "int",

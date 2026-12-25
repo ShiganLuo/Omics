@@ -335,6 +335,57 @@ logger.debug(f"ReplicationStress_config: {ReplicationStress_config}")
 use rule replicationstress_figure from ReplicationStress as RNAseq_replicationstress_figure
 use rule replicationstress_result from ReplicationStress as RNAseq_replicationstress_result
 
+signalling_entropy_config = {
+    "ROOT_DIR": ROOT_DIR,
+    "OUTDIR_ROOT": outdir,
+    "env": config.get("env", {}),
+    "outdir": f"{outdir}/function/signalling_entropy",
+    "logdir": os.path.join(logdir, "group"),
+    "counts_dir": featureCounts_config["outdir"],
+    "genomes": sorted(genomes),
+    "Procedure": {
+        "Rscript": config.get("Procedure", {}).get("Rscript") or "Rscript"
+    },
+    "Params": {
+        "SignallingEntropy": config.get("Params", {}).get("SignallingEntropy", {})
+    },
+    "resources": config.get("resources", {}),
+}
+module SignallingEntropy:
+    snakefile: "../modules/SignallingEntropy/SignallingEntropy.smk"
+    config: signalling_entropy_config
+logger.debug(f"signalling_entropy_config: {signalling_entropy_config}")
+use rule signallingentropy_run from SignallingEntropy as RNAseq_signallingentropy_run
+use rule signallingentropy_result from SignallingEntropy as RNAseq_signallingentropy_result
+
+husi_config = {
+    "ROOT_DIR": ROOT_DIR,
+    "OUTDIR_ROOT": outdir,
+    "env": config.get("env", {}),
+    "outdir": f"{outdir}/function/husi",
+    "logdir": os.path.join(logdir, "group"),
+    "counts_dir": featureCounts_config["outdir"],
+    "genomes": sorted(genomes),
+    "gene_maps": {
+        g: refs.get("geneIDAnno")
+        for g, refs in (config.get("genome", {}) or {}).get("references", {}).items()
+        if refs.get("geneIDAnno")
+    },
+    "Procedure": {
+        "Rscript": config.get("Procedure", {}).get("Rscript") or "Rscript"
+    },
+    "Params": {
+        "hUSI": config.get("Params", {}).get("hUSI", {})
+    },
+    "resources": config.get("resources", {}),
+}
+module hUSI:
+    snakefile: "../modules/hUSI/hUSI.smk"
+    config: husi_config
+logger.debug(f"husi_config: {husi_config}")
+use rule husi_run from hUSI as RNAseq_husi_run
+use rule husi_result from hUSI as RNAseq_husi_result
+
 function_config = {
     "ROOT_DIR": ROOT_DIR,
     "OUTDIR_ROOT": outdir,

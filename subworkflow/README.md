@@ -254,6 +254,7 @@ FASTQ
   - hifiasm：HiFi 基因组组装（独立模块，供 centromere/telomere 等下游复用）
   - centromere：着丝粒分析（RepeatMasker 注释 + 卫星统计）
   - decoil：eccDNA / ecDNA 环状结构重建（可选；需 `genome.gtf`）
+  - eccdna（family/repeat 子模块）：跨样本断点共享家族 + 基因注释 + 家族图；断点/环体/junction 重复序列特征 + 汇总图（依赖 decoil 产物）
   - sv：SV 比较分析（SURVIVOR 合并 + VEP 注释 exp-specific SV、GO/KEGG 富集、circos、gene model、跨比较 diff、OncoPrint）
 - **输入**：PacBio BAM/fastq；如启用 eccDNA 步骤需要基因注释 GTF；SV 比较分析需 meta `design` 列（ctrl_TAG / exp_TAG 配对）或在 `sample_params.comparisons` 手工配置
 - **输出**：SNP VCF、SV VCF、phasing 结果、重复序列分析结果、端粒长度、着丝粒统计、ecDNA 重建（reconstruct.bed / summary.txt）、SV 比较分析（`{outdir}/variation/germline_sv_analysis/{ctr}_vs_{exp}/`）
@@ -277,6 +278,10 @@ FASTQ
   - `decoil_igv`（每样本）：复用 track 模块 igv.js 渲染交互式浏览器 HTML（coverage bigwig + ecDNA BED + GTF 基因注释），默认定位到最大 ecDNA 区域 → `{outdir}/eccdna/{sample_id}/visualization/igv_ecdna.html`
   - `decoil_ucsc`（每样本）：复用 track 模块 ucsc 模式生成 UCSC track 线文件（coverage bigwig + ecDNA BED），可加载进 UCSC Genome Browser / hub 兼容查看器 → `{outdir}/eccdna/{sample_id}/visualization/ucsc_track.txt`
   - 关键参数：`Params.visualization.{formats, igv_locus}`；IGV 参考配置（fasta/index/cytoband/GTF/publicPathMap）放在工作流 config 的 `igv` 段（见 `config/PacVar.json`）
+- **eccDNA 下游分析（`modules/eccdna`，接入于 decoil 之后；跨样本聚合）**：
+  - `eccdna_family` 子模块：断点共享家族聚类 → 家族基因注释 → 家族结构图；输出 `{outdir}/eccdna/family/{breakpoint_families.tsv, breakpoint_family_genes.tsv, breakpoint_family_genes_structures.tsv, breakpoint_families.<fmt>}`；参数 `Params.eccdna.family.{enabled, tolerance, min_shared, formats, dpi}`；需 `genome.gtf`
+  - `eccdna_repeat` 子模块：断点重复含量（local/circle_interior/genome 三零模型）、环体重复富集、junction 微同源 + 2×2 汇总图；输出 `{outdir}/eccdna/repeat/` 下 9 个 TSV + `eccdna_repeats_summary.<fmt>`；参数 `Params.eccdna.repeat.{enabled, formats, dpi, breakpoint.*, enrichment.*, microhomology.*, figure.*}`；需 `genome.references.<g>.rmsk_gtf`（缺失时告警跳过 repeat 产物）、`fasta`、`fai_index`
+  - 门控：两子模块以 `Params.decoil.enabled` 为前置条件，`Params.eccdna.{family,repeat}.enabled` 分别控制；输入 `ecdna_dir` = decoil 输出目录；环境复用 `env.eccdna`（function.sif）
 - **问题**：
   - 如何从PacBio数据识别端粒长度超过hifi读长的物种或品种（比如小鼠，hifi平均reads长度大约在15kb，适合测量人类的端粒长度），流程目前所集成的几大方法都有很大缺陷。确定着丝粒长度也非常有难度。除非组装出T2T基因组
 

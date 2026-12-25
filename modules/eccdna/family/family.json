@@ -1,0 +1,28 @@
+{
+  "indir": "input",
+  "outdir": "output",
+  "logdir": "log",
+  "logdir_combine": "log",
+  "samples": [],
+  "ROOT_DIR": ".",
+  "ecdna_dir": null,
+  "env": {
+    "eccdna": "/data/16T/Database/env/function/function.sif"
+  },
+  "genome": {
+    "gtf": null
+  },
+  "Params": {
+    "eccdna": {
+      "family": {
+        "enabled": true,
+        "tolerance": 200,
+        "min_shared": 2,
+        "formats": [
+          "png"
+        ],
+        "dpi": 300
+      }
+    }
+  }
+}

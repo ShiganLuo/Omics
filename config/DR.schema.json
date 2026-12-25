@@ -754,6 +754,60 @@
           }
         }
       },
+      "hrd_gc": {
+        "type": "dict",
+        "nullable": true,
+        "required": false,
+        "properties": {
+          "threads": {
+            "type": "int",
+            "nullable": true,
+            "required": false,
+            "description": "该规则并行线程数"
+          },
+          "mem_mb": {
+            "type": "int",
+            "nullable": true,
+            "required": false
+          }
+        }
+      },
+      "hrd_score": {
+        "type": "dict",
+        "nullable": true,
+        "required": false,
+        "properties": {
+          "threads": {
+            "type": "int",
+            "nullable": true,
+            "required": false,
+            "description": "该规则并行线程数"
+          },
+          "mem_mb": {
+            "type": "int",
+            "nullable": true,
+            "required": false
+          }
+        }
+      },
+      "hrd_summary": {
+        "type": "dict",
+        "nullable": true,
+        "required": false,
+        "properties": {
+          "threads": {
+            "type": "int",
+            "nullable": true,
+            "required": false,
+            "description": "该规则并行线程数"
+          },
+          "mem_mb": {
+            "type": "int",
+            "nullable": true,
+            "required": false
+          }
+        }
+      },
       "msi_call": {
         "type": "dict",
         "nullable": true,
@@ -1900,6 +1954,46 @@
                 "default": 300
               }
             }
+          }
+        }
+      },
+      "hrd": {
+        "type": "dict",
+        "nullable": true,
+        "required": false,
+        "properties": {
+          "enabled": {
+            "type": "bool",
+            "nullable": true,
+            "required": false,
+            "description": "是否启用该分析模块(false 时 node.py 不注册产出,DAG 跳过)"
+          },
+          "reference": {
+            "type": "str",
+            "nullable": true,
+            "required": false,
+            "enum": ["grch38", "grch37", "mouse"],
+            "description": "scarHRD reference build: grch38 | grch37 | mouse. null -> filled by node.py from genome.default."
+          },
+          "window": {
+            "type": "int",
+            "nullable": true,
+            "required": false,
+            "default": 50,
+            "description": "Window size in bp for gc_wiggle and seqz_binning."
+          },
+          "min_loh_mb": {
+            "type": "float",
+            "nullable": true,
+            "required": false,
+            "default": 15.0,
+            "description": "Minimum LOH segment length in Mb counted as HRD-LOH (scarHRD sizelimitLOH)."
+          },
+          "chroms": {
+            "type": "list",
+            "nullable": true,
+            "required": false,
+            "description": "Explicit chromosome names for bam2seqz -C; empty -> canonical autosomes + X from the FASTA .fai."
           }
         }
       },

@@ -1,0 +1,108 @@
+{
+  "indir": {
+    "type": "str",
+    "nullable": true,
+    "required": false
+  },
+  "outdir": {
+    "type": "str",
+    "nullable": true,
+    "required": true
+  },
+  "logdir": {
+    "type": "str",
+    "nullable": true,
+    "required": true
+  },
+  "logdir_combine": {
+    "type": "str",
+    "nullable": true,
+    "required": false
+  },
+  "samples": {
+    "type": "list",
+    "nullable": true,
+    "required": false
+  },
+  "ROOT_DIR": {
+    "type": "str",
+    "nullable": true,
+    "required": false
+  },
+  "ecdna_dir": {
+    "type": "str",
+    "nullable": true,
+    "required": false
+  },
+  "env": {
+    "type": "dict",
+    "nullable": true,
+    "required": false,
+    "properties": {}
+  },
+  "genome": {
+    "type": "dict",
+    "nullable": true,
+    "required": false,
+    "properties": {
+      "gtf": {
+        "type": "str",
+        "nullable": true,
+        "required": false
+      }
+    }
+  },
+  "Params": {
+    "type": "dict",
+    "nullable": true,
+    "required": false,
+    "properties": {
+      "eccdna": {
+        "type": "dict",
+        "nullable": true,
+        "required": false,
+        "properties": {
+          "family": {
+            "type": "dict",
+            "nullable": true,
+            "required": false,
+            "properties": {
+              "enabled": {
+                "type": "bool",
+                "nullable": true,
+                "required": false,
+                "default": true
+              },
+              "tolerance": {
+                "type": "int",
+                "nullable": true,
+                "required": false,
+                "default": 200
+              },
+              "min_shared": {
+                "type": "int",
+                "nullable": true,
+                "required": false,
+                "default": 2
+              },
+              "formats": {
+                "type": "list",
+                "nullable": true,
+                "required": false,
+                "default": [
+                  "png"
+                ]
+              },
+              "dpi": {
+                "type": "int",
+                "nullable": true,
+                "required": false,
+                "default": 300
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+}

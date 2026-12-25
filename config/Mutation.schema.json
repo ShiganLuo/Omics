@@ -46,6 +46,24 @@
       "type": "null",
       "nullable": true,
       "required": false
+    },
+    "python3": {
+      "type": "null",
+      "nullable": true,
+      "required": false,
+      "description": "python3 executable for custom bin engines; null -> 'python3'."
+    },
+    "Rscript": {
+      "type": "null",
+      "nullable": true,
+      "required": false,
+      "description": "Rscript executable for R engines; null -> 'Rscript'."
+    },
+    "sequenza-utils": {
+      "type": "null",
+      "nullable": true,
+      "required": false,
+      "description": "sequenza-utils executable for the HRD module; null -> 'sequenza-utils'."
     }
   },
   "sample_params": {
@@ -608,6 +626,46 @@
               "default": 300
             }
           }
+        }
+      }
+    },
+    "hrd": {
+      "type": "dict",
+      "nullable": true,
+      "required": false,
+      "properties": {
+        "enabled": {
+          "type": "bool",
+          "required": false,
+          "default": true,
+          "description": "Gate the HRD genomic-scar analysis (sequenza-utils + scarHRD per design pair)."
+        },
+        "reference": {
+          "type": "str",
+          "nullable": true,
+          "required": false,
+          "enum": ["grch38", "grch37", "mouse"],
+          "description": "scarHRD reference build: grch38 | grch37 | mouse. null -> filled by node.py from genome.default."
+        },
+        "window": {
+          "type": "int",
+          "nullable": true,
+          "required": false,
+          "default": 50,
+          "description": "Window size in bp for gc_wiggle and seqz_binning."
+        },
+        "min_loh_mb": {
+          "type": "float",
+          "nullable": true,
+          "required": false,
+          "default": 15.0,
+          "description": "Minimum LOH segment length in Mb counted as HRD-LOH (scarHRD sizelimitLOH)."
+        },
+        "chroms": {
+          "type": "list",
+          "nullable": true,
+          "required": false,
+          "description": "Explicit chromosome names for bam2seqz -C; empty -> canonical autosomes + X from the FASTA .fai."
         }
       }
     },
@@ -1590,6 +1648,48 @@
         }
       },
       "manta_run_somatic": {
+        "type": "dict",
+        "required": false,
+        "properties": {
+          "threads": {
+            "type": "int",
+            "required": false
+          },
+          "mem_mb": {
+            "type": "int",
+            "required": false
+          }
+        }
+      },
+      "hrd_gc": {
+        "type": "dict",
+        "required": false,
+        "properties": {
+          "threads": {
+            "type": "int",
+            "required": false
+          },
+          "mem_mb": {
+            "type": "int",
+            "required": false
+          }
+        }
+      },
+      "hrd_score": {
+        "type": "dict",
+        "required": false,
+        "properties": {
+          "threads": {
+            "type": "int",
+            "required": false
+          },
+          "mem_mb": {
+            "type": "int",
+            "required": false
+          }
+        }
+      },
+      "hrd_summary": {
         "type": "dict",
         "required": false,
         "properties": {

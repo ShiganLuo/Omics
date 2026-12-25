@@ -14,19 +14,20 @@ Parameters
 --out-dir : directory containing the analysis TSVs
 --min-family-bp : minimum eccDNA bp for families drawn in panel C (default 5000)
 --top-n : families drawn per bar panel (default 10)
---format : png or pdf (default png)
+--format : image format, repeatable (matplotlib savefig formats, default png)
+--dpi : output resolution for raster formats (default 200)
+--log : optional log file path
 """
 from __future__ import annotations
 
 import argparse
 import csv
-import logging
 import os
 import sys
 
-logging.basicConfig(level=logging.INFO,
-                    format="%(asctime)s | %(levelname)s | %(name)s | %(message)s")
-logger = logging.getLogger("ecdna_plot_repeats")
+from _ecdnalib import setup_logger
+
+logger = setup_logger("ecdna_plot_repeats")
 
 NAVY = "#1F3864"
 GOLD = "#C9A227"
@@ -43,14 +44,33 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
                         help="Min eccDNA bp for panel C families (default: 5000)")
     parser.add_argument("--top-n", type=int, default=10,
                         help="Families per bar panel (default: 10)")
-    parser.add_argument("--format", choices=("png", "pdf"), default="png",
-                        help="Figure format (default: png)")
+    parser.add_argument("-f", "--format", action="append", dest="formats",
+                        help="Image format, repeatable (default: png)")
+    parser.add_argument("--dpi", type=int, default=200,
+                        help="Output resolution for raster formats (default: 200)")
+    parser.add_argument("-l", "--log", default=None, help="Optional log file path")
     return parser.parse_args(argv)
 
 
 def read_tsv(path: str) -> list[dict]:
     with open(path) as fh:
         return list(csv.DictReader(fh, delimiter="\t"))
+
+
+def write_placeholder(d: str, formats: list[str], dpi: int) -> None:
+    """Write a placeholder figure when no ecDNA was found."""
+    import matplotlib
+    matplotlib.use("Agg")
+    import matplotlib.pyplot as plt
+    fig, ax = plt.subplots(figsize=(6, 3))
+    ax.text(0.5, 0.5, "No ecDNA detected", ha="center", va="center",
+            fontsize=12)
+    ax.set_axis_off()
+    for fmt in formats:
+        out = os.path.join(d, f"eccdna_repeats_summary.{fmt}")
+        fig.savefig(out, dpi=dpi)
+        logger.info(f"Wrote placeholder {out}")
+    plt.close(fig)
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -62,12 +82,17 @@ def main(argv: list[str] | None = None) -> int:
         logger.error(f"matplotlib unavailable ({exc}); install it and rerun")
         return 1
     args = parse_args(argv)
+    setup_logger("ecdna_plot_repeats", log_file=args.log)
+    formats = args.formats or ["png"]
     d = args.out_dir
 
     win = read_tsv(os.path.join(d, "breakpoint_window_summary.tsv"))
     fam_bp = read_tsv(os.path.join(d, "breakpoint_family_composition.tsv"))
     enrich = read_tsv(os.path.join(d, "ecdna_repeat_enrichment_family.tsv"))
     mh = read_tsv(os.path.join(d, "microhomology_summary.tsv"))
+    if not (win or fam_bp or enrich or mh):
+        write_placeholder(d, formats, args.dpi)
+        return 0
 
     fig, axes = plt.subplots(2, 2, figsize=(13, 10))
     ax_a, ax_b, ax_c, ax_d = axes.ravel()
@@ -159,9 +184,11 @@ def main(argv: list[str] | None = None) -> int:
     ax_d.grid(alpha=0.3, axis="y")
 
     fig.tight_layout()
-    out = os.path.join(d, f"eccdna_repeats_summary.{args.format}")
-    fig.savefig(out, dpi=200)
-    logger.info(f"Wrote {out}")
+    for fmt in formats:
+        out = os.path.join(d, f"eccdna_repeats_summary.{fmt}")
+        fig.savefig(out, dpi=args.dpi)
+        logger.info(f"Wrote {out}")
+    plt.close(fig)
     return 0
 
 

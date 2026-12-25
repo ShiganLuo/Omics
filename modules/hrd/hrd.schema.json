@@ -1,0 +1,121 @@
+{
+  "indir": {
+    "type": "str",
+    "nullable": true,
+    "required": true
+  },
+  "outdir": {
+    "type": "str",
+    "nullable": true,
+    "required": true
+  },
+  "logdir": {
+    "type": "str",
+    "nullable": true,
+    "required": true
+  },
+  "logdir_combine": {
+    "type": "str",
+    "nullable": true,
+    "required": false,
+    "description": "Group-level log dir for hrd_gc/hrd_summary; defaults to logdir."
+  },
+  "pairs": {
+    "type": "dict",
+    "nullable": true,
+    "required": true,
+    "description": "tumor sample ID -> matched normal sample ID (bam2seqz -t tumor -n normal)."
+  },
+  "bam_substring": {
+    "type": "str",
+    "nullable": true,
+    "required": false,
+    "description": "Optional BAM name infix: {indir}/{sample}/{sample}.<bam_substring>.bam; empty -> {sample}.bam."
+  },
+  "Procedure": {
+    "type": "dict",
+    "nullable": true,
+    "required": false,
+    "properties": {
+      "python3": {
+        "type": "null",
+        "nullable": true,
+        "required": false,
+        "description": "python3 executable; null -> 'python3' from PATH."
+      },
+      "Rscript": {
+        "type": "null",
+        "nullable": true,
+        "required": false,
+        "description": "Rscript executable; null -> 'Rscript' from PATH."
+      },
+      "sequenza-utils": {
+        "type": "null",
+        "nullable": true,
+        "required": false,
+        "description": "sequenza-utils executable; null -> 'sequenza-utils' from PATH."
+      }
+    }
+  },
+  "Params": {
+    "type": "dict",
+    "nullable": true,
+    "required": false,
+    "properties": {
+      "hrd": {
+        "type": "dict",
+        "nullable": true,
+        "required": false,
+        "properties": {
+          "reference": {
+            "type": "str",
+            "nullable": true,
+            "required": false,
+            "default": "grch38",
+            "enum": ["grch38", "grch37", "mouse"],
+            "description": "scarHRD reference build: grch38 | grch37 | mouse (node.py fills it from genome.default when null)."
+          },
+          "window": {
+            "type": "int",
+            "nullable": true,
+            "required": false,
+            "default": 50,
+            "description": "Window size in bp for gc_wiggle and seqz_binning; also names the gc wiggle file (gc{window}.wig.gz)."
+          },
+          "min_loh_mb": {
+            "type": "float",
+            "nullable": true,
+            "required": false,
+            "default": 15.0,
+            "description": "Minimum LOH segment length in Mb counted as HRD-LOH (scarHRD sizelimitLOH, default 15 Mb)."
+          },
+          "chroms": {
+            "type": "list",
+            "nullable": true,
+            "required": false,
+            "description": "Optional explicit chromosome names for bam2seqz -C; empty -> canonical autosomes + X derived from the FASTA .fai."
+          }
+        }
+      }
+    }
+  },
+  "genome": {
+    "type": "dict",
+    "nullable": true,
+    "required": false,
+    "properties": {
+      "fasta": {
+        "type": "str",
+        "path": "file",
+        "nullable": true,
+        "required": false
+      },
+      "fai": {
+        "type": "str",
+        "path": "file",
+        "nullable": true,
+        "required": false
+      }
+    }
+  }
+}

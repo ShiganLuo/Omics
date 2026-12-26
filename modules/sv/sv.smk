@@ -622,6 +622,8 @@ rule sv_tra_te:
         tra_te_done = outdir + "/{comparison}/tra_te/tra_te.done",
         tra_events_annotated = outdir + "/{comparison}/tra_te/tra_events_annotated.tsv",
         stage3_homology = outdir + "/{comparison}/tra_te/stage3_homology.tsv",
+        stage1_by_group = outdir + "/{comparison}/tra_te/stage1_enrichment_by_group.tsv",
+        stage2_by_group = outdir + "/{comparison}/tra_te/stage2_family_pairs_by_group.tsv",
     log:
         logdir + "/{comparison}/sv_tra_te.log"
     threads: rule_res("sv_tra_te").get("threads", 4)
@@ -837,6 +839,9 @@ rule sv_tra_bp_motif:
         windows_bg_matched = outdir + "/{comparison}/tra_te/bp_motif/windows_bg_matched.fa",
         windows_bg_uniform = outdir + "/{comparison}/tra_te/bp_motif/windows_bg_uniform.fa",
         summary = outdir + "/{comparison}/tra_te/bp_motif/summary.txt",
+        stage4_by_group = outdir + "/{comparison}/tra_te/bp_motif/stage4_composition_by_group.tsv",
+        stage5_by_group = outdir + "/{comparison}/tra_te/bp_motif/stage5_motif_enrichment_by_group.tsv",
+        stage6_by_group = outdir + "/{comparison}/tra_te/bp_motif/stage6_kmer_by_group.tsv",
     log:
         logdir + "/{comparison}/sv_tra_bp_motif.log"
     threads: rule_res("sv_tra_bp_motif").get("threads", 4)

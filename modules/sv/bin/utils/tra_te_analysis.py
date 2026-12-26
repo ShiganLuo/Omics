@@ -210,6 +210,34 @@ def stage1_enrichment(ev, starts, ends, chrlens, n_perm, seed, flank_ci=0):
                 perm_single=perm1, perm_both=perm_both, n=n, k=k,
                 p_binom_both=p_binom)
 
+def event_groups(ev, control_label='control', experimental_label='experimental'):
+    """Ordered dict {group_name: subset} for the two specific + shared strata."""
+    out = {}
+    for grp, name in ((control_label, f'{control_label}_specific'),
+                      (experimental_label, f'{experimental_label}_specific'),
+                      ('shared', 'shared')):
+        sub = ev[ev.grp == grp].reset_index(drop=True)
+        if len(sub):
+            out[name] = sub
+    return out
+
+
+def family_pair_table(bt):
+    """TE family pair counts vs shuffle expectation for a both-TE subset."""
+    pair_counter = Counter(bt.apply(
+        lambda r: '|'.join(sorted([str(r.fam1), str(r.fam2)])), axis=1))
+    fam_freq = Counter(bt.fam1.tolist() + bt.fam2.tolist())
+    n_bp = len(bt) * 2
+    rows = []
+    for pair, k in pair_counter.items():
+        a, b = pair.split('|')
+        exp = fam_freq[a] * fam_freq[b] * 2 / (n_bp * (n_bp - 1)) * len(bt) \
+            if a != b else fam_freq[a] * (fam_freq[a] - 1) / (n_bp * (n_bp - 1)) * len(bt)
+        rows.append(dict(pair=pair, obs=k, exp_under_shuffle=round(exp, 2),
+                         ratio=round(k / exp, 2) if exp > 0 else math.inf))
+    return pd.DataFrame(rows).sort_values('obs', ascending=False)
+
+
 # ---------------------------------------------------------------- stage 3
 def fam_of(name):
     if not isinstance(name, str):
@@ -317,6 +345,15 @@ def write_empty_outputs(outdir):
         fh.write('0\n')
     pd.DataFrame(columns=['pair', 'obs', 'exp_under_shuffle', 'ratio']).to_csv(
         os.path.join(outdir, 'stage2_family_pairs.tsv'), sep='\t', index=False)
+    pd.DataFrame(columns=['group', 'obs_bp1', 'obs_bp2', 'obs_both', 'bg',
+                          'perm_single', 'perm_both', 'n', 'k',
+                          'p_binom_both']).to_csv(
+        os.path.join(outdir, 'stage1_enrichment_by_group.tsv'),
+        sep='\t', index=False)
+    pd.DataFrame(columns=['group', 'pair', 'obs', 'exp_under_shuffle',
+                          'ratio']).to_csv(
+        os.path.join(outdir, 'stage2_family_pairs_by_group.tsv'),
+        sep='\t', index=False)
     pd.DataFrame(columns=['key', 'te1', 'te2', 'grp', 'ident', 'hsp_len',
                           'hom_index']).to_csv(
         os.path.join(outdir, 'stage3_homology.tsv'), sep='\t', index=False)
@@ -398,23 +435,38 @@ def main():
                                    for k, v in s1.items()})
     pd.Series(s1).to_csv(os.path.join(args.outdir, 'stage1_enrichment.tsv'),
                          sep='\t')
+    groups = event_groups(ev, args.control_label, args.experimental_label)
+    s1_rows = [dict(group='all', **{k: (round(v, 6) if isinstance(v, float) else v)
+                                    for k, v in s1.items()})]
+    for gname, gsub in groups.items():
+        sg = stage1_enrichment(gsub, starts, ends, chrlens,
+                               args.n_perm, args.seed)
+        s1_rows.append(dict(group=gname, **{k: (round(v, 6) if isinstance(v, float) else v)
+                                            for k, v in sg.items()}))
+    pd.DataFrame(s1_rows).to_csv(
+        os.path.join(args.outdir, 'stage1_enrichment_by_group.tsv'),
+        sep='\t', index=False)
 
     bt = ev[ev.both_te]
-    pair_counter = Counter(bt.apply(
-        lambda r: '|'.join(sorted([str(r.fam1), str(r.fam2)])), axis=1))
-    fam_freq = (bt.fam1.tolist() + bt.fam2.tolist())
-    fam_freq = Counter(fam_freq)
-    n_bp = len(bt) * 2
-    rows = []
-    for pair, k in pair_counter.items():
-        a, b = pair.split('|')
-        exp = fam_freq[a] * fam_freq[b] * 2 / (n_bp * (n_bp - 1)) * len(bt) \
-            if a != b else fam_freq[a] * (fam_freq[a] - 1) / (n_bp * (n_bp - 1)) * len(bt)
-        rows.append(dict(pair=pair, obs=k, exp_under_shuffle=round(exp, 2),
-                         ratio=round(k / exp, 2) if exp > 0 else math.inf))
-    s2 = pd.DataFrame(rows).sort_values('obs', ascending=False)
+    s2 = family_pair_table(bt)
     s2.to_csv(os.path.join(args.outdir, 'stage2_family_pairs.tsv'),
               sep='\t', index=False)
+    s2_groups = []
+    for gname, gsub in groups.items():
+        bt_g = gsub[gsub.both_te]
+        if len(bt_g):
+            dg = family_pair_table(bt_g)
+            dg.insert(0, 'group', gname)
+            s2_groups.append(dg)
+    if s2_groups:
+        pd.concat(s2_groups, ignore_index=True).to_csv(
+            os.path.join(args.outdir, 'stage2_family_pairs_by_group.tsv'),
+            sep='\t', index=False)
+    else:
+        pd.DataFrame(columns=['group', 'pair', 'obs', 'exp_under_shuffle',
+                              'ratio']).to_csv(
+            os.path.join(args.outdir, 'stage2_family_pairs_by_group.tsv'),
+            sep='\t', index=False)
     print('[stage2] family pairs (top):')
     print(s2.head(8).to_string(index=False))
 

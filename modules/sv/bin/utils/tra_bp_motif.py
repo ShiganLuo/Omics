@@ -698,6 +698,26 @@ def write_empty_outputs(outdir):
                        ('windows_all.tsv', PLACEHOLDER_WINDOWS_ALL)):
         pd.DataFrame(columns=cols).to_csv(
             os.path.join(outdir, name), sep='\t', index=False)
+    os.makedirs(outdir, exist_ok=True)
+    for name, cols in (
+            ('stage4_composition_by_group.tsv',
+             ['group', 'feature', 'n_bp', 'n_bg_matched', 'n_bg_uniform',
+              'mean_bp', 'mean_bg_matched', 'mean_bg_uniform', 'p_matched',
+              'p_uniform']),
+            ('stage5_motif_enrichment_by_group.tsv',
+             ['group', 'motif', 'kind', 'feature', 'hits_bp', 'n_bp', 'rate_bp',
+              'hits_bg_matched', 'n_bg_matched', 'rate_bg_matched',
+              'or_bg_matched', 'ci_low_matched', 'ci_high_matched', 'p_bg_matched',
+              'hits_bg_uniform', 'n_bg_uniform', 'rate_bg_uniform',
+              'or_bg_uniform', 'p_bg_uniform', 'fdr_bg_matched',
+              'fdr_bg_uniform']),
+            ('stage6_kmer_by_group.tsv',
+             ['group', 'kmer', 'count_bp', 'rate_bp', 'count_bg_matched',
+              'rate_bg_matched', 'or_bg_matched', 'p_bg_matched',
+              'count_bg_uniform', 'rate_bg_uniform', 'or_bg_uniform',
+              'p_bg_uniform', 'fdr_bg_matched'])):
+        pd.DataFrame(columns=cols).to_csv(os.path.join(outdir, name),
+                                          sep='\t', index=False)
     for name in ('windows.bed', 'windows_bp.fa', 'windows_bg_matched.fa',
                  'windows_bg_uniform.fa'):
         open(os.path.join(outdir, name), 'w').close()
@@ -809,6 +829,43 @@ def main():
     bgu_seqs, bgu_bed, bgu_kept = make_windows(bg_u, 'bg_uniform')
     print(f'[stage4] background windows: matched {len(bgm_seqs)} uniform {len(bgu_seqs)}')
 
+    # ---- analysis groups (two group-specific strata + shared) -----------
+    grp_by_cluster = {}
+    for cl, g in bps.groupby('cluster').grp:
+        gs = set(str(x) for x in g)
+        if 'shared' in gs:
+            cat = 'shared'
+        elif len(gs) == 1:
+            lab = next(iter(gs))
+            cat = f'{lab}_specific' if lab else 'unknown'
+        else:
+            cat = 'mixed'
+        grp_by_cluster[int(cl)] = cat
+    reps_cluster = [int(c) for c in reps.cluster.tolist()]
+    bp_group = np.array([grp_by_cluster.get(reps_cluster[pi], 'unknown')
+                         for pi in bp_kept])
+    bgm_group = np.array([grp_by_cluster.get(reps_cluster[bg_m[pi][2]], 'unknown')
+                          for pi in bgm_kept])
+    bgu_group = np.array([grp_by_cluster.get(reps_cluster[bg_u[pi][2]], 'unknown')
+                          for pi in bgu_kept])
+    sib = os.path.join(os.path.dirname(os.path.abspath(args.events)),
+                       'stage1_enrichment_by_group.tsv')
+    if os.path.exists(sib):
+        try:
+            group_order = [g for g in pd.read_csv(sib, sep='\t')['group'].tolist()
+                           if g and g != 'all']
+        except Exception:
+            group_order = []
+    else:
+        group_order = []
+    if not group_order:
+        labels = sorted({g[:-len('_specific')] for g in
+                         set(bp_group) | set(bgm_group) | set(bgu_group)
+                         if g.endswith('_specific')})
+        group_order = [f'{l}_specific' for l in labels] + ['shared']
+    group_order = [g for g in group_order if g in set(bp_group) | set(bgm_group) | set(bgu_group)]
+    print('[group] windows:', {g: int((bp_group == g).sum()) for g in group_order})
+
     with open(os.path.join(args.outdir, 'windows.bed'), 'w') as fh:
         for bed in (bp_bed, bgm_bed, bgu_bed):
             for chrom, s, e, label, pos in bed:
@@ -844,6 +901,26 @@ def main():
                               mean_bg_uniform=c.mean(), p_matched=p_m, p_uniform=p_u))
     pd.DataFrame(comp_rows).to_csv(
         os.path.join(args.outdir, 'stage4_composition.tsv'), sep='\t', index=False)
+    comp_g_rows = []
+    for g in group_order:
+        mb = bp_group == g
+        mm = bgm_group == g
+        mu = bgu_group == g
+        for key in comp_keys:
+            a = feats_bp.loc[mb, key].dropna().values
+            b = feats_m.loc[mm, key].dropna().values
+            c = feats_u.loc[mu, key].dropna().values
+            p_m = mannwhitneyu(a, b).pvalue if len(a) > 1 and len(b) > 1 else float('nan')
+            p_u = mannwhitneyu(a, c).pvalue if len(a) > 1 and len(c) > 1 else float('nan')
+            comp_g_rows.append(dict(group=g, feature=key, n_bp=int(mb.sum()),
+                                    n_bg_matched=int(mm.sum()), n_bg_uniform=int(mu.sum()),
+                                    mean_bp=a.mean() if len(a) else float('nan'),
+                                    mean_bg_matched=b.mean() if len(b) else float('nan'),
+                                    mean_bg_uniform=c.mean() if len(c) else float('nan'),
+                                    p_matched=p_m, p_uniform=p_u))
+    pd.DataFrame(comp_g_rows).to_csv(
+        os.path.join(args.outdir, 'stage4_composition_by_group.tsv'),
+        sep='\t', index=False)
 
     # ---- stage 5a: structural motif enrichment ---------------------------
     struct_keys = ['g4', 'g4c', 'l1en_strict', 'l1en_relax', 'zdna', 'polyat',
@@ -912,6 +989,55 @@ def main():
     t5.sort_values('p_bg_matched').to_csv(
         os.path.join(args.outdir, 'stage5_motif_enrichment.tsv'), sep='\t', index=False)
 
+    # ---- stage 5 by-group enrichment (matched/uniform windows keep their source cluster group)
+    g5_rows = []
+    meta_rows = []
+    for key in struct_keys:
+        meta_rows.append(dict(motif=kind_map[key], kind='structural', feature=key,
+                              vec_bp=(feats_bp[key].values > 0),
+                              vec_m=(feats_m[key].values > 0),
+                              vec_u=(feats_u[key].values > 0)))
+    for name in sorted(tf_hitvec['bp']):
+        meta_rows.append(dict(motif=name, kind='TF_PWM', feature=name,
+                              vec_bp=tf_hitvec['bp'][name],
+                              vec_m=tf_hitvec['m'][name],
+                              vec_u=tf_hitvec['u'][name]))
+    group_rows_spec = [('all', None)]
+    group_rows_spec += [(g, g) for g in group_order]
+    for g, gg in group_rows_spec:
+        mb = np.ones(len(bp_group), bool) if gg is None else (bp_group == gg)
+        mm = np.ones(len(bgm_group), bool) if gg is None else (bgm_group == gg)
+        mu = np.ones(len(bgu_group), bool) if gg is None else (bgu_group == gg)
+        nb, nm, nu = int(mb.sum()), int(mm.sum()), int(mu.sum())
+        if nb == 0:
+            continue
+        for mrow in meta_rows:
+            a = int(mrow['vec_bp'][mb].sum()) if nb else 0
+            b = int(mrow['vec_m'][mm].sum()) if nm else 0
+            c = int(mrow['vec_u'][mu].sum()) if nu else 0
+            or_m, p_m, lo_m, hi_m = fisher_or(a, nb, b, nm) if nm else (float('nan'),) * 4
+            or_u, p_u, lo_u, hi_u = fisher_or(a, nb, c, nu) if nu else (float('nan'),) * 4
+            g5_rows.append(dict(group=g, motif=mrow['motif'], kind=mrow['kind'],
+                                feature=mrow['feature'],
+                                hits_bp=a, n_bp=nb, rate_bp=a / nb,
+                                hits_bg_matched=b, n_bg_matched=nm,
+                                rate_bg_matched=b / nm if nm else float('nan'),
+                                or_bg_matched=or_m, ci_low_matched=lo_m,
+                                ci_high_matched=hi_m, p_bg_matched=p_m,
+                                hits_bg_uniform=c, n_bg_uniform=nu,
+                                rate_bg_uniform=c / nu if nu else float('nan'),
+                                or_bg_uniform=or_u, p_bg_uniform=p_u))
+    g5 = pd.DataFrame(g5_rows)
+    if len(g5):
+        for g in g5.group.unique():
+            idx = g5.group == g
+            g5.loc[idx, 'fdr_bg_matched'] = bh_fdr(
+                g5.loc[idx, 'p_bg_matched'].fillna(1.0).tolist())
+            g5.loc[idx, 'fdr_bg_uniform'] = bh_fdr(
+                g5.loc[idx, 'p_bg_uniform'].fillna(1.0).tolist())
+    g5.to_csv(os.path.join(args.outdir, 'stage5_motif_enrichment_by_group.tsv'),
+              sep='\t', index=False)
+
     # ---- augmented per-window table: features + TE class + TF hits -------
     pos_lists = ([(rep_list[pi][0], rep_list[pi][1]) for pi in bp_kept],
                  [(bg_m[pi][0], bg_m[pi][1]) for pi in bgm_kept],
@@ -961,6 +1087,39 @@ def main():
                             ascending=[True, False])
     t6.to_csv(os.path.join(args.outdir, 'stage6_kmer.tsv'), sep='\t', index=False)
     print(f'[stage5] k-mer table: {len(t6)} canonical {k}-mers')
+
+    # ---- stage 6 by-group k-mer enrichment ------------------------------
+    g6_rows = []
+    for g in group_order:
+        mb = bp_group == g
+        mm = bgm_group == g
+        mu = bgu_group == g
+        seqs_b = [s_ for s_, keep in zip(bp_seqs, mb) if keep]
+        seqs_m = [s_ for s_, keep in zip(bgm_seqs, mm) if keep]
+        seqs_u = [s_ for s_, keep in zip(bgu_seqs, mu) if keep]
+        c_b = kmer_counts(seqs_b, k)
+        c_m = kmer_counts(seqs_m, k)
+        c_u = kmer_counts(seqs_u, k)
+        tb, tm, tu = max(1, sum(c_b.values())), max(1, sum(c_m.values())), max(1, sum(c_u.values()))
+        for kmer in sorted(set(c_b) | set(c_m) | set(c_u)):
+            a, b, c = c_b.get(kmer, 0), c_m.get(kmer, 0), c_u.get(kmer, 0)
+            if a + b + c < 5:
+                continue
+            or_m, p_m, lo_m, hi_m = fisher_or(a, tb, b, tm)
+            or_u, p_u, lo_u, hi_u = fisher_or(a, tb, c, tu)
+            g6_rows.append(dict(group=g, kmer=kmer, count_bp=a, rate_bp=a / tb,
+                                count_bg_matched=b, rate_bg_matched=b / tm,
+                                or_bg_matched=or_m, p_bg_matched=p_m,
+                                count_bg_uniform=c, rate_bg_uniform=c / tu,
+                                or_bg_uniform=or_u, p_bg_uniform=p_u))
+    g6 = pd.DataFrame(g6_rows)
+    if len(g6):
+        for g in g6.group.unique():
+            idx = g6.group == g
+            g6.loc[idx, 'fdr_bg_matched'] = bh_fdr(
+                g6.loc[idx, 'p_bg_matched'].fillna(1.0).tolist())
+    g6.to_csv(os.path.join(args.outdir, 'stage6_kmer_by_group.tsv'),
+              sep='\t', index=False)
 
     # ---- stage 7: junction microhomology + mechanism ---------------------
     hom = {}

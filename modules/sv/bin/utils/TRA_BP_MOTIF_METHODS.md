@@ -67,6 +67,31 @@ mechanism calls.
    TE class + TF hits) — within TE-class strata (confound check for family
    composition).
 
+## Group strata (in-place, no separate output directories)
+
+Per-event/per-breakpoint tables already carry the event `grp` column
+(control-label, experimental-label, shared). Enrichment/composition are also
+computed in-place for three disjoint cluster groups, mirroring the MEI
+analysis layout:
+- `<control_label>_specific`: clusters whose member breakpoints all belong to
+  control-specific events;
+- `<experimental_label>_specific`: same for experimental-specific events;
+- `shared`: clusters containing a shared event;
+- `mixed` (both specific labels in one cluster) is reported in
+  `breakpoints.tsv`/`windows_all.tsv` but excluded from the three strata.
+
+Matched/uniform background windows inherit the group of their source cluster,
+so each stratum is tested against its own GC+TE-matched background.
+Additional outputs (same directory):
+`stage4_composition_by_group.tsv`, `stage5_motif_enrichment_by_group.tsv`
+(contains an `all` row + one row per group, columns `n_bp`/`n_bg_*` added),
+`stage6_kmer_by_group.tsv`; `figs/motif_enrichment.png` is now a
+rows=structural/TF x columns=pooled/control-specific/experimental-specific/
+shared panel grid. Analogously `tra_te` adds
+`stage1_enrichment_by_group.tsv`, `stage2_family_pairs_by_group.tsv`, and
+`figs/stage1_enrichment.png` / `figs/stage2_family_pairs.png` show the three
+strata next to the pooled result.
+
 ## Statistics
 
 Window-level presence, Fisher exact two-sided, odds ratio with Woolf 95% CI,

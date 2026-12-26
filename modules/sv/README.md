@@ -37,7 +37,8 @@ polygenomes 变体见 `polygenomes/`。
 {outdir}/{comp}/mei/mei.done                    # MEI 分析完成标记(产物与缓存在 mei/ 内)
 {outdir}/{comp}/tra_te/tra_te.done              # TE 介导易位分析完成标记(5 TSV + figs/ 4 图)
 {outdir}/{comp}/tra_te/tra_event_checkpoint.tsv   # TRA 事件检查点(n_events/n_breakpoints/has_tra);0 事件时下游只写占位文件
-{outdir}/{comp}/tra_te/bp_motif/bp_motif.done   # TRA 断点序列层完成标记(stage4-7 TSV + verify_te_strata.tsv + figs/ 4 图(motif_enrichment/composition_kmer/mechanism/context);homer/ 为 HOMER de novo 分支,另有 homer/homer.done)
+{outdir}/{comp}/tra_te/bp_motif/bp_motif.done   # TRA 断点序列层完成标记(stage4-7 TSV + verify_te_strata.tsv + stage4/5/6_*_by_group.tsv 分组特异/共有分层结果 + figs/ 4 图(motif_enrichment 按 pooled/ctrl_specific/exp_specific/shared 分面, composition_kmer/mechanism/context);homer/ 为 HOMER de novo 分支,另有 homer/homer.done)
+{outdir}/{comp}/tra_te/stage1_enrichment_by_group.tsv / stage2_family_pairs_by_group.tsv  # 两组特异+shared 分层统计(目录结构不变,与 pooled 结果并列)
 
 # 跨对比
 {outdir}/sv_diff_analysis/sv_diff_analysis.done # 组间 SV 差异分析完成标记(pbsv_sv_diff_analysis.py)

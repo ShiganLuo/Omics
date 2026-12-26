@@ -29,6 +29,10 @@ def load(indir):
                           sep='\t', index_col=0, names=['k', 'v'], skiprows=1)
     d['s2'] = pd.read_csv(os.path.join(indir, 'stage2_family_pairs.tsv'), sep='\t')
     d['s3'] = pd.read_csv(os.path.join(indir, 'stage3_homology.tsv'), sep='\t')
+    p1g = os.path.join(indir, 'stage1_enrichment_by_group.tsv')
+    p2g = os.path.join(indir, 'stage2_family_pairs_by_group.tsv')
+    d['s1g'] = pd.read_csv(p1g, sep='\t') if os.path.exists(p1g) else None
+    d['s2g'] = pd.read_csv(p2g, sep='\t') if os.path.exists(p2g) else None
     return d
 
 
@@ -37,85 +41,105 @@ def parse_key(k):
     return (m[0][0], int(m[0][1])), (m[1][0], int(m[1][1]))
 
 
-def fig1_enrichment(s1, outdir, n_ev=None, n_rep=2000, seed=42, dpi=300):
-    """Observed TE-hit rates vs background / permutation null.
+def fig1_enrichment(s1, s1g, outdir, n_ev=None, n_rep=2000, seed=42, dpi=300):
+    """TE enrichment by analysis group (control-specific / experiment-specific / shared).
 
-    The right panel's null histogram is a binomial reconstruction
-    parameterised by the script's permutation outputs (n events,
-    p = perm_single^2) — the pipeline stores only summary values.
+    Panel A: single-breakpoint TE fraction per group vs genome background.
+    Panel B: both-breakpoints-in-TE fraction per group vs permutation null.
     """
     bg = float(s1.loc['bg', 'v'])
     perm_single = float(s1.loc['perm_single', 'v'])
-    perm_both = float(s1.loc['perm_both', 'v'])
-    obs_bp1 = float(s1.loc['obs_bp1', 'v'])
-    obs_bp2 = float(s1.loc['obs_bp2', 'v'])
-    obs_both = float(s1.loc['obs_both', 'v'])
-    n_ev = int(n_ev or s1.loc['n', 'v'])
+    if s1g is None or not len(s1g):
+        s1g = pd.DataFrame([{'group': 'all', 'obs_bp1': float(s1.loc['obs_bp1', 'v']),
+                             'obs_bp2': float(s1.loc['obs_bp2', 'v']),
+                             'obs_both': float(s1.loc['obs_both', 'v']),
+                             'perm_both': float(s1.loc['perm_both', 'v']),
+                             'n': int(s1.loc['n', 'v']),
+                             'k': int(s1.loc['k', 'v']),
+                             'p_binom_both': float(s1.loc['p_binom_both', 'v'])}])
+    gorder = ['all', 'youth_specific', 'aged_specific', 'shared']
+    d = s1g.copy()
+    d['group'] = d['group'].astype(str)
+    present = [g for g in gorder if g in set(d['group'])]
+    extra = [g for g in d['group'] if g not in present]
+    d = d.set_index('group').reindex(present + extra).reset_index()
+    x = np.arange(len(d))
+    glabel = [('pooled' if g == 'all' else g.replace('_', '-')) for g in d['group']]
 
-    rng = np.random.default_rng(seed)
-    p_single = perm_single
-    null_both = rng.binomial(n=n_ev, p=p_single ** 2, size=n_rep) / n_ev
-
-    fig, axes = plt.subplots(1, 2, figsize=(7.2, 3.0))
+    fig, axes = plt.subplots(1, 2, figsize=(max(7.2, 2.1 * max(len(d), 3)), 3.2))
 
     ax = axes[0]
-    bars = [('obs bp1', obs_bp1), ('obs bp2', obs_bp2),
-            ('random single', perm_single), ('genome bg', bg)]
-    x = np.arange(len(bars))
-    ax.bar(x, [b[1] for b in bars],
-           color=[C_YOUTH, C_AGED, GRAY, 'lightgray'], width=.62)
-    for i, (_, v) in enumerate(bars):
-        ax.text(i, v + .01, f'{v:.2f}', ha='center', fontsize=8)
-    ax.set_xticks(x, [b[0] for b in bars], rotation=20, ha='right')
+    w = 0.36
+    ax.bar(x - w / 2, d['obs_bp1'], w, color=C_YOUTH, label='breakpoint side 1')
+    ax.bar(x + w / 2, d['obs_bp2'], w, color=C_AGED, label='breakpoint side 2')
+    ax.axhline(bg, color='#777777', ls='--', lw=1,
+               label=f'genome TE background ({bg:.2f})')
+    ax.axhline(perm_single, color=GRAY, ls=':', lw=1,
+               label=f'shuffled position ({perm_single:.2f})')
+    for xi, r in zip(x, d.itertuples()):
+        ax.text(xi, max(r.obs_bp1, r.obs_bp2) + .015, f'n={int(r.n)}',
+                ha='center', fontsize=7.5)
+    ax.set_xticks(x, glabel, rotation=18, ha='right')
     ax.set_ylabel('fraction of breakpoints in TE')
-    ax.set_title('Single breakpoint in TE')
-    ax.set_ylim(0, max(obs_bp1, obs_bp2) * 1.25)
+    ax.set_title('Single breakpoint in TE (by group)')
+    ax.legend(frameon=False, fontsize=6.5, loc='upper center',
+              bbox_to_anchor=(0.5, -0.28), ncol=2)
+    ax.set_ylim(0, min(1.0, max(float(d[['obs_bp1', 'obs_bp2']].max().max()),
+                                bg, perm_single) * 1.28))
 
     ax = axes[1]
-    ax.hist(null_both, bins=30, color='lightgray', edgecolor='white')
-    ax.axvline(perm_both, color=GRAY, ls='--', lw=1,
-               label=f'null mean {perm_both:.2f}')
-    ax.axvline(obs_both, color=C_AGED, lw=1.6,
-               label=f'observed {obs_both:.2f}')
-    p = float(s1.loc['p_binom_both', 'v'])
-    ax.set_title(f'Both breakpoints in TE (binom p={p:.4f})')
-    ax.set_xlabel('fraction of events with both breakpoints in TE')
-    ax.set_ylabel('permutation count')
-    ax.legend(frameon=False, fontsize=8)
+    ax.bar(x - w / 2, d['obs_both'], w, color=C_AGED, label='observed')
+    ax.bar(x + w / 2, d['perm_both'], w, color=GRAY, label='shuffled pair null')
+    for xi, r in zip(x, d.itertuples()):
+        ax.text(xi, max(r.obs_both, r.perm_both) + .01,
+                f'{int(r.k)}/{int(r.n)}\np={float(r.p_binom_both):.3g}',
+                ha='center', fontsize=7)
+    ax.set_xticks(x, glabel, rotation=18, ha='right')
+    ax.set_ylabel('fraction with both breakpoints in TE')
+    ax.set_title('Both breakpoints in TE (by group)')
+    ax.set_ylim(0, min(1.0, float(d[['obs_both', 'perm_both']].max().max()) * 1.42))
+    ax.legend(frameon=False, fontsize=7, loc='upper center',
+              bbox_to_anchor=(0.5, -0.28), ncol=2)
 
+    fig.tight_layout()
     fig.savefig(os.path.join(outdir, 'stage1_enrichment.png'), dpi=dpi)
     plt.close(fig)
 
 
-def fig2_pairs(s2, outdir, dpi=300):
-    """Family pair obs vs shuffle expectation (only pairs with exp>=1,
-    per method doc 6.4: exp<1 ratios are unstable, reference only)."""
-    d = s2[s2['exp_under_shuffle'] >= 1].sort_values(
-        'obs', ascending=False).head(10).copy()
+def _pair_panel(ax, d, group, title=None):
+    d = d[(d['exp_under_shuffle'] >= 1) & (d['obs'] > 0)].sort_values(
+        'obs', ascending=False).head(8).copy()
+    if not len(d):
+        ax.text(0.5, 0.5, 'no pair with exp >= 1', ha='center', va='center',
+                transform=ax.transAxes, color=GRAY)
+        ax.set_axis_off()
+        if title:
+            ax.set_title(title, fontsize=9)
+        return
     y = np.arange(len(d))[::-1]
-    fig, ax = plt.subplots(figsize=(5.2, 3.4))
     ax.barh(y + .18, d['obs'], height=.34, color=C_YOUTH, label='observed')
     ax.barh(y - .18, d['exp_under_shuffle'], height=.34, color=GRAY,
             label='shuffle expectation')
-    ax.set_yticks(y, d['pair'])
-    ax.axvline(1, color='lightgray', lw=.8)
-    for yi, (o, e) in zip(y, zip(d['obs'], d['exp_under_shuffle'])):
-        if e > 0:
-            r = o / e
-            tag, tc = '', 'k'
-            if e < 1:
-                tag, tc = f'{r:.2f} (exp<1, ref only)', GRAY
-            elif r > 1.5:
-                tag, tc = f'{r:.2f} ENRICHED', C_AGED
-            elif r < 0.7:
-                tag, tc = f'{r:.2f} DEPLETED', C_YOUTH
-            else:
-                tag = f'{r:.2f}'
-            ax.text(max(o, e) + .3, yi, tag,
-                    va='center', fontsize=7.5, color=tc)
-    ax.set_xlabel('both-TE events')
-    ax.set_title('TE family pairing (obs vs expectation, exp>=1 only)')
-    ax.legend(frameon=False, fontsize=8, loc='lower right')
+    ax.set_yticks(y, d['pair'], fontsize=7.5)
+    ax.set_ylim(y.min() - .6, y.max() + .6)
+    ax.set_xlabel('both-TE events', fontsize=8)
+    ax.set_title(title or group, fontsize=9)
+
+
+def fig2_pairs(s2, s2g, outdir, dpi=300):
+    """TE family pairs by group (obs vs shuffle expectation, exp>=1 only)."""
+    panels = [('pooled', s2)]
+    if s2g is not None and len(s2g):
+        for g, gg in s2g.groupby('group', sort=False):
+            panels.append((g, gg))
+    n = len(panels)
+    fig, axes = plt.subplots(1, n, figsize=(max(5.6, 3.4 * n), 3.6),
+                             squeeze=False)
+    axes = axes[0]
+    for ax, (g, d) in zip(axes, panels):
+        _pair_panel(ax, d, g, title=('pooled' if g == 'pooled' else g.replace('_', '-')))
+    axes[0].legend(frameon=False, fontsize=7, loc='lower right')
+    fig.tight_layout()
     fig.savefig(os.path.join(outdir, 'stage2_family_pairs.png'), dpi=dpi)
     plt.close(fig)
 
@@ -125,6 +149,7 @@ def fig3_homology(s3, outdir, dpi=300):
     h = s3.copy()
     h['nahr'] = (h.ident >= 90) & (h.hsp_len >= 100)
     order = ['youth', 'aged', 'shared']
+    disp = {'youth': 'youth_specific', 'aged': 'aged_specific', 'shared': 'shared'}
     fig, axes = plt.subplots(1, 2, figsize=(7.6, 3.2),
                              gridspec_kw={'width_ratios': [1, 1.4]})
 
@@ -137,7 +162,7 @@ def fig3_homology(s3, outdir, dpi=300):
             ((h.grp == g) & h.nahr).sum(),
             ((h.grp == g) & ~h.nahr & (h.ident >= 80)).sum(),
             ((h.grp == g) & (h.ident == 0)).sum()])
-        ax.bar(np.arange(3), vals, bottom=bottom, color=cmap[g], label=g)
+        ax.bar(np.arange(3), vals, bottom=bottom, color=cmap[g], label=disp[g])
         bottom += vals
     for i, t in enumerate(bottom):
         if t:
@@ -153,7 +178,7 @@ def fig3_homology(s3, outdir, dpi=300):
     for g in order:
         sub = h[(h.grp == g) & (h.ident > 0)]
         ax.scatter(sub.ident, sub.hsp_len, s=26, alpha=.85,
-                   color=cmap.get(g, GRAY), label=g, edgecolor='white', lw=.4)
+                   color=cmap.get(g, GRAY), label=disp[g], edgecolor='white', lw=.4)
     ax.axvline(90, color='k', ls=':', lw=.9)
     ax.axhline(100, color='k', ls=':', lw=.9)
     ax.text(90.3, ax.get_ylim()[1] * .5, 'NAHR\nthreshold', fontsize=7,
@@ -299,8 +324,8 @@ def main():
     os.makedirs(outdir, exist_ok=True)
 
     d = load(args.indir)
-    fig1_enrichment(d['s1'], outdir, dpi=args.dpi)
-    fig2_pairs(d['s2'], outdir, dpi=args.dpi)
+    fig1_enrichment(d['s1'], d.get('s1g'), outdir, dpi=args.dpi)
+    fig2_pairs(d['s2'], d.get('s2g'), outdir, dpi=args.dpi)
     fig3_homology(d['s3'], outdir, dpi=args.dpi)
     fig4_panorama(d['ev'], d['s3'], outdir, fai=args.fai, dpi=args.dpi)
     print('[done] figures in', outdir)

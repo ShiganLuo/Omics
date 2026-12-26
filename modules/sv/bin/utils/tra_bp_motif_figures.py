@@ -34,6 +34,8 @@ def load(indir):
     d = {}
     d['comp'] = _read_tsv(os.path.join(indir, 'stage4_composition.tsv'))
     d['motif'] = _read_tsv(os.path.join(indir, 'stage5_motif_enrichment.tsv'))
+    mp = os.path.join(indir, 'stage5_motif_enrichment_by_group.tsv')
+    d['motif_by_group'] = _read_tsv(mp) if os.path.exists(mp) else pd.DataFrame()
     d['kmer'] = _read_tsv(os.path.join(indir, 'stage6_kmer.tsv'))
     d['mh'] = _read_tsv(os.path.join(indir, 'stage7_junction_mh.tsv'))
     d['bps'] = _read_tsv(os.path.join(indir, 'windows_features.tsv'))
@@ -42,8 +44,83 @@ def load(indir):
     return d
 
 
-def fig5_motif_enrichment(motif, outdir, dpi=300, window_len=0):
-    """log2 OR (matched background) for structural motifs and TF PWMs."""
+def fig5_motif_enrichment(motif, outdir, dpi=300, window_len=0,
+                            motif_by_group=None):
+    """log2 OR (matched background) for structural motifs and TF PWMs.
+
+    Panels are stratified by analysis group (pooled + control-specific +
+    experiment-specific + shared) when the by-group table is available.
+    """
+    if motif_by_group is not None and len(motif_by_group):
+        mbg = motif_by_group.copy()
+        gorder = [g for g in ['all', 'youth_specific', 'aged_specific',
+                              'shared'] if g in set(mbg['group'])]
+        gorder += [g for g in mbg['group'].unique() if g not in gorder]
+        kinds = [('structural', 'structural motifs'),
+                 ('TF_PWM', 'TF motifs (HOMER PWM)')]
+        fig, axes = plt.subplots(2, len(gorder),
+                                 figsize=(3.6 * len(gorder), 6.4),
+                                 squeeze=False)
+        for ri, (kind, ktitle) in enumerate(kinds):
+            for ci, g in enumerate(gorder):
+                ax = axes[ri, ci]
+                df = mbg[(mbg['group'] == g) & (mbg['kind'] == kind)].copy()
+                df = df.sort_values('or_bg_matched', na_position='first')
+                y = np.arange(len(df))
+                orr = df.or_bg_matched.astype(float).values
+                lo = df.ci_low_matched.astype(float).values
+                hi = df.ci_high_matched.astype(float).values
+                fdr = df.fdr_bg_matched.fillna(1.0).astype(float).values
+                colors = [C_ENR if (o > 1 and f < 0.05) else
+                          C_DEP if (o < 1 and f < 0.05) else C_NS
+                          for o, f in zip(orr, fdr)]
+                ax.axvline(0, color='#666666', lw=0.8, ls='--')
+                XMIN, XMAX = -4.2, 6.2
+
+                def _tx(v):
+                    v = float(v)
+                    if np.isneginf(v) or v == 0:
+                        return XMIN
+                    if np.isposinf(v):
+                        return XMAX
+                    if not np.isfinite(v):
+                        return np.nan
+                    return min(max(np.log2(v), XMIN), XMAX)
+
+                xs = np.array([_tx(v) for v in orr])
+                ok = np.isfinite(xs)
+                ax.scatter(xs[ok], y[ok], c=[colors[i] for i in np.where(ok)[0]],
+                           s=18, zorder=3)
+                for yi, o, l, h in zip(y, orr, lo, hi):
+                    if not np.isfinite(o):
+                        continue
+                    lx = _tx(l) if np.isfinite(l) and l > 0 else _tx(o) - 0.5
+                    hx = _tx(h) if np.isfinite(h) and h > 0 else _tx(o) + 0.5
+                    lx = XMIN if np.isnan(lx) else min(max(lx, XMIN), XMAX)
+                    hx = XMAX if np.isnan(hx) else min(max(hx, XMIN), XMAX)
+                    ax.plot([lx, hx], [yi, yi], color=colors[yi], lw=1.0, alpha=0.7)
+                ax.set_xlim(XMIN - 0.2, XMAX + 0.2)
+                ax.set_yticks(y)
+                if ci == 0:
+                    labels = [m.split('/')[0].replace('(', ' (')
+                              for m in df.motif]
+                    ax.set_yticklabels(labels, fontsize=6.2)
+                else:
+                    ax.set_yticklabels([])
+                ax.set_ylim(-0.8, max(len(df) - 0.2, 1))
+                gtitle = ('pooled' if g == 'all' else g.replace('_', '-'))
+                ax.set_title(f'{ktitle}: {gtitle}' if ci == 0 else gtitle,
+                             fontsize=8.5)
+                ax.set_xlabel('log2 odds ratio vs matched bg', fontsize=7.5)
+                ax.tick_params(labelsize=7)
+        win_tag = f'{window_len}bp windows; ' if window_len else ''
+        fig.suptitle(f'breakpoint motif enrichment by group ({win_tag}FDR<0.05 colored)',
+                     fontsize=10, y=1.01)
+        fig.tight_layout()
+        fig.savefig(os.path.join(outdir, 'motif_enrichment.png'), dpi=dpi)
+        plt.close(fig)
+        return
+
     struct = motif[motif.kind == 'structural'].copy()
     tf = motif[motif.kind == 'TF_PWM'].copy()
 
@@ -66,7 +143,6 @@ def fig5_motif_enrichment(motif, outdir, dpi=300, window_len=0):
             ax.plot([np.log2(max(l, 1e-3)), np.log2(max(h, 1e-3))],
                     [yi, yi], color=colors[yi], lw=1.2, alpha=0.7)
         ax.set_yticks(y)
-        # keep the motif identity only: "Name(Family)/source/Homer" -> "Name (Family)"
         labels = [m.split('/')[0].replace('(', ' (') for m in df.motif]
         ax.set_yticklabels(labels, fontsize=7.5)
         ax.set_xlabel('log2 odds ratio vs matched background')
@@ -248,7 +324,8 @@ def main():
         with open(bp_fa) as fh:
             fh.readline()
             window_len = len(fh.readline().strip())
-    fig5_motif_enrichment(d['motif'], outdir, dpi=args.dpi, window_len=window_len)
+    fig5_motif_enrichment(d['motif'], outdir, dpi=args.dpi, window_len=window_len,
+                          motif_by_group=d.get('motif_by_group'))
     fig6_composition_kmer(d['comp'], d['kmer'], outdir, dpi=args.dpi)
     fig7_mechanism(d['mh'], outdir, dpi=args.dpi)
     fig8_context(d['bps'], d['breakpoints'], args.telocen_bed, args.fai, outdir, dpi=args.dpi)

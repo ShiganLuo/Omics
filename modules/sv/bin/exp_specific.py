@@ -1,4 +1,5 @@
 import os
+import pandas as pd
 import sys
 from typing import Literal, List, Optional
 from pathlib import Path
@@ -177,6 +178,46 @@ def run_vcf_analysis(
                                  highlight_x_values=[6000],
                                  dpi=dpi)
 
+
+def _fasta_has_records(path):
+    """True when a candidate-INS FASTA exists and holds at least one record."""
+    if not path:
+        return False
+    p = Path(path)
+    if not p.exists() or p.stat().st_size == 0:
+        return False
+    with open(p) as fh:
+        for line in fh:
+            if line.startswith(">"):
+                return True
+    return False
+
+
+def _write_empty_enrichment_placeholders(outdir, image_formats, dpi,
+                                         min_svlen, max_svlen):
+    """Write header-only Enrichment.csv + placeholder plots when no INS candidates."""
+    rm_dir = Path(outdir) / "repeatmasker"
+    rm_dir.mkdir(parents=True, exist_ok=True)
+    cols = ["repeat", "fg_bp", "bg_bp", "fg_ratio", "bg_ratio",
+            "odds_ratio", "p_value", "fdr"]
+    pd.DataFrame(columns=cols).to_csv(rm_dir / "Enrichment.csv", sep="\t",
+                                      index=False)
+    import matplotlib
+    matplotlib.use("Agg")
+    import matplotlib.pyplot as plt
+    tag = f"{min_svlen / 1000:g}-{max_svlen / 1000:g}kb"
+    for fmt in image_formats:
+        fig, ax = plt.subplots(figsize=(5, 3))
+        ax.text(0.5, 0.5, f"no candidate INS ({tag}) — placeholder",
+                ha="center", va="center", fontsize=10, color="#555555")
+        ax.set_axis_off()
+        fig.savefig(rm_dir / f"Enrichment.{fmt}", dpi=dpi)
+        plt.close(fig)
+    logger.warning(
+        f"No candidate INS ({tag}) in experiment-specific or control VCF; "
+        "TE enrichment skipped with placeholder outputs")
+
+
 def run_exp_enricher(
         vcf_01:str,
         vcf_1x:str,
@@ -245,9 +286,13 @@ def run_exp_enricher(
     logger.info(f"Extracting TE candidate insertions from VCFs...: {vcf_01}, {vcf_1x}")
     fa_01 = f"{outdir}/fa/01/INS_{min_svlen/1000}-{max_svlen/1000}kb_01.fa"
     extract_te_candidate_ins(vcf_01,fa_01,min_len=min_svlen,max_len=max_svlen)
-    out_01 = run_te_annotation_pipeline(fa_01,f"{outdir}/repeatmasker/01",species="mus musculus",lib=te_lib)
     fa_1x = f"{outdir}/fa/1x/INS_{min_svlen/1000}-{max_svlen/1000}_1x.fa"
     extract_te_candidate_ins(vcf_1x,fa_1x,min_len=min_svlen,max_len=max_svlen)
+    if not (_fasta_has_records(fa_01) and _fasta_has_records(fa_1x)):
+        _write_empty_enrichment_placeholders(outdir, image_formats, dpi,
+                                             min_svlen, max_svlen)
+        return
+    out_01 = run_te_annotation_pipeline(fa_01,f"{outdir}/repeatmasker/01",species="mus musculus",lib=te_lib)
     out_1x = run_te_annotation_pipeline(fa_1x,f"{outdir}/repeatmasker/1x",species="mus musculus",lib=te_lib)
     if out_01 is None or out_1x is None:
         raise RuntimeError(

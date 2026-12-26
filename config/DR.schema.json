@@ -19,6 +19,38 @@
     "nullable": true,
     "required": false,
     "properties": {
+      "sv_exp_specific": {
+        "type": "dict", "required": false,
+        "properties": {"threads": {"type": "int", "required": false},
+                       "mem_mb": {"type": "int", "required": false}}
+      },
+      "sv_tra_te": {
+        "type": "dict", "required": false,
+        "properties": {"threads": {"type": "int", "required": false},
+                       "mem_mb": {"type": "int", "required": false}}
+      },
+      "sv_tra_event_checkpoint": {
+        "type": "dict", "required": false,
+        "properties": {"mem_mb": {"type": "int", "required": false}}
+      },
+      "sv_tra_bp_motif": {
+        "type": "dict", "required": false,
+        "properties": {"threads": {"type": "int", "required": false},
+                       "mem_mb": {"type": "int", "required": false}}
+      },
+      "sv_tra_bp_motif_figures": {
+        "type": "dict", "required": false,
+        "properties": {"mem_mb": {"type": "int", "required": false}}
+      },
+      "sv_tra_bp_motif_homer": {
+        "type": "dict", "required": false,
+        "properties": {"threads": {"type": "int", "required": false},
+                       "mem_mb": {"type": "int", "required": false}}
+      },
+      "sv_tra_bp_motif_strata": {
+        "type": "dict", "required": false,
+        "properties": {"mem_mb": {"type": "int", "required": false}}
+      },
       "default": {
         "type": "dict",
         "required": false,
@@ -1878,6 +1910,60 @@
                 "type": "int",
                 "required": false,
                 "default": 300
+              }
+            }
+          }
+        }
+      },
+      "sv": {
+        "type": "dict",
+        "nullable": true,
+        "required": false,
+        "properties": {
+          "enabled": {"type": "bool", "nullable": true, "required": false, "default": true},
+          "exp_specific": {
+            "type": "dict",
+            "nullable": true,
+            "required": false,
+            "properties": {
+              "vep_cache": {"type": "str", "nullable": true, "required": false},
+              "species": {"type": "str", "nullable": true, "required": false},
+              "assembly": {"type": "str", "nullable": true, "required": false},
+              "dist": {"type": "int", "nullable": true, "required": false, "default": 500}
+            }
+          },
+          "tra_te": {
+            "type": "dict",
+            "nullable": true,
+            "required": false,
+            "properties": {
+              "n_perm": {"type": "int", "nullable": true, "required": false, "default": 1000},
+              "seed": {"type": "int", "nullable": true, "required": false, "default": 42}
+            }
+          },
+          "tra_bp_motif": {
+            "type": "dict",
+            "nullable": true,
+            "required": false,
+            "properties": {
+              "enabled": {"type": "bool", "nullable": true, "required": false, "default": true},
+              "window": {"type": "int", "nullable": true, "required": false, "default": 250},
+              "bg_per_bp": {"type": "int", "nullable": true, "required": false, "default": 10},
+              "kmer": {"type": "int", "nullable": true, "required": false, "default": 6},
+              "seed": {"type": "int", "nullable": true, "required": false, "default": 42},
+              "pwm_threshold": {"type": "float", "nullable": true, "required": false, "default": 0.8},
+              "max_events": {"type": "int", "nullable": true, "required": false, "default": 0},
+              "dpi": {"type": "int", "nullable": true, "required": false, "default": 300},
+              "motif_dir": {"type": "str", "nullable": true, "required": false, "default": ""},
+              "homer": {
+                "type": "dict",
+                "nullable": true,
+                "required": false,
+                "properties": {
+                  "enabled": {"type": "bool", "nullable": true, "required": false, "default": true},
+                  "len": {"type": "str", "nullable": true, "required": false, "default": "6,8,10"},
+                  "score": {"type": "int", "nullable": true, "required": false, "default": 8}
+                }
               }
             }
           }

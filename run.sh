@@ -39,7 +39,6 @@ SCRIPT_DIR=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
 #     -m /data/16T/luosg/data/meta_Exome_Totipotency.tsv \
 #     -w Mutation \
 #     -o /data/16T/luosg/output/Totipotency \
-#     -t 48 \
 #     --log /data/16T/luosg/log/Exome_Totipotency.log \
 #     --sdm \
 #     --rerun-triggers mtime \
@@ -118,7 +117,7 @@ SCRIPT_DIR=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
 #     --sdm \
 #     --Params.workflow.counters scTE cellranger \
     # --Params.workflow.aligner cellranger \
-#     --design /data/16T/luosg/data/scRNAseq/design_scRNAseq_luancao.json \
+#     --design /data/16T/luosg/data/json/design_scRNAseq_luancao.json \
 #     --touch
     # --forcerun sccoda_result \
     # --dry-run
@@ -134,7 +133,7 @@ SCRIPT_DIR=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
 #     --Params.workflow.counters scTE cellranger \
 #     --Params.workflow.aligner cellranger \
 #     --rerun-triggers mtime \
-#     --design /data/16T/luosg/data/scRNAseq/design_scRNAseq_mouse.json \
+#     --design /data/16T/luosg/data/json/design_scRNAseq_mouse.json \
 #     --forcerun pseudobulk_ora_gsea_cross_cell
     # --dry-run \
 

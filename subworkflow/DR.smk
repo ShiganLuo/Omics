@@ -959,6 +959,52 @@ _rna_only = {s for _ss in genome_paired_samples.values() for s in _ss} | \
 comparisons_rna = {o: {n: c for n, c in _ps.items()
                        if set(c["control_samples"]) | set(c["experimental_samples"]) <= _rna_only}
                    for o, _ps in comparisons_view.items()}
+_dna_only = set(dna_paired_samples) | set(dna_single_samples)
+comparisons_dna = {o: {n: c for n, c in _ps.items()
+                       if set(c["control_samples"]) | set(c["experimental_samples"]) <= _dna_only}
+                   for o, _ps in comparisons_view.items()}
+comparisons_dna_flat = {n: c for _oc in comparisons_dna.values() for n, c in _oc.items()}
+sv_params = config.get("Params", {}).get("sv", {})
+sv_outdir = f"{outdir}/DNA/variation/germline_sv_analysis"
+sv_config = {
+    "resources": config.get("resources", {}),
+    "ROOT_DIR": ROOT_DIR,
+    "OUTDIR_ROOT": outdir,
+    "env": config.get("env", {}),
+    "indir": manta_config["outdir"],
+    "outdir": sv_outdir,
+    "logdir": f"{logdir}/sample",
+    "logdir_combine": f"{logdir}/group",
+    "comparisons": comparisons_dna_flat,
+    "vcf_dir": manta_config["outdir"],
+    "vcf_suffix": ".sv.vcf.gz",
+    "vcf_pattern": "{sample_id}/results/variants/candidateSV.vcf.gz",
+    "Params": {
+        "sv": sv_params
+    },
+    "genome": {
+        "fasta": genome_ref.get("fasta"),
+        "gtf": genome_ref.get("gtf"),
+        "fai": genome_ref.get("fai_index"),
+        "custom_gtf": genome_ref.get("custom_gtf"),
+        "custom_fasta": genome_ref.get("custom_fasta"),
+        "te_lib": genome_ref.get("te_lib"),
+        "repeat_bed": genome_ref.get("repeat_bed"),
+        "telocen_bed": genome_ref.get("telocen_bed")
+    }
+}
+module sv:
+    snakefile: "../modules/sv/sv.smk"
+    config: sv_config
+logger.debug(f"DR sv_config: {sv_config}")
+use rule sv_exp_specific from sv as DR_sv_exp_specific
+use rule sv_tra_te from sv as DR_sv_tra_te
+use rule sv_tra_event_checkpoint from sv as DR_sv_tra_event_checkpoint
+use rule sv_tra_bp_motif from sv as DR_sv_tra_bp_motif
+use rule sv_tra_bp_motif_strata from sv as DR_sv_tra_bp_motif_strata
+use rule sv_tra_bp_motif_homer from sv as DR_sv_tra_bp_motif_homer
+use rule sv_tra_bp_motif_figures from sv as DR_sv_tra_bp_motif_figures
+
 rna_DESeq2_config = {
     "indir": rna_TEtranscripts_config["outdir"],
     "outdir": f"{outdir}/RNA/diff_expression",

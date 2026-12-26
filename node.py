@@ -4879,6 +4879,56 @@ def runDR(
                 continue
             outfiles.append(f"{outdir}/DNA/variation/germline_sv/{dna_id}/results/variants/candidateSV.vcf.gz")
 
+    sv_params = datajson.get("Params", {}).get("sv", {})
+    enable_sv = _enabled(datajson, "sv")
+    _dna_sv_only = set(dna_paired_samples) | set(dna_single_samples)
+    _dna_sv_keys = set(dna_samples)
+    if enable_sv:
+        _fill_sv_exp_specific_vep(
+            datajson, str(datajson.get("genome", {}).get("default") or ""),
+            _ref_entry.get("custom_gtf"))
+    comparisons_sv = {}
+    for gp in (group_pairs or []):
+        if not (set(gp.ctr_sample_ids) | set(gp.exp_sample_ids)) <= _dna_sv_keys:
+            continue
+        ctr_ids = [_disp(x) for x in gp.ctr_sample_ids]
+        exp_ids = [_disp(x) for x in gp.exp_sample_ids]
+        comparisons_sv[f"{gp.ctr_group_name}_vs_{gp.exp_group_name}"] = {
+            "control_group_name": gp.ctr_group_name,
+            "experimental_group_name": gp.exp_group_name,
+            "control_samples": ctr_ids,
+            "experimental_samples": exp_ids,
+        }
+    if enable_sv and not comparisons_sv:
+        logger.warning(
+            "DR: Params.sv.enabled=true but no DNA-only comparisons are defined; "
+            "skipping DNA SV/TRA comparison outputs."
+        )
+    if enable_sv and comparisons_sv:
+        sv_outdir = f"{outdir}/DNA/variation/germline_sv_analysis"
+        tra_bp_motif = (sv_params.get("tra_bp_motif", {}) or {})
+        for name, c in comparisons_sv.items():
+            for key in ("control_samples", "experimental_samples"):
+                unknown = [s for s in (c.get(key) or []) if s not in dna_info]
+                if unknown:
+                    logger.warning(
+                        f"DR: design comparison '{name}'.{key} lists "
+                        f"samples not in the DNA samples: {unknown}"
+                    )
+            base = f"{sv_outdir}/{name}"
+            outfiles.append(f"{base}/{name}_merged.vcf")
+            outfiles.append(f"{base}/{name}_only.vcf")
+            outfiles.append(f"{base}/{name}_annotated.tab")
+            outfiles.append(f"{base}/repeatmasker/repeatmasker.done")
+            outfiles.append(f"{base}/statistics/statistics.done")
+            if tra_bp_motif.get("enabled", True):
+                outfiles.append(f"{base}/tra_te/tra_te.done")
+                outfiles.append(f"{base}/tra_te/tra_event_checkpoint.tsv")
+                outfiles.append(f"{base}/tra_te/bp_motif/bp_motif.done")
+                outfiles.append(f"{base}/tra_te/bp_motif/verify_te_strata.tsv")
+                if (tra_bp_motif.get("homer", {}) or {}).get("enabled", True):
+                    outfiles.append(f"{base}/tra_te/bp_motif/homer/homer.done")
+
     if _enabled(datajson, "msi") and paired_design:
         for rec in paired_design:
             outfiles.append(

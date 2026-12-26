@@ -577,6 +577,7 @@ def sample_background(fa, te_idx, breakpoints, k, rng, matched, exclude,
     out = []  # (chrom, pos, source_bp_index)
     chrom_lens = {c: fa.chrom_len(c) for c in fa.info}
     chroms = sorted(chrom_lens)
+    eligible = [c for c in chroms if chrom_lens[c] > 2000] or chroms
     excl = defaultdict(list)
     for ec, ep in exclude:
         excl[ec].append(ep)
@@ -603,8 +604,11 @@ def sample_background(fa, te_idx, breakpoints, k, rng, matched, exclude,
         got = 0
         best = None
         for _ in range(max_tries):
-            c = chrom if matched else rng.choice(chroms)
-            p = rng.randint(1000, chrom_lens[c] - 1000)
+            c = chrom if matched else rng.choice(eligible)
+            if chrom_lens[c] <= 2000:
+                c = rng.choice(eligible)
+            L = chrom_lens[c]
+            p = rng.randint(1000, L - 1000) if L > 2000 else rng.randint(1, max(1, L - 1))
             if near_breakpoint(c, p):
                 continue
             if matched:

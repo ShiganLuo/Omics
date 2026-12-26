@@ -174,6 +174,35 @@
         "dpi": 300
       }
     },
+    "sv": {
+      "enabled": true,
+      "exp_specific": {
+        "vep_cache": "/data/16T/Database/.vep",
+        "species": "mus_musculus",
+        "assembly": "GRCm39",
+        "dist": 500
+      },
+      "tra_te": {
+        "n_perm": 1000,
+        "seed": 42
+      },
+      "tra_bp_motif": {
+        "enabled": true,
+        "window": 250,
+        "bg_per_bp": 10,
+        "kmer": 6,
+        "seed": 42,
+        "pwm_threshold": 0.8,
+        "max_events": 0,
+        "dpi": 300,
+        "motif_dir": "",
+        "homer": {
+          "enabled": true,
+          "len": "6,8,10",
+          "score": 8
+        }
+      }
+    },
     "manta": {
       "enabled": true,
       "manta_run_germline": {
@@ -555,6 +584,8 @@
       "GRCm39": {
         "fasta": "/data/16T/Database/Reference/mouse/GENCODE/GRCm39/GRCm39.primary_assembly.genome.fa",
         "fai_index": "/data/16T/Database/Reference/mouse/GENCODE/GRCm39/GRCm39.primary_assembly.genome.fa.fai",
+        "repeat_bed": "/data/16T/Database/Reference/mouse/GENCODE/GRCm39/GRCm39_GENCODE_rmsk_TE.bed",
+        "te_lib": "/data/16T/Database/Reference/famdb/mouse_te_lib.fa",
         "dict_index": "/data/16T/Database/Reference/mouse/GENCODE/GRCm39/GRCm39.primary_assembly.genome.dict",
         "bwaMem2_index_prefix": "/data/16T/Database/Reference/mouse/GENCODE/GRCm39/bwa_mem2/GRCm39",
         "gtf": "/data/16T/Database/Reference/mouse/GENCODE/GRCm39/gencode.vM38.primary_assembly.basic.annotation.gtf",
@@ -586,6 +617,8 @@
     "trim_galore": "/data/16T/Database/env/cutadapt/cutadapt.sif",
     "bwa-mem2": "/data/16T/Database/env/bwa-mem2/bwa-mem2.sif",
     "samtools": "/data/16T/Database/env/samtools/samtools.sif",
+    "sv": "/data/16T/Database/env/sv/sv.sif",
+    "homer": "/data/16T/Database/env/homer/homer.sif",
     "gatk": "/data/16T/Database/env/gatk/gatk4.sif",
     "star": "/data/16T/Database/env/star/star.sif",
     "STAR": "/data/16T/Database/env/star/star.sif",
@@ -806,6 +839,30 @@
     },
     "manta_run_somatic": {
       "mem_mb": 32000
+    },
+    "sv_exp_specific": {
+      "mem_mb": 16000
+    },
+    "sv_tra_te": {
+      "threads": 4,
+      "mem_mb": 16000
+    },
+    "sv_tra_event_checkpoint": {
+      "mem_mb": 8000
+    },
+    "sv_tra_bp_motif": {
+      "threads": 4,
+      "mem_mb": 16000
+    },
+    "sv_tra_bp_motif_figures": {
+      "mem_mb": 8000
+    },
+    "sv_tra_bp_motif_homer": {
+      "threads": 4,
+      "mem_mb": 8000
+    },
+    "sv_tra_bp_motif_strata": {
+      "mem_mb": 8000
     },
     "hrd_gc": {
       "threads": 1,

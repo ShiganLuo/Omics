@@ -98,13 +98,18 @@ k-mers via count-level Fisher. All p-values are exploratory (n=143 events).
 
 ## Rerun
 
-One command: `bash .../youth_vs_aged/sv_tra_bp_motif.sh` (engine + HOMER de
-novo + figures + `verify_te_strata.py`; HOMER step needs
-`apptainer exec --bind /data/16T`). Review copies of all three scripts live in
-`<outdir>/scripts/` (user rule: reproducible scripts ship with the output);
-the repo files here are the canonical maintained versions. Individual stages
-are the commands recorded in that script. Interpreter:
-`/home/luosg/miniforge3/envs/plot/bin/python` (pandas/numpy/scipy/matplotlib).
+Module rules in `modules/sv/sv.smk` (wired into the Fiberseq and PacVar
+subworkflows): `sv_tra_bp_motif` (engines stage 4-7; derives every input
+from config — tra_te products, `genome.fasta`/`repeat_bed`/`telocen_bed`,
+per-sample VCFs via `vcf_dir`+`vcf_suffix`, motif library
+`modules/sv/assets/motif_lib`), `sv_tra_bp_motif_strata`
+(`verify_te_strata.py`), `sv_tra_bp_motif_homer` (`findMotifs.pl` in the
+HOMER SIF, `container: sif("homer.yaml")`) and `sv_tra_bp_motif_figures`
+(motif_enrichment/composition_kmer/mechanism/context + `bp_motif.done` marker). Knobs live under
+`Params.sv.tra_bp_motif`. Review copies of the standalone scripts live in
+`<outdir>/scripts/`; the repo files in `modules/sv/bin/utils/` are the
+canonical maintained versions. Individual stages are the commands recorded
+in the rule receipts (`{outdir}/{comp}/sv_tra_bp_motif_*.sh`).
 
 ## Limitations
 

@@ -835,7 +835,7 @@ WORKFLOW_DISPATCH = {
     "RNAseq":     lambda cfg, sid, sp, gp, indir, outdir, meta, rf, ci: ("RNAseq.smk",    runRNAseq(cfg, sid, gp, indir, outdir, rf)),
     "ncRNAseq":   lambda cfg, sid, sp, gp, indir, outdir, meta, rf, ci: ("ncRNAseq.smk",  runncRNAseq(cfg, sid, sp, indir, outdir, rf)),
     "CLIP":       lambda cfg, sid, sp, gp, indir, outdir, meta, rf, ci: ("CLIP.smk",      runCLIP(cfg, sid, indir, outdir, rf)),
-    "Mutation":   lambda cfg, sid, sp, gp, indir, outdir, meta, rf, ci: ("Mutation.smk",  runMutation(cfg, sid, sp, indir, outdir, rf)),
+    "Mutation":   lambda cfg, sid, sp, gp, indir, outdir, meta, rf, ci: ("Mutation.smk",  runMutation(cfg, sid, sp, indir, outdir, rf, gp)),
     "PacVar":     lambda cfg, sid, sp, gp, indir, outdir, meta, rf, ci: ("PacVar.smk",    runPacVar(cfg, sid, gp, indir, outdir, rf)),
     "KARRseq":    lambda cfg, sid, sp, gp, indir, outdir, meta, rf, ci: ("KARRseq.smk",   runKARRseq(cfg, sid, indir, outdir, rf)),
     "PeakCalling":lambda cfg, sid, sp, gp, indir, outdir, meta, rf, ci: ("PeakCalling.smk",runPeakCalling(cfg, sid, sp, indir, outdir, rf)),

@@ -97,7 +97,8 @@ class TeLocus:
 
 
 def read_te_bed(path: str) -> List[TeLocus]:
-    """Parse the TE BED (col4 subfamily, col7 family, col8 class).
+    """Parse the TE BED (canonical: col4 subfamily_id, col7 family_id,
+    col8 class_id).
 
     Comment (#) / track / browser lines are skipped. Missing annotation
     columns degrade to "." so malformed rows never abort a 4M-row file.

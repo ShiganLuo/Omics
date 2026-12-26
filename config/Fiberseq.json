@@ -271,6 +271,22 @@
         "n_perm": 1000,
         "seed": 42
       },
+      "tra_bp_motif": {
+        "enabled": true,
+        "window": 250,
+        "bg_per_bp": 10,
+        "kmer": 6,
+        "seed": 42,
+        "pwm_threshold": 0.8,
+        "max_events": 0,
+        "dpi": 300,
+        "motif_dir": "",
+        "homer": {
+          "enabled": true,
+          "len": "6,8,10",
+          "score": 8
+        }
+      },
       "gene_model": {
         "threads": 1
       },
@@ -1115,6 +1131,7 @@
     "pbsv": "/data/16T/Database/env/pbsv/pbsv.sif",
     "sawfish": "/data/16T/Database/env/sawfish/sawfish.sif",
     "sv": "/data/16T/Database/env/sv/sv.sif",
+    "homer": "/data/16T/Database/env/homer/homer.sif",
     "hiphase": "/data/16T/Database/env/hiphase/hiphase.sif",
     "genome": "/data/16T/Database/env/genome/genome.sif",
     "deeptools": "/data/16T/Database/env/deeptools/deeptools.sif",
@@ -1481,6 +1498,23 @@
     "sv_tra_te": {
       "threads": 4,
       "mem_mb": 16000
+    },
+    "sv_tra_event_checkpoint": {
+      "mem_mb": 8000
+    },
+    "sv_tra_bp_motif": {
+      "threads": 4,
+      "mem_mb": 16000
+    },
+    "sv_tra_bp_motif_figures": {
+      "mem_mb": 8000
+    },
+    "sv_tra_bp_motif_homer": {
+      "threads": 4,
+      "mem_mb": 8000
+    },
+    "sv_tra_bp_motif_strata": {
+      "mem_mb": 8000
     },
     "sv_oncoprint": {
       "mem_mb": 8000

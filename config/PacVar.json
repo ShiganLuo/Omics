@@ -63,6 +63,26 @@
       "diff_analysis": {
         "large_sv_threshold": 10000
       },
+      "tra_te": {
+        "n_perm": 1000,
+        "seed": 42
+      },
+      "tra_bp_motif": {
+        "enabled": true,
+        "window": 250,
+        "bg_per_bp": 10,
+        "kmer": 6,
+        "seed": 42,
+        "pwm_threshold": 0.8,
+        "max_events": 0,
+        "dpi": 300,
+        "motif_dir": "",
+        "homer": {
+          "enabled": true,
+          "len": "6,8,10",
+          "score": 8
+        }
+      },
       "gene_model": {
         "threads": 1
       },
@@ -707,6 +727,7 @@
     "qc_summary": "/data/16T/Database/env/report/report.sif",
     "function": "/data/16T/Database/env/function/function.sif",
     "samtools": "/data/16T/Database/env/samtools/samtools.sif",
+    "homer": "/data/16T/Database/env/homer/homer.sif",
     "genome": "/data/16T/Database/env/genome/genome.sif",
     "centromere": "/data/16T/Database/env/centromere/centromere.sif",
     "hifiasm": "/data/16T/Database/env/centromere/centromere.sif",
@@ -963,6 +984,27 @@
     "sv_mei": {
       "threads": 4,
       "mem_mb": 11200
+    },
+    "sv_tra_event_checkpoint": {
+      "mem_mb": 8000
+    },
+    "sv_tra_bp_motif": {
+      "threads": 4,
+      "mem_mb": 16000
+    },
+    "sv_tra_bp_motif_figures": {
+      "mem_mb": 8000
+    },
+    "sv_tra_bp_motif_homer": {
+      "threads": 4,
+      "mem_mb": 8000
+    },
+    "sv_tra_bp_motif_strata": {
+      "mem_mb": 8000
+    },
+    "sv_tra_te": {
+      "threads": 4,
+      "mem_mb": 16000
     },
     "sv_oncoprint": {
       "mem_mb": 8000

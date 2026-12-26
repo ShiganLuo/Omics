@@ -107,8 +107,8 @@ python te_locus_boxplot.py --matrix GRCm39_TEcount.tsv --annotation samples.tsv 
 - `--region "[NAME=]chr:start-end"`（可重复，1-based 闭区间，同 IGV）或
   `--regions-file` TSV（表头 `name/chrom/start/end`）。
 - `--features-gtf` / `--features-bed`（二选一）：rmsk TE GTF
-  （`gene_id/family_id/class_id` 属性）或 7 列 BED
-  （`chrom start end strand gene_id family_id class_id`）。
+  （`gene_id/family_id/class_id` 属性）或 canonical TE BED
+  （表头 `#chrom start end subfamily_id score strand family_id class_id`）。
 - `--annotation` TSV：`sample/group`（可选 `order`），轨道填色按组 + 图例。
 
 y 轴 `--share-y {max,track}`（默认 max 全轨道共享上限；track 则各自

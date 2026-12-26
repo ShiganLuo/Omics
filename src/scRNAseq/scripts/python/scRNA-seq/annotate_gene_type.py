@@ -31,17 +31,38 @@ logger = logging.getLogger(__name__)
 
 
 def parse_te_bed(bed_path: str) -> Dict[str, Tuple[str, str]]:
-    """TE BED: chrom, start, end, strand, gene_id, family_id, class_id (with header)."""
+    """TE BED: canonical header #chrom start end subfamily_id score strand family_id class_id.
+
+    Column indices are resolved from the header (also accepts gene_id/name
+    as the subfamily column).
+    """
     result: Dict[str, Tuple[str, str]] = {}
+    idx = {"subfamily": 3, "family": 6, "class": 7}
     with open(bed_path, encoding="utf-8") as fh:
-        fh.readline()
         for line in fh:
-            parts = line.strip().split("\t")
-            if len(parts) < 7:
+            line = line.strip()
+            if not line or line.startswith(("track", "browser")):
                 continue
-            gene_id = parts[4]
-            if gene_id not in result:
-                result[gene_id] = (parts[5], parts[6])
+            parts = line.split("\t")
+            if line.startswith("#") or parts[0].strip().lower() in ("chrom", "chr"):
+                names = [x.lstrip("#").strip() for x in parts]
+                if "start" in names and "end" in names and "family_id" in names \
+                        and "class_id" in names:
+                    sub = next((n for n in ("subfamily_id", "gene_id", "name")
+                                if n in names), None)
+                    idx = {
+                        "subfamily": names.index(sub) if sub else 3,
+                        "family": names.index("family_id"),
+                        "class": names.index("class_id"),
+                    }
+                continue
+            if len(parts) < 4:
+                continue
+            sub_val = parts[idx["subfamily"]] if len(parts) > idx["subfamily"] else ""
+            fam_val = parts[idx["family"]] if len(parts) > idx["family"] else ""
+            cls_val = parts[idx["class"]] if len(parts) > idx["class"] else ""
+            if sub_val and sub_val not in result:
+                result[sub_val] = (fam_val, cls_val)
     return result
 
 

@@ -6,8 +6,8 @@ drops the source's annotation columns. The name column encodes the source
 locus as ``chrom_start_end``, so each lifted row can be joined back to its
 source row(s) to restore the full annotation.
 
-Output columns: chrom, start, end, name(gene_id), score(.), strand,
-family_id, class_id  (name is the BED name column consumed downstream).
+Output columns: chrom, start, end, subfamily_id, score(.), strand,
+family_id, class_id  (canonical TE BED).
 A provenance header plus a column-name line ('#' comments) is written first.
 
 Usage:
@@ -45,7 +45,7 @@ def main() -> None:
         out.write(f"#lifted-from {os.path.basename(args.source)} via WGA "
                   f"liftover (minimap2 asm5 + paftools.js liftover)\n")
         out.write("#note projected coordinates, not an official annotation\n")
-        out.write("#chrom\tstart\tend\tname\tscore\tstrand\tfamily_id\tclass_id\n")
+        out.write("#chrom\tstart\tend\tsubfamily_id\tscore\tstrand\tfamily_id\tclass_id\n")
         for line in fh:
             if line.startswith("#") or not line.strip():
                 continue

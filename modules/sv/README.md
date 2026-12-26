@@ -4,7 +4,7 @@
 VEP + RepeatMasker 注释、统计与 TE 富集,MEI(移动元件插入)指纹分析,
 circos 图、基因模型图、跨组差异比较与 OncoPrint。方法文档(输入契约、
 判定规则、参数依据、方法学教训)收录于本 README §3(MEI 管线 §3.1、
-poly(A)/TSD 指纹 §3.2、TRA/TE-TE 重组 §3.3、年轻插入验证 §3.4),§1-§2 为接线说明;
+poly(A)/TSD 指纹 §3.2、TRA/TE-TE 重组 §3.3、年轻插入验证 §3.4、TRA 断点基序 §3.5),§1-§2 为接线说明;
 polygenomes 变体见 `polygenomes/`。
 
 ## 1. 模块输入输出与参数
@@ -14,9 +14,11 @@ polygenomes 变体见 `polygenomes/`。
 | 输入 | 说明 |
 |---|---|
 | `comparisons` (config,顶层) | DESeq2 风格对比定义字典:`{"{control}_vs_{experimental}": {control_group_name, experimental_group_name, control_samples: [...], experimental_samples: [...]}}`;wildcard `{comparison}` 取其键 |
-| `vcf_dir` + `vcf_suffix` (config) | 每样本 SV VCF(pbsv 布局):`{vcf_dir}/{sample}/{sample}{vcf_suffix}`(默认 `.sv.vcf.gz`);路径不进 config |
+| `vcf_dir` + `vcf_suffix` + `vcf_pattern` (config) | 每样本 SV VCF 相对 `vcf_dir` 的路径模板 `vcf_pattern`(含 `{sample_id}`/`{vcf_suffix}` 占位;默认 `{sample_id}/{sample_id}{vcf_suffix}`,pbsv 布局;Mutation/manta 传 `{sample_id}/results/variants/candidateSV.vcf.gz`);路径不进 config |
 | `genome.fasta` / `genome.gtf` (config) | 参考 FASTA 与基因注释(**必填**,`_require` 校验) |
-| `genome.custom_gtf` / `custom_fasta` / `te_lib` / `repeat_bed` (config) | 可选:自定义注释、TE 共识库(legacy 分类器)、RepeatMasker BED(sv_mei) |
+| `genome.custom_gtf` / `custom_fasta` / `te_lib` / `repeat_bed` (config) | 可选:自定义注释、TE 共识库(legacy 分类器)、RepeatMasker BED(sv_mei 与 sv_tra_te / sv_tra_bp_motif 的断点 TE 标注) |
+| `genome.telocen_bed` (config) | 可选:端粒/着丝粒区间 BED(tra_te 全景图与 bp_motif 上下文图的基因组期望) |
+| `genome.repeat_bed` 布局 | canonical 8 列 TE BED：表头 `#chrom start end subfamily_id score strand family_id class_id`，按列名解析（兼容旧 7 列 GENCODE 表头 `chrom start end strand gene_id family_id class_id`） |
 | `Params.sv.mei.dfam_h5` (config) | Dfam FamDB h5 分区(列表,MEI 分类器首选;与 `genome.te_lib` 二者须有其一) |
 | `Params.sv.oncoprint.cosmic_file` (config) | COSMIC 癌基因列表(必需,`_require`) |
 | `Params.sv.oncoprint.deseq2_files` (config) | `{condition: path}` DESeq2 结果字典(OncoPrint 叠加表达) |
@@ -34,6 +36,8 @@ polygenomes 变体见 `polygenomes/`。
 {outdir}/{comp}/gene_model/gene_model.done      # 基因模型 + SV 叠加图完成标记(sv_gene_model)
 {outdir}/{comp}/mei/mei.done                    # MEI 分析完成标记(产物与缓存在 mei/ 内)
 {outdir}/{comp}/tra_te/tra_te.done              # TE 介导易位分析完成标记(5 TSV + figs/ 4 图)
+{outdir}/{comp}/tra_te/tra_event_checkpoint.tsv   # TRA 事件检查点(n_events/n_breakpoints/has_tra);0 事件时下游只写占位文件
+{outdir}/{comp}/tra_te/bp_motif/bp_motif.done   # TRA 断点序列层完成标记(stage4-7 TSV + verify_te_strata.tsv + figs/ 4 图(motif_enrichment/composition_kmer/mechanism/context);homer/ 为 HOMER de novo 分支,另有 homer/homer.done)
 
 # 跨对比
 {outdir}/sv_diff_analysis/sv_diff_analysis.done # 组间 SV 差异分析完成标记(pbsv_sv_diff_analysis.py)
@@ -75,6 +79,18 @@ config 位于 `Params.sv.<段>` 下(**注意**:`dist` 例外,读
 | `Params.sv.mei.force_rerun` / `.enabled` | `--force-rerun` / — | false / true | 强制重算;`enabled` 供 node.py 注册门控 |
 | `Params.sv.tra_te.n_perm` | `--n-perm` | 1000 | TRA 断点 TE 富集的置换次数(单断点采样;双断点对数固定 2×n_perm) |
 | `Params.sv.tra_te.seed` | `--seed` | 42 | 置换随机种子(可复现) |
+| `Params.sv.tra_bp_motif.enabled` | — | true | node.py 注册门控(sv_tra_te + sv_tra_bp_motif 整条链) |
+| `Params.sv.tra_bp_motif.window` | `-w` | 250 | 断点簇两侧半窗(bp),窗长 2w+1 |
+| `Params.sv.tra_bp_motif.bg_per_bp` | `-k` | 10 | 每断点簇每套背景的对照窗数 |
+| `Params.sv.tra_bp_motif.kmer` | `-K` | 6 | canonical k-mer 富集的 k |
+| `Params.sv.tra_bp_motif.seed` | `-r` | 42 | 背景抽样与零分布配对随机种子 |
+| `Params.sv.tra_bp_motif.pwm_threshold` | `--pwm-threshold` | 0.8 | TF PWM 命中阈值(占最大可得分比例) |
+| `Params.sv.tra_bp_motif.max_events` | `-n` | 0 | 冒烟用事件上限(0=全部) |
+| `Params.sv.tra_bp_motif.dpi` | `--dpi` | 300 | 图件分辨率 |
+| `Params.sv.tra_bp_motif.motif_dir` | `-m` | "" | HOMER .motif PWM 目录;空=模块自带 `modules/sv/assets/motif_lib` |
+| `Params.sv.tra_bp_motif.homer.enabled` | — | true | HOMER de novo 分支门控 |
+| `Params.sv.tra_bp_motif.homer.len` | `-len` | `6,8,10` | HOMER motif 长度列表 |
+| `Params.sv.tra_bp_motif.homer.score` | `-S` | 8 | 每个长度报告的 motif 数 |
 | (threads) | — | 4(sv_mei) 等 | `rule_res` 可覆盖 |
 | (mem_mb) | — | 8000 / 16000(mei) | 资源声明 |
 
@@ -108,6 +124,19 @@ python modules/sv/bin/utils/tra_te_analysis.py \
     -o out/young_vs_aged/tra_te \
     --threads 4 --n-perm 1000 --seed 42
 
+# TRA 断点基序(stage4-7, 消费 tra_te 产物;HOMER 分支见 rules)
+python modules/sv/bin/utils/tra_bp_motif.py \
+    -e out/young_vs_aged/tra_te/tra_events_annotated.tsv \
+    -H out/young_vs_aged/tra_te/stage3_homology.tsv \
+    -f ref/genome.fa -x ref/genome.fa.fai -t ref/rmsk_TE.lifted.bed \
+    -c ref/telocen.bed -m modules/sv/assets/motif_lib \
+    -s out/germline_sv/young1/young1.sv.vcf.gz \
+    -s out/germline_sv/aged1/aged1.sv.vcf.gz \
+    -o out/young_vs_aged/tra_te/bp_motif
+python modules/sv/bin/utils/verify_te_strata.py -i out/young_vs_aged/tra_te/bp_motif
+python modules/sv/bin/utils/tra_bp_motif_figures.py \
+    -i out/young_vs_aged/tra_te/bp_motif -c ref/telocen.bed -x ref/genome.fa.fai
+
 # 跨组差异 + OncoPrint(分组映射走 JSON 对象,name: path 自定义格式已废除)
 python modules/sv/bin/pbsv_sv_diff_analysis.py -o out/sv_diff_analysis \
     -s 10000 --groups-json '{"young_vs_aged": "out/young_vs_aged/young_vs_aged_only.vcf"}' -f png
@@ -139,6 +168,12 @@ python modules/sv/bin/run_OncoPrint.py --cosmic_file cosmic_cancer_genes.txt \
   HSP(High-scoring Segment Pair,高分配对片段,blastn 局部比对块,
   §7.1)≥100bp,T3),附 4 图套件(enrichment/family pairs/homology/
   panorama);
+- **sv_tra_bp_motif**:TRA 断点序列层分析(stage4-7,接 sv_tra_te 产物,
+  方法见 §3.5)——断点簇参考窗 vs 双背景(uniform 与 GC+TE 上下文匹配)
+  的组成/结构基序/TF PWM/k-mer 富集、连接处微同源与逐事件机制判定
+  (TE-NAHR / microhomology-altEJ / short-MH / blunt-NHEJ-like),附 TE 类别
+  分层混淆检查(verify_te_strata)与 4 图套件(motif enrichment/composition/mechanism/context);HOMER de novo
+  分支(sv_tra_bp_motif_homer)为可选;
 - **sv_exp_circos / sv_gene_model**:特异 SV 的全基因组 circos 视图
   (INS 分箱)与指定基因(`Params.genes`)的基因结构 + SV 断点叠加图;
 - **sv_diff_analysis**:`-s` 阈值划分大/小 SV,跨对比比较 SV 负荷与
@@ -162,6 +197,7 @@ TE 联系起来(TE 介导的重排、逆转录转座插入),OncoPrint 汇总驱�
 | §3.2 poly(A)/TSD 指纹 | 指纹检测算法 + TPRT 生物学原理 | `bin/mei_analysis.py` 的 fingerprint 步骤 |
 | §3.3 TRA/TE-TE 重组 | T0-T3 证据漏斗、统计设计、SURVIVOR 行为定性、序列级同源验证(含序列背景规格) | `bin/utils/tra_te_analysis.py` |
 | §3.4 年轻插入验证 | INS 转座判定、定年筛选、VAF 验证 | `bin/utils/te_age_analysis.py` + `bin/mei_analysis.py` 事件表 |
+| §3.5 TRA 断点基序 | 断点窗双背景、组成/基序/PWM/k-mer 富集、微同源与机制判定、TE 分层混淆检查 | `bin/utils/tra_bp_motif.py` + `bin/utils/tra_bp_motif_figures.py` + `bin/utils/verify_te_strata.py`(全文推导见 `bin/utils/TRA_BP_MOTIF_METHODS.md`) |
 
 ### 3.0 约定
 
@@ -817,6 +853,80 @@ simple/microsatellite = 串连重复扩张, 非转座。
 
 1. VAF 取自 caller 的 AD, 未回 BAM 独立复核跨断点读数;
 
+
+### 3.5 TRA 断点基序 —— 方法文档(stage 4-7)
+
+日期: 2026-12 收编为模块规则(sv_tra_bp_motif 系列)
+前置: §3.3(sv_tra_te 产物 `tra_events_annotated.tsv` / `stage3_homology.tsv`)。
+完整方法推导、关键结果与局限见 `bin/utils/TRA_BP_MOTIF_METHODS.md`;这里
+给出与规则/参数一致的口径摘要。
+
+#### 一、输入契约
+
+- 事件表与同源表来自 sv_tra_te(`{outdir}/{comp}/tra_te/`),读入列:
+  chrom1/pos1/chrom2/pos2/grp(组标签,数据驱动)/key;
+- 参考 FASTA(+ `.fai`,随机访问取窗)、TE BED(位置 TE 归属 + family/
+  class 标签)、可选端粒/着丝粒 BED(上下文与基因组期望);
+- 逐样本 SV VCF(规则从 `vcf_dir` + `vcf_suffix` 按 comparison 的
+  control/experimental 样本派生)用于恢复 BND 连接形态(合并 VCF 丢失
+  STRANDS);
+- 基序库: 模块自带 `modules/sv/assets/motif_lib/*.motif`(HOMER .motif
+  格式,10 个 TF PWM:ctcf/ctcf-mys/yy1/sp1/nrf1/e2f1/ap1/cmyc/ets1/usf1),
+  可经 `Params.sv.tra_bp_motif.motif_dir` 覆盖。
+
+#### 二、分析步骤
+
+1. **断点簇**: 每个事件 2 个断点;同一染色体 500 bp 内合并(避免 SURVIVOR
+   CIPOS ±109 造成的近重复伪重复)。代表位点取 ±window(默认 250 bp,
+   501 bp 窗),长度 <60% 的窗(染色体末端)丢弃。
+2. **双背景**: 每代表位点取 K=10 窗,距任一断点 ≥10 kb:`bg_uniform`(同
+   染色体均匀)与 `bg_matched`(同位置 TE 归属一致且窗口 GC 差 ≤5 个百
+   分点)。`bg_matched` 控制 GC 与 TE 成员身份,但不控制 TE 家族(由第 7
+   步分层检查补)。
+3. **组成(stage4)**: GC、CpG O/E、最长同聚物、最长单/二/三/四核苷酸
+   串联重复、嘌呤串长度、30 bp 内最高 AT 比例;MWU 对两套背景。
+4. **结构基序(stage5a)**: 逐窗 presence — G4(G-rich `(G{3,}N{1,7}){3}G{3,}`
+   与 C-rich 镜像)、L1 内切酶共识 `TTTTAA|TTAAAA`(strict)与
+   `TTTTA|TAAAA`(relaxed)、Z-DNA `(CG){4,}` 或 `(CA){5,}|(TG){5,}`、
+   反向重复(8-mer 种子 + 下游反向互补,0-12 bp 间隔,外延 stem ≥8 bp)、
+   正向重复(同种子,1-20 bp 间隔)、AG 镜像 `(AG|GA){6,}`(H-DNA)、
+   poly-A/T `A{10,}|T{10,}`、端粒重复 `TTAGGG|CCCTAA`(单拷贝与 ×2 串联)。
+5. **TF PWM(stage5b)**: HOMER `.motif` 概率矩阵双链扫描,log-odds vs 均匀
+   背景,命中 = 最优得分 ≥ pwm_threshold(默认 0.8)× 最大可得分。
+6. **k-mer(stage5c)**: canonical(链合并)k-mer 计数,计数级 Fisher 对
+   `bg_matched` 背景,BH-FDR。
+7. **连接处微同源(stage7)**: 40 bp 参考侧翼 x/y(bp1 左右)与 u/v(bp2
+   左右);四种 BND 连接几何 A `t[p[`=x|v、B `t]p]`=x|rc(u)、C `]p]t`=u|y、
+   D `[p[t`=rc(v)|y;逐几何最长 suffix-prefix overlap(≤30 bp)。called 几何
+   取自逐样本 BND ALT(两 mates 各 200 bp 内匹配);无匹配者默认 A 并标
+   `merged_default`。零分布 = 两簇各抽一个 matched 背景位置对、取四几何
+   最大值。
+8. **机制判定(优先级)**: `TE-NAHR`(stage3 blastn ident ≥90% 且 HSP
+   ≥100 bp)> `microhomology-altEJ`(called MH ≥4 bp)> `short-MH`
+   (2-3 bp)> `blunt-NHEJ-like`(≤1 bp);结构标签(G4/ Z-DNA/ AG-mirror/
+   端粒重复/ L1 EN)单独记录、不参与判定。
+9. **分层检查**: NAHR vs 非 NAHR(stage5_stratified.tsv);TE 类别分层
+   LTR/LINE/SINE/nonTE(verify_te_strata.tsv,由 windows_all.tsv 重算关键
+   检验)用于排除 TE 家族构成混淆。
+10. **HOMER de novo(可选分支)**: `findMotifs.pl` 以 windows_bp.fa 对
+    windows_bg_matched.fa,-len `6,8,10`、-S 8,在 HOMER SIF 中运行
+    (`Params.sv.tra_bp_motif.homer.enabled` 门控)。
+
+#### 三、统计口径
+
+窗级 presence、Fisher 双侧、Woolf 95% CI odds ratio、按背景对全部基序
+BH-FDR;组成用 Mann-Whitney U;k-mer 用计数级 Fisher。全部 p 值为探索
+性(断点数有限)。
+
+#### 四、局限
+
+- 连接处序列未被拼装(pbsv BND 无 SVINSSEQ),微同源是参考侧翼 proxy;
+- `bg_matched` 未控制 TE 家族,靠窗级分层检查部分弥补,n 有限;
+- TF PWM 来自人/鼠 HOMER 矩阵,命中是序列相似性而非结合证据;
+- 1v1 等小样本设计下组标签只表示个体存在与否;
+- caller 与 SURVIVOR 合并坐标可差至 CIPOS 窗。
+
+---
 
 ## 4. 参考文献
 

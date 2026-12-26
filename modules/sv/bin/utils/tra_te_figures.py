@@ -83,7 +83,7 @@ def fig1_enrichment(s1, outdir, n_ev=None, n_rep=2000, seed=42, dpi=300):
     ax.set_ylabel('permutation count')
     ax.legend(frameon=False, fontsize=8)
 
-    fig.savefig(os.path.join(outdir, 'fig1_stage1_enrichment.png'), dpi=dpi)
+    fig.savefig(os.path.join(outdir, 'stage1_enrichment.png'), dpi=dpi)
     plt.close(fig)
 
 
@@ -116,7 +116,7 @@ def fig2_pairs(s2, outdir, dpi=300):
     ax.set_xlabel('both-TE events')
     ax.set_title('TE family pairing (obs vs expectation, exp>=1 only)')
     ax.legend(frameon=False, fontsize=8, loc='lower right')
-    fig.savefig(os.path.join(outdir, 'fig2_stage2_family_pairs.png'), dpi=dpi)
+    fig.savefig(os.path.join(outdir, 'stage2_family_pairs.png'), dpi=dpi)
     plt.close(fig)
 
 
@@ -164,7 +164,7 @@ def fig3_homology(s3, outdir, dpi=300):
     ax.set_title('TE-copy homology per event')
     ax.legend(frameon=False, fontsize=8)
 
-    fig.savefig(os.path.join(outdir, 'fig3_stage3_homology.png'), dpi=dpi)
+    fig.savefig(os.path.join(outdir, 'stage3_homology.png'), dpi=dpi)
     plt.close(fig)
 
 
@@ -282,7 +282,7 @@ def fig4_panorama(ev, s3, outdir, fai=None, dpi=300):
     ax.set_title('TRA panorama: inter-chromosomal events\n'
                  f'(n={len(ev)} links; red = NAHR-grade homology)',
                  fontsize=11, pad=18)
-    fig.savefig(os.path.join(outdir, 'fig4_tra_panorama.png'), dpi=dpi)
+    fig.savefig(os.path.join(outdir, 'tra_panorama.png'), dpi=dpi)
     plt.close(fig)
 
 

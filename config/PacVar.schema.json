@@ -1459,6 +1459,78 @@
           }
         }
       },
+      "sv_tra_te": {
+        "type": "dict",
+        "required": false,
+        "properties": {
+          "threads": {
+            "type": "int",
+            "required": false
+          },
+          "mem_mb": {
+            "type": "int",
+            "required": false
+          }
+        }
+      },
+      "sv_tra_event_checkpoint": {
+        "type": "dict",
+        "required": false,
+        "properties": {
+          "mem_mb": {
+            "type": "int",
+            "required": false
+          }
+        }
+      },
+      "sv_tra_bp_motif": {
+        "type": "dict",
+        "required": false,
+        "properties": {
+          "threads": {
+            "type": "int",
+            "required": false
+          },
+          "mem_mb": {
+            "type": "int",
+            "required": false
+          }
+        }
+      },
+      "sv_tra_bp_motif_figures": {
+        "type": "dict",
+        "required": false,
+        "properties": {
+          "mem_mb": {
+            "type": "int",
+            "required": false
+          }
+        }
+      },
+      "sv_tra_bp_motif_homer": {
+        "type": "dict",
+        "required": false,
+        "properties": {
+          "threads": {
+            "type": "int",
+            "required": false
+          },
+          "mem_mb": {
+            "type": "int",
+            "required": false
+          }
+        }
+      },
+      "sv_tra_bp_motif_strata": {
+        "type": "dict",
+        "required": false,
+        "properties": {
+          "mem_mb": {
+            "type": "int",
+            "required": false
+          }
+        }
+      },
       "sv_mei": {
         "type": "dict",
         "required": false,
@@ -2869,6 +2941,98 @@
             "type": "int",
             "required": false,
             "default": 300
+          }
+        }
+      },
+      "tra_te": {
+        "type": "dict",
+        "nullable": true,
+        "required": false,
+        "properties": {
+          "n_perm": {
+            "type": "int",
+            "required": false,
+            "default": 1000
+          },
+          "seed": {
+            "type": "int",
+            "required": false,
+            "default": 42
+          }
+        }
+      },
+      "tra_bp_motif": {
+        "type": "dict",
+        "nullable": true,
+        "required": false,
+        "properties": {
+          "enabled": {
+            "type": "bool",
+            "required": false,
+            "default": true
+          },
+          "window": {
+            "type": "int",
+            "required": false,
+            "default": 250
+          },
+          "bg_per_bp": {
+            "type": "int",
+            "required": false,
+            "default": 10
+          },
+          "kmer": {
+            "type": "int",
+            "required": false,
+            "default": 6
+          },
+          "seed": {
+            "type": "int",
+            "required": false,
+            "default": 42
+          },
+          "pwm_threshold": {
+            "type": "float",
+            "required": false,
+            "default": 0.8
+          },
+          "max_events": {
+            "type": "int",
+            "required": false,
+            "default": 0
+          },
+          "dpi": {
+            "type": "int",
+            "required": false,
+            "default": 300
+          },
+          "motif_dir": {
+            "type": "str",
+            "required": false,
+            "default": "",
+            "path": "dir"
+          },
+          "homer": {
+            "type": "dict",
+            "nullable": true,
+            "required": false,
+            "properties": {
+              "enabled": {
+                "type": "bool",
+                "required": false,
+                "default": true
+              },
+              "len": {
+                "type": "str",
+                "required": false,
+                "default": "6,8,10"
+              },
+              "score": {
+                "type": "int",
+                "required": false,
+                "default": 8
+              }
+            }
           }
         }
       },

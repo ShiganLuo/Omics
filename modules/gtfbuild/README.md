@@ -230,7 +230,7 @@ fire_annotate/nucpos/read_bed 不受影响）：
 - GTF：`#!genome-build`（目标组装）、`#!annotation-source`（来源注释）、
   `#!annotation-method`（投射方法）、`#!note`（提示为投射注释）。
 - BED：`#target-genome`、`#lifted-from`（来源 BED + 投射方法）、`#note`、
-  列名行 `#chrom start end name score strand family_id class_id`。
+  列名行 `#chrom start end subfamily_id score strand family_id class_id`。
 
 ## 局限
 

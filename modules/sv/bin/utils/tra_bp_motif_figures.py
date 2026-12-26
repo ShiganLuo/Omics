@@ -23,19 +23,26 @@ C_YOUTH, C_AGED, C_SHARED = '#4C72B0', '#C44E52', '#55A868'
 C_ENR, C_DEP, C_NS = '#C44E52', '#4C72B0', '#BBBBBB'
 
 
+def _read_tsv(path):
+    try:
+        return pd.read_csv(path, sep='\t')
+    except pd.errors.EmptyDataError:
+        return pd.DataFrame()
+
+
 def load(indir):
     d = {}
-    d['comp'] = pd.read_csv(os.path.join(indir, 'stage4_composition.tsv'), sep='\t')
-    d['motif'] = pd.read_csv(os.path.join(indir, 'stage5_motif_enrichment.tsv'), sep='\t')
-    d['kmer'] = pd.read_csv(os.path.join(indir, 'stage6_kmer.tsv'), sep='\t')
-    d['mh'] = pd.read_csv(os.path.join(indir, 'stage7_junction_mh.tsv'), sep='\t')
-    d['bps'] = pd.read_csv(os.path.join(indir, 'windows_features.tsv'), sep='\t')
+    d['comp'] = _read_tsv(os.path.join(indir, 'stage4_composition.tsv'))
+    d['motif'] = _read_tsv(os.path.join(indir, 'stage5_motif_enrichment.tsv'))
+    d['kmer'] = _read_tsv(os.path.join(indir, 'stage6_kmer.tsv'))
+    d['mh'] = _read_tsv(os.path.join(indir, 'stage7_junction_mh.tsv'))
+    d['bps'] = _read_tsv(os.path.join(indir, 'windows_features.tsv'))
     bp_path = os.path.join(indir, 'breakpoints.tsv')
     d['breakpoints'] = pd.read_csv(bp_path, sep='\t') if os.path.exists(bp_path) else None
     return d
 
 
-def fig5_motif_enrichment(motif, outdir, dpi=300):
+def fig5_motif_enrichment(motif, outdir, dpi=300, window_len=0):
     """log2 OR (matched background) for structural motifs and TF PWMs."""
     struct = motif[motif.kind == 'structural'].copy()
     tf = motif[motif.kind == 'TF_PWM'].copy()
@@ -64,9 +71,10 @@ def fig5_motif_enrichment(motif, outdir, dpi=300):
         ax.set_yticklabels(labels, fontsize=7.5)
         ax.set_xlabel('log2 odds ratio vs matched background')
         ax.set_title(title)
-    fig.suptitle('fig5 breakpoint motif enrichment (501bp windows; FDR<0.05 colored)',
+    win_tag = f'{window_len}bp windows; ' if window_len else ''
+    fig.suptitle(f'breakpoint motif enrichment ({win_tag}FDR<0.05 colored)',
                  fontsize=10, y=1.02)
-    fig.savefig(os.path.join(outdir, 'fig5_motif_enrichment.png'), dpi=dpi)
+    fig.savefig(os.path.join(outdir, 'motif_enrichment.png'), dpi=dpi)
     plt.close(fig)
 
 
@@ -99,9 +107,11 @@ def fig6_composition_kmer(comp, kmer, outdir, dpi=300):
                        rotation=0)
     ax.axvline(0, color='#666666', lw=0.8, ls='--')
     ax.set_xlabel('log2 OR vs matched background')
-    ax.set_title('top enriched canonical 6-mers (ranked by FDR)')
-    fig.suptitle('fig6 composition and k-mer background', fontsize=10, y=1.02)
-    fig.savefig(os.path.join(outdir, 'fig6_composition_kmer.png'), dpi=dpi)
+    k = len(str(top.kmer.iloc[0])) if len(top) else 0
+    ax.set_title(f'top enriched canonical {k}-mers (ranked by FDR)' if k
+                 else 'top enriched canonical k-mers (ranked by FDR)')
+    fig.suptitle('composition and k-mer background', fontsize=10, y=1.02)
+    fig.savefig(os.path.join(outdir, 'composition_kmer.png'), dpi=dpi)
     plt.close(fig)
 
 
@@ -113,10 +123,12 @@ def fig7_mechanism(mh, outdir, dpi=300):
     order = ['TE-NAHR', 'microhomology-altEJ', 'short-MH', 'blunt-NHEJ-like']
     ct = pd.crosstab(mh.mechanism, mh.grp).reindex(order).fillna(0)
     bottom = np.zeros(len(ct))
-    for grp, color in (('youth', C_YOUTH), ('aged', C_AGED), ('shared', C_SHARED)):
-        if grp in ct.columns:
-            ax.bar(ct.index, ct[grp].values, bottom=bottom, label=grp, color=color)
-            bottom += ct[grp].values
+    palette = [C_YOUTH, C_AGED, C_SHARED, '#8172B3', '#937860', '#DA8BC3']
+    grp_order = [g for g in pd.unique(mh.grp.dropna()) if g in ct.columns]
+    for i, grp in enumerate(grp_order):
+        ax.bar(ct.index, ct[grp].values, bottom=bottom, label=grp,
+               color=palette[i % len(palette)])
+        bottom += ct[grp].values
     ax.set_xticks(range(len(ct.index)))
     ax.set_xticklabels(ct.index, rotation=20, ha='right', fontsize=7)
     ax.set_ylabel('events')
@@ -133,8 +145,8 @@ def fig7_mechanism(mh, outdir, dpi=300):
     ax.set_ylabel('events')
     ax.set_title('reference-flank microhomology')
     ax.legend(fontsize=7, frameon=False)
-    fig.suptitle('fig7 mechanism classification', fontsize=10, y=1.02)
-    fig.savefig(os.path.join(outdir, 'fig7_mechanism.png'), dpi=dpi)
+    fig.suptitle('mechanism classification', fontsize=10, y=1.02)
+    fig.savefig(os.path.join(outdir, 'mechanism.png'), dpi=dpi)
     plt.close(fig)
 
 
@@ -192,9 +204,24 @@ def fig8_context(bps_feats, breakpoints, telocen_bed, fai, outdir, dpi=300):
         ax.legend(fontsize=7, frameon=False)
     else:
         ax.text(0.5, 0.5, 'breakpoints.tsv not found', ha='center')
-    fig.suptitle('fig8 breakpoint context', fontsize=10, y=1.02)
-    fig.savefig(os.path.join(outdir, 'fig8_context.png'), dpi=dpi)
+    fig.suptitle('breakpoint context', fontsize=10, y=1.02)
+    fig.savefig(os.path.join(outdir, 'context.png'), dpi=dpi)
     plt.close(fig)
+
+
+
+def write_placeholder_figures(outdir):
+    """Placeholder panels for an event-less comparison (same filenames)."""
+    names = ('motif_enrichment.png', 'composition_kmer.png',
+             'mechanism.png', 'context.png')
+    for name in names:
+        fig, ax = plt.subplots(figsize=(5, 3))
+        ax.text(0.5, 0.5, 'no TRA events (0 events) — placeholder',
+                ha='center', va='center', fontsize=10, color='#555555')
+        ax.set_axis_off()
+        fig.savefig(os.path.join(outdir, name), dpi=300)
+        plt.close(fig)
+
 
 
 def main():
@@ -210,7 +237,18 @@ def main():
     outdir = args.outdir or os.path.join(args.indir, 'figs')
     os.makedirs(outdir, exist_ok=True)
     d = load(args.indir)
-    fig5_motif_enrichment(d['motif'], outdir, dpi=args.dpi)
+    if all(len(d[k]) == 0 for k in ('comp', 'motif', 'kmer', 'mh',
+                                    'bps')):
+        write_placeholder_figures(outdir)
+        print('[empty] no TRA events; placeholder figures written to', outdir)
+        return
+    window_len = 0
+    bp_fa = os.path.join(args.indir, 'windows_bp.fa')
+    if os.path.exists(bp_fa):
+        with open(bp_fa) as fh:
+            fh.readline()
+            window_len = len(fh.readline().strip())
+    fig5_motif_enrichment(d['motif'], outdir, dpi=args.dpi, window_len=window_len)
     fig6_composition_kmer(d['comp'], d['kmer'], outdir, dpi=args.dpi)
     fig7_mechanism(d['mh'], outdir, dpi=args.dpi)
     fig8_context(d['bps'], d['breakpoints'], args.telocen_bed, args.fai, outdir, dpi=args.dpi)

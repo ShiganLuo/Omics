@@ -361,14 +361,14 @@ def load_track_coverage(
 
 
 def parse_features(path: str) -> pd.DataFrame:
-    """Parse a feature annotation file (rmsk TE GTF or 7-column BED).
+    """Parse a feature annotation file (rmsk TE GTF or canonical TE BED).
 
     Parameters
     ----------
     path : str
-        GTF (``gene_id``/``family_id``/``class_id`` attributes) or BED
-        (``chrom start end strand gene_id family_id class_id``,
-        optional header).
+        GTF (``gene_id``/``family_id``/``class_id`` attributes) or canonical
+        TE BED (header ``#chrom start end subfamily_id score strand
+        family_id class_id``; legacy 7-col GENCODE header also accepted).
 
     Returns
     -------
@@ -408,18 +408,41 @@ def parse_features(path: str) -> pd.DataFrame:
                     }
                 )
     else:
-        with open(path) as handle:
-            first = handle.readline()
         header: Optional[List[str]] = None
-        if first.lower().startswith("chrom"):
-            header = first.rstrip("\n").split("\t")
-        table = pd.read_csv(path, sep="\t", header=0 if header else None)
-        if header is None:
-            table.columns = ["chrom", "start", "end", "strand", "gene_id", "family_id", "class_id"][
-                : table.shape[1]
-            ]
-        rename = {"gene_id": "name", "family_id": "family", "class_id": "class"}
-        table = table.rename(columns=rename)
+        header_line = None
+        first_ncol = 8
+        with open(path) as handle:
+            for lineno, line in enumerate(handle):
+                if not line.strip() or line.startswith(("track", "browser")):
+                    continue
+                f = line.rstrip("\n").split("\t")
+                if line.startswith("#") or f[0].strip().lower() in ("chrom", "chr"):
+                    names = [x.lstrip("#").strip() for x in f]
+                    if ("start" in names and "end" in names
+                            and "family_id" in names and "class_id" in names):
+                        header = names
+                        header_line = lineno
+                    continue
+                first_ncol = len(f)
+                break
+        if header:
+            sub = next((n for n in ("subfamily_id", "gene_id", "name")
+                        if n in header), header[3])
+            table = pd.read_csv(path, sep="\t", comment="#", header=None,
+                                names=header,
+                                skiprows=int(header_line or 0) + 1)
+            table = table.rename(columns={sub: "name", "family_id": "family",
+                                          "class_id": "class"})
+        else:
+            table = pd.read_csv(path, sep="\t", header=None, comment="#")
+            if table.shape[1] >= 8:
+                table = table.iloc[:, [0, 1, 2, 3, 6, 7]]
+            elif table.shape[1] >= 7:
+                table = table.iloc[:, [0, 1, 2, 4, 5, 6]]
+            else:
+                table = table.iloc[:, [0, 1, 2]]
+            table.columns = ["chrom", "start", "end", "name", "family",
+                             "class"][: table.shape[1]]
         needed = ["chrom", "start", "end"]
         missing = [c for c in needed if c not in table.columns]
         if missing:

@@ -387,10 +387,14 @@ def mode_merge(
 def _parse_te_bed(bed_path: str) -> Dict[str, Tuple[str, str]]:
     """Parse a TE BED file and return a mapping of TE subfamily -> (family_id, class_id).
 
-    Expected format (with header, tab-separated):
-        chrom\\tstart\\tend\\tstrand\\tgene_id\\tfamily_id\\tclass_id
+    Expected format (canonical 8-col TE BED with header, tab-separated):
+        #chrom\tstart\tend\tsubfamily_id\tscore\tstrand\tfamily_id\tclass_id
 
-    The same ``gene_id`` may appear on multiple rows (one per exon segment).
+    Columns are resolved by header name (subfamily_id / family_id / class_id;
+    also accepts gene_id or name as the subfamily column and '#'-prefixed
+    headers). Headerless input falls back to the canonical 8-col positions.
+
+    The same subfamily may appear on multiple rows (one per TE copy).
     When ``family_id`` or ``class_id`` disagrees across rows, the **first**
     occurrence wins — consistent with the previous set-based behaviour, where
     a gene was either in the TE set or not.
@@ -399,22 +403,36 @@ def _parse_te_bed(bed_path: str) -> Dict[str, Tuple[str, str]]:
         bed_path: Path to the TE BED file.
 
     Returns:
-        Dict mapping gene_id -> (family_id, class_id).
+        Dict mapping subfamily_id -> (family_id, class_id).
     """
     result: Dict[str, Tuple[str, str]] = {}
+    idx = {"subfamily": 3, "family": 6, "class": 7}
     with open(bed_path, "r", encoding="utf-8") as fh:
-        fh.readline()
         for line in fh:
             line = line.strip()
-            if not line or line.startswith("#"):
+            if not line or line.startswith("track") or line.startswith("browser"):
                 continue
             parts = line.split("\t")
-            if len(parts) < 7:
+            if line.startswith("#") or parts[0].strip().lower() in ("chrom", "chr"):
+                names = [x.lstrip("#").strip() for x in parts]
+                if "start" in names and "end" in names and "family_id" in names \
+                        and "class_id" in names:
+                    sub = next((n for n in ("subfamily_id", "gene_id", "name")
+                                if n in names), None)
+                    idx = {
+                        "subfamily": names.index(sub) if sub else 3,
+                        "family": names.index("family_id"),
+                        "class": names.index("class_id"),
+                    }
                 continue
-            gene_id = parts[4]
-            if gene_id in result:
+            if len(parts) < 4:
                 continue
-            result[gene_id] = (parts[5], parts[6])
+            sub_val = parts[idx["subfamily"]] if len(parts) > idx["subfamily"] else ""
+            fam_val = parts[idx["family"]] if len(parts) > idx["family"] else ""
+            cls_val = parts[idx["class"]] if len(parts) > idx["class"] else ""
+            if not sub_val or sub_val in result:
+                continue
+            result[sub_val] = (fam_val, cls_val)
     return result
 
 
@@ -469,8 +487,9 @@ def annotate_gene_type(
 
     Args:
         adata: AnnData object whose ``var_names`` are gene symbols / TE names.
-        te_bed: Path to the TE BED file (chrom, start, end, strand, gene_id,
-            family_id, class_id).
+        te_bed: Path to the TE BED file (header: #chrom start end subfamily_id
+            score strand family_id class_id; legacy 7-col GENCODE layout also
+            accepted via header names).
         gene_tsv: Path to the gene annotation TSV (gene_id, gene_name,
             gene_type).
     """

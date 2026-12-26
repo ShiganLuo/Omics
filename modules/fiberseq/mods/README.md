@@ -14,7 +14,7 @@ split/top_loci 输入,经 `sigtest_dir` 接线)。
 | 输入 | 说明 |
 |---|---|
 | `indir`(默认 `common/4_elements`)per-sample | `{s}.{mod_type}.bed.gz`(默认 `m6a`)、`{s}.msp.bed.gz`;fire_peaks 轴另需 `{s}.fire_peaks.bed`(均为上游 4_elements 产物) |
-| `te_bed` 或 `genome.repeat_bed`(TE 轴,必填) | RepeatMasker TE BED:第 4 列 subfamily、第 7 列 family、第 8 列 class |
+| `te_bed` 或 `genome.repeat_bed`(TE 轴,必填) | canonical TE BED:第 4 列 subfamily_id、第 7 列 family_id、第 8 列 class_id |
 | `sigtest_dir` | sigtest 模块输出根(默认 `{outdir}/sigtest`);split/top_loci 消费其中 `{contrast}/significance_test.tsv` |
 | `contrasts` | 对比名列表(驱动 `{contrast}` wildcard) |
 | `Params.fiberseq_mods.group_samples` | 组 → 样本列表(node.py 从 meta 设计派生,勿手填) |

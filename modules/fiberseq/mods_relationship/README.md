@@ -20,7 +20,7 @@
 | 比对 BAM(带 jasmine MM/ML) | `inputs.mods_relationship.bam`(sample→路径) | 由 subworkflow 传入 `common/3_align_bam/<s>/<s>.fiberseq.fire.sorted.bam`;MAPQ<`min_mapq` 与 secondary 比对跳过,supplementary 保留 |
 | 参考基因组 | `genome.fasta` + `genome.fai_index` | 提取阶段需按染色体读取序列判 CpG 上下文 |
 | 基因 TSS 表(可选) | `genome.tss_bed` | 8 列 `genes_tss.bed`;缺失则跳过 genic 上下文分析 |
-| TE 注释(可选) | `genome.repeat_bed` | rmsk BED,第 8 列为 class;缺失则跳过 TE 上下文分析 |
+| TE 注释(可选) | `genome.repeat_bed` | canonical TE BED,第 8 列为 class_id;缺失则跳过 TE 上下文分析 |
 
 ### 输出(`{outdir}/fiberseq_analysis/mods_relationship/`)
 
@@ -202,7 +202,7 @@ CpG 胞嘧啶会被列出,未列出者无法与"未修饰"区分,不计入分母
 ### 5.4 上下文注释
 
 promoter = TSS±2 kb(genes_tss.bed;负链取 tss_end);gene body = min(tss,tes)..max(tss,tes)
-去掉 promoter(promoter 优先);其余为 intergenic。TE 类别取 rmsk BED 第 8 列('?'
+去掉 promoter(promoter 优先);其余为 intergenic。TE 类别取 canonical TE BED 第 8 列 class_id('?'
 后缀剥离,Unknown/Unspecified/Retroposon 归并 otherTE),类间优先级为
 SINE>LTR>LINE>DNA>Satellite>RC>otherTE,先占先得,未被任何 TE 覆盖的二联体记 nonTE;
 genic 与 TE 两套注释相互独立。区间先合并再做覆盖判定(`covered_mask`:排序起点 +

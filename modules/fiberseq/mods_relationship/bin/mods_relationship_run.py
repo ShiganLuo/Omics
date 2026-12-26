@@ -288,9 +288,10 @@ def load_annotation(tss_bed, te_bed):
     """Parse promoter/gene-body and TE-class intervals per chromosome.
 
     Promoter = TSS +/- 2000 bp; gene body = min(tss,tes)..max(tss,tes)
-    minus promoter (promoter wins). TE classes come from column 8 of the
-    rmsk BED; '?' suffixes are stripped and Unknown/Unspecified/
-    Retroposon collapse to otherTE. Intervals are merged per class.
+    minus promoter (promoter wins). TE classes come from column 8 (class_id)
+    of the canonical TE BED; '?' suffixes are stripped and
+    Unknown/Unspecified/Retroposon collapse to otherTE. Intervals are
+    merged per class.
     """
     ann = collections.defaultdict(
         lambda: {"promoter": ([], []), "gene_body": ([], []),

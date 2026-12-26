@@ -1,4 +1,9 @@
 shell.prefix("set -x; set -e;")
+include: "../modules/common/common.smk"
+comparisons_view = design_comparisons(
+    config.get("sample_params", {}).get("design") or {},
+    config.get("sample_params", {}).get("organism_samples") or {})
+comparisons_flat = {n: c for _oc in comparisons_view.values() for n, c in _oc.items()}
 from snakemake.logging import logger
 indir = config.get("Params", {}).get("workflow", {}).get("indir") or "data/fastq"
 outdir = config.get("Params", {}).get("workflow", {}).get("outdir") or "output"
@@ -495,6 +500,47 @@ module manta_somatic:
 logger.info(f"manta_somatic_config: {manta_somatic_config}")
 use rule manta_config_somatic from manta_somatic as Mutation_manta_config_somatic
 use rule manta_run_somatic from manta_somatic as Mutation_manta_run_somatic
+
+sv_params = config.get("Params", {}).get("sv", {})
+sv_outdir = f"{outdir}/variation/germline_sv_analysis"
+sv_config = {
+    "resources": config.get("resources", {}),
+    "ROOT_DIR": ROOT_DIR,
+    "OUTDIR_ROOT": outdir,
+    "env": config.get("env", {}),
+    "indir": manta_config["outdir"],
+    "outdir": sv_outdir,
+    "logdir": f"{logdir}/sample",
+    "logdir_combine": f"{logdir}/group",
+    "comparisons": comparisons_flat,
+    "vcf_dir": manta_config["outdir"],
+    "vcf_suffix": ".sv.vcf.gz",
+    "vcf_pattern": "{sample_id}/results/variants/candidateSV.vcf.gz",
+    "Params": {
+        "sv": sv_params
+    },
+    "genome": {
+        "fasta": genome_ref.get("fasta"),
+        "gtf": genome_ref.get("gtf"),
+        "fai": genome_ref.get("fai_index"),
+        "custom_gtf": genome_ref.get("custom_gtf"),
+        "custom_fasta": genome_ref.get("custom_fasta"),
+        "te_lib": genome_ref.get("te_lib"),
+        "repeat_bed": genome_ref.get("repeat_bed"),
+        "telocen_bed": genome_ref.get("telocen_bed")
+    }
+}
+module sv:
+    snakefile: "../modules/sv/sv.smk"
+    config: sv_config
+logger.debug(f"Mutation sv_config: {sv_config}")
+use rule sv_exp_specific from sv as Mutation_sv_exp_specific
+use rule sv_tra_te from sv as Mutation_sv_tra_te
+use rule sv_tra_event_checkpoint from sv as Mutation_sv_tra_event_checkpoint
+use rule sv_tra_bp_motif from sv as Mutation_sv_tra_bp_motif
+use rule sv_tra_bp_motif_strata from sv as Mutation_sv_tra_bp_motif_strata
+use rule sv_tra_bp_motif_homer from sv as Mutation_sv_tra_bp_motif_homer
+use rule sv_tra_bp_motif_figures from sv as Mutation_sv_tra_bp_motif_figures
 
 control_samples = config.get("sample_params", {}).get("control_samples", [])
 cnvkit_config = {

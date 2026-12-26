@@ -619,7 +619,8 @@ sv_config = {
         "custom_gtf": genome_ref.get("custom_gtf"),
         "custom_fasta": genome_ref.get("custom_fasta"),
         "te_lib": genome_ref.get("te_lib"),
-        "repeat_bed": genome_ref.get("repeat_bed")
+        "repeat_bed": genome_ref.get("repeat_bed"),
+        "telocen_bed": genome_ref.get("telocen_bed")
     }
 }
 module sv:
@@ -629,6 +630,11 @@ logger.debug(f"sv_config: {sv_config}")
 use rule sv_exp_specific from sv as PacVar_sv_exp_specific
 use rule sv_mei from sv as PacVar_sv_mei
 use rule sv_tra_te from sv as PacVar_sv_tra_te
+use rule sv_tra_bp_motif from sv as PacVar_sv_tra_bp_motif
+use rule sv_tra_event_checkpoint from sv as PacVar_sv_tra_event_checkpoint
+use rule sv_tra_bp_motif_strata from sv as PacVar_sv_tra_bp_motif_strata
+use rule sv_tra_bp_motif_homer from sv as PacVar_sv_tra_bp_motif_homer
+use rule sv_tra_bp_motif_figures from sv as PacVar_sv_tra_bp_motif_figures
 use rule sv_exp_circos from sv as PacVar_sv_exp_circos
 use rule sv_gene_model from sv as PacVar_sv_gene_model
 use rule sv_diff_analysis from sv as PacVar_sv_diff_analysis

@@ -59,7 +59,7 @@ DAG（与 `modules/censatbuild` 同定位）；样本流程只读注册路径（
 | 键 | 默认 | 说明 |
 |---|---|---|
 | `genome.fasta` / `genome.fai` | 必填 | 参考基因组与索引 |
-| `genome.te_bed` | 必填（repeat_universe） | 8 列 rmsk 风格 TE bed（chrom start end name . strand class family） |
+| `genome.te_bed` | 必填（repeat_universe） | canonical 8 列 TE BED：表头 `#chrom start end subfamily_id score strand family_id class_id`（按列名解析；兼容旧 7 列 GENCODE 表头） |
 | `genome.class_map` | 必填（sat_arrays） | 2 列 TSV：RepeatMasker repName 子串 → 卫星类（首个命中生效）；小鼠示例见 `classmaps/mouse.tsv` |
 | `Params.fiberseq_ref.repeatmasker.species` | 必填 | RepeatMasker `-species` 术语（如 `Mus musculus`） |
 | `...repeatmasker.famdb_dir` | 空 | FamDB runtime 目录（内含 `famdb.py` 与 `Libraries/famdb/*.h5`），作为 `FAMDB_DIR` 环境变量传给 RepeatMasker（RepeatMasker 4.2.4 + FamDB format 3.0 / Dfam 4.0 配套） |
@@ -115,7 +115,7 @@ DAG（与 `modules/censatbuild` 同定位）；样本流程只读注册路径（
 | `sat_arrays.bed` | 不能 | 需要 Satellite 类、repName 级命中区间与 `--rm-class Satellite` 过滤；TE GTF 无 majorSat 阵列且为投影坐标 |
 | `cen_core` / `telocen_regions.bed` 的着丝粒部分 | 不能 | 同上，cen_core 取每条染色体最长 majorSat 阵列 |
 | 卫星 k-mer 面板 | 不能 | 面板取卫星家族（GSAT_MM/SYNREP_MM）逐命中区间建 k-mer；TE GTF 里无这些命中 |
-| `repeat_universe.bed` 的 TE 部分 | 可以（需转换） | TE GTF 含 gene_id/family_id/class_id 属性，可转成 8 列 rmsk 风格 BED 喂 `--te-bed`；模块目前只收 BED，不直接读 GTF |
+| `repeat_universe.bed` 的 TE 部分 | 可以（需转换） | TE GTF 含 gene_id/family_id/class_id 属性，可转成 canonical 8 列 TE BED 喂 `--te-bed`；模块目前只收 BED，不直接读 GTF |
 | 端粒 `telomere_core/subtelomere` | 无关 | 不用 TE 注释，来自参考基因组端粒扫描 |
 
 **(c) 模块的做法与何时可以省掉 RepeatMasker**
@@ -154,9 +154,9 @@ GTF 存档，作为这种 T2T 原生注释复用。
 
 ### 3.4 repeat_universe：扫描线互斥分区
 
-输入 TE bed（8 列 rmsk：repName/repClass）与 sat_arrays；对每条 contig 把所有
+输入 TE bed（canonical 8 列：subfamily_id / family_id / class_id）与 sat_arrays；对每条 contig 把所有
 区间端点作为事件扫描线切分，每段 `[pos, next)` 依据"覆盖来源"定标签：
-仅 TE → `te`（class_id=repClass, family_id=repName）；仅卫星 → `sat`
+仅 TE → `te`（class_id=class_id, family_id=family_id）；仅卫星 → `sat`
 （class_id=`sat:<class>`, family_id=`NA`）；两者共存 → `te+sat`（标签取 TE）。
 同源区间重叠时"先起始者优先、同起点取更长"；相邻段标签相同则合并。输出 6 列
 `#chrom start end source class_id family_id`，行间严格互斥（供 repeatome 的

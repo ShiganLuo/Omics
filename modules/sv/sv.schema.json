@@ -29,6 +29,12 @@
     "nullable": true,
     "required": true
   },
+  "vcf_pattern": {
+    "type": "str",
+    "nullable": true,
+    "required": false,
+    "description": "Per-sample SV VCF path pattern relative to vcf_dir, with {sample_id} and {vcf_suffix} placeholders (default '{sample_id}/{sample_id}{vcf_suffix}'; manta layout '{sample_id}/results/variants/candidateSV.vcf.gz')."
+  },
   "ROOT_DIR": {
     "type": "str",
     "path": "dir",
@@ -360,6 +366,126 @@
                 "description": "图片格式(多种同时输出);合法值: png pdf svg ps eps tif tiff jpg jpeg pgf raw rgba(matplotlib 全集;R 侧 ggsave 设备集)"
               }
             }
+          },
+          "tra_te": {
+            "type": "dict",
+            "nullable": true,
+            "required": false,
+            "properties": {
+              "n_perm": {
+                "type": "int",
+                "nullable": true,
+                "required": false,
+                "default": 1000,
+                "description": "TRA 断点 TE 富集的置换次数(单断点采样;双断点对数固定 2×n_perm)"
+              },
+              "seed": {
+                "type": "int",
+                "nullable": true,
+                "required": false,
+                "default": 42,
+                "description": "置换随机种子(可复现)"
+              }
+            }
+          },
+          "tra_bp_motif": {
+            "type": "dict",
+            "nullable": true,
+            "required": false,
+            "properties": {
+              "enabled": {
+                "type": "bool",
+                "nullable": true,
+                "required": false,
+                "default": true,
+                "description": "Gate the sv_tra_te + sv_tra_bp_motif chain (TRA breakpoint motif mining) in node.py output registration."
+              },
+              "window": {
+                "type": "int",
+                "nullable": true,
+                "required": false,
+                "default": 250,
+                "description": "Half-window around each breakpoint cluster (bp); window = 2*window+1."
+              },
+              "bg_per_bp": {
+                "type": "int",
+                "nullable": true,
+                "required": false,
+                "default": 10,
+                "description": "Background windows per breakpoint cluster per background set (uniform and TE/GC-matched)."
+              },
+              "kmer": {
+                "type": "int",
+                "nullable": true,
+                "required": false,
+                "default": 6,
+                "description": "k for canonical k-mer enrichment."
+              },
+              "seed": {
+                "type": "int",
+                "nullable": true,
+                "required": false,
+                "default": 42,
+                "description": "Random seed for background windows and null microhomology pairs."
+              },
+              "pwm_threshold": {
+                "type": "float",
+                "nullable": true,
+                "required": false,
+                "default": 0.8,
+                "description": "TF PWM hit threshold as a fraction of the maximum attainable score."
+              },
+              "max_events": {
+                "type": "int",
+                "nullable": true,
+                "required": false,
+                "default": 0,
+                "description": "Smoke-test cap on analysed events (0 = all events)."
+              },
+              "dpi": {
+                "type": "int",
+                "nullable": true,
+                "required": false,
+                "default": 300,
+                "description": "Figure resolution for the fig5-fig8 panels."
+              },
+              "motif_dir": {
+                "type": "str",
+                "path": "dir",
+                "nullable": true,
+                "required": false,
+                "default": "",
+                "description": "Directory of HOMER .motif PWM files; empty = module default modules/sv/assets/motif_lib."
+              },
+              "homer": {
+                "type": "dict",
+                "nullable": true,
+                "required": false,
+                "properties": {
+                  "enabled": {
+                    "type": "bool",
+                    "nullable": true,
+                    "required": false,
+                    "default": true,
+                    "description": "Gate the HOMER de novo motif discovery branch (sv_tra_bp_motif_homer)."
+                  },
+                  "len": {
+                    "type": "str",
+                    "nullable": true,
+                    "required": false,
+                    "default": "6,8,10",
+                    "description": "HOMER findMotifs.pl -len motif length list."
+                  },
+                  "score": {
+                    "type": "int",
+                    "nullable": true,
+                    "required": false,
+                    "default": 8,
+                    "description": "HOMER findMotifs.pl -S number of motifs to report per length."
+                  }
+                }
+              }
+            }
           }
         }
       }
@@ -383,6 +509,18 @@
         "required": false
       },
       "fai": {
+        "type": "str",
+        "path": "file",
+        "nullable": true,
+        "required": false
+      },
+      "repeat_bed": {
+        "type": "str",
+        "path": "file",
+        "nullable": true,
+        "required": false
+      },
+      "telocen_bed": {
         "type": "str",
         "path": "file",
         "nullable": true,

@@ -424,8 +424,10 @@ def load_te_bed(bed_file: str) -> Tuple[Dict[str, tuple], Dict[str, str]]:
     Parameters
     ----------
     bed_file : str
-        TSV BED with columns: chrom, start, end, strand, gene_id,
-        family_id, class_id (header row required).
+        Canonical TE BED TSV with header: chrom, start, end, subfamily_id,
+        score, strand, family_id, class_id (the header may be '#'-prefixed;
+        column names are located by name, so a legacy 7-col GENCODE header
+        chrom/start/end/strand/gene_id/family_id/class_id is also accepted).
 
     Returns
     -------
@@ -441,21 +443,31 @@ def load_te_bed(bed_file: str) -> Tuple[Dict[str, tuple], Dict[str, str]]:
     raw: Dict[str, List[Tuple[int, int, str, str]]] = defaultdict(list)
     family_class: Dict[str, Counter] = defaultdict(Counter)
     with open(bed_file) as fh:
-        header = fh.readline().rstrip("\n").split("\t")
-        try:
-            idx = {name: header.index(name)
-                   for name in ("chrom", "start", "end", "family_id", "class_id")}
-        except ValueError as exc:
-            raise ValueError(
-                f"{bed_file} must carry chrom/start/end/family_id/class_id "
-                f"columns, got {header}") from exc
+        idx = None
         for line in fh:
+            if not line.strip() or line.startswith(("track", "browser")):
+                continue
             f = line.rstrip("\n").split("\t")
+            if line.startswith("#") or f[0].strip().lower() in ("chrom", "chr"):
+                names = [x.lstrip("#").strip() for x in f]
+                if all(c in names for c in ("chrom", "start", "end",
+                                            "family_id", "class_id")):
+                    idx = {name: names.index(name) for name in names}
+                    continue
+                continue
+            if idx is None:
+                raise ValueError(
+                    f"{bed_file} must carry a header with chrom/start/end/"
+                    f"family_id/class_id columns, got {f}")
             fam = f[idx["family_id"]]
             cls = f[idx["class_id"]]
             family_class[fam][cls] += 1
             raw[_norm_chrom(f[idx["chrom"]])].append(
                 (int(f[idx["start"]]), int(f[idx["end"]]), fam, cls))
+        if idx is None:
+            raise ValueError(
+                f"{bed_file} must carry a header with chrom/start/end/"
+                f"family_id/class_id columns")
     out: Dict[str, tuple] = {}
     for chrom, items in raw.items():
         items.sort(key=lambda x: x[0])
@@ -832,8 +844,8 @@ def parse_args():
     p_te = sub.add_parser("te", help="TE-family placement of canonical SNVs")
     add_common(p_te)
     p_te.add_argument("-t", "--te-bed", required=True,
-                      help="rmsk TE BED (chrom/start/end/strand/gene_id/"
-                           "family_id/class_id)")
+                      help="canonical TE BED (header: #chrom start end "
+                           "subfamily_id score strand family_id class_id)")
     p_te.add_argument("-n", "--top-n", type=int, default=10,
                       help="Top-N TE families in the heatmap/bar figure "
                            "(default: 10)")

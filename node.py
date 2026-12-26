@@ -1696,6 +1696,14 @@ def runPacVar(
             outfiles.append(f"{base}/circos/circos.done")
             if (datajson.get("Params", {}).get("sv", {}).get("mei", {}) or {}).get("enabled", True):
                 outfiles.append(f"{base}/mei/mei.done")
+            sv_tra_bp_motif = sv_params.get("tra_bp_motif", {}) or {}
+            if sv_tra_bp_motif.get("enabled", True):
+                outfiles.append(f"{base}/tra_te/tra_te.done")
+                outfiles.append(f"{base}/tra_te/tra_event_checkpoint.tsv")
+                outfiles.append(f"{base}/tra_te/bp_motif/bp_motif.done")
+                outfiles.append(f"{base}/tra_te/bp_motif/verify_te_strata.tsv")
+                if (sv_tra_bp_motif.get("homer", {}) or {}).get("enabled", True):
+                    outfiles.append(f"{base}/tra_te/bp_motif/homer/homer.done")
             if sv_genes:
                 outfiles.append(f"{base}/gene_model/gene_model.done")
         outfiles.append(f"{sv_outdir}/sv_diff_analysis/sv_diff_analysis.done")
@@ -1729,6 +1737,7 @@ def runMutation(
         indir: str,
         outdir: str,
         raw_files: List[str],
+        group_pairs: Optional[List[CompareGroupPair]] = None,
     ):
     root_dir = _init_raw_json(datajson, indir, outdir, raw_files, workflow="Mutation")
     _genome_ref = _resolve_genome_ref(datajson, samples_info_dict, "Mutation")
@@ -2069,6 +2078,49 @@ def runMutation(
 
     datajson["Params"]["somatic_spectrum"]["sample_somatic_vcf_dict"] = sample_somatic_vcf_dict
     datajson["Params"]["somatic_spectrum"]["sample_group_dict"] = sample_group_dict
+
+    sv_params = datajson.get("Params", {}).get("sv", {})
+    enable_sv = _enabled(datajson, "sv")
+    _fill_sv_exp_specific_vep(
+        datajson, str(datajson.get("genome", {}).get("default") or ""),
+        _genome_ref.get("custom_gtf"))
+    comparisons = {f"{gp.ctr_group_name}_vs_{gp.exp_group_name}": {
+        "control_group_name": gp.ctr_group_name,
+        "experimental_group_name": gp.exp_group_name,
+        "control_samples": gp.ctr_sample_ids,
+        "experimental_samples": gp.exp_sample_ids,
+    } for gp in (group_pairs or [])}
+    if enable_sv and not comparisons:
+        logger.warning(
+            "Mutation: Params.sv.enabled=true but no SV comparisons are defined; "
+            "declare comparisons in the design JSON (--design) or the meta design column. "
+            "Skipping SV comparison outputs."
+        )
+    if enable_sv and comparisons:
+        sv_outdir = f"{outdir}/variation/germline_sv_analysis"
+        known_samples = set(samples_info_dict)
+        tra_bp_motif = (sv_params.get("tra_bp_motif", {}) or {})
+        for name, c in comparisons.items():
+            for key in ("control_samples", "experimental_samples"):
+                unknown = [s for s in (c.get(key) or []) if s not in known_samples]
+                if unknown:
+                    logger.warning(
+                        f"Mutation: design comparison '{name}'.{key} lists "
+                        f"samples not in the meta: {unknown}"
+                    )
+            base = f"{sv_outdir}/{name}"
+            outfiles.append(f"{base}/{name}_merged.vcf")
+            outfiles.append(f"{base}/{name}_only.vcf")
+            outfiles.append(f"{base}/{name}_annotated.tab")
+            outfiles.append(f"{base}/repeatmasker/repeatmasker.done")
+            outfiles.append(f"{base}/statistics/statistics.done")
+            if tra_bp_motif.get("enabled", True):
+                outfiles.append(f"{base}/tra_te/tra_te.done")
+                outfiles.append(f"{base}/tra_te/tra_event_checkpoint.tsv")
+                outfiles.append(f"{base}/tra_te/bp_motif/bp_motif.done")
+                outfiles.append(f"{base}/tra_te/bp_motif/verify_te_strata.tsv")
+                if (tra_bp_motif.get("homer", {}) or {}).get("enabled", True):
+                    outfiles.append(f"{base}/tra_te/bp_motif/homer/homer.done")
 
     outfiles.append(f"{outdir}/QC/qc_summary/qc_summary.tsv")
     outfiles.append(f"{outdir}/QC/qc_summary/qc_summary.html")
@@ -4084,6 +4136,14 @@ def runFiberseq(
             outfiles.append(f"{base}/circos/circos.done")
             if (datajson.get("Params", {}).get("sv", {}).get("mei", {}) or {}).get("enabled", True):
                 outfiles.append(f"{base}/mei/mei.done")
+            sv_tra_bp_motif = sv_params.get("tra_bp_motif", {}) or {}
+            if sv_tra_bp_motif.get("enabled", True):
+                outfiles.append(f"{base}/tra_te/tra_te.done")
+                outfiles.append(f"{base}/tra_te/tra_event_checkpoint.tsv")
+                outfiles.append(f"{base}/tra_te/bp_motif/bp_motif.done")
+                outfiles.append(f"{base}/tra_te/bp_motif/verify_te_strata.tsv")
+                if (sv_tra_bp_motif.get("homer", {}) or {}).get("enabled", True):
+                    outfiles.append(f"{base}/tra_te/bp_motif/homer/homer.done")
             if sv_genes:
                 outfiles.append(f"{base}/gene_model/gene_model.done")
         svgokegg_params = datajson.get("Params", {}).get("function", {}).get("sv_go_kegg", {}) or {}

@@ -20,7 +20,7 @@ variantmap_result   聚合全部产出
 | 文件 | 来源 | 说明 |
 |---|---|---|
 | VEP 注释 VCF | `sample_vep_vcf_dict`(node.py 从 burden 产出自动派生) | 每样本一个,即 burden 模块 `<sample>.vep.vcf`(somatic VCF + VEP CSQ);te 不需要 CSQ 但与 program 共用同一文件,保证两分析同集 |
-| `te_bed` | config(如 `GRCm39_GENCODE_rmsk_TE.bed`) | rmsk TE 注释 BED,表头须含 chrom/start/end/strand/gene_id/family_id/class_id |
+| `te_bed` | config(如 `GRCm39_GENCODE_rmsk_TE.bed`) | canonical TE 注释 BED(表头 `#chrom start end subfamily_id score strand family_id class_id`,按列名解析) |
 | `gmt` | config(如 `GSI_mouse.gmt`) | 程序基因全集;`gene_sets` 选行,空则取内置 12 条基因组稳定性通路(与 TransEffect `DEFAULT_GENE_SETS` 逐字同源) |
 
 ## 配置(config/DR.json 的 Params.variantmap)

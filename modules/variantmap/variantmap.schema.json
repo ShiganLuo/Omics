@@ -36,7 +36,7 @@
     "path": "file",
     "nullable": true,
     "required": false,
-    "description": "rmsk TE 注释 BED(chrom/start/end/strand/gene_id/family_id/class_id 表头)"
+    "description": "canonical TE 注释 BED(表头 #chrom/start/end/subfamily_id/score/strand/family_id/class_id)"
   },
   "gmt": {
     "type": "str",

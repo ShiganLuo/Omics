@@ -3,8 +3,11 @@
 
 Sweep-line union of two repeat interval sources into disjoint segments:
 
-- TE elements   (8-col UCSC rmsk-style BED: chrom start end repName . strand
-                 repClass repFamily) -> class_id = repClass, family_id = repName
+- TE elements   (canonical 8-col TE BED with header
+                 `#chrom start end subfamily_id score strand family_id class_id`;
+                 columns resolved by header name, legacy 7-col GENCODE header
+                 `chrom start end strand gene_id family_id class_id` also accepted)
+                 -> class_id = class_id, family_id = family_id
 - satellite arrays (4-col BED: chrom start end sat_class, e.g. the output of
                  `region_build.py sat`) -> class_id = "sat:<sat_class>",
                  family_id = "NA"
@@ -58,22 +61,48 @@ logger = _get_logger()
 
 
 def load_te(path: Path) -> Dict[str, List[Tuple[int, int, str, str]]]:
-    """Parse the 8-col rmsk TE bed -> per-chrom (start, end, class, family)."""
+    """Parse the canonical TE bed -> per-chrom (start, end, class, family).
+
+    Columns are resolved by header name when a header line is present
+    (canonical `#chrom start end subfamily_id score strand family_id class_id`,
+    or legacy 7-col GENCODE `gene_id/family_id/class_id`); headerless input
+    falls back to canonical 8-col positions (family_id=6, class_id=7).
+    """
     out: Dict[str, List[Tuple[int, int, str, str]]] = defaultdict(list)
+    idx: Optional[Dict[str, int]] = None
     with open(path) as fh:
         for line in fh:
-            if not line.strip() or line.startswith(("#", "track", "browser")):
+            if not line.strip() or line.startswith(("track", "browser")):
                 continue
             f = line.rstrip("\n").split("\t")
-            if len(f) < 8:
+            if line.startswith("#") or f[0].strip().lower() in ("chrom", "chr"):
+                names = [x.lstrip("#").strip() for x in f]
+                if ("start" in names and "end" in names
+                        and "family_id" in names and "class_id" in names):
+                    idx = {name: names.index(name) for name in names}
                 continue
             try:
-                start, end = int(f[1]), int(f[2])
-            except ValueError:
+                if idx is not None:
+                    chrom = f[idx["chrom"]]
+                    start, end = int(f[idx["start"]]), int(f[idx["end"]])
+                    fam = f[idx["family_id"]]
+                    cls = f[idx["class_id"]]
+                elif len(f) >= 8:
+                    chrom = f[0]
+                    start, end = int(f[1]), int(f[2])
+                    fam, cls = f[6], f[7]
+                elif len(f) >= 7:
+                    chrom = f[0]
+                    start, end = int(f[1]), int(f[2])
+                    fam, cls = f[5], f[6]
+                else:
+                    continue
+            except (ValueError, IndexError):
                 continue
             if end <= start:
                 continue
-            out[f[0]].append((start, end, f[6], f[3]))
+            out[chrom].append((start, end, cls.strip() or ".",
+                               fam.strip() or "."))
     return out
 
 
@@ -181,7 +210,8 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
         formatter_class=argparse.ArgumentDefaultsHelpFormatter,
     )
     p.add_argument("--te-bed", type=Path, required=True,
-                   help="8-col rmsk-style TE bed (chrom start end name . strand class family)")
+                   help="canonical TE bed (header: #chrom start end subfamily_id "
+                        "score strand family_id class_id)")
     p.add_argument("--sat-bed", type=Path, required=True,
                    help="4-col satellite array bed from region_build.py sat")
     p.add_argument("--fai", type=Path, required=True,

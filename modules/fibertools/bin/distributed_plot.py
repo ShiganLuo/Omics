@@ -69,7 +69,9 @@ def parse_args() -> argparse.Namespace:
     parser = argparse.ArgumentParser(
         description="Plot Fiber-seq 5mC BED12 calls over TE annotations."
     )
-    parser.add_argument("--te-bed", required=True, help="TE BED: chrom start end name score strand family_id class_id")
+    parser.add_argument("--te-bed", required=True,
+                        help="TE BED: #chrom start end subfamily_id score "
+                             "strand family_id class_id")
     parser.add_argument(
         "--sample", action="append", required=True, metavar="LABEL=BED12",
         help="Sample label and 5mC BED12 path; provide twice, e.g. --sample Pluri=a.bed --sample Toti=b.bed",

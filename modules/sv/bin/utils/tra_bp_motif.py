@@ -90,28 +90,54 @@ class FaiFasta:
 
 # ------------------------------------------------------- TE / telocen lookup
 def load_te_bed(path):
-    """Load TE BED (chrom, start, end, name[, ... family, class])."""
-    cols = [0, 1, 2, 3]
+    """Load TE BED into a per-chrom index.
+
+    Canonical layout: 8-col TE BED with header
+    (#chrom start end subfamily_id score strand family_id class_id).
+    Column names are resolved from the header when present (legacy 7-col
+    GENCODE header chrom start end strand gene_id family_id class_id is
+    also accepted); headerless input falls back to canonical 8-col positions.
+    """
+    header = None
+    first_ncol = 8
     with open(path) as fh:
-        ncol = 0
         for line in fh:
-            if line.startswith(('#', 'track', 'browser')):
+            if not line.strip() or line.startswith(('track', 'browser')):
                 continue
-            ncol = len(line.rstrip('\n').split('\t'))
+            f = line.rstrip('\n').split('\t')
+            if line.startswith('#') or f[0].strip().lower() in ('chrom', 'chr'):
+                names = [x.lstrip('#').strip() for x in f]
+                if ('start' in names and 'end' in names
+                        and 'family_id' in names and 'class_id' in names):
+                    header = names
+                continue
+            first_ncol = len(f)
             break
-    if ncol >= 8:
-        cols += [6, 7]
-    elif ncol >= 7:
-        cols += [6]
-    names = ['chrom', 'start', 'end', 'name', 'family', 'class'][:len(cols)]
-    te = pd.read_csv(path, sep='\t', header=None, usecols=cols, names=names,
-                     comment='#', low_memory=False)
+    if header:
+        sub_col = next((n for n in ('subfamily_id', 'gene_id', 'name')
+                        if n in header), header[3])
+        te = pd.read_csv(path, sep='\t', comment='#', header=None,
+                         names=header, low_memory=False)
+        te = te.rename(columns={sub_col: 'name', 'family_id': 'family',
+                                'class_id': 'class'})
+        te = te[['chrom', 'start', 'end', 'name', 'family', 'class']].copy()
+    else:
+        if first_ncol >= 8:
+            cols = [0, 1, 2, 3, 6, 7]
+        elif first_ncol >= 7:
+            cols = [0, 1, 2, 4, 5, 6]
+        else:
+            cols = [0, 1, 2]
+        names = ['chrom', 'start', 'end', 'name', 'family', 'class'][:len(cols)]
+        te = pd.read_csv(path, sep='\t', header=None, usecols=cols,
+                         names=names, comment='#', low_memory=False)
+        for c in ('family', 'class'):
+            if c not in te.columns:
+                te[c] = ''
     for c in ('start', 'end'):
         te[c] = pd.to_numeric(te[c], errors='coerce')
-    te = te.dropna().sort_values(['chrom', 'start']).reset_index(drop=True)
-    for c in ('family', 'class'):
-        if c not in te.columns:
-            te[c] = ''
+    te = te.dropna(subset=['start', 'end']).sort_values(
+        ['chrom', 'start']).reset_index(drop=True)
     idx = {}
     for c, g in te.groupby('chrom'):
         idx[c] = (g.start.values, g.end.values, g.name.values,
@@ -604,6 +630,79 @@ def sample_background(fa, te_idx, breakpoints, k, rng, matched, exclude,
 
 
 # ------------------------------------------------------------------- main
+PLACEHOLDER_BREAKPOINTS = [
+    'event_id', 'side', 'chrom', 'pos', 'grp', 'te_name', 'te_fam', 'te_cls',
+    'te_hit', 'telocen_tag', 'telocen_dist', 'cluster', 'gc', 'cpg_oe',
+    'max_homopolymer', 'max_tandem', 'purine_tract', 'ir_hits', 'ir_stem',
+    'dr_hits', 'dr_span', 'at_rich_max', 'g4', 'g4c', 'l1en_strict',
+    'l1en_relax', 'zdna', 'polyat', 'ag_mirror', 'telo', 'telo_any',
+    'cluster_mechanism']
+PLACEHOLDER_EVENTS_MECHANISM = [
+    'chrom1', 'pos1', 'chrom2', 'pos2', 'strands', 'supp', 'key', 'grp',
+    'te1', 'te2', 'i1', 'i2', 'fam1', 'fam2', 'cls1', 'cls2', 'both_te',
+    'same_family', 'same_repeat', 'event_id', 'join_form', 'form_source',
+    'mh_A', 'mh_B', 'mh_C', 'mh_D', 'mh_called', 'mh_max', 'mh_max_geom',
+    'te_ident', 'te_hsp_len', 'te_hom_index', 'null_mh_max', 'nahr',
+    'mechanism', 'g4_bp1', 'g4_bp2', 'zdna_bp1', 'zdna_bp2', 'ag_mirror_bp1',
+    'ag_mirror_bp2', 'telo_any_bp1', 'telo_any_bp2', 'structure_tag',
+    'telo_tag', 'l1en_tag']
+PLACEHOLDER_STAGE4 = ['feature', 'mean_bp', 'mean_bg_matched',
+                      'mean_bg_uniform', 'p_matched', 'p_uniform']
+PLACEHOLDER_STAGE5 = [
+    'motif', 'kind', 'feature', 'hits_bp', 'rate_bp', 'hits_bg_matched',
+    'rate_bg_matched', 'or_bg_matched', 'ci_low_matched', 'ci_high_matched',
+    'p_bg_matched', 'hits_bg_uniform', 'rate_bg_uniform', 'or_bg_uniform',
+    'p_bg_uniform', 'median_dist_bp', 'fdr_bg_matched', 'fdr_bg_uniform']
+PLACEHOLDER_STAGE5_STRAT = [
+    'motif', 'hits_nahr', 'n_nahr', 'rate_nahr', 'hits_non_nahr',
+    'n_non_nahr', 'rate_non_nahr', 'or_nahr_vs_non', 'ci_low', 'ci_high',
+    'p', 'fdr']
+PLACEHOLDER_STAGE6 = [
+    'kmer', 'count_bp', 'rate_bp', 'count_bg_matched', 'rate_bg_matched',
+    'or_bg_matched', 'p_bg_matched', 'count_bg_uniform', 'rate_bg_uniform',
+    'or_bg_uniform', 'p_bg_uniform', 'fdr_bg_matched']
+PLACEHOLDER_STAGE7 = [
+    'event_id', 'key', 'grp', 'chrom1', 'pos1', 'chrom2', 'pos2',
+    'join_form', 'form_source', 'mh_A', 'mh_B', 'mh_C', 'mh_D', 'mh_called',
+    'mh_max', 'mh_max_geom', 'te_ident', 'te_hsp_len', 'te_hom_index',
+    'null_mh_max', 'nahr', 'mechanism', 'g4_bp1', 'g4_bp2', 'zdna_bp1',
+    'zdna_bp2', 'ag_mirror_bp1', 'ag_mirror_bp2', 'telo_any_bp1',
+    'telo_any_bp2', 'structure_tag', 'telo_tag', 'l1en_tag']
+PLACEHOLDER_WINDOWS_FEATURES = [
+    'label', 'gc', 'cpg_oe', 'max_homopolymer', 'max_tandem', 'purine_tract',
+    'ir_hits', 'ir_stem', 'dr_hits', 'dr_span', 'at_rich_max', 'g4', 'g4c',
+    'l1en_strict', 'l1en_relax', 'zdna', 'polyat', 'ag_mirror', 'telo',
+    'telo_any']
+PLACEHOLDER_WINDOWS_ALL = [
+    'label', 'chrom', 'pos', 'gc', 'cpg_oe', 'max_homopolymer',
+    'max_tandem', 'purine_tract', 'ir_hits', 'ir_stem', 'dr_hits', 'dr_span',
+    'at_rich_max', 'g4', 'g4c', 'l1en_strict', 'l1en_relax', 'zdna', 'polyat',
+    'ag_mirror', 'telo', 'telo_any', 'te_cls']
+
+
+def write_empty_outputs(outdir):
+    """Header-only tables and empty sequence/bed files for zero TRA events."""
+    os.makedirs(outdir, exist_ok=True)
+    for name, cols in (('breakpoints.tsv', PLACEHOLDER_BREAKPOINTS),
+                       ('events_mechanism.tsv', PLACEHOLDER_EVENTS_MECHANISM),
+                       ('stage4_composition.tsv', PLACEHOLDER_STAGE4),
+                       ('stage5_motif_enrichment.tsv', PLACEHOLDER_STAGE5),
+                       ('stage5_stratified.tsv', PLACEHOLDER_STAGE5_STRAT),
+                       ('stage6_kmer.tsv', PLACEHOLDER_STAGE6),
+                       ('stage7_junction_mh.tsv', PLACEHOLDER_STAGE7),
+                       ('windows_features.tsv', PLACEHOLDER_WINDOWS_FEATURES),
+                       ('windows_all.tsv', PLACEHOLDER_WINDOWS_ALL)):
+        pd.DataFrame(columns=cols).to_csv(
+            os.path.join(outdir, name), sep='\t', index=False)
+    for name in ('windows.bed', 'windows_bp.fa', 'windows_bg_matched.fa',
+                 'windows_bg_uniform.fa'):
+        open(os.path.join(outdir, name), 'w').close()
+    with open(os.path.join(outdir, 'summary.txt'), 'w') as fh:
+        fh.write('events 0\nbreakpoints 0\nclusters 0\n'
+                 'bg windows matched 0 uniform 0\n')
+
+
+
 def main():
     ap = argparse.ArgumentParser(description=__doc__,
                                  formatter_class=argparse.RawDescriptionHelpFormatter)
@@ -643,6 +742,11 @@ def main():
     ev = pd.read_csv(args.events, sep='\t')
     if args.max_events:
         ev = ev.head(args.max_events).copy()
+    if len(ev) == 0:
+        write_empty_outputs(args.outdir)
+        print('[empty] no TRA events; placeholder outputs written to',
+              args.outdir)
+        return
     ev['event_id'] = np.arange(len(ev))
     print(f'[stage0] events {len(ev)} breakpoints {2 * len(ev)}')
 

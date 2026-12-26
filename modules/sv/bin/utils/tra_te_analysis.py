@@ -32,7 +32,31 @@ import pandas as pd
 import numpy as np
 
 # ---------------------------------------------------------------- stage 0
-def parse_tra(vcf_path):
+EVENT_COLS = ['chrom1', 'pos1', 'chrom2', 'pos2', 'strands', 'supp',
+              'key', 'grp']
+
+
+def supp_group(supp, n_control, control_label, experimental_label):
+    """Group label for a SURVIVOR SUPP_VEC string.
+
+    The first ``n_control`` bits are the control samples, the rest the
+    experimental samples. Support in both sides -> 'shared'.
+    """
+    bits = str(supp or '')
+    ctrl_bits, exp_bits = bits[:n_control], bits[n_control:]
+    ctrl_on = '1' in ctrl_bits
+    exp_on = '1' in exp_bits
+    if ctrl_on and exp_on:
+        return 'shared'
+    if ctrl_on:
+        return control_label
+    if exp_on:
+        return experimental_label
+    return 'unknown'
+
+
+def parse_tra(vcf_path, n_control=1, control_label='control',
+              experimental_label='experimental'):
     recs = []
     op = gzip.open if vcf_path.endswith('.gz') else open
     with op(vcf_path, 'rt') as fh:
@@ -46,51 +70,76 @@ def parse_tra(vcf_path):
             recs.append(dict(
                 chrom1=f[0], pos1=int(f[1]),
                 chrom2=d.get('CHR2', ''), pos2=int(d.get('END', 0) or 0),
-                strands=d.get('STRANDS', ''), supp=d.get('SUPP_VEC', '').zfill(2)))
+                strands=d.get('STRANDS', ''), supp=d.get('SUPP_VEC', '')))
+    if not recs:
+        empty = {c: pd.Series(dtype=object) for c in EVENT_COLS}
+        return pd.DataFrame(empty), pd.DataFrame(empty)
     df = pd.DataFrame(recs)
     df['key'] = df.apply(lambda r: tuple(sorted(
         [(r.chrom1, r.pos1), (r.chrom2, r.pos2)])), axis=1)
     ev = df.drop_duplicates('key').copy()
-    ev['grp'] = ev.supp.map({'10': 'youth', '01': 'aged', '11': 'shared'})
+    ev['grp'] = ev.supp.map(lambda x: supp_group(
+        x, n_control, control_label, experimental_label))
     return df, ev
 
 
 def load_te_bed(path):
-    """Load TE BED. Columns beyond the mandatory 4 are optional:
-    col5 score, col6 strand, col7 family_id, col8 class_id (RepeatMasker
-    convention, as produced by gtfbuild liftover). family/class are used
-    verbatim when present; names fall back to repeat-name prefixes."""
-    cols = [0, 1, 2, 3]
+    """Load TE BED. Canonical layout: 8-col TE BED with header
+    (#chrom start end subfamily_id score strand family_id class_id).
+    Column names are resolved from the header when present (legacy 7-col
+    GENCODE header chrom start end strand gene_id family_id class_id is
+    also accepted); headerless input falls back to canonical 8-col positions.
+    Returns (table, starts, ends, names, fams, classes) indexed per chrom.
+    """
+    header = None
+    first_ncol = 8
     with open(path) as fh:
-        ncol = 0
         for line in fh:
-            if line.startswith('#') or line.startswith('track') or \
-                    line.startswith('browser'):
+            if not line.strip() or line.startswith(('track', 'browser')):
                 continue
-            ncol = len(line.rstrip('\n').split('\t'))
+            f = line.rstrip('\n').split('\t')
+            if line.startswith('#') or f[0].strip().lower() in ('chrom', 'chr'):
+                names = [x.lstrip('#').strip() for x in f]
+                if ('start' in names and 'end' in names
+                        and 'family_id' in names and 'class_id' in names):
+                    header = names
+                continue
+            first_ncol = len(f)
             break
-    if ncol >= 8:
-        cols += [6, 7]
-    elif ncol >= 7:
-        cols += [6]
-    names_all = ['chrom', 'start', 'end', 'name', 'family', 'class'][:len(cols)]
-    te = pd.read_csv(path, sep='\t', header=None,
-                     usecols=cols, names=names_all,
-                     comment='#', low_memory=False)
+    if header:
+        sub_col = next((n for n in ('subfamily_id', 'gene_id', 'name')
+                        if n in header), header[3])
+        te = pd.read_csv(path, sep='\t', comment='#', header=None,
+                         names=header, low_memory=False)
+        te = te.rename(columns={sub_col: 'name', 'family_id': 'family',
+                                'class_id': 'class'})
+        te = te[['chrom', 'start', 'end', 'name', 'family', 'class']].copy()
+    else:
+        if first_ncol >= 8:
+            cols = [0, 1, 2, 3, 6, 7]
+        elif first_ncol >= 7:
+            cols = [0, 1, 2, 4, 5, 6]
+        else:
+            cols = [0, 1, 2]
+        names_all = ['chrom', 'start', 'end', 'name', 'family', 'class'][:len(cols)]
+        te = pd.read_csv(path, sep='\t', header=None,
+                         usecols=cols, names=names_all,
+                         comment='#', low_memory=False)
+        if 'family' not in te.columns:
+            te['family'] = ''
+        if 'class' not in te.columns:
+            te['class'] = ''
     for c in ('start', 'end'):
         te[c] = pd.to_numeric(te[c], errors='coerce')
-    te = te.dropna().sort_values(['chrom', 'start']).reset_index(drop=True)
-    if 'family' not in te.columns:
-        te['family'] = ''
-    if 'class' not in te.columns:
-        te['class'] = ''
+    te = te.dropna(subset=['start', 'end']).sort_values(
+        ['chrom', 'start']).reset_index(drop=True)
     starts, ends, names, fams, classes = {}, {}, {}, {}, {}
     for c, g in te.groupby('chrom'):
         starts[c] = g.start.values
         ends[c] = g.end.values
         names[c] = g.name.values
-        fams[c] = g.family.values if 'family' in g else np.array([''] * len(g))
-        classes[c] = g['class'].values if 'class' in g else np.array([''] * len(g))
+        fams[c] = g.family.values
+        classes[c] = g['class'].values
     return te, starts, ends, names, fams, classes
 
 
@@ -235,6 +284,46 @@ def fetch_seq(fasta, chrom, start, end, sif_samtools):
                    if not l.startswith('>'))
 
 
+ANNOTATED_COLS = EVENT_COLS + ['te1', 'te2', 'i1', 'i2', 'fam1', 'fam2',
+                                'cls1', 'cls2', 'both_te', 'same_family',
+                                'same_repeat']
+
+
+def _placeholder_figures(outdir):
+    """Write four placeholder PNG panels when there are no TRA events."""
+    import matplotlib
+    matplotlib.use('Agg')
+    import matplotlib.pyplot as plt
+    fig_dir = os.path.join(outdir, 'figs')
+    os.makedirs(fig_dir, exist_ok=True)
+    names = ('stage1_enrichment.png', 'stage2_family_pairs.png',
+             'stage3_homology.png', 'tra_panorama.png')
+    for name in names:
+        fig, ax = plt.subplots(figsize=(5, 3))
+        ax.text(0.5, 0.5, 'no TRA events (0 events) — placeholder',
+                ha='center', va='center', fontsize=10, color='#555555')
+        ax.set_axis_off()
+        fig.savefig(os.path.join(fig_dir, name), dpi=300)
+        plt.close(fig)
+
+
+def write_empty_outputs(outdir):
+    """Header-only tables + placeholder figures for an event-less comparison."""
+    pd.DataFrame(columns=EVENT_COLS).to_csv(
+        os.path.join(outdir, 'tra_events.tsv'), sep='\t', index=False)
+    pd.DataFrame(columns=ANNOTATED_COLS).to_csv(
+        os.path.join(outdir, 'tra_events_annotated.tsv'), sep='\t', index=False)
+    with open(os.path.join(outdir, 'stage1_enrichment.tsv'), 'w') as fh:
+        fh.write('0\n')
+    pd.DataFrame(columns=['pair', 'obs', 'exp_under_shuffle', 'ratio']).to_csv(
+        os.path.join(outdir, 'stage2_family_pairs.tsv'), sep='\t', index=False)
+    pd.DataFrame(columns=['key', 'te1', 'te2', 'grp', 'ident', 'hsp_len',
+                          'hom_index']).to_csv(
+        os.path.join(outdir, 'stage3_homology.tsv'), sep='\t', index=False)
+    _placeholder_figures(outdir)
+
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument('--vcf', required=True)
@@ -248,13 +337,25 @@ def main():
     ap.add_argument('--seed', type=int, default=42)
     ap.add_argument('--fai', default='',
                     help='reference .fai for real chromosome lengths (panorama fig)')
+    ap.add_argument('--n-control', type=int, default=1,
+                    help='number of control samples in the merged VCF SUPP_VEC')
+    ap.add_argument('--control-label', default='control',
+                    help='group label for control-only supported events')
+    ap.add_argument('--experimental-label', default='experimental',
+                    help='group label for experimental-only supported events')
     args = ap.parse_args()
     os.makedirs(args.outdir, exist_ok=True)
     SIF_SAM = args.samtools_sif
     SIF_SV = args.blast_sif
 
-    recs, ev = parse_tra(args.vcf)
+    recs, ev = parse_tra(args.vcf, args.n_control, args.control_label,
+                         args.experimental_label)
     print(f'[stage0] TRA records {len(recs)} -> independent events {len(ev)}')
+    if len(ev) == 0:
+        write_empty_outputs(args.outdir)
+        print('[empty] no TRA events; placeholder outputs written to',
+              args.outdir)
+        return
     ev.to_csv(os.path.join(args.outdir, 'tra_events.tsv'), sep='\t', index=False)
 
     te, starts, ends, names, fams, classes = load_te_bed(args.te_bed)
@@ -319,8 +420,7 @@ def main():
 
     print(f'[stage3] blastn homology for {len(bt)} both-TE events ...')
     import tempfile
-    tmpd = tempfile.mkdtemp(prefix='tra_blast_',
-                            dir='/home/luosg/.hermes/cache/scratch')
+    tmpd = tempfile.mkdtemp(prefix='tra_blast_')
     tmpd = os.path.abspath(tmpd)
     hom = []
     for _, r in bt.iterrows():

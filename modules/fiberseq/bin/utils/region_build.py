@@ -136,10 +136,13 @@ def build_cen(args: argparse.Namespace) -> int:
 
 
 def load_sat_hits(rm_out: Path, mapping: Sequence[Tuple[str, str]],
-                  other_class: str) -> List[Tuple[str, int, int, str]]:
+                  other_class: str,
+                  rm_class: str = "") -> List[Tuple[str, int, int, str]]:
     """Parse the RepeatMasker .out table rows into (chrom, start, end, class)
-    hits; `mapping` is the first-match (pattern, class) list and `other_class`
-    the fallback class for names it does not cover."""
+    hits; `mapping` is the first-match (pattern, class) list, `other_class`
+    the fallback class for names it does not cover and `rm_class` an optional
+    substring filter on the RepeatMasker repeat-class column (e.g.
+    ``Satellite``; empty keeps every row)."""
     hits: List[Tuple[str, int, int, str]] = []
     with open(rm_out) as fh:
         in_table = False
@@ -151,6 +154,8 @@ def load_sat_hits(rm_out: Path, mapping: Sequence[Tuple[str, str]],
                 continue
             f = line.split()
             if len(f) < 11:
+                continue
+            if rm_class and rm_class.lower() not in f[10].lower():
                 continue
             try:
                 start, end = int(f[5]), int(f[6])
@@ -187,7 +192,8 @@ def cluster_sat_arrays(hits: Sequence[Tuple[str, int, int, str]], gap: int
 
 def build_sat(args: argparse.Namespace) -> int:
     mapping = load_class_map(args.class_map)
-    hits = load_sat_hits(args.rm_out, mapping, args.other_class)
+    hits = load_sat_hits(args.rm_out, mapping, args.other_class,
+                         args.rm_class)
     logger.info(f"satellite hits kept: {len(hits)}")
 
     rows = cluster_sat_arrays(hits, args.gap)
@@ -227,6 +233,10 @@ def parse_args(argv: Optional[Sequence[str]] = None) -> argparse.Namespace:
                     help="class for names not matching the map")
     ps.add_argument("--gap", type=int, default=10000,
                     help="max gap between hits within one array (bp)")
+    ps.add_argument("--rm-class", default="",
+                    help="keep only RepeatMasker rows whose repeat-class "
+                         "contains this substring (e.g. Satellite); "
+                         "empty = keep all rows")
     ps.add_argument("--min-len", type=int, default=1,
                     help="min array length to keep (bp)")
     ps.add_argument("-o", "--out", type=Path, required=True)

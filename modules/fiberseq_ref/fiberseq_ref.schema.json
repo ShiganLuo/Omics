@@ -1,0 +1,204 @@
+{
+  "ROOT_DIR": {
+    "type": "str",
+    "path": "dir",
+    "nullable": true,
+    "required": false
+  },
+  "outdir": {
+    "type": "str",
+    "nullable": true,
+    "required": true
+  },
+  "logdir": {
+    "type": "str",
+    "nullable": true,
+    "required": true
+  },
+  "genome_name": {
+    "type": "str",
+    "nullable": true,
+    "required": false
+  },
+  "Procedure": {
+    "type": "dict",
+    "nullable": true,
+    "required": false,
+    "properties": {}
+  },
+  "env": {
+    "type": "dict",
+    "nullable": true,
+    "required": false,
+    "properties": {}
+  },
+  "genome": {
+    "type": "dict",
+    "nullable": true,
+    "required": true,
+    "properties": {
+      "fasta": {
+        "type": "str",
+        "nullable": true,
+        "required": false
+      },
+      "fai": {
+        "type": "str",
+        "nullable": true,
+        "required": false
+      },
+      "te_bed": {
+        "type": "str",
+        "nullable": true,
+        "required": false
+      },
+      "class_map": {
+        "type": "str",
+        "nullable": true,
+        "required": false
+      }
+    }
+  },
+  "Params": {
+    "type": "dict",
+    "nullable": true,
+    "required": false,
+    "properties": {
+      "fiberseq_ref": {
+        "type": "dict",
+        "nullable": true,
+        "required": false,
+        "properties": {
+          "repeatmasker": {
+            "type": "dict",
+            "nullable": true,
+            "required": false,
+            "properties": {
+              "species": {
+                "type": "str",
+                "nullable": true,
+                "required": false
+              },
+              "famdb_dir": {
+                "type": "str",
+                "nullable": true,
+                "required": false
+              },
+              "repeatmasker": {
+                "type": "str",
+                "nullable": true,
+                "required": false
+              },
+              "threads": {
+                "type": "int",
+                "nullable": true,
+                "required": false
+              }
+            }
+          },
+          "sat_arrays": {
+            "type": "dict",
+            "nullable": true,
+            "required": false,
+            "properties": {
+              "rm_class": {
+                "type": "str",
+                "nullable": true,
+                "required": false
+              },
+              "gap": {
+                "type": "int",
+                "nullable": true,
+                "required": false
+              },
+              "other_class": {
+                "type": "str",
+                "nullable": true,
+                "required": false
+              }
+            }
+          },
+          "telocen": {
+            "type": "dict",
+            "nullable": true,
+            "required": false,
+            "properties": {
+              "subtelomere": {
+                "type": "int",
+                "nullable": true,
+                "required": false
+              },
+              "telomere_min_len": {
+                "type": "int",
+                "nullable": true,
+                "required": false
+              },
+              "cen_array_class": {
+                "type": "str",
+                "nullable": true,
+                "required": false
+              },
+              "cen_flank": {
+                "type": "int",
+                "nullable": true,
+                "required": false
+              },
+              "cen_min_len": {
+                "type": "int",
+                "nullable": true,
+                "required": false
+              },
+              "assembly_scan_length": {
+                "type": "int",
+                "nullable": true,
+                "required": false
+              }
+            }
+          },
+          "sat_panel": {
+            "type": "dict",
+            "nullable": true,
+            "required": false,
+            "properties": {
+              "k": {
+                "type": "int",
+                "nullable": true,
+                "required": false
+              },
+              "family_pattern": {
+                "type": "list",
+                "nullable": true,
+                "required": false
+              },
+              "panel_name": {
+                "type": "str",
+                "nullable": true,
+                "required": false
+              },
+              "val_locs": {
+                "type": "str",
+                "nullable": true,
+                "required": false
+              },
+              "min_heldout_median": {
+                "type": "float",
+                "nullable": true,
+                "required": false
+              },
+              "max_unique": {
+                "type": "float",
+                "nullable": true,
+                "required": false
+              },
+              "max_random": {
+                "type": "float",
+                "nullable": true,
+                "required": false
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+}

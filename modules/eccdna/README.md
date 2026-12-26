@@ -1,6 +1,6 @@
 # eccdna — ecDNA 下游交叉样本分析家族模块
 
-基于 Decoil 重建结果（`/PacVar/eccdna/<sample>/decoil/`）的 eccDNA 下游分析家族，
+基于 Decoil 重建结果（`/PacVar/eccdna/sample/<sample>/decoil/`）的 eccDNA 下游分析家族，
 纯 DNA/长读长侧，不依赖转录组数据。目录为 C 形态（父目录 + 子模块）：
 
 | 子模块 | 解决的问题 | 引擎 |
@@ -15,9 +15,9 @@
 - `_ecdnalib.py` — `setup_logger`（逐字复制自 `src/common/util/LogUtil.py`，模块自包含）。
 
 随 PacVar 接入：subworkflow 在 `decoil` 之后加载 `eccdna_family` / `eccdna_repeat`
-两个 module，模块 `outdir` = `{outdir}/eccdna`，逐样本 decoil 产物目录经
-`ecdna_dir`（= `decoil_config["outdir"]`）传入；输出落在
-`{outdir}/eccdna/family/` 与 `{outdir}/eccdna/repeat/`。
+两个 module，模块 `outdir` = `{outdir}/eccdna/analysis`，逐样本 decoil 产物目录经
+`ecdna_dir`（= `decoil_config["outdir"]/sample`）传入；输出落在
+`{outdir}/eccdna/analysis/family/` 与 `{outdir}/eccdna/analysis/repeat/`。
 
 子模块说明与参数见各子目录 `README.md`：
 

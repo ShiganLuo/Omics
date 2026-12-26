@@ -21,7 +21,6 @@ import os
 import sys
 
 import numpy as np
-import pysam
 
 # 默认唯一序列对照窗(Mmul_T2T 五条常染色体的已验窗口);其他基因组请显式传
 DEFAULT_VAL_LOCS = [["NC_133406.1", 1_000_000, 15000],
@@ -78,13 +77,53 @@ def dens_fast(hasher, panel, seq):
     return float((panel[idx] == h).mean())
 
 
-def read_rm_monomers(rm_out):
-    """RM .out 的 ALR/Alpha 命中区间(query 坐标,转 0-based 半开)。"""
+class FastaIndex:
+    """Minimal indexed FASTA reader (uses the .fai next to the FASTA)."""
+
+    def __init__(self, path):
+        self.path = path
+        self.index = {}
+        with open(path + ".fai") as fh:
+            for line in fh:
+                if not line.strip():
+                    continue
+                f = line.rstrip("\n").split("\t")
+                self.index[f[0]] = (int(f[1]), int(f[2]), int(f[3]), int(f[4]))
+        self._fh = open(path, "rb")
+
+    def contigs(self):
+        return set(self.index)
+
+    def fetch(self, contig, start, end):
+        length, offset, lb, lw = self.index[contig]
+        start = max(0, min(start, length))
+        end = max(start, min(end, length))
+        b0 = offset + (start // lb) * lw + start % lb
+        b1 = offset + ((end - 1) // lb + 1) * lw if end > start else b0
+        self._fh.seek(b0)
+        raw = self._fh.read(b1 - b0)
+        seq = raw.replace(b"\n", b"").replace(b"\r", b"")
+        return seq[: end - start].decode("ascii", errors="replace")
+
+    def close(self):
+        self._fh.close()
+
+
+def read_rm_monomers(rm_out, family_patterns=("ALR",)):
+    """RM .out 中 repName 命中任一 family 子串的区间(query 坐标,0-based 半开)。
+
+    默认 `ALR`(灵长类 alphaSat);其他物种按卫星家族名传子串,如小鼠
+    minor satellite 用 `--family-pattern minor`。
+    """
+    pats = [p.lower() for p in family_patterns]
     spans = []
     with open(rm_out) as fh:
         for line in fh:
             f = line.split()
-            if len(f) < 11 or "ALR" not in f[9]:
+            if len(f) < 11:
+                continue
+            name = f[9].lower()
+            if not any(pat in name for pat in pats):
                 continue
             spans.append((f[4], int(f[5]) - 1, int(f[6])))
     return spans
@@ -93,22 +132,49 @@ def read_rm_monomers(rm_out):
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--rm-out", required=True,
-                    help="RepeatMasker .out(基因组级;ALR/Alpha 逐条真单体)")
+                    help="RepeatMasker .out(基因组级;逐条真单体)")
     ap.add_argument("--ref-fa", required=True)
     ap.add_argument("--outdir", required=True)
     ap.add_argument("--k", type=int, default=17)
+    ap.add_argument("--family-pattern", action="append", default=None,
+                    help="repName 子串(大小写不敏感,可重复);默认 ALR(灵长类 "
+                         "alphaSat),小鼠 minor satellite 传 minor")
+    ap.add_argument("--panel-name", default="panel_alphasat",
+                    help="输出文件名前缀(默认 panel_alphasat)")
     ap.add_argument("--val-locs", default=None,
                     help='唯一序列对照窗 JSON,如 [["chr", pos, len], ...];'
-                         "缺省为 Mmul_T2T 五条常染色体的已验窗口")
+                         "缺省为 Mmul_T2T 五条常染色体的已验窗口(其他基因组须显式传)")
+    ap.add_argument("--min-heldout-median", type=float, default=0.10,
+                    help="验收下限:留出真单体面板密度中位数")
+    ap.add_argument("--max-unique", type=float, default=0.005,
+                    help="验收上限:唯一序列对照窗面板密度")
+    ap.add_argument("--max-random", type=float, default=0.005,
+                    help="验收上限:随机序列面板密度")
     args = ap.parse_args()
     k = args.k
+    family_patterns = list(args.family_pattern or ["ALR"])
     val_locs = json.loads(args.val_locs) if args.val_locs else DEFAULT_VAL_LOCS
+    fa_fai_contigs = set()
+    with open(args.ref_fa + ".fai") as fh:
+        for line in fh:
+            if line.strip():
+                fa_fai_contigs.add(line.split("\t")[0])
+    bad_val = [v[0] for v in val_locs if v[0] not in fa_fai_contigs]
+    if bad_val:
+        raise SystemExit(
+            f"--val-locs contigs not in reference fai: {bad_val[:5]}; pass an "
+            f"explicit --val-locs for this genome (Mmul_T2T defaults only "
+            f"apply to that assembly)")
     os.makedirs(args.outdir, exist_ok=True)
     hasher = make_hasher(k)
 
-    spans = read_rm_monomers(args.rm_out)
-    print(f"RM ALR monomers: {len(spans)}")
-    fa = pysam.FastaFile(args.ref_fa)
+    spans = read_rm_monomers(args.rm_out, family_patterns)
+    print(f"RM monomers ({family_patterns}): {len(spans)}")
+    if not spans:
+        raise SystemExit(
+            f"no RepeatMasker rows matched --family-pattern {family_patterns} "
+            f"in {args.rm_out}")
+    fa = FastaIndex(args.ref_fa)
     held = spans[::10]                       # 10% 留出
     train = [s for i, s in enumerate(spans) if i % 10]
     train_h = []
@@ -132,19 +198,29 @@ def main():
         for _ in range(3)))
     fa.close()
 
-    out = f"{args.outdir}/panel_alphasat_k{k}.npz"
+    out = f"{args.outdir}/{args.panel_name}_k{k}.npz"
     np.savez(out, panel=panel, k=k, n_monomers=len(train))
     val.update({"k": k, "panel_size": int(len(panel)),
-                "n_train": len(train), "n_heldout": len(held)})
-    with open(f"{args.outdir}/panel_validation.json", "w") as fh:
+                "n_train": len(train), "n_heldout": len(held),
+                "family_patterns": family_patterns,
+                "thresholds": {"min_heldout_median": args.min_heldout_median,
+                               "max_unique": args.max_unique,
+                               "max_random": args.max_random}})
+    val_name = ("panel_validation.json" if args.panel_name == "panel_alphasat"
+                else f"{args.panel_name}_validation.json")
+    with open(f"{args.outdir}/{val_name}", "w") as fh:
         json.dump(val, fh, indent=1)
     print(json.dumps(val, indent=1))
-    if val["heldout_monomer_median"] < 0.10:
-        print("FAIL: 留出真单体密度过低(单体 divergence 过大),考虑降 k",
+    if val["heldout_monomer_median"] < args.min_heldout_median:
+        print(f"FAIL: 留出真单体密度 {val['heldout_monomer_median']:.3f} < "
+              f"{args.min_heldout_median}(单体 divergence 过大),考虑降 k",
               file=sys.stderr)
         sys.exit(1)
-    if val["unique_genome_max"] > 0.005 or val["random_max"] > 0.005:
-        print("FAIL: 唯一序列/随机背景过高,面板污染", file=sys.stderr)
+    if (val["unique_genome_max"] > args.max_unique
+            or val["random_max"] > args.max_random):
+        print(f"FAIL: 唯一序列({val['unique_genome_max']:.4f} p/ "
+              f"{args.max_unique})或随机背景({val['random_max']:.4f} p/ "
+              f"{args.max_random})过高,面板污染", file=sys.stderr)
         sys.exit(1)
     print(f"PASS -> {out}")
 

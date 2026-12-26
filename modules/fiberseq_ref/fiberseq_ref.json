@@ -1,0 +1,46 @@
+{
+  "ROOT_DIR": ".",
+  "outdir": "results/fiberseq_ref",
+  "logdir": "log",
+  "genome_name": "my_genome",
+  "genome": {
+    "fasta": null,
+    "fai": null,
+    "te_bed": null,
+    "class_map": null
+  },
+  "Params": {
+    "fiberseq_ref": {
+      "repeatmasker": {
+        "species": "Mus musculus",
+        "famdb_dir": null,
+        "repeatmasker": "RepeatMasker",
+        "threads": 64
+      },
+      "sat_arrays": {
+        "rm_class": "Satellite",
+        "gap": 10000,
+        "other_class": "otherSat"
+      },
+      "telocen": {
+        "subtelomere": 100000,
+        "telomere_min_len": 1000,
+        "cen_array_class": "majorSat",
+        "cen_flank": 100000,
+        "cen_min_len": 100000,
+        "assembly_scan_length": 50000
+      },
+      "sat_panel": {
+        "k": 17,
+        "family_pattern": [],
+        "panel_name": "sat_panel",
+        "val_locs": null,
+        "min_heldout_median": 0.1,
+        "max_unique": 0.005,
+        "max_random": 0.005
+      }
+    }
+  },
+  "Procedure": {},
+  "env": {}
+}

@@ -12,13 +12,13 @@ C 形态子模块（父模块 `modules/eccdna`），四条规则：
 
 | 输入 | 配置键 / 来源 | 说明 |
 |---|---|---|
-| `{ecdna_dir}/{sample_id}/decoil/reconstruct.ecDNA.filtered.bed` | `ecdna_dir`（= `decoil_config["outdir"]`）、`samples` | 过滤后 ecDNA 片段 BED（0-based half-open） |
+| `{ecdna_dir}/{sample_id}/decoil/reconstruct.ecDNA.filtered.bed` | `ecdna_dir`（= `decoil_config["outdir"]/sample`）、`samples` | 过滤后 ecDNA 片段 BED（0-based half-open） |
 | `{ecdna_dir}/{sample_id}/decoil/reconstruct.links.ecDNA.filtered.txt` | 同上 | decoil junction links（`n1 n2 n1.side n2.side circ_id`；节点号 = filtered.bed 数据行序号 1-based；side 1 = end 侧、0 = start 侧） |
 | `genome.rmsk_gtf` | 流程从 `genome.references.<g>.rmsk_gtf` 投影（**必需**；缺则 `_require` 报错） | UCSC rmsk GTF（含 `family_id`/`class_id` 属性；纯文本或 `.gz`） |
 | `genome.fai` | 流程从 `genome.references.<g>.fai_index` 投影 | chromosome sizes：脚本只读每行前两列（`chrom\tsize`），`.fai` 可直接用 |
 | `genome.fasta` | 流程从 `genome.references.<g>.fasta` 投影 | 参考 FASTA（需有同名 `.fai`；`junction_microhomology` 随机读序列） |
 
-### 1.2 输出（均在 `{outdir}/repeat/`）
+### 1.2 输出（均在 `{outdir}/analysis/repeat/`）
 
 ```
 breakpoint_loci.tsv                   # 断点位点表（跨样本折叠 + 窗口命中 + 最近重复距离）
@@ -33,8 +33,8 @@ microhomology_summary.tsv             # 阈值 mh>=t：obs_n/null_mean_n/enrichm
 eccdna_repeats_summary.<fmt>          # 2×2 汇总图（fmt ∈ repeat.formats）
 ```
 
-回执 `*.sh` 在 `{outdir}/repeat/`；日志 `{logdir_combine}/eccdna/eccdna_repeat_*.log`；
-rmsk 解析缓存 `{outdir}/repeat/_cache/{breakpoint,body}/`（按规则隔离，输入不变时复用）。
+回执 `*.sh` 在 `{outdir}/analysis/repeat/`；日志 `{logdir_combine}/eccdna/eccdna_repeat_*.log`；
+rmsk 解析缓存 `{outdir}/analysis/repeat/_cache/{breakpoint,body}/`（按规则隔离，输入不变时复用）。
 
 ### 1.3 参数
 
@@ -57,7 +57,7 @@ rmsk 解析缓存 `{outdir}/repeat/_cache/{breakpoint,body}/`（按规则隔离�
 | `...microhomology.seed` | `--seed` | 0 | RNG 种子 |
 | `...repeat.figure.min_family_bp` | `--min-family-bp` | 5000 | 面板 C 只画 eccDNA 覆盖 ≥ 该 bp 的 family |
 | `...figure.top_n` | `--top-n` | 10 | 面板 B/C 最多画多少个 family |
-| — | `--cache-dir` | `{outdir}/repeat/_cache/<rule>` | rmsk 索引 pickle 缓存目录（规则私有） |
+| — | `--cache-dir` | `{outdir}/analysis/repeat/_cache/<rule>` | rmsk 索引 pickle 缓存目录（规则私有） |
 | `genome.rmsk_gtf` / `genome.fai` / `genome.fasta` | `--rmsk` / `--chrom-sizes` / `--genome-fasta` | — | 必须由流程配置投影 |
 | (resources) | — | breakpoint/body 1/16000；microhomology 1/8000；figure 1/4000 | `rule_res` 可覆盖 |
 
@@ -65,7 +65,7 @@ rmsk 解析缓存 `{outdir}/repeat/_cache/{breakpoint,body}/`（按规则隔离�
 
 ```bash
 python modules/eccdna/bin/breakpoint_repeat.py \
-  --ecdna-bed S1=results/45/PacVar/eccdna/S1/decoil/reconstruct.ecDNA.filtered.bed \
+  --ecdna-bed S1=results/45/PacVar/eccdna/sample/S1/decoil/reconstruct.ecDNA.filtered.bed \
   --rmsk <rmsk.gtf.gz> --chrom-sizes <genome.fa.fai> --out-dir out/repeat
 
 python modules/eccdna/bin/ecdna_repeat_enrichment.py \

@@ -1,0 +1,17 @@
+# Mouse (T2T_mhaESC_v1.5) Dfam 4.0 RepeatMasker family name -> satellite class map
+# first substring match wins (unique substrings are used, order is not critical);
+# used by modules/fiberseq/bin/utils/region_build.py sat --class-map
+#
+# majorSat : GSAT_MM / SYNREP_MM annotate the 234-bp periodic pericentromeric
+#            array (mouse major satellite; periodicity 234 bp at 0.94 self-match
+#            measured on CM166248.1:1,500,000-1,520,000). Dfam 4.0 curated has
+#            no family literally named "major satellite".
+# otherSat : remaining satellite families (IMPB_01, MurSAT1, ZP3AR, MMSAT4,
+#            CENSAT_MC) and the fallback class.
+GSAT_MM	majorSat
+SYNREP_MM	majorSat
+IMPB_01	otherSat
+MurSAT1	otherSat
+ZP3AR	otherSat
+MMSAT4	otherSat
+CENSAT_MC	otherSat

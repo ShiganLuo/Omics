@@ -27,21 +27,21 @@
 ```bash
 # 证据 1:Arriba fusion vs decoil 断点交叉(已实测)
 python match_arriba_decoil.py \
-    --decoil-dir output/PacVar/eccdna/PlaB_P20/decoil \
+    --decoil-dir output/PacVar/eccdna/sample/PlaB_P20/decoil \
     --arriba-tsv output/RNAseq/fusion/GRCm39/E14-2/E14-2_passed_fusions.tsv \
     --arriba-discarded output/RNAseq/fusion/GRCm39/E14-2/E14-2_discarded_fusions.tsv \
     --out output/eccdna_expression/PlaB_P20_vs_E14-2/
 
 # 证据 2:ecDNA junction-spanning reads(需先建 STAR 索引,见 METHOD.md)
 python align_ecdna_junction.py \
-    --ecdna-fasta output/PacVar/eccdna/PlaB_P20/decoil/reconstruct.ecDNA.filtered.fasta \
-    --ecdna-bed output/PacVar/eccdna/PlaB_P20/decoil/reconstruct.ecDNA.filtered.bed \
+    --ecdna-fasta output/PacVar/eccdna/sample/PlaB_P20/decoil/reconstruct.ecDNA.filtered.fasta \
+    --ecdna-bed output/PacVar/eccdna/sample/PlaB_P20/decoil/reconstruct.ecDNA.filtered.bed \
     --bam <ecDNA-index STAR 比对产物>.bam \
     --out output/eccdna_expression/PlaB_P20/
 
 # 证据 3:RNA/DNA 比值
 python rna_dna_ratio.py \
-    --ecdna-bed output/PacVar/eccdna/PlaB_P20/decoil/reconstruct.ecDNA.filtered.bed \
+    --ecdna-bed output/PacVar/eccdna/sample/PlaB_P20/decoil/reconstruct.ecDNA.filtered.bed \
     --rna-bam output/RNAseq/common/11_featureCounts_bam/GRCm39/<sample>/<sample>.bam \
     --out output/eccdna_expression/PlaB_P20/
 ```

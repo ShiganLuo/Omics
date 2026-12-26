@@ -76,7 +76,7 @@
 | `assembly_dir` | — | `""` | 见输入 |
 | `Params.telomere.enabled` | — | `false` | 是否启用端粒步骤 |
 | `Params.telomere.method` | — | 全部 4 种 | **列表**:要跑的方法(`telogator2`/`assembly_scan`/`read_density`/`tidk`)。空/缺省=全跑;由 `node.py` 据此注册输出,Snakemake 反推只跑所选。选法与模块无关 |
-| `Params.telomere.species` | `-t` | `human` | 非 human 时自动找 telogator2 安装内 `non-human/telogator-ref-<species>.fa.gz`,找不到回退默认 |
+| `Params.telomere.species` | `-t` | `human` | 非 human 时自动找 telogator2 安装内 `non-human/telogator-ref-<species>.fa.gz`,找不到回退默认;`node.py` 在 `genome.references.<genome>.subtel_ref` 未配置且 species≠human 时跳过 telogator2 方法(告警,不报错)并保留其余方法 |
 | `Params.telomere.assembly_scan_length` | `-L` | `50000` | 组装末端扫描长度(bp) |
 | `Params.telomere.n_chrom_arms` | `-n` | `40` | 染色体臂数(读段密度法分母) |
 | `Params.telomere.formats` | `-F` | `["png"]` | **列表**:出图格式(png/pdf/svg…,可多选)。各分析图据此出多格式 |

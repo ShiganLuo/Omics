@@ -68,6 +68,30 @@ raw rgba`（matplotlib savefig 全集），非法值在解析期即报错。dpi 
   与结果同在，可直接复制重跑）；`{logdir}/cmd/{sample_id|contrast}/` 里
   `<rule>_<sample>_<timestamp>.sh`（带时间戳历史备份）
 
+## 参考文件引导（缺参考即跳过）
+
+`node.py` 注册输出前检查各分析所需参考键，缺失时告警并跳过该分析（不注册
+输出，Snakemake 不生成对应规则），不再在 DAG 构建期报错：
+
+| 分析 | 必需参考键（`genome.references.<genome>`） |
+|---|---|
+| `telocen_norm` | `telocen_bed` |
+| `repeatome` | `telocen_bed`, `sat_arrays_bed`, `repeat_universe_bed`, `fai_index` |
+| `cen_read_level` | `sat_arrays_bed`, `alphasat_panel` |
+| `epi_drift` | `fai_index` |
+| `mods_relationship` | `fasta`, `fai_index` |
+| `telomere` telogator2 方法 | `subtel_ref`（非 human 物种） |
+| `telomere` assembly_scan/tidk 方法 | `{outdir}/assembly/{sample}/assembly/asm.bp.p_ctg.fa`（或 `Params.hifiasm.enabled=true` 流程内组装，或 `assembly_dir` 指向已有组装） |
+
+`telomere` 的 `telogator2` 方法仅内置 human 参考；非 human 物种未配
+`subtel_ref` 时跳过该方法（小鼠端粒 30–150 kb 超出 HiFi 读段长度，
+推荐 `assembly_scan`），其余方法照跑。
+
+`Params.hifiasm.enabled` 缺省 **false**（不再跟随 `Params.telomere.enabled`）：
+HiFi 组装代价高，需显式置 true 才在流程内跑 `hifiasm_assemble`；已有组装可
+用顶层 `assembly_dir` 复用。`assembly_scan`/`tidk` 需要组装 FASTA，hifiasm
+关闭且组装文件不存在时跳过并在告警里给出原因。
+
 ## 环境
 
 conda/SIF 分两层:

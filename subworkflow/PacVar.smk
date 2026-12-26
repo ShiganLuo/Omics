@@ -445,7 +445,7 @@ module centromere:
 logger.debug(f"centromere_config: {centromere_config}")
 use rule * from centromere as PacVar_*
 
-DECOIL_COV_DIR = f"{outdir}/eccdna/coverage"
+DECOIL_COV_DIR = f"{outdir}/coverage"
 
 bamCoverage_config = {
     "resources": config.get("resources", {}),
@@ -538,11 +538,11 @@ eccdna_family_config = {
     "ROOT_DIR": ROOT_DIR,
     "OUTDIR_ROOT": outdir,
     "env": config.get("env", {}),
-    "outdir": f"{outdir}/eccdna",
+    "outdir": f"{outdir}/eccdna/analysis",
     "logdir": f"{logdir}/group",
     "logdir_combine": f"{logdir}/group",
     "samples": samples,
-    "ecdna_dir": decoil_config["outdir"],
+    "ecdna_dir": f"{decoil_config['outdir']}/sample",
     "genome": {
         "gtf": genome_ref.get("gtf"),
     },
@@ -565,11 +565,11 @@ eccdna_repeat_config = {
     "ROOT_DIR": ROOT_DIR,
     "OUTDIR_ROOT": outdir,
     "env": config.get("env", {}),
-    "outdir": f"{outdir}/eccdna",
+    "outdir": f"{outdir}/eccdna/analysis",
     "logdir": f"{logdir}/group",
     "logdir_combine": f"{logdir}/group",
     "samples": samples,
-    "ecdna_dir": decoil_config["outdir"],
+    "ecdna_dir": f"{decoil_config['outdir']}/sample",
     "genome": {
         "fasta": genome_ref.get("fasta"),
         "rmsk_gtf": genome_ref.get("rmsk_gtf"),

@@ -52,6 +52,7 @@ GENOME_RM_SPECIES = {
 GENOME_TELOGATOR2_SPECIES = {
     "GRCh38": "human",
     "GRCm39": "mouse",
+    "T2T_mhaESC_v1.5": "mouse",
     "Mmul_10": "macaca_mulatta",
     "Mmul_T2T": "macaca_mulatta",
 }
@@ -253,22 +254,86 @@ def _fill_expected_chrom_ends(datajson: Dict[str, Any], workflow: str) -> None:
 
 
 def _fill_hifiasm_enabled(datajson: Dict[str, Any], workflow: str) -> None:
-    """Auto-fill Params.hifiasm.enabled from Params.telomere.enabled when unset.
+    """Auto-fill Params.hifiasm.enabled when unset — default OFF.
 
-    hifiasm's only consumer is the telomere module (assembly_scan/tidk read
-    the assembly), so an unset ``enabled`` follows the telomere step instead
-    of defaulting on: telomere off -> hifiasm off. Explicit config wins
-    (nullable = UNSET, same convention as the species auto-fills). Must run
-    before _register_hifiasm_qc / _fill_expected_chrom_ends.
+    hifiasm is a genome-wide HiFi assembly whose only consumer is the
+    telomere/centromere module (assembly_scan/tidk/centromere read the
+    assembly). Unset defaults to false: opt in with
+    Params.hifiasm.enabled=true or point ``assembly_dir`` at an existing
+    assembly. Explicit config wins (nullable = UNSET, same convention as the
+    species auto-fills). Must run before _register_hifiasm_qc /
+    _fill_expected_chrom_ends / _telomere_skip_unavailable_methods.
     """
     hi = datajson.setdefault("Params", {}).setdefault("hifiasm", {})
     if hi.get("enabled") is not None:
         return
-    hi["enabled"] = _enabled(datajson, "telomere")
+    hi["enabled"] = False
     logger.info(
-        f"{workflow}: Params.hifiasm.enabled := '{hi['enabled']}' "
-        f"(unset; follows Params.telomere.enabled — hifiasm's only consumer "
-        f"is the telomere module)")
+        f"{workflow}: Params.hifiasm.enabled := 'False' (unset; default off "
+        f"— set true for in-pipeline HiFi assembly, or point assembly_dir "
+        f"at an existing assembly)")
+
+
+def _telomere_skip_unavailable_methods(datajson: Dict[str, Any], workflow: str,
+                                       assembly_root: str,
+                                       samples: List[str]) -> bool:
+    """Drop telomere methods that have no input to run on (warn, don't fail).
+
+    - telogator2 needs genome.references.<genome>.subtel_ref for non-human
+      species (telogator2 only ships the human reference).
+    - assembly_scan / tidk read {assembly_root}/{sample_id}/assembly/
+      asm.bp.p_ctg.fa; available when Params.hifiasm.enabled is true (built
+      in-pipeline) or the file already exists for every sample.
+
+    The effective method list is written back to Params.telomere.method so
+    outfile registration and the subworkflow config agree. Returns False when
+    no runnable method is left (caller skips the telomere analysis).
+    """
+    tel = datajson.setdefault("Params", {}).setdefault("telomere", {})
+    methods = tel.get("method") or ["telogator2", "assembly_scan",
+                                    "read_density", "tidk"]
+    if isinstance(methods, str):
+        methods = [methods]
+    methods = list(methods)
+    skip = []
+    genome_key = str(datajson.get("genome", {}).get("default"))
+    ref = (datajson.get("genome", {}).get("references", {}) or {}).get(
+        genome_key, {}) or {}
+    species = ((tel.get("telogator2", {}) or {}).get("species")
+               or GENOME_TELOGATOR2_SPECIES.get(genome_key, "human"))
+    if ("telogator2" in methods and not ref.get("subtel_ref")
+            and species and species != "human"):
+        skip.append((
+            "telogator2",
+            f"genome.references.{genome_key}.subtel_ref is not configured "
+            f"for species '{species}' (telogator2 only ships the human "
+            f"reference; mouse telomeres 30-150 kb exceed HiFi read length — "
+            f"assembly_scan is the recommended method)"))
+    if not _enabled(datajson, "hifiasm"):
+        missing = [s for s in samples if not os.path.exists(
+            f"{assembly_root}/{s}/assembly/asm.bp.p_ctg.fa")]
+        if missing:
+            for _m in ("assembly_scan", "tidk"):
+                if _m in methods:
+                    skip.append((
+                        _m,
+                        f"no hifiasm assembly under {assembly_root} for "
+                        f"{missing} and Params.hifiasm.enabled is false (set "
+                        f"it true, or point assembly_dir at an existing "
+                        f"assembly)"))
+    for _m, _why in skip:
+        methods = [m for m in methods if m != _m]
+        logger.warning(
+            f"{workflow}: skipping Params.telomere.method '{_m}': {_why}. "
+            f"Remaining telomere methods: {methods}.")
+    if not methods:
+        logger.warning(
+            f"{workflow}: Params.telomere.method has no runnable method "
+            f"left; skipping the telomere analysis.")
+        return False
+    if skip:
+        tel["method"] = methods
+    return True
 
 
 def _register_hifiasm_qc(outfiles: List[str], datajson: Dict[str, Any],
@@ -1276,7 +1341,7 @@ def runMERIP(
             outfiles.append(f"{outdir}/igv/{sample_id}/{sample_id}.dedup.bam")
         else:
             logger.error(f"Unknown layout type for sample {sample_id}: {sample_info.layout}")
-        
+
         if sample_info.design == "ip":
             ip_samples.append(sample_id)
         elif sample_info.design == "input":
@@ -1405,6 +1470,10 @@ def runPacVar(
     enable_repeat = _enabled(datajson, "repeat")
     enable_telomere = _enabled(datajson, "telomere")
     _fill_hifiasm_enabled(datajson, "PacVar")
+    if enable_telomere:
+        enable_telomere = _telomere_skip_unavailable_methods(
+            datajson, "PacVar", f"{outdir}/repeat/centromere",
+            list(samples_info_dict))
     enable_eccdna = _enabled(datajson, "decoil")
     _sawfish_params = params.get("sawfish", {}) or {}
     enable_cnv = bool(_sawfish_params.get("enabled", False))
@@ -1450,47 +1519,47 @@ def runPacVar(
     genome_gtf = _genome_ref.get("gtf")
     if enable_eccdna and genome_gtf:
         for sample_id in samples:
-            outfiles.append(f"{outdir}/eccdna/{sample_id}/decoil/reconstruct.bed")
-            outfiles.append(f"{outdir}/eccdna/{sample_id}/decoil/reconstruct.ecDNA.bed")
-            outfiles.append(f"{outdir}/eccdna/{sample_id}/decoil/reconstruct.ecDNA.filtered.bed")
-            outfiles.append(f"{outdir}/eccdna/{sample_id}/decoil/summary.txt")
+            outfiles.append(f"{outdir}/eccdna/sample/{sample_id}/decoil/reconstruct.bed")
+            outfiles.append(f"{outdir}/eccdna/sample/{sample_id}/decoil/reconstruct.ecDNA.bed")
+            outfiles.append(f"{outdir}/eccdna/sample/{sample_id}/decoil/reconstruct.ecDNA.filtered.bed")
+            outfiles.append(f"{outdir}/eccdna/sample/{sample_id}/decoil/summary.txt")
             _decoil_plot_fmts = (datajson.get("Params", {}).get("decoil", {})
                                  .get("plot", {}).get("formats") or ["png"])
             if isinstance(_decoil_plot_fmts, str):
                 _decoil_plot_fmts = [_decoil_plot_fmts]
             outfiles += _figs(
-                f"{outdir}/eccdna/{sample_id}/visualization/decoil_stats",
+                f"{outdir}/eccdna/sample/{sample_id}/visualization/decoil_stats",
                 _decoil_plot_fmts)
             _decoil_structure_fmts = (datajson.get("Params", {}).get("decoil", {})
                                       .get("structure", {}).get("formats") or ["png"])
             if isinstance(_decoil_structure_fmts, str):
                 _decoil_structure_fmts = [_decoil_structure_fmts]
             outfiles += _figs(
-                f"{outdir}/eccdna/{sample_id}/visualization/decoil_structure",
+                f"{outdir}/eccdna/sample/{sample_id}/visualization/decoil_structure",
                 _decoil_structure_fmts)
-            outfiles.append(f"{outdir}/eccdna/{sample_id}/visualization/decoil_structure_genes.tsv")
-            outfiles.append(f"{outdir}/eccdna/{sample_id}/visualization/igv_ecdna.html")
-            outfiles.append(f"{outdir}/eccdna/{sample_id}/visualization/ucsc_track.txt")
+            outfiles.append(f"{outdir}/eccdna/sample/{sample_id}/visualization/decoil_structure_genes.tsv")
+            outfiles.append(f"{outdir}/eccdna/sample/{sample_id}/visualization/igv_ecdna.html")
+            outfiles.append(f"{outdir}/eccdna/sample/{sample_id}/visualization/ucsc_track.txt")
         _decoil_compare_fmts = (datajson.get("Params", {}).get("decoil", {})
                                 .get("compare", {}).get("formats") or ["png"])
         if isinstance(_decoil_compare_fmts, str):
             _decoil_compare_fmts = [_decoil_compare_fmts]
-        outfiles += _figs(f"{outdir}/eccdna/compare/decoil_compare",
+        outfiles += _figs(f"{outdir}/eccdna/analysis/compare/decoil_compare",
                           _decoil_compare_fmts)
-        outfiles.append(f"{outdir}/eccdna/compare/decoil_compare_shared_unique.tsv")
+        outfiles.append(f"{outdir}/eccdna/analysis/compare/decoil_compare_shared_unique.tsv")
 
         # eccdna/family subtool: cohort-level breakpoint families + gene annotation + figure
         _ecc_family = (params.get("eccdna", {}).get("family", {}) or {})
         if _ecc_family.get("enabled", True):
             outfiles += [
-                f"{outdir}/eccdna/family/breakpoint_families.tsv",
-                f"{outdir}/eccdna/family/breakpoint_family_genes.tsv",
-                f"{outdir}/eccdna/family/breakpoint_family_genes_structures.tsv",
+                f"{outdir}/eccdna/analysis/family/breakpoint_families.tsv",
+                f"{outdir}/eccdna/analysis/family/breakpoint_family_genes.tsv",
+                f"{outdir}/eccdna/analysis/family/breakpoint_family_genes_structures.tsv",
             ]
             _ecc_family_fmts = _ecc_family.get("formats") or ["png"]
             if isinstance(_ecc_family_fmts, str):
                 _ecc_family_fmts = [_ecc_family_fmts]
-            outfiles += _figs(f"{outdir}/eccdna/family/breakpoint_families",
+            outfiles += _figs(f"{outdir}/eccdna/analysis/family/breakpoint_families",
                               _ecc_family_fmts)
 
         # eccdna/repeat subtool: repeat content at breakpoints / bodies / junctions + figure
@@ -1498,21 +1567,21 @@ def runPacVar(
         if _ecc_repeat.get("enabled", True):
             if _genome_ref.get("rmsk_gtf"):
                 outfiles += [
-                    f"{outdir}/eccdna/repeat/breakpoint_loci.tsv",
-                    f"{outdir}/eccdna/repeat/breakpoint_window_summary.tsv",
-                    f"{outdir}/eccdna/repeat/breakpoint_family_composition.tsv",
-                    f"{outdir}/eccdna/repeat/ecdna_regions.tsv",
-                    f"{outdir}/eccdna/repeat/ecdna_repeat_enrichment_class.tsv",
-                    f"{outdir}/eccdna/repeat/ecdna_repeat_enrichment_family.tsv",
-                    f"{outdir}/eccdna/repeat/ecdna_repeat_per_sample.tsv",
-                    f"{outdir}/eccdna/repeat/junction_microhomology.tsv",
-                    f"{outdir}/eccdna/repeat/microhomology_summary.tsv",
+                    f"{outdir}/eccdna/analysis/repeat/breakpoint_loci.tsv",
+                    f"{outdir}/eccdna/analysis/repeat/breakpoint_window_summary.tsv",
+                    f"{outdir}/eccdna/analysis/repeat/breakpoint_family_composition.tsv",
+                    f"{outdir}/eccdna/analysis/repeat/ecdna_regions.tsv",
+                    f"{outdir}/eccdna/analysis/repeat/ecdna_repeat_enrichment_class.tsv",
+                    f"{outdir}/eccdna/analysis/repeat/ecdna_repeat_enrichment_family.tsv",
+                    f"{outdir}/eccdna/analysis/repeat/ecdna_repeat_per_sample.tsv",
+                    f"{outdir}/eccdna/analysis/repeat/junction_microhomology.tsv",
+                    f"{outdir}/eccdna/analysis/repeat/microhomology_summary.tsv",
                 ]
                 _ecc_repeat_fmts = _ecc_repeat.get("formats") or ["png"]
                 if isinstance(_ecc_repeat_fmts, str):
                     _ecc_repeat_fmts = [_ecc_repeat_fmts]
                 outfiles += _figs(
-                    f"{outdir}/eccdna/repeat/eccdna_repeats_summary",
+                    f"{outdir}/eccdna/analysis/repeat/eccdna_repeats_summary",
                     _ecc_repeat_fmts)
             else:
                 logger.warning(
@@ -1577,7 +1646,10 @@ def runPacVar(
                 outfiles.append(f"{outdir}/telomere/composition/telomere_length_violin.{_f}")
             if "assembly_scan" in tel_methods:
                 outfiles.append(f"{outdir}/telomere/regions/{sample_id}/{sample_id}.telomere.bed")
-            outfiles.append(f"{outdir}/repeat/centromere/{sample_id}/{sample_id}.centromere_stats.txt")
+            if (_enabled(datajson, "hifiasm") or all(
+                    os.path.exists(f"{outdir}/repeat/centromere/{s}/assembly/"
+                                   f"asm.bp.p_ctg.fa") for s in samples)):
+                outfiles.append(f"{outdir}/repeat/centromere/{sample_id}/{sample_id}.centromere_stats.txt")
 
     for sample_id in samples:
         _register_hifiasm_qc(outfiles, datajson, f"{outdir}/repeat/centromere", sample_id)
@@ -1819,13 +1891,13 @@ def runMutation(
                            "signature_nmf_cosmic_match"):
                     outfiles += _figs(f"{outdir}/stability/spectrum/{_b}",
                                       _sig_fmts)
-    
+
     all_samples = paired_samples + single_samples
-    
+
     if _targets:
         for sample_id in all_samples:
             outfiles.append(f"{outdir}/common/4_markdup_bam/{sample_id}/{sample_id}.hs_metrics.txt")
-    
+
     if _enabled(datajson, "fragment_size"):
         outfiles.append(f"{outdir}/results/fragment_size/fragment/FragmentSize.txt")
         _frag_fmts = (datajson.get("Params", {}).get("fragment_size", {})
@@ -1889,7 +1961,7 @@ def runMutation(
                 outfiles.append(f"{outdir}/variation/cnv/{sample_id}/{sample_id}.cns")
             if _cnv_mode == "pooled":
                 outfiles.append(f"{outdir}/variation/cnv/reference/reference.cnn")
-    
+
     if _enabled(datajson, "burden"):
         burden_cfg = datajson["Params"].setdefault("burden", {})
         snv_vcf_dict = dict(sample_somatic_vcf_dict)
@@ -2058,7 +2130,7 @@ def runPeakCalling(
         raw_files: List[str],
     ):
     """Prepare input JSON for PeakCalling (ChIP-seq/DIP-seq peak calling) workflow.
-    
+
     Workflow steps:
     1. FastQC (raw)
     2. Trimming (trim_galore)
@@ -2070,7 +2142,7 @@ def runPeakCalling(
     8. FRiP score
     9. deeptools enrichment heatmap
     10. HOMER peak annotation
-    
+
     Supports both ChIP-seq and DIP-seq experiments.
     """
     root_dir = _init_raw_json(datajson, indir, outdir, raw_files)
@@ -2553,7 +2625,7 @@ def runRIPseq(
         raw_files: List[str],
     ):
     """Prepare input JSON for the RIPseq (RNA Immunoprecipitation sequencing) workflow.
-    
+
     Workflow steps:
     1. FastQC (raw)
     2. Trimming (trim_galore)
@@ -2565,7 +2637,7 @@ def runRIPseq(
     8. FRiP score
     9. deeptools enrichment heatmap
     10. HOMER peak annotation
-    
+
     Supports IP vs Input peak analysis of RNA-protein binding (RIP-seq).
     """
     root_dir = _init_raw_json(datajson, indir, outdir, raw_files)
@@ -2721,7 +2793,7 @@ def runQuantMS(
         raw_files: List[str],
     ):
     """Prepare input JSON for QuantMS (quantitative proteomics) workflow.
-    
+
     Workflow steps:
     1. Raw conversion (optional, when raw_manifest/raw inputs are provided)
     2. Decoy database generation
@@ -2731,7 +2803,7 @@ def runQuantMS(
     6. Protein inference (EpiFany)
     7. Protein quantification (ProteomicsLFQ or ProteinQuantifier)
     8. Statistical analysis (MSstats)
-    
+
     Supports TMT, LFQ, DIA, and raw-to-mzML entry points.
     """
     root_dir = _init_raw_json(datajson, indir, outdir, raw_files, "QuantMS")
@@ -3509,6 +3581,11 @@ def runFiberseq(
     enable_sv = _enabled(datajson, "sv")
     enable_telomere = _enabled(datajson, "telomere")
     _fill_hifiasm_enabled(datajson, "Fiberseq")
+    if enable_telomere:
+        enable_telomere = _telomere_skip_unavailable_methods(
+            datajson, "Fiberseq",
+            datajson.get("assembly_dir") or f"{outdir}/assembly",
+            list(samples_info_dict))
     want_motif = enable_motif or enable_footprint
     want_quant = enable_quant or enable_diff or enable_haplotype
     want_eccdna = _enabled(datajson, "decoil") and default_ref.get("gtf")
@@ -3538,7 +3615,7 @@ def runFiberseq(
             outfiles.append(f"{outdir}/fiberseq_analysis/annotate/{sample_id}/{sample_id}.peaks_annotated.tsv")
             outfiles.append(f"{outdir}/fiberseq_analysis/annotate/{sample_id}/{sample_id}.peaks_summary.tsv")
         if want_motif:
-            outfiles.append(f"{outdir}/fiberseq_analysis/motif/{sample_id}/{sample_id}.motif_sites.bed")    
+            outfiles.append(f"{outdir}/fiberseq_analysis/motif/{sample_id}/{sample_id}.motif_sites.bed")
         if enable_motif:
             outfiles.append(f"{outdir}/fiberseq_analysis/motif/{sample_id}/{sample_id}.motif_profile.tsv")
             outfiles.append(f"{outdir}/fiberseq_analysis/motif/{sample_id}/{sample_id}.motif_footprint_scores.tsv")
@@ -3696,28 +3773,28 @@ def runFiberseq(
             outfiles.append(f"{outdir}/fiberseq_analysis/haplotype/{sample_id}/{sample_id}.haplotype_summary.tsv")
 
         if want_eccdna:
-            outfiles.append(f"{outdir}/eccdna/{sample_id}/decoil/reconstruct.bed")
-            outfiles.append(f"{outdir}/eccdna/{sample_id}/decoil/reconstruct.ecDNA.bed")
-            outfiles.append(f"{outdir}/eccdna/{sample_id}/decoil/reconstruct.ecDNA.filtered.bed")
-            outfiles.append(f"{outdir}/eccdna/{sample_id}/decoil/summary.txt")
+            outfiles.append(f"{outdir}/eccdna/sample/{sample_id}/decoil/reconstruct.bed")
+            outfiles.append(f"{outdir}/eccdna/sample/{sample_id}/decoil/reconstruct.ecDNA.bed")
+            outfiles.append(f"{outdir}/eccdna/sample/{sample_id}/decoil/reconstruct.ecDNA.filtered.bed")
+            outfiles.append(f"{outdir}/eccdna/sample/{sample_id}/decoil/summary.txt")
             formats = datajson.get("Params", {}).get("decoil", {}).get("structure", {}).get("formats") or ["png"]
             if isinstance(formats, str):
                 formats = [formats]
             if not isinstance(formats, list) or not all(isinstance(f, str) for f in formats):
                 raise ValueError("Params.decoil.structure.formats must be a list of strings")
             for fmt in formats:
-                outfiles.append(f"{outdir}/eccdna/{sample_id}/visualization/decoil_stats.{fmt}")
-                outfiles.append(f"{outdir}/eccdna/{sample_id}/visualization/decoil_structure.{fmt}")
-            outfiles.append(f"{outdir}/eccdna/{sample_id}/visualization/decoil_structure_genes.tsv")
-            outfiles.append(f"{outdir}/eccdna/{sample_id}/visualization/igv_ecdna.html")
-            outfiles.append(f"{outdir}/eccdna/{sample_id}/visualization/ucsc_track.txt")
+                outfiles.append(f"{outdir}/eccdna/sample/{sample_id}/visualization/decoil_stats.{fmt}")
+                outfiles.append(f"{outdir}/eccdna/sample/{sample_id}/visualization/decoil_structure.{fmt}")
+            outfiles.append(f"{outdir}/eccdna/sample/{sample_id}/visualization/decoil_structure_genes.tsv")
+            outfiles.append(f"{outdir}/eccdna/sample/{sample_id}/visualization/igv_ecdna.html")
+            outfiles.append(f"{outdir}/eccdna/sample/{sample_id}/visualization/ucsc_track.txt")
             _decoil_cmp_fmts = (datajson.get("Params", {}).get("decoil", {})
                                 .get("compare", {}).get("formats") or ["png"])
             if isinstance(_decoil_cmp_fmts, str):
                 _decoil_cmp_fmts = [_decoil_cmp_fmts]
-            outfiles += _figs(f"{outdir}/eccdna/compare/decoil_compare",
+            outfiles += _figs(f"{outdir}/eccdna/analysis/compare/decoil_compare",
                               _decoil_cmp_fmts)
-            outfiles.append(f"{outdir}/eccdna/compare/decoil_compare_shared_unique.tsv")
+            outfiles.append(f"{outdir}/eccdna/analysis/compare/decoil_compare_shared_unique.tsv")
         if enable_sv:
             outfiles.append(f"{outdir}/variation/germline_sv/{sample_id}/{sample_id}.svsig.gz")
             outfiles.append(f"{outdir}/variation/germline_sv/{sample_id}/{sample_id}.sv.vcf.gz")
@@ -3732,9 +3809,29 @@ def runFiberseq(
             outfiles.append(f"{outdir}/variation/germline_cnv/cnv/sawfish.sv.vcf.gz.csi")
 
     _run_compare = {}
+    _compare_refs = {
+        "telocen_norm": ("telocen_bed",),
+        "repeatome": ("telocen_bed", "sat_arrays_bed", "repeat_universe_bed",
+                      "fai_index"),
+        "cen_read_level": ("sat_arrays_bed", "alphasat_panel"),
+        "epi_drift": ("fai_index",),
+        "mods_relationship": ("fasta", "fai_index"),
+    }
     for _step in ("telocen_norm", "epi_drift", "cen_read_level",
                   "repeatome", "mods_relationship"):
         if not _enabled(datajson, _step):
+            _run_compare[_step] = False
+            continue
+        _missing_refs = [k for k in _compare_refs.get(_step, ())
+                         if not default_ref.get(k)]
+        if _missing_refs:
+            logger.warning(
+                f"Fiberseq: Params.{_step} requires "
+                f"{', '.join('genome.' + k for k in _missing_refs)} which is "
+                f"not configured for genome "
+                f"'{datajson.get('genome', {}).get('default')}'; skipping the "
+                f"{_step} analysis. Set Params.{_step}.enabled=false to "
+                f"silence this warning.")
             _run_compare[_step] = False
             continue
         _gr = (datajson.get("Params", {}).get(_step, {}) or {}).get("groups") or {}

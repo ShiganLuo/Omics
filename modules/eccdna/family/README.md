@@ -11,7 +11,7 @@ C 形态子模块（父模块 `modules/eccdna`），三条规则：
 
 | 输入 | 来源 / 配置键 | 说明 |
 |---|---|---|
-| `{ecdna_dir}/{sample_id}/decoil/reconstruct.ecDNA.filtered.bed` | `ecdna_dir`（= 上游 `decoil_config["outdir"]`）；`samples` | Decoil 过滤后 ecDNA 片段 BED：`chr start end circ_id fragment_id strand coverage estimated_proportions`（0-based half-open） |
+| `{ecdna_dir}/{sample_id}/decoil/reconstruct.ecDNA.filtered.bed` | `ecdna_dir`（= 上游 `decoil_config["outdir"]/sample`）；`samples` | Decoil 过滤后 ecDNA 片段 BED：`chr start end circ_id fragment_id strand coverage estimated_proportions`（0-based half-open） |
 | `genome.gtf` | `genome.gtf`（流程从 `genome.references.<g>.gtf` 投影） | 基因注释（GENCODE；纯文本或 `.gz`） |
 | `family/breakpoint_families.tsv` | 上游规则 `eccdna_family_cluster` 输出 | 与基因注释/图共享的家族定义（单一事实源） |
 
@@ -21,10 +21,10 @@ C 形态子模块（父模块 `modules/eccdna`），三条规则：
 ### 1.2 输出
 
 ```
-{outdir}/family/breakpoint_families.tsv                    # 每个家族一行（成员、断点明细）
-{outdir}/family/breakpoint_family_genes.tsv                # 家族 × 重叠基因（full/partial）
-{outdir}/family/breakpoint_family_genes_structures.tsv     # 家族 × 基因 × exon/UTR block
-{outdir}/family/breakpoint_families.<fmt>                  # 家族结构图（fmt ∈ formats）
+{outdir}/analysis/family/breakpoint_families.tsv                    # 每个家族一行（成员、断点明细）
+{outdir}/analysis/family/breakpoint_family_genes.tsv                # 家族 × 重叠基因（full/partial）
+{outdir}/analysis/family/breakpoint_family_genes_structures.tsv     # 家族 × 基因 × exon/UTR block
+{outdir}/analysis/family/breakpoint_families.<fmt>                  # 家族结构图（fmt ∈ formats）
 ```
 
 `<fmt>` 按 `Params.eccdna.family.formats` 展开（默认 `["png", "pdf"]`）。
@@ -43,9 +43,9 @@ C 形态子模块（父模块 `modules/eccdna`），三条规则：
 | `ecdna_dir` | `--decoil-dir` / `-d` | = 模块 `outdir` | decoil 产物根目录（含 `<sample>/decoil/`） |
 | `samples` | `--samples` / `-s`（可重复） | — | 样本列表（必须至少 1 个，且每个有 filtered BED） |
 | `genome.gtf` | `--gtf` / `-g` | —（缺失即 `_require` 报错） | 基因注释 |
-| — | `--out` | `{outdir}/family/breakpoint_families.tsv` | `breakpoint_families.py` 输出表 |
+| — | `--out` | `{outdir}/analysis/family/breakpoint_families.tsv` | `breakpoint_families.py` 输出表 |
 | — | `--families-tsv` | 规则传入 | 家族图优先使用该表定义的家族（不给则自行聚类，兼容手工调用） |
-| — | `-o/--out-prefix` | `{outdir}/family/breakpoint_families` | 家族图输出前缀 |
+| — | `-o/--out-prefix` | `{outdir}/analysis/family/breakpoint_families` | 家族图输出前缀 |
 | (resources) | — | cluster 1/4000；genes 1/8000；figure 1/4000 | `rule_res` 可覆盖（线程/内存） |
 | (benchmark) | — | `{logdir_combine}/eccdna/<rule>.benchmark.tsv` | 资源标定 |
 
@@ -53,18 +53,18 @@ C 形态子模块（父模块 `modules/eccdna`），三条规则：
 
 ```bash
 python modules/eccdna/bin/breakpoint_families.py \
-  --decoil-dir results/45/PacVar/eccdna \
+  --decoil-dir results/45/PacVar/eccdna/sample \
   --samples DMSO_P6 --samples DMSO_P20 --samples PlaB_P6 --samples PlaB_P20 \
   --tolerance 200 --min-shared 2 --out out/family/breakpoint_families.tsv
 
 python modules/eccdna/bin/annotate_family_genes.py \
   --families-tsv out/family/breakpoint_families.tsv \
-  --ecdna-dir results/45/PacVar/eccdna \
+  --ecdna-dir results/45/PacVar/eccdna/sample \
   --samples DMSO_P6 --samples DMSO_P20 --samples PlaB_P6 --samples PlaB_P20 \
   --gtf <gencode.gtf> --out out/family/breakpoint_family_genes.tsv
 
 python modules/eccdna/bin/plot_breakpoint_families.py \
-  -d results/45/PacVar/eccdna -s DMSO_P6 -s DMSO_P20 -s PlaB_P6 -s PlaB_P20 \
+  -d results/45/PacVar/eccdna/sample -s DMSO_P6 -s DMSO_P20 -s PlaB_P6 -s PlaB_P20 \
   --families-tsv out/family/breakpoint_families.tsv \
   -g <gencode.gtf> -o out/family/breakpoint_families --dpi 300 -f png -f pdf
 ```

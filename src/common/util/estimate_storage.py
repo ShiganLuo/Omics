@@ -163,7 +163,7 @@ PACVAR_CLASSES = [
          scope="sample", basis="input_bam", ratio=(0.0005, 0.002, 0.006),
          gate=[],
          temp_when=None, born=5, die=None,
-         patterns=["eccdna/coverage/**"]),
+         patterns=["coverage/**"]),
     dict(id="sv_go_kegg", desc="SV gene GO/KEGG analysis",
          scope="run", basis="fixed", ratio=(1e7, 5e7, 2e8),
          gate=[("Params.function.sv_go_kegg.enabled", True, True),

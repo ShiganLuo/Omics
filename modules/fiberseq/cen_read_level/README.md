@@ -48,9 +48,21 @@
 单体命中中位数 0.945、唯一序列 ≤0.0035、随机 ≤0.0006(真/背景分离 270 倍)。
 
 面板是**基因组级参考产物**,建一次、随基因组注释变更才重建;流程直接消费,
-不设构建规则。重建用 `bin/build_alphasat_panel.py`(参数化:`--rm-out`
-RepeatMasker .out、`--ref-fa`、`--outdir`、`--k`、`--val-locs` 唯一序列对照窗),
-验收门槛不达标即报错退出,详见脚本 docstring。
+不设构建规则。重建用 `bin/build_alphasat_panel.py`:`--rm-out` RepeatMasker .out、
+`--ref-fa`、`--outdir`、`--k`、`--val-locs` 唯一序列对照窗(其 contig 必须在该 ref 的
+fai 中,缺省值仅适用 Mmul_T2T,其他基因组须显式传);`--family-pattern`(repName 子串,
+可重复,默认 `ALR`,即灵长类 alphaSat;小鼠 major satellite 用 `GSAT_MM`+`SYNREP_MM`)、
+`--panel-name`(输出前缀,默认 `panel_alphasat`)、验收门槛 `--min-heldout-median` /
+`--max-unique` / `--max-random`(默认 0.10/0.005/0.005,阈值落 `*_validation.json`),
+不达标即报错退出,详见脚本 docstring。
+
+基因组面板示例:
+- `Mmul_T2T.alphasat_panel_k17.npz`(本模块原始,ALR/Alpha 单体);
+- `T2T_mhaESC_v1.5/majorsat_panel_k17.npz`(小鼠,`--family-pattern GSAT_MM --family-pattern
+  SYNREP_MM --max-unique 0.05`;构建记录见同目录 `REFERENCE_BUILD.md`。注意小鼠
+  Dfam 4.0 curated 无名为 major/minor satellite 的家族,GSAT_MM/SYNREP_MM 按 234 bp 周期
+  证据映射为 majorSat;该面板留出中位数 1.00、随机 0.0002、常染色质窗 0.02,阈值需放宽到
+  0.05——小鼠卫星 k-mer 在常染色质 15 kb 窗自带 0.7–2% 背景,阵列内 0.76–1.0)。
 
 注意:原始分析的 RM .out 位于当年 run 树的 `tmp/region_mod_diff/RepeatMasker/`,
 已随 tmp 清理丢失;`rheMac10_rmsk_TE.lifted.bed` 的 ALR 条目是合并区间

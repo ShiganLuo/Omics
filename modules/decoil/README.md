@@ -23,22 +23,22 @@
 
 ```
 # decoil_reconstruct(每样本)
-{outdir}/{sid}/decoil/reconstruct.bed                    # 全部重建片段(按序)
-{outdir}/{sid}/decoil/reconstruct.ecDNA.bed              # ecDNA 标记环的片段
-{outdir}/{sid}/decoil/reconstruct.ecDNA.filtered.bed     # 过 --filter-score 的环
-{outdir}/{sid}/decoil/summary.txt                        # 每环一行:topology + proportion
-{outdir}/{sid}/decoil/decoil_input.vcf                   # pbsv2decoil 转换后的输入 VCF
+{outdir}/sample/{sid}/decoil/reconstruct.bed                    # 全部重建片段(按序)
+{outdir}/sample/{sid}/decoil/reconstruct.ecDNA.bed              # ecDNA 标记环的片段
+{outdir}/sample/{sid}/decoil/reconstruct.ecDNA.filtered.bed     # 过 --filter-score 的环
+{outdir}/sample/{sid}/decoil/summary.txt                        # 每环一行:topology + proportion
+{outdir}/sample/{sid}/decoil/decoil_input.vcf                   # pbsv2decoil 转换后的输入 VCF
 
 # decoil_plot / decoil_structure / decoil_igv / decoil_ucsc(每样本)
-{outdir}/{sid}/visualization/decoil_stats_ecdna_regions.tsv + decoil_stats.<fmt>
-{outdir}/{sid}/visualization/decoil_structure_genes.tsv + decoil_structure.<fmt>(可每环一文件)
-{outdir}/{sid}/visualization/igv_ecdna.html(+ igv_ecdna_config.json)
-{outdir}/{sid}/visualization/ucsc_track.txt
+{outdir}/sample/{sid}/visualization/decoil_stats_ecdna_regions.tsv + decoil_stats.<fmt>
+{outdir}/sample/{sid}/visualization/decoil_structure_genes.tsv + decoil_structure.<fmt>(可每环一文件)
+{outdir}/sample/{sid}/visualization/igv_ecdna.html(+ igv_ecdna_config.json)
+{outdir}/sample/{sid}/visualization/ucsc_track.txt
 
 # decoil_compare(全样本)
-{outdir}/compare/decoil_compare.<fmt>
-{outdir}/compare/decoil_compare_shared_unique.tsv        # 共有/独有区段
-{outdir}/compare/decoil_compare_ecdna_regions.tsv
+{outdir}/analysis/compare/decoil_compare.<fmt>
+{outdir}/analysis/compare/decoil_compare_shared_unique.tsv        # 共有/独有区段
+{outdir}/analysis/compare/decoil_compare_ecdna_regions.tsv
 ```
 
 `<fmt>` 按各段 `formats` 展开(默认 png)。回执:各规则 `*.sh` 落在对应

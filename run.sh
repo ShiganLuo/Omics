@@ -80,13 +80,13 @@ SCRIPT_DIR=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
 #     --Params.cutadapt.maximum_length 110 \
 
 
-python ${SCRIPT_DIR}/run.py \
-    -m /data/16T/luosg/data/meta_PacVar_iteration_totipotency.tsv \
-    -w PacVar \
-    -o /data/16T/luosg/results/45 \
-    --log /data/16T/luosg/log/PacVar.log \
-    --rerun-trigger mtime \
-    --sdm apptainer
+# python ${SCRIPT_DIR}/run.py \
+#     -m /data/16T/luosg/data/meta_PacVar_iteration_totipotency.tsv \
+#     -w PacVar \
+#     -o /data/16T/luosg/results/45 \
+#     --log /data/16T/luosg/log/PacVar.log \
+#     --rerun-trigger mtime \
+#     --sdm apptainer
     # --dry-run
 
 # python ${SCRIPT_DIR}/run.py \
@@ -138,17 +138,14 @@ python ${SCRIPT_DIR}/run.py \
 #     --forcerun pseudobulk_ora_gsea_cross_cell
     # --dry-run \
 
-# python ${SCRIPT_DIR}/run.py \
-#   -m /data/16T/luosg/data/meta_Fiberseq_Totipotency.tsv \
-#   -w Fiberseq \
-#   -o /data/16T/luosg/output/Totipotency \
-#   --log /data/16T/luosg/log/Totipotency_Fiberseq.log \
-#   --sdm apptainer \
-#   -t 24 \
-#   --rerun-triggers mtime \
-#   --genome.default T2T_mhaESC_v1.5 \
-#   --dry-run
-
+python ${SCRIPT_DIR}/run.py \
+  -m /data/16T/luosg/data/meta_Fiberseq_Totipotency.tsv \
+  -w Fiberseq \
+  -o /data/16T/luosg/output/Totipotency \
+  --log /data/16T/luosg/log/Totipotency_Fiberseq.log \
+  --sdm apptainer \
+  --rerun-triggers mtime \
+  --genome.default T2T_mhaESC_v1.5
 # python ${SCRIPT_DIR}/run.py \
 #   -m /data/16T/luosg/data/meta_Fiberseq_luanchao.tsv \
 #   -w Fiberseq \

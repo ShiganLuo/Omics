@@ -45,6 +45,8 @@ samples = config.get("samples", [])
 bam_substring = config.get("bam_substring") or ""
 vcf_dir = config.get("vcf_dir")
 bw_dir = config.get("bw_dir") or outdir
+SAMPLE_DIR = os.path.join(outdir, "sample")
+ANALYSIS_DIR = os.path.join(outdir, "analysis")
 vcf_suffix = config.get("vcf_suffix") or ".sv.vcf.gz"
 bw_suffix = config.get("bw_suffix") or ".bigwig"
 
@@ -124,11 +126,11 @@ rule decoil_reconstruct:
     input:
         unpack(get_input_for_decoil_reconstruct),
     output:
-        reconstruct_all      = outdir + "/{sample_id}/decoil/reconstruct.bed",
-        reconstruct_ecdna    = outdir + "/{sample_id}/decoil/reconstruct.ecDNA.bed",
-        reconstruct_filtered = outdir + "/{sample_id}/decoil/reconstruct.ecDNA.filtered.bed",
-        links_filtered       = outdir + "/{sample_id}/decoil/reconstruct.links.ecDNA.filtered.txt",
-        summary              = outdir + "/{sample_id}/decoil/summary.txt",
+        reconstruct_all      = SAMPLE_DIR + "/{sample_id}/decoil/reconstruct.bed",
+        reconstruct_ecdna    = SAMPLE_DIR + "/{sample_id}/decoil/reconstruct.ecDNA.bed",
+        reconstruct_filtered = SAMPLE_DIR + "/{sample_id}/decoil/reconstruct.ecDNA.filtered.bed",
+        links_filtered       = SAMPLE_DIR + "/{sample_id}/decoil/reconstruct.links.ecDNA.filtered.txt",
+        summary              = SAMPLE_DIR + "/{sample_id}/decoil/summary.txt",
     log:
         logdir + "/{sample_id}/decoil_reconstruct.log"
     threads: rule_res("decoil_reconstruct").get("threads", 16)
@@ -230,22 +232,22 @@ rule decoil_reconstruct:
 rule decoil_result:
     """Result aggregation — touch sentinel for Snakemake DAG tracking."""
     input:
-        reconstruct_all      = outdir + "/{sample_id}/decoil/reconstruct.bed",
-        reconstruct_ecdna    = outdir + "/{sample_id}/decoil/reconstruct.ecDNA.bed",
-        reconstruct_filtered = outdir + "/{sample_id}/decoil/reconstruct.ecDNA.filtered.bed",
-        summary              = outdir + "/{sample_id}/decoil/summary.txt",
+        reconstruct_all      = SAMPLE_DIR + "/{sample_id}/decoil/reconstruct.bed",
+        reconstruct_ecdna    = SAMPLE_DIR + "/{sample_id}/decoil/reconstruct.ecDNA.bed",
+        reconstruct_filtered = SAMPLE_DIR + "/{sample_id}/decoil/reconstruct.ecDNA.filtered.bed",
+        summary              = SAMPLE_DIR + "/{sample_id}/decoil/summary.txt",
 rule decoil_plot:
     """Per-sample ecDNA statistics: size distribution, topology, region table.
 
     Consumes the sample's own summary.txt + filtered ecDNA BED and produces
-    plots + TSV tables under {outdir}/{sample_id}/visualization/.
+    plots + TSV tables under {outdir}/sample/{sample_id}/visualization/.
     """
     input:
-        summary              = outdir + "/{sample_id}/decoil/summary.txt",
-        reconstruct_filtered = outdir + "/{sample_id}/decoil/reconstruct.ecDNA.filtered.bed",
+        summary              = SAMPLE_DIR + "/{sample_id}/decoil/summary.txt",
+        reconstruct_filtered = SAMPLE_DIR + "/{sample_id}/decoil/reconstruct.ecDNA.filtered.bed",
     output:
-        regions_tsv          = outdir + "/{sample_id}/visualization/decoil_stats_ecdna_regions.tsv",
-        plot = [outdir + "/{sample_id}/visualization/decoil_stats." + fmt
+        regions_tsv          = SAMPLE_DIR + "/{sample_id}/visualization/decoil_stats_ecdna_regions.tsv",
+        plot = [SAMPLE_DIR + "/{sample_id}/visualization/decoil_stats." + fmt
                 for fmt in _plot_formats],
     log:
         logdir + "/{sample_id}/decoil_plot.log"
@@ -308,16 +310,16 @@ rule decoil_compare:
     """Cross-sample ecDNA comparison panel + shared/unique region table.
 
     Aggregates every sample's summary.txt + filtered ecDNA BED into one
-    comparison figure and a shared/unique TSV under {outdir}/visualization/.
+    comparison figure and a shared/unique TSV under {outdir}/analysis/compare/.
     """
     input:
-        summaries = expand(outdir + "/{sample_id}/decoil/summary.txt", sample_id=samples),
-        beds      = expand(outdir + "/{sample_id}/decoil/reconstruct.ecDNA.filtered.bed", sample_id=samples),
+        summaries = expand(SAMPLE_DIR + "/{sample_id}/decoil/summary.txt", sample_id=samples),
+        beds      = expand(SAMPLE_DIR + "/{sample_id}/decoil/reconstruct.ecDNA.filtered.bed", sample_id=samples),
     output:
-        plots            = [outdir + "/compare/decoil_compare." + fmt
+        plots            = [ANALYSIS_DIR + "/compare/decoil_compare." + fmt
                             for fmt in _compare_formats],
-        shared_tsv     = outdir + "/compare/decoil_compare_shared_unique.tsv",
-        regions_tsv    = outdir + "/compare/decoil_compare_ecdna_regions.tsv",
+        shared_tsv     = ANALYSIS_DIR + "/compare/decoil_compare_shared_unique.tsv",
+        regions_tsv    = ANALYSIS_DIR + "/compare/decoil_compare_ecdna_regions.tsv",
     log:
         logdir + "/decoil_compare.log"
     threads: rule_res("decoil_compare").get("threads", 2)
@@ -386,13 +388,13 @@ rule decoil_structure:
     and no structure drawing is attempted.
     """
     input:
-        summary              = outdir + "/{sample_id}/decoil/summary.txt",
-        reconstruct_filtered = outdir + "/{sample_id}/decoil/reconstruct.ecDNA.filtered.bed",
+        summary              = SAMPLE_DIR + "/{sample_id}/decoil/summary.txt",
+        reconstruct_filtered = SAMPLE_DIR + "/{sample_id}/decoil/reconstruct.ecDNA.filtered.bed",
         gtf                  = lambda wildcards: _require(config.get("genome", {}).get("gtf"), "genome.gtf", "decoil_structure"),
         bw                   = os.path.join(bw_dir, "{sample_id}", "{sample_id}" + bw_suffix),
     output:
-        genes_tsv            = outdir + "/{sample_id}/visualization/decoil_structure_genes.tsv",
-        structure                 = [outdir + "/{sample_id}/visualization/decoil_structure." + fmt
+        genes_tsv            = SAMPLE_DIR + "/{sample_id}/visualization/decoil_structure_genes.tsv",
+        structure                 = [SAMPLE_DIR + "/{sample_id}/visualization/decoil_structure." + fmt
                                 for fmt in _structure_formats]
     log:
         logdir + "/{sample_id}/decoil_structure.log"
@@ -466,10 +468,10 @@ rule decoil_igv:
     the sample's largest ecDNA region by default.
     """
     input:
-        reconstruct_filtered = outdir + "/{sample_id}/decoil/reconstruct.ecDNA.filtered.bed",
+        reconstruct_filtered = SAMPLE_DIR + "/{sample_id}/decoil/reconstruct.ecDNA.filtered.bed",
         bw                   = os.path.join(bw_dir, "{sample_id}", "{sample_id}" + bw_suffix),
     output:
-        html                 = outdir + "/{sample_id}/visualization/igv_ecdna.html",
+        html                 = SAMPLE_DIR + "/{sample_id}/visualization/igv_ecdna.html",
     log:
         logdir + "/{sample_id}/decoil_igv.log"
     threads: rule_res("decoil_igv").get("threads", 1)
@@ -486,7 +488,7 @@ rule decoil_igv:
         igv_config_script = os.path.join(ROOT_DIR, "modules", "decoil", "bin", "decoil_igv_config.py"),
         track_script      = os.path.join(ROOT_DIR, "modules", "track", "bin", "track.py"),
         base_igv_config   = decoil_params.get("igv", {}),
-        config_json       = outdir + "/{sample_id}/visualization/igv_ecdna_config.json",
+        config_json       = SAMPLE_DIR + "/{sample_id}/visualization/igv_ecdna_config.json",
         locus             = decoil_params.get("igv", {}).get("locus", ""),
     run:
         log_path = str(log)
@@ -559,10 +561,10 @@ rule decoil_ucsc:
     Genome Browser session or any hub-compatible viewer.
     """
     input:
-        reconstruct_filtered = outdir + "/{sample_id}/decoil/reconstruct.ecDNA.filtered.bed",
+        reconstruct_filtered = SAMPLE_DIR + "/{sample_id}/decoil/reconstruct.ecDNA.filtered.bed",
         bw                   = os.path.join(bw_dir, "{sample_id}", "{sample_id}" + bw_suffix),
     output:
-        track                = outdir + "/{sample_id}/visualization/ucsc_track.txt",
+        track                = SAMPLE_DIR + "/{sample_id}/visualization/ucsc_track.txt",
     log:
         logdir + "/{sample_id}/decoil_ucsc.log"
     threads: rule_res("decoil_ucsc").get("threads", 1)

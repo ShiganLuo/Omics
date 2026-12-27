@@ -146,8 +146,9 @@ def main():
     ax.set_title(f"chi-square, molecule fraction (read-level, descriptive), "
                  f"{ptxt1} {st1}", fontsize=9, pad=30)   # 标题抬高避让图例
     fig.tight_layout()
-    fig.savefig(os.path.join(outdir, "fig1_attrition_abundance." + fmts[0]),
-                dpi=args.dpi)
+    for fmt in fmts:
+        fig.savefig(os.path.join(outdir, f"fig1_attrition_abundance.{fmt}"),
+                    dpi=args.dpi)
     plt.close(fig)
 
     # ---------------- 可及性 / mCpG(分子层描述)

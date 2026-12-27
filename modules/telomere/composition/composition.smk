@@ -70,8 +70,7 @@ rule composition_run:
             for s in params.samples:
                 if s in per:
                     cmd += ["-s", f"{s}={per[s]}"]
-            for _f in params.formats:
-                cmd += ["-f", _f]
+            cmd += ["-f"] + list(params.formats)
             cmd += ["--dpi", str(params.dpi)]
             with open(script, "w") as f:
                 f.write("#!/bin/bash\nset -euo pipefail\n")

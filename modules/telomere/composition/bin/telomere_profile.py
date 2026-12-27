@@ -233,12 +233,15 @@ def parse_args(argv: Optional[Sequence[str]] = None) -> argparse.Namespace:
                    help="restrict analysis (e.g. chr1:0-1000000); default whole BAM")
     p.add_argument("--cap", type=int, default=30000, help="violin cap (bp)")
     p.add_argument("--no-plot", action="store_true")
-    p.add_argument("-f", "--formats", nargs="+", default=["png"],
-                   choices=["png", "pdf", "svg", "eps"])
+    p.add_argument("-f", "--formats", nargs="+", action="extend",
+                   default=None, choices=["png", "pdf", "svg", "eps"])
     p.add_argument("--dpi", type=int, default=300,
                    help="figure dpi for raster formats")
     p.add_argument("-l", "--log", type=Path, default=None)
-    return p.parse_args(argv)
+    ns = p.parse_args(argv)
+    if not ns.formats:
+        ns.formats = ["png"]
+    return ns
 
 
 def main(argv: Optional[Sequence[str]] = None) -> int:

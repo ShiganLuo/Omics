@@ -145,6 +145,8 @@ python ${SCRIPT_DIR}/run.py \
   --sdm apptainer \
   --rerun-triggers mtime \
   --genome.default T2T_mhaESC_v1.5
+#   --dry-run
+
 # python ${SCRIPT_DIR}/run.py \
 #   -m /data/16T/luosg/data/meta_Fiberseq_luanchao.tsv \
 #   -w Fiberseq \

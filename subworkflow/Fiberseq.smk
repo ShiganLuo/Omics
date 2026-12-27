@@ -624,13 +624,9 @@ module fiberseq_replication:
     snakefile: "../modules/fiberseq/replication/replication.smk"
     config: fiberseq_replication_config
 logger.debug(f"fiberseq_replication config: {fiberseq_replication_config}")
-if _replication_labeled:
-    use rule replication_run from fiberseq_replication as Fiberseq_replication_run
-    use rule replication_result from fiberseq_replication as Fiberseq_replication_result
-else:
-    logger.warning("Fiberseq: replication module rules are not registered (Params.replication.labeled is empty); Fiberseq_replication_run cannot be targeted.")
+use rule replication_run from fiberseq_replication as Fiberseq_replication_run
+use rule replication_result from fiberseq_replication as Fiberseq_replication_result
 
-_spacing_pairs = (params.get("spacing", {}) or {}).get("pairs_tsv") or ""
 fiberseq_spacing_config = {
     "ROOT_DIR": ROOT_DIR,
     "OUTDIR_ROOT": outdir,
@@ -649,15 +645,9 @@ module fiberseq_spacing:
     snakefile: "../modules/fiberseq/spacing/spacing.smk"
     config: fiberseq_spacing_config
 logger.debug(f"fiberseq_spacing config: {fiberseq_spacing_config}")
-if _spacing_pairs:
-    use rule spacing_typing from fiberseq_spacing as Fiberseq_spacing_typing
-    use rule spacing_homotypy from fiberseq_spacing as Fiberseq_spacing_homotypy
-    use rule spacing_result from fiberseq_spacing as Fiberseq_spacing_result
-else:
-    logger.warning(
-        "Fiberseq: spacing module rules are not registered "
-        "(Params.spacing.pairs_tsv is empty); Fiberseq_spacing_* cannot be "
-        "targeted.")
+use rule spacing_typing from fiberseq_spacing as Fiberseq_spacing_typing
+use rule spacing_homotypy from fiberseq_spacing as Fiberseq_spacing_homotypy
+use rule spacing_result from fiberseq_spacing as Fiberseq_spacing_result
 
 _rnap_genes_cfg = genome_ref.get("genes_bed") or ""
 _rnap_gtf = genome_ref.get("gtf") or ""
@@ -685,15 +675,9 @@ module fiberseq_rnap:
     snakefile: "../modules/fiberseq/rnap/rnap.smk"
     config: fiberseq_rnap_config
 logger.debug(f"fiberseq_rnap config: {fiberseq_rnap_config}")
-if _rnap_genes_valid or _rnap_can_generate:
-    use rule rnap_footprint from fiberseq_rnap as Fiberseq_rnap_footprint
-    use rule rnap_coupling from fiberseq_rnap as Fiberseq_rnap_coupling
-    use rule rnap_result from fiberseq_rnap as Fiberseq_rnap_result
-else:
-    logger.warning(
-        "Fiberseq: rnap module rules are not registered (no valid "
-        "genome.references.<version>.genes_bed and no GTF to generate "
-        "one); Fiberseq_rnap_* cannot be targeted.")
+use rule rnap_footprint from fiberseq_rnap as Fiberseq_rnap_footprint
+use rule rnap_coupling from fiberseq_rnap as Fiberseq_rnap_coupling
+use rule rnap_result from fiberseq_rnap as Fiberseq_rnap_result
 
 fiberseq_fiberhmm_config = {
     "ROOT_DIR": ROOT_DIR,
@@ -718,16 +702,9 @@ module fiberseq_fiberhmm:
     snakefile: "../modules/fiberseq/fiberhmm/fiberhmm.smk"
     config: fiberseq_fiberhmm_config
 logger.debug(f"fiberseq_fiberhmm config: {fiberseq_fiberhmm_config}")
-_fiberhmm_enabled = bool((params.get("fiberhmm", {}) or {}).get("enabled", False))
-if _fiberhmm_enabled:
-    use rule fiberhmm_call from fiberseq_fiberhmm as Fiberseq_fiberhmm_call
-    use rule fiberhmm_extract from fiberseq_fiberhmm as Fiberseq_fiberhmm_extract
-    use rule fiberhmm_result from fiberseq_fiberhmm as Fiberseq_fiberhmm_result
-else:
-    logger.info(
-        "Fiberseq: fiberhmm module rules are not registered "
-        "(Params.fiberhmm.enabled is false; default off); "
-        "Fiberseq_fiberhmm_* cannot be targeted.")
+use rule fiberhmm_call from fiberseq_fiberhmm as Fiberseq_fiberhmm_call
+use rule fiberhmm_extract from fiberseq_fiberhmm as Fiberseq_fiberhmm_extract
+use rule fiberhmm_result from fiberseq_fiberhmm as Fiberseq_fiberhmm_result
 
 fiberseq_track_config = {
     "ROOT_DIR": ROOT_DIR,

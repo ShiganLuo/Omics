@@ -66,7 +66,7 @@
 "Params": {"epi_drift": {
     "groups": {"youth": ["S1"], "aged": ["S2"]},
     "mod": ["5mC", "5hmC"],
-    "chrom_prefix": "NC_"}},
+    "chrom_prefix": ""}},
 "genome": {"fai_index": "/path/genome.fa.fai"}
 ```
 
@@ -81,7 +81,9 @@
   同目录共存互不覆盖；mod 计入缓存指纹与 summary JSON 的 params。
 - 窗口参数：`win`(5000)、`n_windows`(600)、`min_fibers`(20)、
   `subsample`(20)、`seed`(42)、`min_chrom_len`(30Mb)、
-  `chrom_prefix`（NCBI 登录号前缀 `NC_`；Ensembl 命名的参考填 `""`）。
+  `chrom_prefix`（染色体名前缀过滤，默认 `""` = 不按前缀筛、只按
+  `min_chrom_len` 筛；需要按登录号区分时按参考填，如 RefSeq `NC_`、
+  GenBank T2T 组装 `CM_`）。
 - 出图参数：`formats`（list，默认 `["png"]`，`--format` 可重复、多种同时
   输出）、`dpi`(300，仅位图格式生效)。
 - 缓存开关：`force_rerun`(false)。

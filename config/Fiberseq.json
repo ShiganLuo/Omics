@@ -774,7 +774,7 @@
       "n_windows": 600,
       "seed": 42,
       "min_chrom_len": 30000000,
-      "chrom_prefix": "NC_",
+      "chrom_prefix": "",
       "formats": ["png", "pdf"],
       "dpi": 300,
       "force_rerun": false
@@ -876,7 +876,7 @@
       }
     },
     "fiberhmm": {
-      "enabled": false,
+      "enabled": true,
       "fiberhmm_call": {
         "enzyme": "hia5",
         "seq": "pacbio",

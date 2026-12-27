@@ -3014,7 +3014,7 @@
       "chrom_prefix": {
         "type": "str",
         "required": false,
-        "default": "NC_",
+        "default": "",
         "description": "Only sample windows on chroms starting with this prefix (NC_ for NCBI accessions; empty string = all chroms)."
       },
       "formats": {

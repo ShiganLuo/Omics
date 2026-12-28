@@ -476,9 +476,11 @@ def count_snv_indel(vcf: str | Path,
     """Count SNVs, indels and frameshifts in one somatic VCF.
 
     In annotate mode only alleles whose VEP CSQ consequences intersect the
-    protein-impacting / core-splice whitelist are counted, and records
-    without any CSQ are skipped. Without annotation every allele passing
-    the record FILTER (PASS/``.`` unless ``include_filtered``) is counted.
+    protein-impacting / core-splice whitelist are counted (TMB therefore
+    counts severe-consequence variants only), and records without any CSQ
+    are skipped. Without annotation every allele passing the record FILTER
+    (PASS/``.`` unless ``include_filtered``) is counted and TMB is not
+    consequence-filtered.
 
     Parameters
     ----------
@@ -691,9 +693,10 @@ def run_snv_indel(vcf: str,
         logger.warning(
             f"{counts.skipped_no_csq} record(s) skipped: no CSQ annotation.")
     if not annotate:
-        logger.info(
-            "Annotation filtering disabled (--no-annotate): counting all "
-            "passing alleles without consequence filtering.")
+        logger.warning(
+            "Annotation filtering disabled (--no-annotate): TMB is not "
+            "consequence-filtered; tmb_count and tmb_per_mb count all "
+            "passing alleles and must not be reported as TMB.")
     if counts.skipped_no_af:
         logger.warning(
             f"{counts.skipped_no_af} allele(s) skipped: allele fraction not "
@@ -1088,7 +1091,8 @@ def parse_args(argv: Optional[Sequence[str]] = None) -> argparse.Namespace:
     p_snv.add_argument("-a", "--annotate", action=argparse.BooleanOptionalAction,
                        default=True,
                        help="annotate with VEP and count only protein-"
-                            "impacting / core-splice variants (default: "
+                            "impacting / core-splice variants (TMB numerator "
+                            "counts severe consequences only; default: "
                             "enabled; --no-annotate counts every passing "
                             "allele without consequence filtering)")
     p_snv.add_argument("-c", "--vep-cache", default=DEFAULT_VEP_CACHE,

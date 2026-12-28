@@ -107,8 +107,6 @@ rule burden_snv_indel:
         except Exception as e:
             rule_logger.error(f"Error occurred during burden snv-indel for sample {wildcards.sample_id}: {e}\n")
             raise RuntimeError(f"Error occurred during burden snv-indel for sample {wildcards.sample_id}: {e}, you can check the log file {log_path} for more details.\n")
-
-
         finally:
             elapsed = time.time() - start_ts
             rule_logger.info(f"burden snv-indel for sample {wildcards.sample_id} finished at "

@@ -43,6 +43,11 @@ SNV/InDel 按**等位基因（ALT）**计数，多等位位点逐个 ALT 拆开�
 
 SNV 与 InDel 的划分：`len(REF) == 1 且 len(ALT) == 1` 记 SNV，否则记 InDel。
 
+**TMB 的分子只含通过第 3 关的等位基因**：TMB（肿瘤突变负荷）只计入后果严重的突变
+——蛋白影响/核心剪接白名单内的 SNV 与 InDel；同义、UTR、内含子、非编码区、
+调控区、上游/下游等后果不计入。`--no-annotate` 模式没有后果信息，TMB 分子
+退化为全部通过过滤的等位基因，不能作为 TMB 报告。
+
 SV 不做上述任何过滤：VCF 每条非头记录都计入 `sv_total`，按 INFO `SVTYPE` 分桶。
 
 CNV 的"altered（拷贝数改变）"判定分两种：`.cns` 表有 `call` 列且非空时，`call`
@@ -65,15 +70,16 @@ start/end，GTF 取 1-based 闭区间的 start/end），除以 1e6 转 Mb；配�
 计数染色体上合出 0 bp 时回退固定值并告警。
 
 ```
-tmb_count        = snv_count + indel_count          # 计入的等位基因总数
+tmb_count        = snv_count + indel_count          # 仅后果白名单内的等位基因总数（SNV + InDel）
 tmb_per_mb       = tmb_count   / territory_mb
 snv_per_mb       = snv_count   / territory_mb
 indel_per_mb     = indel_count / territory_mb
 frameshift_count = InDel 中 CSQ 含 frameshift_variant 的个数（仅 annotate 模式）
 ```
 
-注意 `tmb_count` 是"计入的 SNV+InDel 等位基因数"，是分子；`tmb_per_mb` 才是
-通常说的 TMB（个/Mb）。分母口径（捕获区 / GTF 特征 / 固定编码区大小）直接决定
+注意 `tmb_count` 是"计入的 SNV+InDel 等位基因数"（仅蛋白影响/核心剪接白名单，
+TMB 只计严重后果突变），是分子；`tmb_per_mb` 才是通常说的 TMB（个/Mb）。
+`--no-annotate` 模式下 `tmb_count`/`tmb_per_mb` 不含后果过滤，不得按 TMB 报告。分母口径（捕获区 / GTF 特征 / 固定编码区大小）直接决定
 数值可比性，跨样本比较时必须确认 `denominator` 列一致。
 
 ### SV

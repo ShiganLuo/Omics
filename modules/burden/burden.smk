@@ -91,8 +91,8 @@ rule burden_snv_indel:
                 cmd += ["-g", str(params.gtf)]
             if params.include_sex:
                 cmd += ["-x"]
-            if not params.include_filtered:
-                cmd += ["--no-include-filtered"]
+            if params.include_filtered:
+                cmd += ["--include-filtered"]
             with open(script, "w") as f:
                 f.write("#!/bin/bash\nset -euo pipefail\n")
                 f.write(f"export OMP_NUM_THREADS={threads}\n")

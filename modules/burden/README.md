@@ -28,7 +28,7 @@ SNV/InDel 按**等位基因（ALT）**计数，多等位位点逐个 ALT 拆开�
 
 1. **染色体宇宙**：只数标准常染色体（人 1–22、小鼠 1–19）；`include_sex_chroms`
    打开时加上 X/Y。计数与分母用同一宇宙。
-2. **FILTER**：默认计入全部 FILTER 值（`--include-filtered` 开启）；`--no-include-filtered` 只数 `PASS` 或 `.`。
+2. **FILTER**：默认只数 `PASS` 或 `.`；`--include-filtered` 可放开（workflow 默认通过该参数计入全部 FILTER 值）。
 3. **后果白名单**（`annotate` 模式，默认开）：记录必须带 VEP `CSQ` 注释（先跑
    `bin/vep_ann.py` 离线 cache 注释，注释副本留存为 `<sample>.vep.vcf`），该 ALT
    的 CSQ Consequence 与白名单有交集才计入。白名单 =

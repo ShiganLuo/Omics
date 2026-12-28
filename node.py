@@ -4189,7 +4189,13 @@ def runFiberseq(
     if enable_sv and comparisons:
         sv_outdir = f"{outdir}/variation/germline_sv_analysis"
         _vep_outdir_sv = f"{sv_outdir}/vep"
-        _fill_vep_params(datajson, "Fiberseq", genome_version,
+        if genome_version != order_genome_version:
+            logger.warning(
+                f"Fiberseq: meta organism '{genome_version}' differs from "
+                f"config genome.default '{order_genome_version}'; vep "
+                f"annotation follows genome.default (the reference used by "
+                f"the subworkflow fasta/gtf) to keep annotation aligned")
+        _fill_vep_params(datajson, "Fiberseq", order_genome_version,
                          default_ref.get("custom_gtf"),
                          default_ref.get("custom_fasta"))
         _vep_params = datajson.setdefault("Params", {}).setdefault("vep", {})

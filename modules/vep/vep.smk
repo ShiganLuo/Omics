@@ -10,10 +10,15 @@ units = list(unit_vcf_dict)
 
 _vep_params = config.get("Params", {}).get("vep", {})
 vep_cache = _vep_params.get("vep_cache") or "~/.vep"
-species = _vep_params.get("species") or "mus_musculus"
-assembly = _vep_params.get("assembly") or "GRCm39"
+species = _vep_params.get("species")
+assembly = _vep_params.get("assembly")
 custom_gtf = _vep_params.get("custom_gtf") or ""
 custom_fasta = _vep_params.get("custom_fasta") or ""
+if not custom_gtf and not (species and assembly):
+    raise ValueError(
+        "vep module: Params.vep.species and Params.vep.assembly are required "
+        "for Ensembl-cache annotation (or set genome.references.<genome>."
+        "custom_gtf/custom_fasta) — never guess a species")
 _vep_formats = _vep_params.get("formats") or ["vcf"]
 if isinstance(_vep_formats, str):
     _vep_formats = [_vep_formats]

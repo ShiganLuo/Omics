@@ -11,6 +11,7 @@ subdirectory under ``<cache_root>/<species>``.
 
 import argparse
 import os
+import re
 import shutil
 import subprocess
 import sys
@@ -50,6 +51,8 @@ class VEPAnnotator:
         self.assembly = assembly
         self.custom_gtf = custom_gtf
         self.custom_fasta = custom_fasta
+        self._vep_release = None
+        self._vep_release_checked = False
         os.makedirs(self.vep_cache_dir, exist_ok=True)
         logger.debug(f"VEP cache root: {self.vep_cache_dir}")
 
@@ -79,18 +82,56 @@ class VEPAnnotator:
             "-c", self.vep_cache_dir,
         ])
 
-    def cache_available(self) -> bool:
-        """True when an assembly cache dir exists (or custom mode is set)."""
-        if self.custom_gtf:
-            return True
+    def vep_release(self):
+        """Return the installed VEP cache release (e.g. ``"116"``), or None.
+
+        Parsed from ``vep --help`` (``ensembl-vep : 116.3``); the cache
+        version directory prefix is the release (``116_GRCh38``).
+        """
+        if self._vep_release_checked:
+            return self._vep_release
+        self._vep_release_checked = True
+        try:
+            res = subprocess.run(
+                ["vep", "--help"], check=False, capture_output=True,
+                text=True, timeout=120)
+            out = (res.stdout or "") + (res.stderr or "")
+        except Exception as exc:
+            logger.warning(f"Could not determine VEP release from vep --help: {exc}")
+            return None
+        match = re.search(r"ensembl-vep\s*:\s*(\d+)\.", out)
+        if match:
+            self._vep_release = match.group(1)
+        else:
+            logger.warning(
+                "Could not parse ensembl-vep version from vep --help; "
+                "cache version will not be checked against the VEP binary")
+        return self._vep_release
+
+    def _cache_version_dirs(self):
+        """Return ``<version>_<assembly>`` cache dir names for the species."""
         species_cache = Path(self.vep_cache_dir) / self.species
         if not species_cache.is_dir():
-            return False
+            return []
         suffix = f"_{self.assembly}"
-        return any(
-            entry.is_dir() and entry.name.endswith(suffix)
-            for entry in species_cache.iterdir()
-        )
+        out = []
+        for entry in species_cache.iterdir():
+            if not entry.is_dir() or not entry.name.endswith(suffix):
+                continue
+            prefix = entry.name[:-len(suffix)]
+            if prefix.isdigit():
+                out.append(entry.name)
+        return sorted(out)
+
+    def cache_available(self) -> bool:
+        """True when the assembly cache matching the VEP release exists."""
+        if self.custom_gtf:
+            return True
+        dirs = self._cache_version_dirs()
+        release = self.vep_release()
+        if release:
+            return f"{release}_{self.assembly}" in dirs
+        return bool(dirs)
 
     def annotate(self, in_vcf: str, outfile: str, result_format: str = "vcf"):
         """Annotate one VCF; output format is ``vcf`` or ``tab``."""
@@ -128,6 +169,9 @@ class VEPAnnotator:
                 "--format", "vcf", f"--{result_format}", "--force_overwrite",
                 "--everything", "--pick", "--per_gene", "--offline",
             ]
+            release = self.vep_release()
+            if release:
+                cmd += ["--cache_version", release]
         self._run_cmd(cmd)
         logger.info(f"VEP annotation finished: {outfile}")
         return outfile
@@ -144,10 +188,10 @@ def main(argv=None):
                         help="VEP output format (default: vcf)")
     parser.add_argument("-c", "--vep-cache", default="~/.vep",
                         help="VEP cache root directory (default: ~/.vep)")
-    parser.add_argument("-s", "--species", default="mus_musculus",
-                        help="VEP species name (default: mus_musculus)")
-    parser.add_argument("-y", "--assembly", default="GRCm39",
-                        help="assembly name (default: GRCm39)")
+    parser.add_argument("-s", "--species", default=None,
+                        help="VEP species name (required in cache mode)")
+    parser.add_argument("-y", "--assembly", default=None,
+                        help="assembly name (required in cache mode)")
     parser.add_argument("--custom-gtf", default=None,
                         help="sorted bgzipped tabix-indexed GTF/GFF for a custom "
                              "genome (VEP --gtf mode; bypasses the cache)")
@@ -158,6 +202,9 @@ def main(argv=None):
     parser.add_argument("-w", "--overwrite", action="store_true",
                         help="overwrite an existing output file")
     args = parser.parse_args(argv)
+    if not args.custom_gtf and (not args.species or not args.assembly):
+        parser.error("-s/--species and -y/--assembly are required in cache "
+                     "mode (or use --custom-gtf/--custom-fasta) — never guess")
 
     global logger
     if args.log:

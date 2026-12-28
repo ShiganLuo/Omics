@@ -15,6 +15,9 @@ Outputs are shared by the other length-module methods:
   - <ref>_its_blacklist.bed      interstitial telomeric tracts
   - <ref>_genome_size.txt        genome size in bp (used by
     read_density_telomere.py for coverage normalization)
+  - <ref>_genome_tel_gc_length.txt  cumulative bp of 100-bp windows with
+    GC content 48-52% (TelSeq genome length at telomeric GC; used by
+    telseq_telomere.py)
 
 Usage:
     python reference_telomere_annot.py --fasta ref.fa --ref_name Mmul_T2T \
@@ -43,6 +46,33 @@ CHROM_LABEL_PATTERN = re.compile(r"chromosome\s+([A-Za-z0-9]+)")
 DEFAULT_END_PROXIMITY = 500
 DEFAULT_MIN_TRACT = 100
 DEFAULT_MAX_GAP = 30
+TEL_GC_WINDOW = 100
+TEL_GC_LOWER = 0.48
+TEL_GC_UPPER = 0.52
+
+
+def genome_length_at_tel_gc(records: List[Tuple[str, str, str]],
+                            window: int = TEL_GC_WINDOW,
+                            gc_lower: float = TEL_GC_LOWER,
+                            gc_upper: float = TEL_GC_UPPER) -> int:
+    """Cumulative bp of non-overlapping windows whose GC is in [lower, upper).
+
+    Mirrors the TelSeq genome-length-at-telomeric-GC constant (Ding et al.,
+    NAR 2014: 332,720,800 bp for human 100-bp reads) computed from the
+    reference itself, so non-human genomes use their own value.
+    """
+    import numpy as np
+
+    kept = 0
+    for _seqname, _label, seq in records:
+        n = (len(seq) // window) * window
+        if n <= 0:
+            continue
+        arr = np.frombuffer(seq[:n].encode("ascii", "ignore"), dtype=np.uint8)
+        arr = arr.reshape(-1, window)
+        gc = ((arr == ord("G")) | (arr == ord("C"))).sum(axis=1) / window
+        kept += int(((gc >= gc_lower) & (gc < gc_upper)).sum()) * window
+    return kept
 
 
 @dataclass
@@ -156,7 +186,8 @@ def write_outputs(tracts: List[TelTract], genome_size: int,
                   records: List[Tuple[str, str, str]],
                   ref_name: str, output_dir: Path,
                   formats: Optional[List[str]] = None,
-                  dpi: int = 300) -> None:
+                  dpi: int = 300,
+                  tel_gc_length: int = 0) -> None:
     """Write BED/TSV/size outputs + stats + per-arm figure."""
     output_dir.mkdir(parents=True, exist_ok=True)
     label_of = {name: label for name, label, _ in records}
@@ -206,6 +237,10 @@ def write_outputs(tracts: List[TelTract], genome_size: int,
     size_path.write_text(f"{genome_size}\n")
     logger.info(f"Wrote: {size_path}")
 
+    gc_path = output_dir / f"{ref_name}_genome_tel_gc_length.txt"
+    gc_path.write_text(f"{tel_gc_length}\n")
+    logger.info(f"Wrote: {gc_path}")
+
     stats_path = output_dir / f"{ref_name}_ref_telomere_stats.txt"
     terminal = [t for t in tracts if t.is_terminal]
     inter = [t for t in tracts if not t.is_terminal]
@@ -213,6 +248,8 @@ def write_outputs(tracts: List[TelTract], genome_size: int,
         f.write(f"Reference: {ref_name}\n")
         f.write(f"Method: Reference telomere tract scan\n\n")
         f.write(f"Genome size: {genome_size:,} bp\n")
+        f.write(f"Genome length at telomeric GC ({TEL_GC_LOWER:g}-{TEL_GC_UPPER:g}, "
+                f"{TEL_GC_WINDOW} bp windows): {tel_gc_length:,} bp\n")
         f.write(f"Chromosomes: {len(records)}\n\n")
         f.write(f"Terminal tracts (telomeres):     {len(terminal)}\n")
         f.write(f"Interstitial tracts (ITS):       {len(inter)}\n")
@@ -291,6 +328,13 @@ def main():
                         help=f"Minimum telomeric bp per tract (default: {DEFAULT_MIN_TRACT})")
     parser.add_argument("-g", "--max_gap", type=int, default=DEFAULT_MAX_GAP,
                         help=f"Max gap between k-mers within a tract (default: {DEFAULT_MAX_GAP})")
+    parser.add_argument("--gc_window", type=int, default=TEL_GC_WINDOW,
+                        help=f"Window length for telomeric-GC genome length "
+                             f"(default: {TEL_GC_WINDOW})")
+    parser.add_argument("--gc_lower", type=float, default=TEL_GC_LOWER,
+                        help=f"Telomeric GC lower bound (default: {TEL_GC_LOWER})")
+    parser.add_argument("--gc_upper", type=float, default=TEL_GC_UPPER,
+                        help=f"Telomeric GC upper bound (default: {TEL_GC_UPPER})")
     parser.add_argument("-l", "--log", default="",
                         help="Optional log file path")
     parser.add_argument("-F", "--format", action="append", dest="formats", metavar="FMT",
@@ -309,8 +353,13 @@ def main():
     tracts, genome_size = annotate_reference(
         records, max_gap=args.max_gap, min_tract=args.min_tract,
         end_proximity=args.end_proximity)
+    tel_gc_length = genome_length_at_tel_gc(records, window=args.gc_window,
+                                            gc_lower=args.gc_lower,
+                                            gc_upper=args.gc_upper)
+    logger.info(f"Genome length at telomeric GC ({args.gc_lower:g}-{args.gc_upper:g}): "
+                f"{tel_gc_length:,} bp")
     write_outputs(tracts, genome_size, records, ref_name, Path(args.output_dir),
-                  args.formats, dpi=args.dpi)
+                  args.formats, dpi=args.dpi, tel_gc_length=tel_gc_length)
 
 
 if __name__ == "__main__":

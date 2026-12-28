@@ -1,0 +1,64 @@
+{
+  "indir": {
+    "type": "str",
+    "nullable": true,
+    "required": false
+  },
+  "outdir": {
+    "type": "str",
+    "nullable": true,
+    "required": false
+  },
+  "logdir": {
+    "type": "str",
+    "nullable": true,
+    "required": false
+  },
+  "samples": {
+    "type": "list",
+    "nullable": true,
+    "required": false
+  },
+  "Params": {
+    "type": "dict",
+    "nullable": true,
+    "required": false,
+    "properties": {
+      "telomere": {
+        "type": "dict",
+        "nullable": true,
+        "required": false,
+        "properties": {
+          "terra": {
+            "type": "dict",
+            "nullable": true,
+            "required": false,
+            "properties": {
+              "annotation": {
+                "type": "str",
+                "path": "file",
+                "nullable": true,
+                "required": false
+              },
+              "stranded": {
+                "type": "str",
+                "nullable": true,
+                "required": false
+              },
+              "min_mapq": {
+                "type": "int",
+                "nullable": true,
+                "required": false
+              },
+              "per_end_mapq": {
+                "type": "int",
+                "nullable": true,
+                "required": false
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+}

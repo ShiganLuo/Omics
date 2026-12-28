@@ -6,6 +6,8 @@ This module provides multiple approaches for telomere length measurement:
 2. assembly_telomere_scan: Scan assembly contig ends for telomeric repeats (Approach A)
 3. read_density_telomere: Genome-wide average from read-level k-mer density (Approach B)
 4. tidk_scan: Assembly-based telomere scan using tidk community tool (Approach C)
+5. telseq_telomere: Mean telomere length from read motif counts vs GC-matched
+   reads (TelSeq, Ding et al. NAR 2014; WGS/WES/long-read BAMs)
 
 Note: For mouse telomeres (30-150kb), Approach A is recommended as HiFi reads
 (~15-25kb) cannot span the full telomere for telogator2.
@@ -104,6 +106,11 @@ def get_input_for_read_density(wildcards):
     return {"bam": bam, "genome_size": get_ref_annot_paths()["genome_size"]}
 
 
+def get_input_for_telseq(wildcards):
+    bam = _inp("telseq", "bam", wildcards.sample_id) or _shapeA_bam(wildcards.sample_id)
+    return {"bam": bam, "gc_length": get_ref_annot_paths()["gc_tel_length"]}
+
+
 def get_assembly_fasta(wildcards):
     fa = (_inp("assembly_scan", "fasta", wildcards.sample_id)
           or _inp("tidk", "fasta", wildcards.sample_id))
@@ -125,6 +132,7 @@ def get_ref_annot_paths() -> dict:
     return {
         "arm_tsv": os.path.join(ref_annot_dir, "reference_ref_arm_telomeres.tsv"),
         "genome_size": os.path.join(ref_annot_dir, "reference_genome_size.txt"),
+        "gc_tel_length": os.path.join(ref_annot_dir, "reference_genome_tel_gc_length.txt"),
     }
 
 
@@ -229,6 +237,7 @@ rule telomere_ref_annot:
         its = ref_annot_dir + "/reference_its_blacklist.bed",
         arm_tsv = ref_annot_dir + "/reference_ref_arm_telomeres.tsv",
         genome_size = ref_annot_dir + "/reference_genome_size.txt",
+        gc_length = ref_annot_dir + "/reference_genome_tel_gc_length.txt",
         stats = ref_annot_dir + "/reference_ref_telomere_stats.txt",
         plots = [ref_annot_dir + "/reference_ref_telomere_lengths." + fmt
                  for fmt in formats],
@@ -587,6 +596,174 @@ rule tidk_scan:
         finally:
             elapsed = time.time() - start_ts
             rule_logger.info(f"tidk_scan for sample {wildcards.sample_id} finished at "
+                             f"{time.strftime('%Y%m%d_%H%M%S', time.localtime())} "
+                             f"(elapsed {elapsed:.1f}s)")
+rule telseq_telomere:
+    """TelSeq: mean telomere length from read motif counts vs GC-matched reads.
+
+    Counts reads with >= k TTAGGG/CCCTAA motifs, normalizes by reads at
+    telomeric GC (48-52%) and converts to kb per chromosome end. Works on
+    WGS/WES/long-read BAMs; no alignment referencing needed.
+    """
+    input:
+        unpack(get_input_for_telseq)
+    output:
+        tsv = os.path.join(outdir, "telseq/{sample_id}/{sample_id}_telseq.tsv"),
+        stats = os.path.join(outdir, "telseq/{sample_id}/{sample_id}_telseq_stats.txt"),
+        plots = [os.path.join(outdir, "telseq/{sample_id}/{sample_id}_telseq." + fmt)
+                 for fmt in formats],
+    log:
+        logdir + "/{sample_id}/telseq_telomere.log"
+    params:
+        script = os.path.join(ROOT_DIR, "modules/telomere/length/bin/telseq_telomere.py"),
+        python = config.get("Procedure", {}).get("python") or "python",
+        output_dir = os.path.join(outdir, "telseq", "{sample_id}"),
+        n_chrom_arms = (config.get("Params", {}).get("telomere", {})
+                        .get("telseq") or {}).get("n_chrom_arms") or 40,
+        motif_k = (config.get("Params", {}).get("telomere", {})
+                   .get("telseq") or {}).get("k") or 7,
+        gc_lower = (config.get("Params", {}).get("telomere", {})
+                    .get("telseq") or {}).get("gc_lower") or 0.48,
+        gc_upper = (config.get("Params", {}).get("telomere", {})
+                    .get("telseq") or {}).get("gc_upper") or 0.52,
+        chunk_size = (config.get("Params", {}).get("telomere", {})
+                      .get("telseq") or {}).get("chunk_size") or 0,
+        formats = formats,
+        dpi = dpi
+    threads: rule_res("telseq_telomere").get("threads", 1)
+    benchmark: logdir + "/{sample_id}/telseq_telomere.benchmark.tsv",
+    resources:
+        mem_mb = lambda wildcards, input, attempt: rule_res(
+            "telseq_telomere", input_size=input_size_mb(input),
+            attempt=attempt).get("mem_mb", 8000),
+    conda: "../telomere.yaml"
+    container:
+        sif("../telomere.yaml", "telseq_telomere")
+    run:
+        log_path = str(log)
+        open(log_path, "a").close()
+        rule_logger = setup_logger("telseq_telomere", log_file=log_path)
+        start_ts = time.time()
+        try:
+            current_time = time.strftime("%Y%m%d_%H%M%S", time.localtime())
+            rule_logger.info(f"Start telseq_telomere for sample {wildcards.sample_id} at {current_time}")
+            sample_outdir = os.path.dirname(str(output.tsv))
+            os.makedirs(sample_outdir, exist_ok=True)
+            script = receipt_script(f"telseq_telomere_{wildcards.sample_id}_{current_time}.sh")
+            os.makedirs(os.path.dirname(script), exist_ok=True)
+            plain_script = os.path.join(sample_outdir, f"telseq_telomere_{wildcards.sample_id}.sh")
+            gc_length = open(input.gc_length).read().strip()
+            cmd = [
+                params.python, params.script,
+                "--bam", input.bam,
+                "--sample_name", wildcards.sample_id,
+                "--output_dir", params.output_dir,
+                "--n_chrom_arms", str(params.n_chrom_arms),
+                "--genome_length_at_tel_gc", gc_length,
+                "-k", str(params.motif_k),
+                "--gc_lower", str(params.gc_lower),
+                "--gc_upper", str(params.gc_upper),
+                "--chunk_size", str(params.chunk_size),
+                "--threads", str(threads),
+            ]
+            for _f in params.formats:
+                cmd += ["-F", _f]
+            cmd += ["--dpi", str(params.dpi)]
+            with open(script, "w") as f:
+                f.write("#!/bin/bash\nset -euo pipefail\n")
+                f.write(f"export OMP_NUM_THREADS={threads}\n")
+                f.write(f"export OPENBLAS_NUM_THREADS={threads}\n")
+                f.write(f"export MKL_NUM_THREADS={threads}\n")
+                f.write(f"export NUMBA_NUM_THREADS={threads}\n")
+                f.write(f"export VECLIB_MAXIMUM_THREADS={threads}\n")
+                f.write(" ".join(shlex.quote(str(x)) for x in cmd) + "\n")
+            rule_logger.info("Executing: " + " ".join(shlex.quote(str(x)) for x in cmd))
+            shutil.copyfile(script, plain_script)
+            if SCRIPT_ONLY:
+                script_only_touch(output)
+            else:
+                shell(f"bash {plain_script} >> {log_path} 2>&1")
+        except Exception as e:
+            rule_logger.error(f"Error occurred during telseq_telomere for sample {wildcards.sample_id}: {e}\n")
+            raise RuntimeError(f"Error occurred during telseq_telomere for sample {wildcards.sample_id}: {e}, you can check the log file {log_path} for more details.\n")
+
+
+        finally:
+            elapsed = time.time() - start_ts
+            rule_logger.info(f"telseq_telomere for sample {wildcards.sample_id} finished at "
+                             f"{time.strftime('%Y%m%d_%H%M%S', time.localtime())} "
+                             f"(elapsed {elapsed:.1f}s)")
+
+rule telseq_result:
+    """Result aggregation for TelSeq estimation."""
+    input:
+        stats = outdir + "/telseq/{sample_id}/{sample_id}_telseq_stats.txt"
+
+
+rule telseq_combined:
+    """Combine per-sample TelSeq estimates into one bar figure."""
+    input:
+        tsvs = lambda w: _all_method_tsvs("telseq", "_telseq.tsv")
+    output:
+        plots = [os.path.join(outdir, "telseq", "combined." + fmt)
+                 for fmt in formats],
+    log:
+        logdir_combine + "/telomere/telseq_combined.log"
+    params:
+        script = os.path.join(ROOT_DIR, "modules/telomere/length/bin/plot_telseq_combined.py"),
+        python = config.get("Procedure", {}).get("python") or "python",
+        output_dir = os.path.join(outdir, "telseq"),
+        formats = formats,
+        dpi = dpi,
+    threads: rule_res("telseq_combined").get("threads", 1)
+    conda: "../telomere.yaml"
+    container:
+        sif("../telomere.yaml", "telseq_combined")
+    run:
+        log_path = str(log)
+        open(log_path, "a").close()
+        rule_logger = setup_logger("telseq_combined", log_file=log_path)
+        start_ts = time.time()
+        try:
+            current_time = time.strftime("%Y%m%d_%H%M%S", time.localtime())
+            rule_logger.info(f"Start telseq_combined at {current_time}")
+            sample_outdir = os.path.dirname(str(output.plots[0]))
+            os.makedirs(sample_outdir, exist_ok=True)
+            script = receipt_script(f"telseq_combined_{current_time}.sh")
+            os.makedirs(os.path.dirname(script), exist_ok=True)
+            plain_script = os.path.join(sample_outdir, "telseq_combined.sh")
+            cmd = [params.python, params.script, "-o", params.output_dir,
+                   "--out_base", "combined"]
+            for tsv in input.tsvs:
+                sample = os.path.basename(os.path.dirname(str(tsv)))
+                cmd += ["-s", f"{sample}={tsv}"]
+            if comparisons:
+                cmd += ["--design", json.dumps(comparisons, ensure_ascii=False)]
+            for _f in params.formats:
+                cmd += ["-F", _f]
+            cmd += ["--dpi", str(params.dpi)]
+            with open(script, "w") as f:
+                f.write("#!/bin/bash\nset -euo pipefail\n")
+                f.write(f"export OMP_NUM_THREADS={threads}\n")
+                f.write(f"export OPENBLAS_NUM_THREADS={threads}\n")
+                f.write(f"export MKL_NUM_THREADS={threads}\n")
+                f.write(f"export NUMBA_NUM_THREADS={threads}\n")
+                f.write(f"export VECLIB_MAXIMUM_THREADS={threads}\n")
+                f.write(" ".join(shlex.quote(str(x)) for x in cmd) + "\n")
+            rule_logger.info("Executing: " + " ".join(shlex.quote(str(x)) for x in cmd))
+            shutil.copyfile(script, plain_script)
+            if SCRIPT_ONLY:
+                script_only_touch(output)
+            else:
+                shell(f"bash {plain_script} >> {log_path} 2>&1")
+        except Exception as e:
+            rule_logger.error(f"Error occurred during telseq_combined: {e}\n")
+            raise RuntimeError(f"Error occurred during telseq_combined: {e}, you can check the log file {log_path} for more details.\n")
+
+
+        finally:
+            elapsed = time.time() - start_ts
+            rule_logger.info(f"telseq_combined finished at "
                              f"{time.strftime('%Y%m%d_%H%M%S', time.localtime())} "
                              f"(elapsed {elapsed:.1f}s)")
 rule telogator2_result:

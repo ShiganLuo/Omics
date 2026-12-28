@@ -810,6 +810,9 @@ telomere_config = {
         "read_density": {
             "bam": {s: f"{outdir}/common/1_raw_data/{s}/{s}.bam" for s in samples},
         },
+        "telseq": {
+            "bam": {s: f"{outdir}/common/1_raw_data/{s}/{s}.bam" for s in samples},
+        },
     },
     "Procedure": {
         "telogator2": config.get("Procedure", {}).get("telogator2"),
@@ -829,6 +832,8 @@ use rule read_density_telomere from telomere as Fiberseq_read_density_telomere
 use rule tidk_init from telomere as Fiberseq_tidk_init
 use rule tidk_scan from telomere as Fiberseq_tidk_scan
 use rule read_density_combined from telomere as Fiberseq_read_density_combined
+use rule telseq_telomere from telomere as Fiberseq_telseq_telomere
+use rule telseq_combined from telomere as Fiberseq_telseq_combined
 use rule telomere_ref_annot from telomere as Fiberseq_telomere_ref_annot
 use rule telomere_depth_qc from telomere as Fiberseq_telomere_depth_qc
 

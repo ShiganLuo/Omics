@@ -30,6 +30,13 @@
       "tidk": {},
       "depth_qc": {
         "telomere_bed": "/data/16T/luosg/workflow/Omics/assests/test/data/telomere/telomere.bed"
+      },
+      "telseq": {
+        "k": 7,
+        "gc_lower": 0.48,
+        "gc_upper": 0.52,
+        "n_chrom_arms": 40,
+        "chunk_size": 0
       }
     }
   },

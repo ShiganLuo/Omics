@@ -224,6 +224,24 @@
       "custom_gtf": null,
       "custom_fasta": null,
       "unit_vcf_dict": {}
+    },
+    "telomere": {
+      "enabled": true,
+      "method": [
+        "telseq"
+      ],
+      "formats": [
+        "png",
+        "pdf"
+      ],
+      "dpi": 300,
+      "telseq": {
+        "k": 7,
+        "gc_lower": 0.48,
+        "gc_upper": 0.52,
+        "n_chrom_arms": null,
+        "chunk_size": 0
+      }
     }
   },
   "genome": {
@@ -337,7 +355,8 @@
     "sexcheck": "/data/16T/Database/env/fragment_size/fragment_size.sif",
     "variantmap": "/data/16T/Database/env/spectrum/spectrum.sif",
     "ProteinConsequence": "/data/16T/Database/env/ProteinConsequence/ProteinConsequence.sif",
-    "vep": "/data/16T/Database/env/burden/burden.sif"
+    "vep": "/data/16T/Database/env/burden/burden.sif",
+    "telomere": "/data/16T/Database/env/telomere/telomere.sif"
   },
   "resources": {
     "default": {
@@ -624,6 +643,14 @@
     "vcf_filter": {
       "threads": 8,
       "mem_mb": 8000
+    },
+    "telseq_telomere": {
+      "threads": 8,
+      "mem_mb": 8000
+    },
+    "telseq_combined": {
+      "threads": 1,
+      "mem_mb": 4000
     }
   },
   "Procedure": {

@@ -81,6 +81,7 @@ raw rgba`（matplotlib savefig 全集），非法值在解析期即报错。dpi 
 | `mods_relationship` | `fasta`, `fai_index` |
 | `telomere` telogator2 方法 | `subtel_ref`（非 human 物种） |
 | `telomere` assembly_scan/tidk 方法 | `{outdir}/assembly/{sample}/assembly/asm.bp.p_ctg.fa`（或 `Params.hifiasm.enabled=true` 流程内组装，或 `assembly_dir` 指向已有组装） |
+| `telomere` telseq 方法 | 无额外参考键（用 `genome.fasta` 生成端粒 GC 区间累计长度）；读 `common/1_raw_data/{sample}/{sample}.bam` 原始 BAM。**长读长 HiFi 上端粒读段欠采样，telseq 结果仅作下界、不作主要读数**（见 telomere length README「TelSeq(⑥)详解」第 9 条）；默认方法列表不含 telseq，需显式配置 `Params.telomere.method` 才启用 |
 
 `telomere` 的 `telogator2` 方法仅内置 human 参考；非 human 物种未配
 `subtel_ref` 时跳过该方法（小鼠端粒 30–150 kb 超出 HiFi 读段长度，

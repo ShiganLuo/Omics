@@ -778,6 +778,11 @@
               "type": "str",
               "nullable": true,
               "required": false
+            },
+            "terra_annotation": {
+              "type": "str",
+              "nullable": true,
+              "required": false
             }
           }
         }
@@ -850,7 +855,12 @@
                     "type": "str",
                     "required": false,
                     "nullable": true,
-                    "enum": ["consecutive", "vs_ref", "all_pairs", "helmert"],
+                    "enum": [
+                      "consecutive",
+                      "vs_ref",
+                      "all_pairs",
+                      "helmert"
+                    ],
                     "default": "consecutive",
                     "description": "对比编码:consecutive=相邻两两(前者参照)/vs_ref=其余每组对 ref/all_pairs=全两两(顺序前当参照)/helmert=第 k 组对此前 k-1 组均值(参照名 prev_mean)"
                   }
@@ -876,7 +886,11 @@
             "nullable": true,
             "items": {
               "type": "str",
-              "enum": ["pairwise", "omnibus", "trend"]
+              "enum": [
+                "pairwise",
+                "omnibus",
+                "trend"
+              ]
             },
             "description": "检验种类声明;当前仅 pairwise 消费(pseudobulk 两两 DE + sccoda 对基线),omnibus/trend 保留声明、未消费不传参"
           }
@@ -1342,7 +1356,11 @@
                   "properties": {
                     "species": {
                       "type": "enum",
-                      "values": ["human", "mouse", "macaque"],
+                      "values": [
+                        "human",
+                        "mouse",
+                        "macaque"
+                      ],
                       "required": false,
                       "description": "GO/KEGG 物种;node.py 按 genome 推导补齐,显式值矛盾时报错"
                     },
@@ -1375,7 +1393,10 @@
                     },
                     "gsets_mode": {
                       "type": "enum",
-                      "values": ["override", "additive"],
+                      "values": [
+                        "override",
+                        "additive"
+                      ],
                       "nullable": true,
                       "required": false,
                       "description": "override=只跑自定义基因集;additive=叠加。gsets 为空时无效;所有启用 genome 的 override 状态必须一致"
@@ -1388,7 +1409,10 @@
                   "properties": {
                     "value_col": {
                       "type": "enum",
-                      "values": ["stat", "log2FC"],
+                      "values": [
+                        "stat",
+                        "log2FC"
+                      ],
                       "required": false,
                       "description": "GSEA 排序列;stat=DESeq2 Wald 统计量(推荐)"
                     },
@@ -1417,7 +1441,11 @@
                   "properties": {
                     "figures": {
                       "type": "enum",
-                      "values": ["ora_vs_gsea", "single_panel", "rank_aligned"],
+                      "values": [
+                        "ora_vs_gsea",
+                        "single_panel",
+                        "rank_aligned"
+                      ],
                       "required": false,
                       "description": "焦点图型列表(空列表=仅出表);所有启用 genome 必须一致"
                     },
@@ -1476,7 +1504,12 @@
                   "type": "str",
                   "required": false,
                   "default": "fixed",
-                  "enum": ["fixed", "NES", "padj", "pval"],
+                  "enum": [
+                    "fixed",
+                    "NES",
+                    "padj",
+                    "pval"
+                  ],
                   "description": "GSEA 瀑布图通路顺序:fixed=通路名字典序(固定,默认)/NES=按 NES 降序/padj=按 padj 升序/pval=按 pval 升序;只改图的纵轴顺序,top5 富集小图仍按 NES 取前 5"
                 }
               }
@@ -1678,7 +1711,10 @@
           "formats": {
             "type": "list",
             "required": false,
-            "default": ["png", "pdf"],
+            "default": [
+              "png",
+              "pdf"
+            ],
             "description": "图片格式;合法值 png pdf svg eps"
           },
           "dpi": {
@@ -1733,7 +1769,10 @@
           "formats": {
             "type": "list",
             "required": false,
-            "default": ["png", "pdf"],
+            "default": [
+              "png",
+              "pdf"
+            ],
             "description": "图片格式;合法值 png pdf svg ps eps tif tiff jpg jpeg"
           },
           "dpi": {
@@ -1768,7 +1807,10 @@
           "formats": {
             "type": "list",
             "required": false,
-            "default": ["png", "pdf"],
+            "default": [
+              "png",
+              "pdf"
+            ],
             "description": "图片格式;合法值 png pdf svg ps eps tif tiff jpg jpeg"
           },
           "dpi": {
@@ -1869,6 +1911,56 @@
           "type": "int",
           "required": false,
           "default": 300
+        }
+      },
+      "telomere": {
+        "type": "dict",
+        "required": false,
+        "properties": {
+          "enabled": {
+            "type": "bool",
+            "required": false,
+            "default": false,
+            "description": "RNA-seq 工作流是否启用 telomere 子模块（TERRA 定量需要基因组带 terra_annotation）"
+          },
+          "formats": {
+            "type": "list",
+            "required": false,
+            "default": [
+              "png"
+            ],
+            "description": "图片格式列表"
+          },
+          "dpi": {
+            "type": "int",
+            "required": false,
+            "default": 300,
+            "description": "位图分辨率"
+          },
+          "terra": {
+            "type": "dict",
+            "required": false,
+            "properties": {
+              "stranded": {
+                "type": "str",
+                "required": false,
+                "default": "no",
+                "description": "RNA-seq 文库链特异性(no/yes/reverse, htseq -s 语义)"
+              },
+              "min_mapq": {
+                "type": "int",
+                "required": false,
+                "default": 1,
+                "description": "总 TERRA 计数 MAPQ 下限"
+              },
+              "per_end_mapq": {
+                "type": "int",
+                "required": false,
+                "default": -1,
+                "description": "逐染色体末端计数 MAPQ 下限；-1 = 自动（双端 30 / 单端 255）"
+              }
+            }
+          }
         }
       }
     }

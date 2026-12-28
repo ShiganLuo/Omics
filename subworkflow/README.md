@@ -227,6 +227,7 @@ FASTQ
   - fragment_size：cfDNA片段长度分析（可选）
   - manta：结构变异检测（可选）
   - cnvkit：拷贝数变异检测（可选）
+  - telomere：端粒长度 TelSeq 估计（可选，`Params.telomere.enabled=true`；WGS/WES 的 markdup BAM）
 - **输入**：fastq，design pairs（tumor/normal配对信息）
 - **输出**：体细胞突变 VCF、突变频谱图、片段长度分布图、SV VCF、CNV结果
 - **特点**：
@@ -235,6 +236,7 @@ FASTQ
   - 支持跳过CNV检测（`Params.skip_cnv=true`）
   - CNVkit支持对照样本构建参考（`control_samples`参数）
   - 片段长度分析适用于cfDNA/ctDNA液体活检样本
+  - 支持端粒 TelSeq 估计（WGS/WES）：`Params.telomere.enabled=true`，`Params.telomere.method` 仅支持 `telseq`
 - **收尾模块**（见 `subworkflow.md`「QC 汇总与 report 模块规范」）：
   - qc_summary：跨样本 QC 指标汇总表（`{outdir}/QC/qc_summary/qc_summary.tsv` + `.html`），聚合 fastqc raw/trimmed、flagstat、markdup、msi 指标
   - Mutation_report：汇总报告（`{outdir}/Mutation_report.pptx` + `.xlsx`），PPT 含 QC 表、体细胞 SNV/InDel 计数、频谱图、MSI、TMB burden、cfDNA 片段长度；Excel 按模块分 sheet 收录结果（Overview / QC Summary / Somatic Variants / Somatic Counts / MSI / Burden / Spectrum / Fragment Size / File Inventory）；由 `Params.report.enabled` 门控
@@ -251,6 +253,7 @@ FASTQ
   - telomere assembly scan：基于 assembly 的端粒扫描（推荐用于小鼠）
   - telomere read density：基于 read 的端粒 k-mer 密度估算
   - tidk：社区工具端粒扫描
+  - telomere telseq：TelSeq 端粒长度估计（读段 motif 计数 × GC 匹配校正；WGS/WES/长读长）
   - hifiasm：HiFi 基因组组装（独立模块，供 centromere/telomere 等下游复用）
   - centromere：着丝粒分析（RepeatMasker 注释 + 卫星统计）
   - decoil：eccDNA / ecDNA 环状结构重建（可选；需 `genome.gtf`）
@@ -262,8 +265,8 @@ FASTQ
   - 支持跳过特定步骤（skip_snp/skip_sv/skip_phase/skip_repeat/skip_eccdna）
   - SV 比较分析：`Params.sv.enabled` 开启；`sample_params.comparisons` 采用 sample_params.comparisons 式设计（比较名 → 对照/实验组名 + 样本名列表，不含 VCF 路径，规则按样本名解析 pbsv SV VCF），未配置时由 meta 设计列自动推导；可选 gene model（`Params.sv.genes`）与 OncoPrint（`Params.sv.oncoprint.cosmic_file`）
   - 支持多种 SNV caller（deepvariant/gatk4）
-  - 支持端粒分析（4 种方法）和着丝粒分析
-  - 端粒方法：telogator2（TL_p75）、assembly scan（推荐小鼠）、read density（全基因组平均）、tidk
+  - 支持端粒分析（5 种方法）和着丝粒分析
+  - 端粒方法：telogator2（TL_p75）、assembly scan（推荐小鼠）、read density（全基因组平均）、tidk、TelSeq（telseq，WGS/WES/长读长）
   - eccDNA：基于 DECOIL（Giurgiu et al. 2024, Genome Research, DOI: 10.1101/gr.279123.124），兼容 PacBio HiFi / ONT 长读长；通过 `Params.skip_eccdna` 跳过
 - **eccDNA 步骤说明**：
   - 工具：decoil-pipeline sv-reconstruct（pip: decoil>=2.0）

@@ -942,7 +942,14 @@
       "read_density": {
         "n_chrom_arms": null
       },
-      "tidk": {}
+      "tidk": {},
+      "telseq": {
+        "k": 7,
+        "gc_lower": 0.48,
+        "gc_upper": 0.52,
+        "n_chrom_arms": null,
+        "chunk_size": 100
+      }
     },
     "telocen_norm": {
       "enabled": true,
@@ -1827,6 +1834,14 @@
     },
     "fiber_report": {
       "mem_mb": 949
+    },
+    "telseq_telomere": {
+      "threads": 8,
+      "mem_mb": 8000
+    },
+    "telseq_combined": {
+      "threads": 1,
+      "mem_mb": 4000
     }
   },
   "Procedure": {

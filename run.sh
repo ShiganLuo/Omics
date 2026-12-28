@@ -7,13 +7,14 @@ SCRIPT_DIR=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
 # --sdm apptainer \
 # --singularity-args '--bind /home/luosg/Database,/home/luosg/Data/genomeStability,/tmp'
 
-# python ${SCRIPT_DIR}/run.py \
-#     -m /data/16T/luosg/data/meta_RNAseq_Totipotency.tsv \
-#     -w RNAseq \
-#     -o /data/16T/luosg/results/46 \
-#     --log /data/16T/luosg/log/RNAseq_Totipotency.log \
-#     --sdm \
-#     --forcerun function_gsea
+python ${SCRIPT_DIR}/run.py \
+    -m /data/16T/luosg/data/meta_RNAseq_GSI.tsv \
+    -w RNAseq \
+    -o /data/16T/luosg/output/GSI \
+    --log /data/16T/luosg/log/RNAseq_GSI_mouse.log \
+    --sdm \
+    --forcerun featureCounts_merge \
+    --dry-run
 
 # python ${SCRIPT_DIR}/run.py \
 #     -m /data/16T/luosg/data/meta_ATACseq_mESC.tsv \
@@ -137,14 +138,14 @@ SCRIPT_DIR=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
 #     --forcerun pseudobulk_ora_gsea_cross_cell
     # --dry-run \
 
-python ${SCRIPT_DIR}/run.py \
-  -m /data/16T/luosg/data/meta_Fiberseq_Totipotency.tsv \
-  -w Fiberseq \
-  -o /data/16T/luosg/output/Totipotency \
-  --log /data/16T/luosg/log/Totipotency_Fiberseq.log \
-  --sdm apptainer \
-  --rerun-triggers mtime \
-  --genome.default T2T_mhaESC_v1.5
+# python ${SCRIPT_DIR}/run.py \
+#   -m /data/16T/luosg/data/meta_Fiberseq_Totipotency.tsv \
+#   -w Fiberseq \
+#   -o /data/16T/luosg/output/Totipotency \
+#   --log /data/16T/luosg/log/Totipotency_Fiberseq.log \
+#   --sdm apptainer \
+#   --rerun-triggers mtime \
+#   --genome.default T2T_mhaESC_v1.5
 #   --dry-run
 
 # python ${SCRIPT_DIR}/run.py \

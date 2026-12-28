@@ -332,6 +332,11 @@ telomere_config = {
     "assembly_dir": centromere_outdir,
     "genome": {"fasta": genome_ref.get("fasta"),
                "subtel_ref": genome_ref.get("subtel_ref")},
+    "inputs": {
+        "telseq": {
+            "bam": {s: f"{outdir}/common/1_raw_data/{s}/{s}.bam" for s in samples},
+        },
+    },
     "Procedure": {
         "telogator2": config.get("Procedure", {}).get("telogator2"),
         "tidk": config.get("Procedure", {}).get("tidk")
@@ -350,6 +355,8 @@ use rule read_density_telomere from telomere as PacVar_read_density_telomere
 use rule tidk_init from telomere as PacVar_tidk_init
 use rule tidk_scan from telomere as PacVar_tidk_scan
 use rule read_density_combined from telomere as PacVar_read_density_combined
+use rule telseq_telomere from telomere as PacVar_telseq_telomere
+use rule telseq_combined from telomere as PacVar_telseq_combined
 use rule telomere_ref_annot from telomere as PacVar_telomere_ref_annot
 use rule telomere_depth_qc from telomere as PacVar_telomere_depth_qc
 

@@ -27,8 +27,8 @@ from src.common.util.MetaUtil import (design_derived_entries,  # noqa: E402
 
 def main(argv=None) -> int:
     ap = argparse.ArgumentParser(
-        description="design JSON(design v2)校验与派生/overlap 展开清单")
-    ap.add_argument("design", help="design JSON 文件(design v2 形状)")
+        description="design JSON 校验与派生/overlap 展开清单")
+    ap.add_argument("design", help="design JSON 文件")
     args = ap.parse_args(argv)
 
     try:
@@ -41,7 +41,7 @@ def main(argv=None) -> int:
         print(f"[FAIL] {e}", file=sys.stderr)
         return 1
 
-    print(f"[OK] design v2 形状通过: {args.design}")
+    print(f"[OK] design 形状通过: {args.design}")
     print(f"\n== 派生对比清单({len(derived)} 条)==")
     for name in sorted(derived):
         e = derived[name]

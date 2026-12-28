@@ -579,6 +579,18 @@
       "custom_gtf": null,
       "custom_fasta": null,
       "unit_vcf_dict": {}
+    },
+    "telomere": {
+      "enabled": false,
+      "formats": [
+        "png"
+      ],
+      "dpi": 300,
+      "terra": {
+        "stranded": "no",
+        "min_mapq": 1,
+        "per_end_mapq": -1
+      }
     }
   },
   "genome": {
@@ -610,6 +622,16 @@
           "chrY"
         ],
         "chrom_alias": null
+      },
+      "CHM13": {
+        "fasta": "/data/16T/Database/Reference/human/CHM13/hs1.fa",
+        "fai_index": "/data/16T/Database/Reference/human/CHM13/hs1.fa.fai",
+        "star_index_dir": "/data/16T/Database/Reference/human/CHM13/star",
+        "sex_chroms": [
+          "chrX",
+          "chrY"
+        ],
+        "terra_annotation": "/data/16T/Database/Reference/human/CHM13/TERRA/CHM13_terra_regions.tsv"
       }
     }
   },
@@ -659,7 +681,8 @@
     "DESeq2_TElocal_subfamily_bar": "/data/16T/Database/env/DESeq2/tefig.sif",
     "tefig": "/data/16T/Database/env/DESeq2/tefig.sif",
     "ProteinConsequence": "/data/16T/Database/env/ProteinConsequence/ProteinConsequence.sif",
-    "vep": "/data/16T/Database/env/burden/burden.sif"
+    "vep": "/data/16T/Database/env/burden/burden.sif",
+    "telomere": "/data/16T/Database/env/telomere/telomere.sif"
   },
   "resources": {
     "ApplyBQSR": {

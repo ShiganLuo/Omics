@@ -1,0 +1,19 @@
+{
+  "indir": "input",
+  "outdir": "output",
+  "logdir": "log",
+  "samples": [],
+  "Params": {
+    "telomere": {
+      "terra": {
+        "annotation": "/data/16T/Database/Reference/human/CHM13/TERRA/CHM13_terra_regions.tsv",
+        "stranded": "no",
+        "min_mapq": 1,
+        "per_end_mapq": -1
+      }
+    }
+  },
+  "env": {
+    "telomere": "/data/16T/Database/env/telomere/telomere.sif"
+  }
+}

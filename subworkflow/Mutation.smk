@@ -719,6 +719,36 @@ logger.info(f"sexcheck_config: {sexcheck_config}")
 use rule sexcheck_idxstats from sexcheck as Mutation_sexcheck_idxstats
 use rule sexcheck from sexcheck as Mutation_sexcheck
 
+telomere_config = {
+    "resources": config.get("resources", {}),
+    "ROOT_DIR": ROOT_DIR,
+    "OUTDIR_ROOT": outdir,
+    "env": config.get("env", {}),
+    "indir": gatk_prepare_config["outdir"],
+    "outdir": f"{outdir}/telomere/length",
+    "logdir": f"{logdir}/sample",
+    "logdir_combine": f"{logdir}/group",
+    "samples": paired_samples + single_samples,
+    "comparisons": comparisons_flat,
+    "bam_substring": "sorted_markdup",
+    "genome": {"fasta": genome_ref.get("fasta")},
+    "inputs": {
+        "telseq": {
+            "bam": {s: f"{gatk_prepare_config['outdir']}/{s}/{s}.sorted_markdup.bam"
+                    for s in paired_samples + single_samples},
+        },
+    },
+    "Procedure": {},
+    "Params": {"telomere": config.get("Params", {}).get("telomere", {})},
+}
+module telomere:
+    snakefile: "../modules/telomere/length/length.smk"
+    config: telomere_config
+logger.info(f"telomere_config: {telomere_config}")
+use rule telomere_ref_annot from telomere as Mutation_telomere_ref_annot
+use rule telseq_telomere from telomere as Mutation_telseq_telomere
+use rule telseq_combined from telomere as Mutation_telseq_combined
+
 qc_summary_config = {
     "resources": config.get("resources", {}),
     "ROOT_DIR": ROOT_DIR,

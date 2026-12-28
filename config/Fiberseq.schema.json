@@ -2605,7 +2605,8 @@
           "telogator2",
           "assembly_scan",
           "read_density",
-          "tidk"
+          "tidk",
+          "telseq"
         ]
       },
       "formats": {
@@ -2661,6 +2662,28 @@
         "type": "dict",
         "required": false,
         "properties": {}
+      },
+      "telseq": {
+        "k": {
+          "type": "float",
+          "required": false
+        },
+        "gc_lower": {
+          "type": "float",
+          "required": false
+        },
+        "gc_upper": {
+          "type": "float",
+          "required": false
+        },
+        "n_chrom_arms": {
+          "type": "int",
+          "required": false
+        },
+        "chunk_size": {
+          "type": "int",
+          "required": false
+        }
       }
     },
     "replication": {

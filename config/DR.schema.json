@@ -1134,7 +1134,17 @@
         "type": "dict",
         "nullable": true,
         "required": false,
-        "properties": {}
+        "properties": {},
+        "additionalProperties": {
+          "type": "dict",
+          "properties": {
+            "terra_annotation": {
+              "type": "str",
+              "nullable": true,
+              "required": false
+            }
+          }
+        }
       }
     }
   },
@@ -3219,6 +3229,56 @@
             "type": "dict",
             "nullable": true,
             "required": false
+          }
+        }
+      },
+      "telomere": {
+        "type": "dict",
+        "required": false,
+        "properties": {
+          "enabled": {
+            "type": "bool",
+            "required": false,
+            "default": false,
+            "description": "RNA-seq 工作流是否启用 telomere 子模块（TERRA 定量需要基因组带 terra_annotation）"
+          },
+          "formats": {
+            "type": "list",
+            "required": false,
+            "default": [
+              "png"
+            ],
+            "description": "图片格式列表"
+          },
+          "dpi": {
+            "type": "int",
+            "required": false,
+            "default": 300,
+            "description": "位图分辨率"
+          },
+          "terra": {
+            "type": "dict",
+            "required": false,
+            "properties": {
+              "stranded": {
+                "type": "str",
+                "required": false,
+                "default": "no",
+                "description": "RNA-seq 文库链特异性(no/yes/reverse, htseq -s 语义)"
+              },
+              "min_mapq": {
+                "type": "int",
+                "required": false,
+                "default": 1,
+                "description": "总 TERRA 计数 MAPQ 下限"
+              },
+              "per_end_mapq": {
+                "type": "int",
+                "required": false,
+                "default": -1,
+                "description": "逐染色体末端计数 MAPQ 下限；-1 = 自动（双端 30 / 单端 255）"
+              }
+            }
           }
         }
       }

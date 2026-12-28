@@ -20,13 +20,15 @@ SPECIES_TO_GENOME: Dict[str, str] = {
     "macaque": "Mmul_10",
     "mmul_10": "Mmul_10",
     "rhemac10": "Mmul_10",
-    "mulatta": "Mmul_10"
+    "mulatta": "Mmul_10",
+    "chm13": "CHM13"
 }
 
 GENOME_TO_SPECIES: Dict[str,str] = {
     "GRCm39": "mouse",
     "T2T_mhaESC_v1.5": "mouse",
     "GRCh38": "human",
+    "CHM13": "human",
     "Mmul_T2T": "macaque",
     "Mmul_10": "macaque"
 }

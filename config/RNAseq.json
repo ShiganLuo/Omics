@@ -31,7 +31,10 @@
       "species": [],
       "heatmap_columns": "groups",
       "basename": "replication_stress_overview",
-      "formats": ["png", "pdf"],
+      "formats": [
+        "png",
+        "pdf"
+      ],
       "dpi": 300
     },
     "SignallingEntropy": {
@@ -44,14 +47,20 @@
       "min_expression": 1e-06,
       "normalize_max_sr": true,
       "force_rerun": false,
-      "formats": ["png", "pdf"],
+      "formats": [
+        "png",
+        "pdf"
+      ],
       "dpi": 300
     },
     "hUSI": {
       "enabled": true,
       "features_rdata": "/data/16T/Database/Reference/geneset/hUSI/SenOCLR_features.rdata",
       "method": "SSE",
-      "formats": ["png", "pdf"],
+      "formats": [
+        "png",
+        "pdf"
+      ],
       "dpi": 300
     },
     "trim_galore": {
@@ -256,21 +265,31 @@
             "lfc_cut": 1,
             "p_cut": 0.05,
             "top": 10,
-            "formats": ["png"],
+            "formats": [
+              "png"
+            ],
             "dpi": 300
           },
           "gsea": {
             "value_col": "stat",
             "min_size": 15,
             "max_size": 500,
-            "formats": ["png"],
+            "formats": [
+              "png"
+            ],
             "dpi": 300
           },
           "set_focus": {
-            "figures": ["ora_vs_gsea", "single_panel", "rank_aligned"],
+            "figures": [
+              "ora_vs_gsea",
+              "single_panel",
+              "rank_aligned"
+            ],
             "legend": "Gene-set",
             "chain_max_labels": 5,
-            "formats": ["png"],
+            "formats": [
+              "png"
+            ],
             "dpi": 300
           },
           "chains": []
@@ -335,21 +354,31 @@
             "lfc_cut": 1,
             "p_cut": 0.05,
             "top": 10,
-            "formats": ["png"],
+            "formats": [
+              "png"
+            ],
             "dpi": 300
           },
           "gsea": {
             "value_col": "stat",
             "min_size": 15,
             "max_size": 500,
-            "formats": ["png"],
+            "formats": [
+              "png"
+            ],
             "dpi": 300
           },
           "set_focus": {
-            "figures": ["ora_vs_gsea", "single_panel", "rank_aligned"],
+            "figures": [
+              "ora_vs_gsea",
+              "single_panel",
+              "rank_aligned"
+            ],
             "legend": "Gene-set",
             "chain_max_labels": 5,
-            "formats": ["png"],
+            "formats": [
+              "png"
+            ],
             "dpi": 300
           },
           "chains": []
@@ -445,6 +474,18 @@
       "y_genes": null,
       "y_min_rpkm": null,
       "xist_min_rpkm": null
+    },
+    "telomere": {
+      "enabled": false,
+      "formats": [
+        "png"
+      ],
+      "dpi": 300,
+      "terra": {
+        "stranded": "no",
+        "min_mapq": 1,
+        "per_end_mapq": -1
+      }
     }
   },
   "genome": {
@@ -529,6 +570,16 @@
           "Y": "chrY",
           "MT": "chrMT"
         }
+      },
+      "CHM13": {
+        "fasta": "/data/16T/Database/Reference/human/CHM13/hs1.fa",
+        "fai_index": "/data/16T/Database/Reference/human/CHM13/hs1.fa.fai",
+        "star_index_dir": "/data/16T/Database/Reference/human/CHM13/star",
+        "sex_chroms": [
+          "chrX",
+          "chrY"
+        ],
+        "terra_annotation": "/data/16T/Database/Reference/human/CHM13/TERRA/CHM13_terra_regions.tsv"
       }
     }
   },
@@ -559,7 +610,8 @@
     "DESeq2_TElocal_subfamily_bar": "/data/16T/Database/env/DESeq2/tefig.sif",
     "sexcheck": "/data/16T/Database/env/fragment_size/fragment_size.sif",
     "overlap": "/data/16T/Database/env/report/report.sif",
-    "tefig": "/data/16T/Database/env/DESeq2/tefig.sif"
+    "tefig": "/data/16T/Database/env/DESeq2/tefig.sif",
+    "telomere": "/data/16T/Database/env/telomere/telomere.sif"
   },
   "resources": {
     "default": {

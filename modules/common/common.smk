@@ -622,18 +622,19 @@ def normalize_design(design):
         design = {}
     if not isinstance(design, dict):
         raise ValueError("design: entry must be an object")
+    if not design:
+        return {}, {}
     if not design_is_v2(design):
         raise ValueError(
-            f"design: 只支持 design v2 形状 {list(DESIGN_V2_KEYS)} —— "
+            f"design: 形状必须是 {list(DESIGN_V2_KEYS)} —— "
             "groups 平铺全局、comparisons 按组织嵌套 "
-            "{<tissue>: {<对比名>: entry}}、顶层 overlap;"
-            "旧的逐组织平铺形状 {<tissue>: {groups, comparisons}} 已废弃")
+            "{<tissue>: {<对比名>: entry}}、顶层 overlap")
 
     unknown = [k for k in design if k not in DESIGN_V2_KEYS
                and not str(k).startswith("_")]
     if unknown:
         raise ValueError(
-            f"design: unknown top-level key(s) {sorted(unknown)} — design v2 只有 "
+            f"design: unknown top-level key(s) {sorted(unknown)} — design 只接受 "
             f"{list(DESIGN_V2_KEYS)}(`_` 前缀为注释位);组织写进 "
             "comparisons 的嵌套键,不要再平铺 scope")
     groups = design.get("groups") or {}

@@ -23,6 +23,7 @@ SERVER_DATABASE_DIR = {
 
 GENOME_TE_SPECIES = {
     "GRCh38": "human",
+    "CHM13": "human",
     "GRCm39": "mouse",
     "T2T_mhaESC_v1.5": "mouse",
     "Mmul_10": "rhesus",
@@ -43,6 +44,7 @@ GENOME_HRD_REFERENCE = {
 
 GENOME_RM_SPECIES = {
     "GRCh38": "Homo sapiens",
+    "CHM13": "Homo sapiens",
     "GRCm39": "Mus musculus",
     "T2T_mhaESC_v1.5": "Mus musculus",
     "Mmul_10": "Macaca mulatta",
@@ -51,6 +53,7 @@ GENOME_RM_SPECIES = {
 
 GENOME_TELOGATOR2_SPECIES = {
     "GRCh38": "human",
+    "CHM13": "human",
     "GRCm39": "mouse",
     "T2T_mhaESC_v1.5": "mouse",
     "Mmul_10": "macaca_mulatta",
@@ -61,6 +64,7 @@ GENOME_TELOGATOR2_SPECIES = {
 
 GENOME_TE_BUCKET_PRESET = {
     "GRCh38": "primate",
+    "CHM13": "primate",
     "GRCm39": "mouse",
     "T2T_mhaESC_v1.5": "mouse",
     "Mmul_10": "primate",
@@ -198,6 +202,7 @@ def _fill_telomere_species(datajson: Dict[str, Any], workflow: str) -> None:
 
 GENOME_N_CHROM_ARMS = {
     "GRCh38": 46,
+    "CHM13": 46,
     "GRCm39": 40,
     "T2T_mhaESC_v1.5": 40,
     "Mmul_10": 42,
@@ -206,29 +211,32 @@ GENOME_N_CHROM_ARMS = {
 
 
 def _fill_telomere_n_chrom_arms(datajson: Dict[str, Any], workflow: str) -> None:
-    """Auto-fill Params.telomere.read_density.n_chrom_arms from genome.default.
+    """Auto-fill Params.telomere.{read_density,telseq}.n_chrom_arms from genome.default.
 
-    Only the coverage-dependent "Avg telomere per arm" metric divides by it
-    (module README §3.3; the robust Telomeric fraction is unaffected).
+    read_density: only the coverage-dependent "Avg telomere per arm" metric
+    divides by it (module README §3.3; the robust Telomeric fraction is
+    unaffected). telseq: the conversion to kb per chromosome end divides by
+    it (genome_length_at_tel_gc / 1000 / n_chrom_arms).
     Explicit config wins; genomes without a GENOME_N_CHROM_ARMS entry must set
     it explicitly — never guess a chromosome count.
     """
     tel = (datajson.get("Params", {}).get("telomere", {}) or {})
-    if (tel.get("read_density", {}) or {}).get("n_chrom_arms") is not None:
-        return
     genome_key = str(datajson.get("genome", {}).get("default"))
     n_arms = GENOME_N_CHROM_ARMS.get(genome_key)
-    if not n_arms:
-        raise ValueError(
-            f"{workflow}: genome '{genome_key}' has no known chromosome-arm "
-            f"count; set 'Params.telomere.read_density.n_chrom_arms' in the "
-            f"config JSON (diploid chromosome count, telomere length README "
-            f"§3.3).")
-    datajson.setdefault("Params", {}).setdefault("telomere", {}).setdefault(
-        "read_density", {})["n_chrom_arms"] = n_arms
-    logger.info(
-        f"{workflow}: Params.telomere.read_density.n_chrom_arms := '{n_arms}' "
-        f"(genome '{genome_key}')")
+    for _key in ("read_density", "telseq"):
+        if (tel.get(_key, {}) or {}).get("n_chrom_arms") is not None:
+            continue
+        if not n_arms:
+            raise ValueError(
+                f"{workflow}: genome '{genome_key}' has no known "
+                f"chromosome-arm count; set "
+                f"'Params.telomere.{_key}.n_chrom_arms' in the config JSON "
+                f"(diploid chromosome count, telomere length README §3.3).")
+        datajson.setdefault("Params", {}).setdefault("telomere", {}).setdefault(
+            _key, {})["n_chrom_arms"] = n_arms
+        logger.info(
+            f"{workflow}: Params.telomere.{_key}.n_chrom_arms := '{n_arms}' "
+            f"(genome '{genome_key}')")
 
 
 def _fill_expected_chrom_ends(datajson: Dict[str, Any], workflow: str) -> None:
@@ -299,7 +307,7 @@ def _telomere_skip_unavailable_methods(datajson: Dict[str, Any], workflow: str,
     """
     tel = datajson.setdefault("Params", {}).setdefault("telomere", {})
     methods = tel.get("method") or ["telogator2", "assembly_scan",
-                                    "read_density", "tidk"]
+                                    "read_density", "tidk", "telseq"]
     if isinstance(methods, str):
         methods = [methods]
     methods = list(methods)
@@ -1602,7 +1610,7 @@ def runPacVar(
         )
 
     if enable_telomere:
-        _TEL_METHODS = ("telogator2", "assembly_scan", "read_density", "tidk")
+        _TEL_METHODS = ("telogator2", "assembly_scan", "read_density", "tidk", "telseq")
         tel_methods = params.get("telomere", {}).get("method") or list(_TEL_METHODS)
         if isinstance(tel_methods, str):
             tel_methods = [tel_methods]
@@ -1632,9 +1640,16 @@ def runPacVar(
                 outfiles.append(f"{outdir}/telomere/length/tidk/{sample_id}/{sample_id}_tidk_telomeres.tsv")
                 for _f in _tel_fmts:
                     outfiles.append(f"{outdir}/telomere/length/tidk/{sample_id}/{sample_id}_tidk_telomeres.{_f}")
-            if "assembly_scan" in tel_methods or "read_density" in tel_methods:
+            if "telseq" in tel_methods:
+                outfiles.append(f"{outdir}/telomere/length/telseq/{sample_id}/{sample_id}_telseq.tsv")
+                outfiles.append(f"{outdir}/telomere/length/telseq/{sample_id}/{sample_id}_telseq_stats.txt")
+                for _f in _tel_fmts:
+                    outfiles.append(f"{outdir}/telomere/length/telseq/{sample_id}/{sample_id}_telseq.{_f}")
+            if ("assembly_scan" in tel_methods or "read_density" in tel_methods
+                    or "telseq" in tel_methods):
                 for _p in ("reference_telomere_tracts.bed", "reference_its_blacklist.bed",
                            "reference_ref_arm_telomeres.tsv", "reference_genome_size.txt",
+                           "reference_genome_tel_gc_length.txt",
                            "reference_ref_telomere_stats.txt"):
                     outfiles.append(f"{outdir}/telomere/length/ref_annot/{_p}")
                 for _f in _tel_fmts:
@@ -1642,6 +1657,9 @@ def runPacVar(
             if "read_density" in tel_methods:
                 for _f in _tel_fmts:
                     outfiles.append(f"{outdir}/telomere/length/read_density/combined.{_f}")
+            if "telseq" in tel_methods:
+                for _f in _tel_fmts:
+                    outfiles.append(f"{outdir}/telomere/length/telseq/combined.{_f}")
             _dq_bed = ((params.get("telomere", {}).get("depth_qc", {})
                         or {}).get("telomere_bed"))
             if _dq_bed:
@@ -2139,6 +2157,41 @@ def runMutation(
                 outfiles.append(f"{base}/tra_te/bp_motif/verify_te_strata.tsv")
                 if (tra_bp_motif.get("homer", {}) or {}).get("enabled", True):
                     outfiles.append(f"{base}/tra_te/bp_motif/homer/homer.done")
+
+    if _enabled(datajson, "telomere"):
+        _tel = datajson.setdefault("Params", {}).setdefault("telomere", {})
+        _tel_methods = _tel.get("method") or ["telseq"]
+        if isinstance(_tel_methods, str):
+            _tel_methods = [_tel_methods]
+        _unsupported = [m for m in _tel_methods if m != "telseq"]
+        if _unsupported:
+            logger.warning(
+                f"Mutation: Params.telomere.method {_unsupported} is not wired "
+                f"in the Mutation workflow (only 'telseq' runs); dropped.")
+        _tel_methods = [m for m in _tel_methods if m == "telseq"]
+        if not _tel_methods:
+            logger.warning(
+                "Mutation: Params.telomere.method has no runnable method left; "
+                "skipping the telomere analysis.")
+        else:
+            _tel["method"] = _tel_methods
+            _fill_telomere_n_chrom_arms(datajson, "Mutation")
+            _tel_fmts = _tel.get("formats") or ["png"]
+            if isinstance(_tel_fmts, str):
+                _tel_fmts = [_tel_fmts]
+            _tb = f"{outdir}/telomere/length"
+            for _s in paired_samples + single_samples:
+                outfiles.append(f"{_tb}/telseq/{_s}/{_s}_telseq.tsv")
+                outfiles.append(f"{_tb}/telseq/{_s}/{_s}_telseq_stats.txt")
+                outfiles += _figs(f"{_tb}/telseq/{_s}/{_s}_telseq", _tel_fmts)
+            for _p in ("reference_telomere_tracts.bed", "reference_its_blacklist.bed",
+                       "reference_ref_arm_telomeres.tsv", "reference_genome_size.txt",
+                       "reference_genome_tel_gc_length.txt",
+                       "reference_ref_telomere_stats.txt"):
+                outfiles.append(f"{_tb}/ref_annot/{_p}")
+            outfiles += _figs(f"{_tb}/ref_annot/reference_ref_telomere_lengths", _tel_fmts)
+            for _f in _tel_fmts:
+                outfiles.append(f"{_tb}/telseq/combined.{_f}")
 
     outfiles.append(f"{outdir}/QC/qc_summary/qc_summary.tsv")
     outfiles.append(f"{outdir}/QC/qc_summary/qc_summary.html")
@@ -2950,6 +3003,42 @@ def runQuantMS(
 
     return _write_raw_json(datajson, outdir)
 
+def _register_telomere_terra_outfiles(outfiles, datajson, genome_paired_samples,
+                                      genome_single_samples, outdir):
+    """Append telomere/terra outputs when Params.telomere.enabled.
+
+    TERRA quantification needs a genome reference carrying the published
+    CHM13 TERRA annotation (`genome.references.<g>.terra_annotation`); only
+    those genomes' RNA samples are counted. No annotated genome present ->
+    warn and skip.
+    """
+    tel = (datajson.get("Params", {}).get("telomere", {}) or {})
+    if not tel.get("enabled", False):
+        return
+    refs = (datajson.get("genome", {}) or {}).get("references", {}) or {}
+    terra_refs = {g: (r or {}).get("terra_annotation") for g, r in refs.items()
+                  if (r or {}).get("terra_annotation")}
+    present = [g for g in terra_refs
+               if (genome_paired_samples.get(g) or []) or (genome_single_samples.get(g) or [])]
+    if not present:
+        logger.warning(
+            "telomere enabled but no RNA genome has genome.references.<g>"
+            ".terra_annotation; skipping TERRA outputs.")
+        return
+    if len({terra_refs[g] for g in present}) > 1:
+        raise ValueError(
+            "telomere terra: multiple genome terra_annotation in one run; "
+            "one CHM13 TERRA annotation per run is supported")
+    fmts = tel.get("formats") or ["png"]
+    if isinstance(fmts, str):
+        fmts = [fmts]
+    base = f"{outdir}/telomere/terra"
+    outfiles.append(f"{base}/terra_summary.tsv")
+    outfiles.append(f"{base}/terra_region_counts.tsv")
+    outfiles.append(f"{base}/terra_by_end.tsv")
+    outfiles += _figs(f"{base}/terra_summary", fmts)
+
+
 def runRNAseq(
         datajson: Dict[str, Any],
         samples_info_dict: Dict[str, SampleInfo],
@@ -3060,7 +3149,7 @@ def runRNAseq(
             raise ValueError(f"Failed to resolve organism {organism}: {e}")
         datajson["genome"]["default"] += organism
         datajson["Params"].setdefault("report", {}).setdefault("generate_report", {})["genome"] += organism
-        if organism in ["Homo sapiens", "human", "GRCh38"]:
+        if organism in ["Homo sapiens", "human", "GRCh38", "CHM13"]:
             _fn_species = "human"
         elif organism in ["Mus musculus", "mouse", "GRCm39"]:
             _fn_species = "mouse"
@@ -3170,6 +3259,9 @@ def runRNAseq(
             outfiles.append(f"{outdir}/function/husi/{organism}/hUSI_scores.tsv")
             outfiles += _figs(f"{outdir}/function/husi/{organism}/hUSI_scores_barplot",
                               _hu_fmts)
+    _register_telomere_terra_outfiles(outfiles, datajson,
+                                      genome_paired_samples, genome_single_samples,
+                                      outdir)
     outfiles.append(f"{outdir}/QC/sexcheck/sexcheck.tsv")
     outfiles.append(f"{outdir}/QC/qc_summary/qc_summary.tsv")
     outfiles.append(f"{outdir}/QC/qc_summary/qc_summary.html")
@@ -3813,7 +3905,7 @@ def runFiberseq(
                 f"{_sp_sdir}/{sample_id}.fiber_types", _spacing_typing_fmts)
 
         if enable_telomere:
-            _TEL_METHODS = ("telogator2", "assembly_scan", "read_density", "tidk")
+            _TEL_METHODS = ("telogator2", "assembly_scan", "read_density", "tidk", "telseq")
             _tel_methods = (datajson.get("Params", {}).get("telomere", {}).get("method")
                             or list(_TEL_METHODS))
             if isinstance(_tel_methods, str):
@@ -3843,15 +3935,24 @@ def runFiberseq(
             if "tidk" in _tel_methods:
                 outfiles.append(f"{_tb}/tidk/{sample_id}/{sample_id}_tidk_telomeres.tsv")
                 outfiles += _figs(f"{_tb}/tidk/{sample_id}/{sample_id}_tidk_telomeres", _tel_fmts)
-            if "assembly_scan" in _tel_methods or "read_density" in _tel_methods:
+            if "telseq" in _tel_methods:
+                outfiles.append(f"{_tb}/telseq/{sample_id}/{sample_id}_telseq.tsv")
+                outfiles.append(f"{_tb}/telseq/{sample_id}/{sample_id}_telseq_stats.txt")
+                outfiles += _figs(f"{_tb}/telseq/{sample_id}/{sample_id}_telseq", _tel_fmts)
+            if ("assembly_scan" in _tel_methods or "read_density" in _tel_methods
+                    or "telseq" in _tel_methods):
                 for _p in ("reference_telomere_tracts.bed", "reference_its_blacklist.bed",
                            "reference_ref_arm_telomeres.tsv", "reference_genome_size.txt",
+                           "reference_genome_tel_gc_length.txt",
                            "reference_ref_telomere_stats.txt"):
                     outfiles.append(f"{_tb}/ref_annot/{_p}")
                 outfiles += _figs(f"{_tb}/ref_annot/reference_ref_telomere_lengths", _tel_fmts)
             if "read_density" in _tel_methods:
                 for _f in _tel_fmts:
                     outfiles.append(f"{_tb}/read_density/combined.{_f}")
+            if "telseq" in _tel_methods:
+                for _f in _tel_fmts:
+                    outfiles.append(f"{_tb}/telseq/combined.{_f}")
             _dq_bed = ((datajson.get("Params", {}).get("telomere", {})
                         .get("depth_qc", {}) or {}).get("telomere_bed"))
             if _dq_bed:
@@ -4719,7 +4820,7 @@ def runDR(
     for _org in dict.fromkeys(samples_info_dict[sid].organism for sid in rna_samples):
         _fn_org = datajson["Params"].setdefault("function", {}).setdefault(_org, {})
         if _fn_org.get("enabled", False):
-            if _org in ("Homo sapiens", "human", "GRCh38"):
+            if _org in ("Homo sapiens", "human", "GRCh38", "CHM13"):
                 _fn_species = "human"
             elif _org in ("Mus musculus", "mouse", "GRCm39"):
                 _fn_species = "mouse"
@@ -4770,6 +4871,9 @@ def runDR(
             outfiles.append(f"{outdir}/RNA/function/replication_stress/module_scores_by_group.tsv")
             outfiles.append(f"{outdir}/RNA/function/replication_stress/te_reads_fraction.tsv")
 
+    _register_telomere_terra_outfiles(outfiles, datajson,
+                                      genome_paired_samples, genome_single_samples,
+                                      f"{outdir}/RNA")
     outfiles.append(f"{outdir}/RNA/QC/sexcheck/sexcheck.tsv")
     outfiles.append(f"{outdir}/RNA/QC/qc_summary/qc_summary.tsv")
     outfiles.append(f"{outdir}/RNA/QC/qc_summary/qc_summary.html")

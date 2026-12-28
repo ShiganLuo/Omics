@@ -798,6 +798,75 @@
           "default": 300
         }
       }
+    },
+    "telomere": {
+      "enabled": {
+        "type": "bool",
+        "nullable": true,
+        "required": false
+      },
+      "method": {
+        "type": "list",
+        "nullable": true,
+        "required": false,
+        "enum": [
+          "telseq"
+        ]
+      },
+      "formats": {
+        "default": [
+          "png",
+          "pdf"
+        ],
+        "type": "list",
+        "required": false,
+        "enum": [
+          "png",
+          "pdf",
+          "svg",
+          "ps",
+          "eps",
+          "tif",
+          "tiff",
+          "jpg",
+          "jpeg",
+          "pgf",
+          "raw",
+          "rgba"
+        ]
+      },
+      "dpi": {
+        "type": "int",
+        "required": false,
+        "default": 300
+      },
+      "telseq": {
+        "type": "dict",
+        "nullable": true,
+        "required": false,
+        "properties": {
+          "k": {
+            "type": "float",
+            "required": false
+          },
+          "gc_lower": {
+            "type": "float",
+            "required": false
+          },
+          "gc_upper": {
+            "type": "float",
+            "required": false
+          },
+          "n_chrom_arms": {
+            "type": "int",
+            "required": false
+          }
+        },
+        "chunk_size": {
+          "type": "int",
+          "required": false
+        }
+      }
     }
   },
   "genome": {

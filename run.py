@@ -295,10 +295,10 @@ def parse_args() -> argparse.Namespace:
     parser = argparse.ArgumentParser(description="workflow")
     parser.add_argument('-m','--meta', type=str, default=None, help='meta input file or data dir which condatain fastq file')
     parser.add_argument('--design', '--design-file', dest='design', type=str, default=None,
-        help='experiment design JSON (sample_params.design, design v2: global '
+        help='experiment design JSON (sample_params.design: global '
              'groups + comparisons.<tissue>.<name> + overlap + tests; '
-             'groups/ref/coding 语义不变), loaded into sample_params.design '
-             'and derived into group_pairs / designPairs')
+             'groups/ref/coding semantics unchanged), loaded into '
+             'sample_params.design and derived into group_pairs / designPairs')
     parser.add_argument('-w','--workflow_name', type=str, nargs='+',
         choices=["all", "ATACseq", "Bisulfite", "CoCulture", "MERIP", "RNAseq", "ncRNAseq", "scRNAseq", "tRNAseq", "CLIP", "Mutation", "PacVar", "KARRseq", "PeakCalling", "QuantMS", "Fiberseq", "LRtranscriptome", "DR", "RIPseq", "Population_genomics", "spatial_transcriptomics"],
         default=['CoCulture'], help='workflow name(s), multiple for parallel execution; "all" = every registered workflow')
@@ -993,6 +993,9 @@ def setup_normal_args(args: argparse.Namespace) -> argparse.Namespace:
         args.workflow_name = list(WORKFLOW_DISPATCH)
     if not args.meta:
         logger.info("Error: -m/--meta is required (unless --test is used)")
+        exit(1)
+    if not os.path.exists(args.meta):
+        logger.info(f"Error: -m/--meta path not found (meta file or fastq dir): {args.meta}")
         exit(1)
     if args.design and not os.path.isfile(args.design):
         logger.info(f"Error: --design file not found: {args.design}")

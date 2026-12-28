@@ -1573,3 +1573,54 @@ module DR_report:
 logger.debug(f"DR_report_config: {DR_report_config}")
 use rule generate_report from DR_report as DR_generate_report
 use rule report_result from DR_report as DR_report_result
+
+
+# --- telomere/terra: CHM13 TERRA transcription quantification (RNA-seq BAMs) ---
+_terra_refs = {
+    _g: (_refs or {}).get("terra_annotation")
+    for _g, _refs in (config.get("genome", {}).get("references", {}) or {}).items()
+    if (_refs or {}).get("terra_annotation")
+}
+_terra_samples = []
+_terra_bams = {}
+for _g in list(genome_paired_samples) + list(genome_single_samples):
+    if _g not in _terra_refs:
+        continue
+    for _s in (genome_paired_samples.get(_g, []) or []) + (genome_single_samples.get(_g, []) or []):
+        if _s in _terra_bams:
+            continue
+        _terra_samples.append(_s)
+        _terra_bams[_s] = f"{rna_star_config_for_featureCounts['outdir']}/{_g}/{_s}/{_s}.bam"
+_terra_anns = sorted({
+    _terra_refs[_g] for _g in list(genome_paired_samples) + list(genome_single_samples)
+    if _g in _terra_refs and ((genome_paired_samples.get(_g) or []) or (genome_single_samples.get(_g) or []))
+})
+if len(_terra_anns) > 1:
+    raise ValueError(
+        f"telomere terra: multiple genome terra_annotation in one run {_terra_anns}; "
+        "one CHM13 TERRA annotation per run is supported")
+_tel_params = dict(config.get("Params", {}).get("telomere", {}) or {})
+_terra_params = dict(_tel_params.get("terra", {}) or {})
+_terra_params["annotation"] = _terra_anns[0] if _terra_anns else ""
+_tel_params["terra"] = _terra_params
+telomere_terra_config = {
+    "resources": config.get("resources", {}),
+    "ROOT_DIR": ROOT_DIR,
+    "OUTDIR_ROOT": outdir,
+    "env": config.get("env", {}),
+    "indir": rna_star_config_for_featureCounts["outdir"],
+    "outdir": f"{outdir}/RNA/telomere/terra",
+    "logdir": f"{logdir}/group",
+    "samples": _terra_samples,
+    "comparisons": {n: c for _oc in rna_group_pairs.values() for n, c in (_oc or {}).items()},
+    "inputs": {"terra": {"bam": _terra_bams,
+                         "bai": {s: f"{_terra_bams[s]}.bai" for s in _terra_bams}}},
+    "Procedure": {},
+    "Params": {"telomere": _tel_params},
+}
+module telomere_terra:
+    snakefile: "../modules/telomere/terra/terra.smk"
+    config: telomere_terra_config
+logger.debug(f"telomere_terra_config: {telomere_terra_config}")
+use rule terra_run from telomere_terra as DR_RNA_terra_run
+use rule terra_result from telomere_terra as DR_RNA_terra_result

@@ -226,6 +226,7 @@ subworkflow 传「sample_id → 完整路径」字典(如 `sample_bams`);模块�
           "telogator2":   {"bam": {s: f"{aligned_dir}/{s}/{s}.fiberseq.fire.sorted.bam" for s in samples},
                            "bai": {s: f"{aligned_dir}/{s}/{s}.fiberseq.fire.sorted.bai" for s in samples}},
           "read_density": {"bam": {s: f"{raw_dir}/{s}/{s}.bam" for s in samples}},   # 原始/unmapped BAM
+          "telseq":       {"bam": {s: f"{raw_dir}/{s}/{s}.bam" for s in samples}},   # 原始 BAM(WGS/WES 为 markdup BAM)
       },
   }
   ```

@@ -46,7 +46,7 @@ rule burden_snv_indel:
         size_mb = config.get("Params", {}).get("burden", {}).get("burden_snv_indel", {}).get("size_mb", 34.0),
         gtf_feature = config.get("Params", {}).get("burden", {}).get("burden_snv_indel", {}).get("gtf_feature", "exon"),
         include_sex = config.get("Params", {}).get("burden", {}).get("burden_snv_indel", {}).get("include_sex_chroms", False),
-        include_filtered = config.get("Params", {}).get("burden", {}).get("burden_snv_indel", {}).get("include_filtered", True),
+        include_filtered = config.get("Params", {}).get("burden", {}).get("burden_snv_indel", {}).get("include_filtered", False),
         annotate = _annotate_burden_snv_indel,
         vep_cache = config.get("Params", {}).get("burden", {}).get("burden_snv_indel", {}).get("vep_cache", "~/.vep") or "~/.vep",
         vep_species = config.get("Params", {}).get("burden", {}).get("burden_snv_indel", {}).get("vep_species", "mus_musculus") or "mus_musculus",

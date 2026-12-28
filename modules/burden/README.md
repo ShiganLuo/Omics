@@ -28,7 +28,7 @@ SNV/InDel 按**等位基因（ALT）**计数，多等位位点逐个 ALT 拆开�
 
 1. **染色体宇宙**：只数标准常染色体（人 1–22、小鼠 1–19）；`include_sex_chroms`
    打开时加上 X/Y。计数与分母用同一宇宙。
-2. **FILTER**：只数 `PASS` 或 `.`；`--include-filtered` 可放开。
+2. **FILTER**：默认计入全部 FILTER 值（`--include-filtered` 开启）；`--no-include-filtered` 只数 `PASS` 或 `.`。
 3. **后果白名单**（`annotate` 模式，默认开）：记录必须带 VEP `CSQ` 注释（先跑
    `bin/vep_ann.py` 离线 cache 注释，注释副本留存为 `<sample>.vep.vcf`），该 ALT
    的 CSQ Consequence 与白名单有交集才计入。白名单 =
@@ -132,6 +132,7 @@ altered 长度和基因数为主。
 | `Params.burden.size_mb` | 固定编码区大小，Mb（默认 34.0） |
 | `Params.burden.gtf_feature` | GTF 分母特征：`exon` 或 `CDS`（默认 `exon`） |
 | `Params.burden.include_sex_chroms` | 是否把 X/Y 计入（默认 false，只数常染色体） |
+| `Params.burden.include_filtered` | 是否计入 FILTER 非 PASS 的记录（默认 true） |
 | `Params.burden.min_abs_log2` | 无 `call` 列时 CNV altered 阈值（默认 0.3） |
 | `Params.burden.annotate` | VEP 注释 + 有意义变异过滤（默认 true） |
 | `Params.burden.vep_cache` | VEP cache 根目录（默认 `~/.vep`） |

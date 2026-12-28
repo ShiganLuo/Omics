@@ -2211,6 +2211,12 @@
                 "required": false,
                 "description": "是否把性染色体计入负荷统计"
               },
+              "include_filtered": {
+                "type": "bool",
+                "nullable": true,
+                "required": false,
+                "description": "是否把 FILTER 非 PASS 的记录计入负荷统计(默认 true)"
+              },
               "annotate": {
                 "type": "bool",
                 "nullable": true,

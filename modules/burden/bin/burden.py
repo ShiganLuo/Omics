@@ -471,16 +471,17 @@ def count_snv_indel(vcf: str | Path,
                     sample: str,
                     min_vaf: float = DEFAULT_MIN_VAF,
                     annotate: bool = True,
-                    include_filtered: bool = False,
+                    include_filtered: bool = True,
                     universe: Optional[set[str]] = None) -> VariantCounts:
     """Count SNVs, indels and frameshifts in one somatic VCF.
 
     In annotate mode only alleles whose VEP CSQ consequences intersect the
     protein-impacting / core-splice whitelist are counted (TMB therefore
     counts severe-consequence variants only), and records without any CSQ
-    are skipped. Without annotation every allele passing the record FILTER
-    (PASS/``.`` unless ``include_filtered``) is counted and TMB is not
-    consequence-filtered.
+    are skipped. Records are filtered by FILTER only when
+    ``include_filtered`` is False (default True: records of any FILTER
+    value are counted). Without annotation every counted allele is
+    counted regardless of consequence and TMB is not consequence-filtered.
 
     Parameters
     ----------
@@ -495,7 +496,8 @@ def count_snv_indel(vcf: str | Path,
         Require VEP CSQ annotations and filter by consequence whitelist,
         by default True.
     include_filtered : bool, optional
-        Count non-PASS records too, by default False (PASS only).
+        Count records of any FILTER value, by default True; set False to
+        keep only PASS/``.`` records.
     universe : Optional[set[str]], optional
         Chromosome universe; autosomes-only when None.
 
@@ -602,7 +604,7 @@ def run_snv_indel(vcf: str,
                   vep_species: str = DEFAULT_VEP_SPECIES,
                   vep_assembly: str = DEFAULT_VEP_ASSEMBLY,
                   include_sex: bool = False,
-                  include_filtered: bool = False) -> None:
+                  include_filtered: bool = True) -> None:
     """Compute SNV/InDel burden and TMB for one filtered somatic VCF.
 
     With ``annotate`` (default) the VCF is first annotated with Ensembl VEP
@@ -610,9 +612,10 @@ def run_snv_indel(vcf: str,
     output as ``<sample>.vep.vcf``) and only variants carrying VEP CSQ
     consequences from the protein-impacting / core-splice whitelist are
     counted — annotation is mandatory in this mode and an unannotatable VCF
-    raises. With ``annotate=False`` every allele passing the record FILTER
-    (PASS/``.`` unless ``include_filtered``) is counted without consequence
-    filtering. Both modes apply the VAF floor and the chromosome universe;
+    raises. With ``annotate=False`` every counted allele (all FILTER values
+    by default; PASS/``.`` only when ``include_filtered=False``) is counted
+    without consequence filtering. Both modes apply the VAF floor and the
+    chromosome universe;
     SNVs and indels split by allele length.
 
     Writes one row even for zero-count inputs (header + zero values).
@@ -650,7 +653,8 @@ def run_snv_indel(vcf: str,
     include_sex : bool, optional
         Count X/Y in addition to autosomes, by default False.
     include_filtered : bool, optional
-        Count non-PASS records too, by default False.
+        Count records of any FILTER value, by default True; set False to
+        keep only PASS/``.`` records.
 
     Raises
     ------
@@ -1104,8 +1108,11 @@ def parse_args(argv: Optional[Sequence[str]] = None) -> argparse.Namespace:
                        help=f"VEP assembly name (default: {DEFAULT_VEP_ASSEMBLY})")
     p_snv.add_argument("-x", "--include-sex", action="store_true",
                        help="count X/Y in addition to autosomes")
-    p_snv.add_argument("-F", "--include-filtered", action="store_true",
-                       help="count non-PASS records too (default: PASS only)")
+    p_snv.add_argument("-F", "--include-filtered",
+                       action=argparse.BooleanOptionalAction, default=True,
+                       help="count records of any FILTER value (default: "
+                            "enabled; --no-include-filtered keeps PASS/./"
+                            "records only)")
     p_snv.set_defaults(func=_run_snv_indel_cli)
 
     p_sv = sub.add_parser(

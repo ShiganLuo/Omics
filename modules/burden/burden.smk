@@ -46,6 +46,7 @@ rule burden_snv_indel:
         size_mb = config.get("Params", {}).get("burden", {}).get("burden_snv_indel", {}).get("size_mb", 34.0),
         gtf_feature = config.get("Params", {}).get("burden", {}).get("burden_snv_indel", {}).get("gtf_feature", "exon"),
         include_sex = config.get("Params", {}).get("burden", {}).get("burden_snv_indel", {}).get("include_sex_chroms", False),
+        include_filtered = config.get("Params", {}).get("burden", {}).get("burden_snv_indel", {}).get("include_filtered", True),
         annotate = _annotate_burden_snv_indel,
         vep_cache = config.get("Params", {}).get("burden", {}).get("burden_snv_indel", {}).get("vep_cache", "~/.vep") or "~/.vep",
         vep_species = config.get("Params", {}).get("burden", {}).get("burden_snv_indel", {}).get("vep_species", "mus_musculus") or "mus_musculus",
@@ -90,6 +91,8 @@ rule burden_snv_indel:
                 cmd += ["-g", str(params.gtf)]
             if params.include_sex:
                 cmd += ["-x"]
+            if not params.include_filtered:
+                cmd += ["--no-include-filtered"]
             with open(script, "w") as f:
                 f.write("#!/bin/bash\nset -euo pipefail\n")
                 f.write(f"export OMP_NUM_THREADS={threads}\n")

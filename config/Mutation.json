@@ -132,6 +132,7 @@
         "size_mb": 34.0,
         "gtf_feature": "exon",
         "include_sex_chroms": false,
+        "include_filtered": true,
         "annotate": true,
         "vep_cache": "~/.vep",
         "vep_species": null,

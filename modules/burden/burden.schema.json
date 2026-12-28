@@ -77,6 +77,10 @@
                 "type": "bool",
                 "required": false
               },
+              "include_filtered": {
+                "type": "bool",
+                "required": false
+              },
               "annotate": {
                 "type": "bool",
                 "required": false

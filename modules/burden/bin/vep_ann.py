@@ -21,10 +21,6 @@ import shutil
 import subprocess
 import sys
 from pathlib import Path
-
-_BIN_DIR = Path(__file__).resolve().parent
-if str(_BIN_DIR) not in sys.path:
-    sys.path.insert(0, str(_BIN_DIR))
 from LogUtil import setup_logger  # noqa: E402
 
 logger = setup_logger("VepAnn", stream=sys.stdout)

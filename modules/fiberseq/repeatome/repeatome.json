@@ -16,6 +16,8 @@
       "groups": {},
       "mod": ["m6A", "5mC", "5hmC"],
       "threads": 8,
+      "formats": ["png"],
+      "dpi": 300,
       "random_windows_n": 200,
       "random_seed": 20261213,
       "mapq_min": 20,

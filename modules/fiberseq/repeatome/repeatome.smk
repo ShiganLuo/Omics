@@ -10,6 +10,9 @@ if isinstance(mods, str):
     mods = [mods]
 MOD_TAGS = {"m6A": "m6A", "5mC": "5mC", "5hmC": "5hmC", "5mC+5hmC": "5mC_5hmC"}
 mod_tags = ["_" + MOD_TAGS.get(m, m) for m in mods]
+formats = config.get("Params", {}).get("repeatome", {}).get("formats") or ["png"]
+if isinstance(formats, str):
+    formats = [formats]
 
 
 def _group_bam_list(wildcards):
@@ -138,6 +141,76 @@ rule repeatome:
                              f"(elapsed {elapsed:.1f}s)")
 
 
+rule repeatome_plot:
+    """Three-channel repeatome comparison figure (unit-level log2FC spectrum,
+    significant TE families per channel, per-window log2FC distributions) from
+    the tagged result tables; one output file per Params.repeatome.formats."""
+    input:
+        windows_tsv = [outdir + f"/random_windows{t}.tsv" for t in mod_tags],
+        family_tsv = [outdir + f"/te_family_quant{t}.tsv" for t in mod_tags],
+        class_summary = [outdir + f"/class_summary{t}.tsv" for t in mod_tags],
+    output:
+        plots = [outdir + "/fig_repeatome_mod_channels." + fmt for fmt in formats],
+    log:
+        logdir + "/repeatome/repeatome_plot.log"
+    threads: rule_res("repeatome_plot").get("threads", 2)
+    benchmark: logdir + "/repeatome/repeatome_plot.benchmark.tsv"
+    resources:
+        mem_mb = lambda wildcards, input, attempt: rule_res(
+            "repeatome_plot", input_size=input_size_mb(input),
+            attempt=attempt).get("mem_mb", 8000),
+    conda:
+        "../fiberseq.yaml"
+    container:
+        sif("../fiberseq.yaml", "repeatome_plot")
+    params:
+        script = ROOT_DIR + "/modules/fiberseq/repeatome/bin/plot_repeatome_mod_channels.py",
+        indir = outdir,
+        groups = config.get("Params", {}).get("repeatome", {}).get("groups") or {},
+        formats = formats,
+        dpi = config.get("Params", {}).get("repeatome", {}).get("dpi") or 300,
+    run:
+        log_path = str(log)
+        open(log_path, "a").close()
+        rule_logger = setup_logger("repeatome_plot", log_file=log_path)
+        start_ts = time.time()
+        try:
+            current_time = time.strftime("%Y%m%d_%H%M%S", time.localtime())
+            rule_logger.info(f"Start repeatome_plot at {current_time}")
+            fig_dir = os.path.dirname(str(output.plots[0]))
+            os.makedirs(fig_dir, exist_ok=True)
+            script = receipt_script(f"repeatome_plot_{current_time}.sh")
+            os.makedirs(os.path.dirname(script), exist_ok=True)
+            plain_script = os.path.join(fig_dir, "repeatome_plot.sh")
+            cmd = [
+                "python", str(params.script),
+                "--indir", str(params.indir),
+                "--groups", json.dumps(params.groups),
+                "--dpi", str(params.dpi),
+                "--log", log_path,
+            ]
+            for fmt in params.formats:
+                cmd += ["--format", str(fmt)]
+            with open(script, "w") as f:
+                f.write("#!/bin/bash\n")
+                f.write("set -euo pipefail\n")
+                f.write(" ".join(shlex.quote(str(x)) for x in cmd) + "\n")
+            rule_logger.info("Executing: " + " ".join(cmd))
+            shutil.copyfile(script, plain_script)
+            if SCRIPT_ONLY:
+                script_only_touch(output)
+            else:
+                shell(f"bash {plain_script} >> {log_path} 2>&1")
+        except Exception as e:
+            rule_logger.error(f"Error occurred during repeatome_plot: {e}\n")
+            raise RuntimeError(f"Error occurred during repeatome_plot: {e}, you can check the log file {log_path} for more details.\n")
+        finally:
+            elapsed = time.time() - start_ts
+            rule_logger.info(f"repeatome_plot finished at "
+                             f"{time.strftime('%Y%m%d_%H%M%S', time.localtime())} "
+                             f"(elapsed {elapsed:.1f}s)")
+
+
 rule repeatome_result:
     input:
         windows_bed = outdir + "/random_windows.bed",
@@ -146,3 +219,4 @@ rule repeatome_result:
         sat_tsv = [outdir + f"/sat_arrays_quant{t}.tsv" for t in mod_tags],
         family_tsv = [outdir + f"/te_family_quant{t}.tsv" for t in mod_tags],
         class_summary = [outdir + f"/class_summary{t}.tsv" for t in mod_tags],
+        plots = [outdir + "/fig_repeatome_mod_channels." + fmt for fmt in formats],

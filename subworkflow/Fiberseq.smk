@@ -684,7 +684,8 @@ fiberseq_fiberhmm_config = {
     "OUTDIR_ROOT": outdir,
     "env": config.get("env", {}),
     "indir": aligned_dir,
-    "outdir": f"{analysis_outdir}/fiberhmm",
+    "outdir": f"{outdir}/fiberhmm",
+    "bam_outdir": f"{outdir}/common/7_fiberhmm_bam",
     "logdir": f"{logdir}/sample",
     "samples": samples,
     "inputs": {
@@ -696,15 +697,20 @@ fiberseq_fiberhmm_config = {
     "Params": {
         "fiberseq_fiberhmm": params.get("fiberhmm", {})
     },
+    "genome": {
+        "genes_bed": _rnap_genes_src,
+    },
     "resources": config.get("resources", {}),
 }
 module fiberseq_fiberhmm:
-    snakefile: "../modules/fiberseq/fiberhmm/fiberhmm.smk"
+    snakefile: "../modules/fiberhmm/fiberhmm.smk"
     config: fiberseq_fiberhmm_config
 logger.debug(f"fiberseq_fiberhmm config: {fiberseq_fiberhmm_config}")
 use rule fiberhmm_call from fiberseq_fiberhmm as Fiberseq_fiberhmm_call
 use rule fiberhmm_extract from fiberseq_fiberhmm as Fiberseq_fiberhmm_extract
 use rule fiberhmm_result from fiberseq_fiberhmm as Fiberseq_fiberhmm_result
+use rule fiberhmm_metagene from fiberseq_fiberhmm as Fiberseq_fiberhmm_metagene
+use rule fiberhmm_metagene_result from fiberseq_fiberhmm as Fiberseq_fiberhmm_metagene_result
 
 fiberseq_track_config = {
     "ROOT_DIR": ROOT_DIR,

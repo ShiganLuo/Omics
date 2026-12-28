@@ -36,6 +36,7 @@
         "enabled": true,
         "window": 250,
         "bg_per_bp": 10,
+        "cpg_tol": 0.05,
         "kmer": 6,
         "seed": 42,
         "pwm_threshold": 0.8,

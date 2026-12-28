@@ -855,6 +855,7 @@ rule sv_tra_bp_motif:
         motif_dir = config.get("Params", {}).get("sv", {}).get("tra_bp_motif", {}).get("motif_dir") or os.path.join(ROOT_DIR, "modules/sv/assets/motif_lib"),
         window = config.get("Params", {}).get("sv", {}).get("tra_bp_motif", {}).get("window", 250),
         bg_per_bp = config.get("Params", {}).get("sv", {}).get("tra_bp_motif", {}).get("bg_per_bp", 10),
+        cpg_tol = config.get("Params", {}).get("sv", {}).get("tra_bp_motif", {}).get("cpg_tol", 0.05),
         kmer = config.get("Params", {}).get("sv", {}).get("tra_bp_motif", {}).get("kmer", 6),
         seed = config.get("Params", {}).get("sv", {}).get("tra_bp_motif", {}).get("seed", 42),
         pwm_threshold = config.get("Params", {}).get("sv", {}).get("tra_bp_motif", {}).get("pwm_threshold", 0.8),
@@ -890,6 +891,7 @@ rule sv_tra_bp_motif:
                 "-r", str(params.seed),
                 "-n", str(params.max_events),
                 "--pwm-threshold", str(params.pwm_threshold),
+                "--cpg-tol", str(params.cpg_tol),
             ]
             fai = getattr(input, "fai", "")
             if fai:

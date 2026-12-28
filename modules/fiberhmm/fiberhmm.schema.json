@@ -9,6 +9,11 @@
     "nullable": true,
     "required": true
   },
+  "bam_outdir": {
+    "type": "str",
+    "nullable": true,
+    "required": false
+  },
   "logdir": {
     "type": "str",
     "nullable": true,
@@ -133,6 +138,58 @@
               },
               "block_scores": {
                 "type": "bool",
+                "nullable": true,
+                "required": false
+              }
+            }
+          },
+          "fiberhmm_metagene": {
+            "type": "dict",
+            "nullable": true,
+            "required": false,
+            "properties": {
+              "enabled": {
+                "type": "bool",
+                "nullable": true,
+                "required": false
+              },
+              "window_up": {
+                "type": "int",
+                "nullable": true,
+                "required": false
+              },
+              "window_down": {
+                "type": "int",
+                "nullable": true,
+                "required": false
+              },
+              "bin": {
+                "type": "int",
+                "nullable": true,
+                "required": false
+              },
+              "proximal": {
+                "type": "int",
+                "nullable": true,
+                "required": false
+              },
+              "min_exposure": {
+                "type": "float",
+                "nullable": true,
+                "required": false
+              },
+              "formats": {
+                "type": "list",
+                "nullable": true,
+                "required": false
+              },
+              "dpi": {
+                "type": "int",
+                "nullable": true,
+                "required": false
+              },
+              "groups": {
+                "type": "dict",
                 "nullable": true,
                 "required": false
               }

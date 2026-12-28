@@ -83,6 +83,7 @@ config 位于 `Params.sv.<段>` 下(**注意**:`dist` 例外,读
 | `Params.sv.tra_bp_motif.enabled` | — | true | node.py 注册门控(sv_tra_te + sv_tra_bp_motif 整条链) |
 | `Params.sv.tra_bp_motif.window` | `-w` | 250 | 断点簇两侧半窗(bp),窗长 2w+1 |
 | `Params.sv.tra_bp_motif.bg_per_bp` | `-k` | 10 | 每断点簇每套背景的对照窗数 |
+| `Params.sv.tra_bp_motif.cpg_tol` | `--cpg-tol` | 0.05 | matched 背景的窗口 CpG O/E 容差(GC 容差固定 0.05) |
 | `Params.sv.tra_bp_motif.kmer` | `-K` | 6 | canonical k-mer 富集的 k |
 | `Params.sv.tra_bp_motif.seed` | `-r` | 42 | 背景抽样与零分布配对随机种子 |
 | `Params.sv.tra_bp_motif.pwm_threshold` | `--pwm-threshold` | 0.8 | TF PWM 命中阈值(占最大可得分比例) |

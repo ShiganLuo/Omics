@@ -85,6 +85,30 @@
             "nullable": true,
             "required": false
           },
+          "formats": {
+            "type": "list",
+            "nullable": true,
+            "required": false,
+            "values": [
+              "png",
+              "pdf",
+              "svg",
+              "ps",
+              "eps",
+              "tif",
+              "tiff",
+              "jpg",
+              "jpeg",
+              "pgf",
+              "raw",
+              "rgba"
+            ]
+          },
+          "dpi": {
+            "type": "int",
+            "nullable": true,
+            "required": false
+          },
           "random_windows_n": {
             "type": "int",
             "nullable": true,

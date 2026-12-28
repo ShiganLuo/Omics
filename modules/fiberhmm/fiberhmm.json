@@ -1,6 +1,7 @@
 {
   "indir": "common/3_align_bam",
-  "outdir": "fiberseq_analysis/fiberhmm",
+  "outdir": "fiberhmm",
+  "bam_outdir": "common/7_fiberhmm_bam",
   "logdir": "log",
   "samples": [],
   "ROOT_DIR": ".",
@@ -28,6 +29,20 @@
         "min_mapq": 0,
         "prob_threshold": null,
         "block_scores": false
+      },
+      "fiberhmm_metagene": {
+        "enabled": true,
+        "window_up": 500,
+        "window_down": 1000,
+        "bin": 10,
+        "proximal": 100,
+        "min_exposure": 100,
+        "formats": [
+          "png",
+          "pdf"
+        ],
+        "dpi": 300,
+        "groups": {}
       }
     }
   },

@@ -1763,6 +1763,11 @@
             "required": false,
             "default": 10
           },
+          "cpg_tol": {
+            "type": "float",
+            "required": false,
+            "default": 0.05
+          },
           "kmer": {
             "type": "int",
             "required": false,
@@ -2683,6 +2688,75 @@
             "description": "Append per-block quality columns to the BED12 rows (--block-scores)."
           }
         }
+      },
+      "fiberhmm_metagene": {
+        "type": "dict",
+        "nullable": true,
+        "required": false,
+        "properties": {
+          "enabled": {
+            "type": "bool",
+            "nullable": true,
+            "required": false,
+            "default": true,
+            "description": "Gate for the TSS metagene analysis of FiberHMM footprint size classes (per-sample profiles + two-group comparison figure). Requires genome.references.<version>.genes_bed (or GTF for rule genome_genes_bed); skipped with a warning otherwise. Also requires Params.fiberhmm.enabled=true."
+          },
+          "window_up": {
+            "type": "int",
+            "nullable": true,
+            "required": false,
+            "default": 500,
+            "description": "Upstream window (bp) of the TSS metagene."
+          },
+          "window_down": {
+            "type": "int",
+            "nullable": true,
+            "required": false,
+            "default": 1000,
+            "description": "Downstream window (bp) of the TSS metagene."
+          },
+          "bin": {
+            "type": "int",
+            "nullable": true,
+            "required": false,
+            "default": 10,
+            "description": "Bin width (bp) of the metagene profile."
+          },
+          "proximal": {
+            "type": "int",
+            "nullable": true,
+            "required": false,
+            "default": 100,
+            "description": "Half-width (bp) of the TSS-proximal window used for the per-anchor two-group tests."
+          },
+          "min_exposure": {
+            "type": "float",
+            "nullable": true,
+            "required": false,
+            "default": 100,
+            "description": "Minimum per-anchor exposure (bp) inside the proximal window to include the anchor in the two-group tests."
+          },
+          "formats": {
+            "type": "list",
+            "nullable": true,
+            "required": false,
+            "default": ["png", "pdf"],
+            "description": "Figure formats written by the comparison rule (tss_metagene.<fmt>)."
+          },
+          "dpi": {
+            "type": "int",
+            "nullable": true,
+            "required": false,
+            "default": 300,
+            "description": "Figure DPI."
+          },
+          "groups": {
+            "type": "dict",
+            "nullable": true,
+            "required": false,
+            "description": "Two-group contrast {label: [sample_id]}, single sample per group; auto-derived from the meta contrast (control first, experimental second) when empty. The second group minus the first is the reported effect direction."
+          }
+        }
       }
     },
     "spacing": {
@@ -3110,6 +3184,19 @@
         "default": 8,
         "description": "Engine worker processes (I/O bound; 4-8 saturates one HDD)."
       },
+      "formats": {
+        "type": "list",
+        "required": false,
+        "default": ["png"],
+        "enum": ["png", "pdf", "svg", "ps", "eps", "tif", "tiff", "jpg", "jpeg", "pgf", "raw", "rgba"],
+        "description": "Image formats of fig_repeatome_mod_channels (repeatome_plot rule), one output file per entry; default png. Multiple formats may be requested at once."
+      },
+      "dpi": {
+        "type": "int",
+        "required": false,
+        "default": 300,
+        "description": "Bitmap dpi of fig_repeatome_mod_channels (vector formats ignore it)."
+      },
       "random_windows_n": {
         "type": "int",
         "required": false,
@@ -3208,6 +3295,20 @@
         }
       },
       "repeatome": {
+        "type": "dict",
+        "required": false,
+        "properties": {
+          "threads": {
+            "type": "int",
+            "required": false
+          },
+          "mem_mb": {
+            "type": "int",
+            "required": false
+          }
+        }
+      },
+      "repeatome_plot": {
         "type": "dict",
         "required": false,
         "properties": {

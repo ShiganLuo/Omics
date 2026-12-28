@@ -61,14 +61,14 @@ python workflow/Omics/run_module.py -m macs3 --config my_macs3.json -o out/
 
 Adding a branch only declares new outputs, never modifies existing inputs. The DAG describes dependencies rather than imperative execution, so the mainline never drifts. Workflow changes are traceable via git; rerun decisions are cached by Snakemake.
 
-### Precise reruns
+### Precise reruns (run only the named rules)
 
-`--until <rule>` stops at a chosen stage, `--forcerun` force-reruns any rule (with `rule:wildcard=value` down to exact wildcard combinations), and `--target-jobs` can target any intermediate product as an endpoint:
+`--forcerun` force-reruns any rule (with `rule:wildcard=value` down to exact wildcard combinations), with scope ending at the named rule; `--forcerun-downstream` additionally reruns every downstream rule depending on its outputs:
 
 ```bash
-# Stop once deduped BAMs are done
+# Force-rerun somatic_spectrum; signature refit/NMF/report depending on it follow automatically
 python workflow/Omics/run.py -m data/meta.tsv -w Mutation -o output \
-  --until mutation_markduplicates
+  --forcerun-downstream somatic_spectrum
 
 # Precisely rerun a rule with wildcards
 python workflow/Omics/run.py -m data/meta.tsv -w scRNAseq -o output \
@@ -79,14 +79,26 @@ python workflow/Omics/run.py -m data/meta.tsv -w scRNAseq -o output \
 ### No manual software installation
 
 Software required by each workflow needs no manual installation: in conda mode Snakemake creates environments automatically from `modules/*/*.yaml`; in container mode pre-built SIF images are used directly, with bind paths derived automatically by `run.py`.
+Environments are scoped per rule; different environments can be merged later to reduce disk usage.
 
-### Controllable resource allocation
+### Intermediate file retention, per module
 
-The `resources` field controls threads and memory per rule (`resources.default` as fallback, overridden per rule name), preventing host memory exhaustion or CPU saturation.
+`Params.<module>.keep_intermediates` decides the fate of intermediate files per module: the default `true` keeps everything, so nothing is ever deleted by accident; with an explicit `false` the module's intermediate files (e.g. intermediate alignment BAMs, g.VCFs) are removed once consumed, so disk usage stays under control. Deliverables, QC evidence, reports, indexes and other non-intermediate files are never wrapped; when the same tool is reused by several workflows, each instance segment is controlled independently without affecting the others.
+
+### Controllable resource allocation, calibrated across runs
+
+The `resources` field controls threads and memory per rule (`resources.default` as fallback, overridden per rule name, supporting two-part `scale` scaling: fixed overhead + data-driven terms growing linearly with data volume, clamped by `min_mem_mb`/`max_mem_mb`), preventing host memory exhaustion or CPU saturation, down to the rule level.
+
+Resource declarations need not be right on the first try: run behaviour improves automatically across runs. Each run's Snakemake benchmark records actual memory usage per rule; `calibrate_resources.py` accumulates it into a cross-run `resource_history.tsv` and proposes values from p90 × safety factor (only moves with ≥3 data points, ±30% per step to prevent oscillation, OOM rules raised to the lower bound), with `--apply` writing back to config. Overstated memory declarations ratchet down and OOM'd rules ratchet up, so the more you run the closer reservations track measurements — later runs on comparable data schedule denser and retry OOM less:
+
+```bash
+python src/common/util/calibrate_resources.py --root output/RNAseq \
+  --config config/RNAseq.json --apply
+```
 
 ### Built-in test mode
 
-`--test [MODE]` verifies a workflow on bundled test data (meta- and schema-driven input/output placeholders are created automatically and cleaned up afterwards, never committed); pick workflows with `-w` (single, several, or `all`). MODE has exactly two values:
+`--test [MODE]` verifies a workflow on bundled test data (meta- and schema-driven input/output placeholders are created automatically and cleaned up afterwards; test output goes to a system temp directory outside the repo or the directory given by `-o`, never inside the repo); pick workflows with `-w` (single, several, or `all`). MODE has exactly two values:
 
 - `dag` (default): fast mode — build the DAG only, verifying rule wiring and input/output references;
 - `shell`: strict mode, a superset of `dag` — build the full DAG and execute every run block, but only write each rule's shell receipt (dual-write: `<rule>_<sample>.sh` in the output dir + timestamped backups under `log/cmd/`) without running any tool, producing a full receipt set that can be diffed across versions.
@@ -166,6 +178,8 @@ Add `--dry-run` first to review the jobs before letting it run. To sanity-check 
 | Epigenetics / modification | `tRNAseq` | tRNA modification-induced mismatch sequencing (mim-tRNAseq) | coverage, modification quantification, CCA analysis, DESeq2 differential expression |
 | Epigenetics / modification | `Fiberseq` | Fiber-seq epigenetic analysis | methylation detection, nucleosome positioning, FIRE active regions, data extraction, SV comparison analysis (exp-specific SV, enrichment, circos, OncoPrint) |
 | Epigenetics / modification | `PeakCalling` | ChIP-seq / ChIRP-seq / DIP-seq peak calling | fastqc, trim_galore, bowtie2 alignment, gatk dedup, IGV/wig visualization, MACS3 peak calling, FRiP score, deeptools heatmaps, Homer annotation, peak-TE overlap, summary report |
+| Epigenetics / modification | `ATACseq` | ATAC-seq open chromatin analysis (no IP/Input pairing; each sample calls peaks independently) | fastqc, trim_galore, bowtie2 alignment (ENCODE parameters), GATK MarkDuplicates, BAM filtering (MAPQ/chrM), MACS3 ATAC-mode peak calling, FRiP, insert size distribution, TSS enrichment, deeptools heatmaps, Homer annotation, sexcheck, summary report |
+| Epigenetics / modification | `Bisulfite` | WGBS / RRBS methylation analysis (branch chosen by `Params.workflow.assay`; when unset, inferred from the meta `assay` column > MspI CGG 5' enrichment of raw reads) | fastqc, trim_galore (`--rrbs` for RRBS), bwa-meth alignment (WGBS dedups with samtools markdup), MethylDackel methylation extraction, methyl_qc coverage QC, DSS/methylKit DMC/DMR, sexcheck, summary report |
 | Epigenetics / modification | `RIPseq` | RIP-seq RNA-protein binding site analysis (IP vs Input) | fastqc, trim_galore, hisat2 alignment, gatk dedup, IGV/wig visualization, MACS3 peak calling, FRiP score, deeptools heatmaps, Homer annotation, peak-TE overlap, summary report (PPT + Excel) |
 | Variants / genomes | `Mutation` | Somatic/germline mutation analysis (tumor vs normal) and cfDNA analysis | fastqc, cutadapt, bwa-mem2, GATK (Mutect2 somatic + germline), mutation spectra, cfDNA fragment length, manta SV, cnvkit CNV |
 | Variants / genomes | `PacVar` | PacBio long-read variant calling | SV VCF, SNP VCF, phasing results, telomere length (4 methods), centromere stats, SV comparison analysis (exp-specific SV, enrichment, circos, OncoPrint), optional eccDNA reconstruction (DECOIL) and visualization (stat plots + cross-sample comparison + interactive IGV HTML) |
@@ -186,6 +200,10 @@ live under the `Database/` directory and are **not distributed with this reposit
 To obtain the database (species reference genomes, MGP/gnomAD germline variation
 resources, prebuilt SIF container images, and more), contact:
 **[goodzyx36@gmail.com](mailto:goodzyx36@gmail.com)**
+
+Everything under `Database/` can be moved as a whole and reused (no re-download or rebuild
+when switching servers), **except the STAR index (`star_index_dir`)** — it cannot be reused
+after migration and must be rebuilt on the target server.
 
 For more bioinformatics content, visit:
 
@@ -262,11 +280,11 @@ To call Snakemake manually, mirror the command form `run.py` assembles.
 
 ### Running specific steps
 
-`run.py` provides `--forcerun` and `--target-jobs` for precisely rerunning specific rules.
+`run.py` provides `--forcerun` and `--forcerun-downstream` for precisely rerunning specific rules. `--forcerun` is not only about rerunning: the named rules are passed directly as snakemake targets, so the DAG only builds those rules and their upstream and every other rule is skipped — it doubles as the entry point for "run only the specified rules, avoid over-running"; `--forcerun-downstream` is the one that scopes to the whole workflow.
 
 #### `--forcerun`: force-rerun rules
 
-Accepts rule names, file paths, or `rule:wildcard=value` format. Rule names are auto-prefixed.
+Accepts rule names, file paths, or `rule:wildcard=value` format. Rule names are auto-prefixed. Scope ends at the named rules: only those rules (and their upstream) are forced; downstream rules do not follow. The run scope ends there too — the target is the named rules themselves (`rule:wildcard=value` goes through `--target-jobs`), and the rest of the workflow is not run along the way, avoiding over-running.
 
 ```bash
 # Rerun a rule (all wildcards)
@@ -296,7 +314,7 @@ Rule name auto-completion: rules are renamed in subworkflows via `use rule ... a
 
 #### `--forcerun` precise reruns (with wildcards)
 
-For rules with wildcards (e.g. `scanpy_auto` has `{tissue}` and `{counter}`), snakemake's `--forcerun` does not support bare rule names. Use the `rule:wildcard=value` format; `run.py` converts it to `--target-jobs RULE:wildcard=value --force`:
+For rules with wildcards (e.g. `scanpy_auto` has `{tissue}` and `{counter}`), a bare rule name reruns every wildcard combination of that rule — `run.py` auto-detects all instances and translates them to `--target-jobs RULE:wildcard=value --force`; use the `rule:wildcard=value` format only when you need one exact combination:
 
 ```bash
 # Rerun the scTE scanpy_auto for Uterus tissue
@@ -313,6 +331,19 @@ python workflow/Omics/run.py \
     scanpy_auto:tissue=Uterus,counter=scTE \
     scanpy_auto:tissue=Uterus,counter=cellranger
 ```
+
+#### `--forcerun-downstream`: force-rerun and continue downstream
+
+Accepts exactly the same three formats as `--forcerun`, but the scope extends to the whole workflow: the named rules are force-rerun, and downstream rules depending on their outputs rerun automatically as their inputs change. Suits the case where you changed an upstream production step and want downstream results refreshed along with it:
+
+```bash
+# After rerunning somatic_spectrum, signature refit/NMF/report rerun automatically
+python workflow/Omics/run.py \
+  -m data/meta.tsv -w Mutation -o output --sdm \
+  --forcerun-downstream somatic_spectrum
+```
+
+Both parameters can be mixed (`--forcerun A --forcerun-downstream B`): A and B are both force-rerun, and the scope is the whole workflow.
 
 #### `--touch`: update output timestamps
 
@@ -389,7 +420,7 @@ python workflow/Omics/run.py \
 snakemake -s workflow/Omics/subworkflow/RNAseq.smk \
   --configfile output/RNAseq/raw.json \
   --cores 1 --sdm apptainer \
-  --until RNAseq_function_gsea --forcerun RNAseq_function_gsea \
+  --target-jobs 'RNAseq_function_gsea:contrast=your_contrast' --force \
   --dag | dot -Tpng > dag.png
 ```
 
@@ -405,34 +436,41 @@ python workflow/Omics/run.py \
 
 ### Test mode (`--test`)
 
-`run.py` has a built-in test mode to quickly check whether a workflow can correctly parse config, generate `raw.json`, and pass a Snakemake dry-run.
+`run.py` has a built-in test mode that validates workflows on bundled test data (pick workflows with `-w`):
 
 ```bash
-# Test a single workflow
+# Test a single workflow: build the DAG (default mode, MODE can be omitted)
 python workflow/Omics/run.py \
-  --test ncRNAseq \
+  --test -w ncRNAseq \
   -o output
 
-# Test all workflows
+# Test all workflows: write every rule's shell receipt without executing (strict mode)
 python workflow/Omics/run.py \
-  --test all \
+  --test shell -w all \
   -o output
 ```
+
+MODE has only two values (anything else is invalid):
+
+- `dag` (default): fast mode — build the DAG only, verifying config parsing, `raw.json` generation, and rule wiring;
+- `shell`: strict mode, a superset of dag — build the full DAG and really execute every run block, but only write each rule's final shell script (dual receipt), without running any tool.
+
+Recommended workflow (test what you changed): if only a subworkflow changed, `--test -w <that subworkflow>` (default `dag`) is enough; if a module changed, first run `--test -w <every subworkflow using that module>` (default `dag`) to keep those pipelines' DAGs sound, then `run_module.py --test shell -m <that module>` for strict receipt verification of the modified module.
 
 Test mode automatically:
 
 - uses `workflow/Omics/assests/test/meta_<workflow>.tsv`
-- generates test paths from `workflow/Omics/assests/test/data/`
+- generates test paths from `workflow/Omics/assests/test/data/` and auto-creates empty placeholder files for inputs referenced by the meta (cleaned up after the run, never committed)
 - writes output to `output/test/` (or `test/` under your chosen output directory)
-- enables `--dry-run`
-- uses a local `.conda` prefix to avoid polluting shared environments
+- module level is the same: `run_module.py --test dag -m <module>` / `run_module.py --test shell -m <module>`
 
 If a workflow has no corresponding test meta file, `run.py` skips it with a warning.
 
 ### `run.py` Parameters
 
 - `-m, --meta`: metadata file or fastq directory.
-- `-w, --workflow_name`: workflow name; one of `CoCulture`, `MERIP`, `RNAseq`, `ncRNAseq`, `scRNAseq`, `tRNAseq`, `CLIP`, `Mutation`, `PacVar`, `KARRseq`, `PeakCalling`, `QuantMS`, `Fiberseq`, `LRtranscriptome` (`Population_genomics` and `spatial_transcriptomics`: see the Supported Workflows footnote), or `all` for every registered workflow; multiple names run in parallel.
+- `--design` (alias `--design-file`): experimental comparison design JSON (same shape as `sample_params.design`, per-tissue `groups` + `comparisons`, supporting `coding` multi-group sequence expansion). When given, the meta design column is not read; group_pairs / per-sample pairs are derived from it. Format and examples in the "design JSON" section of `assests/test/meta_tsv_filling.md` and `assests/test/design_example.json`.
+- `-w, --workflow_name`: workflow name; one of `CoCulture`, `MERIP`, `RNAseq`, `ncRNAseq`, `scRNAseq`, `tRNAseq`, `CLIP`, `Mutation`, `PacVar`, `KARRseq`, `PeakCalling`, `ATACseq`, `Bisulfite`, `QuantMS`, `Fiberseq`, `LRtranscriptome` (`Population_genomics` and `spatial_transcriptomics`: see the Supported Workflows footnote), or `all` for every registered workflow; multiple names run in parallel.
 - `-o, --output_dir`: output directory.
 - `-t, --threads`: Snakemake thread count.
 - `--dry-run`: generate the plan only, no execution.
@@ -454,12 +492,14 @@ If a workflow has no corresponding test meta file, `run.py` skips it with a warn
   For example, `--rerun-triggers mtime` reruns only when inputs are newer than outputs, checking neither code/input/params/software-env; `--rerun-trigger input` looks only at content hashes and depends on metadata.
 
 - `--conda-frontend`: `conda` or `mamba` (default mamba).
-- `--forcerun`: force-rerun given rules or file paths; format: `RULE`, `/path/to/file`, or `RULE:wildcard=value`. Rule names get the workflow prefix automatically.
+- `--forcerun`: force-rerun given rules or file paths; format: `RULE`, `/path/to/file`, or `RULE:wildcard=value`. Rule names get the workflow prefix automatically; a bare rule name on a wildcarded rule reruns all of its wildcard combinations. Scope ends at the named rules without rerunning downstream; the run scope likewise stops at those rules and their upstream — only the specified rules run, avoiding over-running. `RULE:wildcard=value` is internally translated to snakemake's `--target-jobs ... --force`.
+- `--forcerun-downstream`: same format as `--forcerun`, but scoped to the whole workflow — downstream dependencies of the named rules rerun automatically as their inputs change.
 - `--target-jobs`: locate jobs by wildcard constraints; format: `RULE:WILDCARD1=VALUE,...`. Used with `--forcerun`.
 - `--touch`: update output file timestamps without running. Conflicts with `--dry-run`.
 - `--list-target-rules`: list rules usable as targets (no wildcards), no execution.
 - `--list-rules`: list all rules (including wildcarded ones), no execution.
 - `--no-schema-validate`: disable schema-aware extra_args type coercion (enabled by default).
+- `--callback-url` / `--callback-execution-id` / `--callback-token` / `--no-callback`: execution status callback (BI platform), see "Execution status callback".
 - `--snakemake-args`: extra arguments passed through to Snakemake, placed after this flag, e.g. `--snakemake-args --keep-going --rerun-incomplete`.
 
 `run.py` also supports extra arguments passed through to the config file:
@@ -467,6 +507,43 @@ If a workflow has no corresponding test meta file, `run.py` skips it with a warn
 - `--key value`
 - `--key=value`
 - Nested fields: `--Params.trim_galore.quality 10`
+
+### Execution status callback (BI platform)
+
+When the pipeline finishes or terminates abnormally, `run.py` sends one status message to the BI platform execution callback endpoint (POST, no login, authenticated by a per-execution token):
+
+```
+POST http://127.0.0.1:8083/api/public/executions/callback
+{
+  "executionId": 12,
+  "token": "<per-execution>",
+  "status": "SUCCESS | FAILED | CANCELLED",
+  "message": "failure reason etc. (optional)",
+  "exitCode": 0
+}
+```
+
+Config sources (CLI takes precedence over environment variables; both can be mixed):
+
+| Field | CLI | Env var | Notes |
+| --- | --- | --- | --- |
+| endpoint | `--callback-url` | `BIPLATFORM_CALLBACK_URL` | default `http://127.0.0.1:8083/api/public/executions/callback` |
+| executionId | `--callback-execution-id` | `BIPLATFORM_EXECUTION_ID` or `EXECUTION_ID` | required; numeric values converted to int |
+| token | `--callback-token` | `BIPLATFORM_CALLBACK_TOKEN` | required, per-execution |
+
+Behaviour:
+
+- **Armed only when both id and token are present**; giving just one logs a warning without reporting. `--no-callback` forces it off (avoids bothering the platform on manual reruns).
+- Status mapping: all succeeded → `SUCCESS` (exitCode=0); any failure/exception → `FAILED` (exitCode=exit code, `message` carries the exception text); SIGTERM → `CANCELLED` (exitCode=143), SIGINT → `CANCELLED` (exitCode=130).
+- **Sent exactly once per process** (races between signals and exceptions are guarded too); callback failure (timeout/refused) only logs a warning and **never changes the pipeline exit code**; single timeout is 10 seconds, one retry on failure.
+- `run_module.py` does not send callbacks (one report per execution).
+
+Example:
+
+```bash
+BIPLATFORM_EXECUTION_ID=12 BIPLATFORM_CALLBACK_TOKEN=xxx \
+python workflow/Omics/run.py -m data/meta.tsv -w RNAseq -o output --sdm
+```
 
 ### Running a single module (`run_module.py`)
 
@@ -543,7 +620,7 @@ When adding a new workflow, also update:
 
 - `config/<workflow>.json` and `config/<workflow>.schema.json` (overall input and constraints)
 - `subworkflow/<workflow>.smk` (the workflow body)
-- the json, yaml, and smk files in `modules` (functionality and constraints)
+- the json, yaml, smk, and README.md files in `modules` (functionality and constraints)
 - the dispatch logic in `node.py` (result registration)
 
 Conventions for adding functionality: [modules/modules.md](modules/modules.md)
@@ -556,7 +633,10 @@ Conventions for adding functionality: [modules/modules.md](modules/modules.md)
 - [x] Improve meta design
 - [x] Add JSON value validation module
 - [x] Schema-aware extra_args type coercion
-- [x] Dual shell logging for all pipelines: keep the final executed shell script in the results directory, and log every executed script under log/cmd; currently supported for scRNAseq, Fiberseq
-- [ ] Multi-genome parallel runs; supported: RNAseq
-- [ ] Balanced resource consumption (no host memory exhaustion or CPU saturation); initially supported: Fiberseq, RNAseq; next step is tying data volume to compute resources
+- [x] Dual shell logging for every pipeline: keep the final executed shell script in the results directory and log every executed script under log/cmd
+- [x] Multi-genome parallel runs
+- [x] Balanced resource consumption tied to data volume (no host memory exhaustion or CPU saturation)
 - [x] Multiple selectable image output formats
+- [x] Test mode generates shell scripts for inspection
+- [x] Precise control over whether each module keeps intermediate files
+- [x] Disk-aware resource design, preventing disk IO overload from too many parallel jobs (disk wear and task preemption)

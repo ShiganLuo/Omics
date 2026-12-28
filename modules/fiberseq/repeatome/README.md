@@ -6,8 +6,8 @@
 `5mC+5hmC` 合并通道），每个条目输出一套带 tag 的结果集（`_m6A` / `_5mC` /
 `_5hmC` / `_5mC_5hmC`）：m6A = Hia5 可及性足迹（MM `A+a`），5mC = 内源
 5-甲基胞嘧啶（MM `C+m`/`G-m`），5hmC = 内源 5-羟甲基胞嘧啶（MM `C+h`/`G-h`）。
-纯表交付（无图）：`random_windows.bed` + 每通道 5 张表，全部落
-`{outdir}/fiberseq_analysis/repeatome/`。
+表 + 图交付：`random_windows.bed` + 每通道 5 张表 + 三通道对照图
+`fig_repeatome_mod_channels.{fmt}`，全部落 `{outdir}/fiberseq_analysis/repeatome/`。
 
 引擎 `bin/repeat_quant.py` 自包含（标准库 + numpy/pysam/scipy，规范 #0），
 测量口径逐条复制 `modules/fiberseq/telocen_norm/bin/telocen_norm.py`，
@@ -20,9 +20,10 @@
 | rule | 类型 | 输出 |
 |---|---|---|
 | `repeatome` | 跨样本（组级） | 每个 `mod` 条目一套：`random_windows{tag}.tsv`、`telocen_regions_quant{tag}.tsv`、`sat_arrays_quant{tag}.tsv`、`te_family_quant{tag}.tsv`、`class_summary{tag}.tsv`；另有共享的 `random_windows.bed`（`{tag}` = `_m6A` / `_5mC` / `_5hmC` / `_5mC_5hmC`） |
-| `repeatome_result` | 收尾聚合 | 无产物，仅声明上表全部输出，供 node.py / DAG 聚合 |
+| `repeatome_plot` | 跨样本（组级） | 三通道对照图 `fig_repeatome_mod_channels.{fmt}`（`fmt` 取 `Params.repeatome.formats`，默认 png） |
+| `repeatome_result` | 收尾聚合 | 无产物，仅声明上表全部输出（含图），供 node.py / DAG 聚合 |
 
-日志与 benchmark 走组级路径 `logdir/repeatome/repeatome.{log,benchmark.tsv}`
+日志与 benchmark 走组级路径 `logdir/repeatome/repeatome{,_plot}.{log,benchmark.tsv}`
 （本模块只有组级规则，不设 `logdir_combine`）。
 
 ### 1.2 输入
@@ -57,6 +58,7 @@
 | `sat_arrays_quant{tag}.tsv` | 9700 | 卫星阵列 × 双样本该通道指标 + verdict |
 | `te_family_quant{tag}.tsv` | 108 | (class_id, family_id) 池化层双样本该通道指标 + 率比检验 + verdict |
 | `class_summary{tag}.tsv` | 27 | 单元类型 × 类 × 该通道：组均值、log2FC（变化趋势）、检验、方向计数、准入计数 |
+| `fig_repeatome_mod_channels.{fmt}` | — | 三通道对照图（面板 A 单元层 log2FC / B 显著 TE 家族 / C 随机窗分布），结构与读法见 §3；`fmt` 由 `Params.repeatome.formats` 决定 |
 
 三张单元表（窗/区域/阵列）列结构相同（`{slug}` = `m6a` / `5mc` / `5hmc` / `5mc_5hmc`）：
 
@@ -95,6 +97,8 @@ element 数）、`n_elements_{slug}_<s>`（池内 ≥1 个该通道标记的分�
 | `Params.repeatome.groups` | `--groups`（JSON，规则传入） | `{}` | 恰好 2 组，第一组=对照（log2FC 分母） |
 | `Params.repeatome.mod` | `--mod`（可重复；smk 逐条目传入） | `["m6A","5mC","5hmC"]` | 修饰通道列表（全称）：`m6A`（MM `A+a`）、`5mC`（`C+m`/`G-m`）、`5hmC`（`C+h`/`G-h`）、可选 `5mC+5hmC`（合并）；每个条目输出一套带 tag 文件 |
 | `Params.repeatome.threads` | `--threads` | `8` | 引擎 worker 进程数（I/O 受限，4–8 打满一块 HDD）；规则 `threads:` 同源 `rule_res` |
+| `Params.repeatome.formats` | `--format`（可重复，`repeatome_plot` 逐条目传入） | `["png"]` | 图的输出格式列表，可同时多种（`png`/`pdf`/`svg`/`ps`/`eps`/`tif`/`tiff`/`jpg`/`jpeg`/`pgf`/`raw`/`rgba`，非法值报错）；每种一个 `fig_repeatome_mod_channels.<fmt>` |
+| `Params.repeatome.dpi` | `--dpi` | `300` | 位图 dpi（矢量格式忽略） |
 | `Params.repeatome.random_windows_n` | `--windows` | `200` | 随机窗个数（长度加权抽样，窗间不重叠） |
 | `Params.repeatome.random_seed` | `--seed` | `20261213` | 随机窗抽样种子，同种子复现同一窗集 |
 | `Params.repeatome.mapq_min` | `--mapq-min` | `20` | 准入第 2 条的 MAPQ 下限，也是 `n_reads_mapq20` 列的口径；**指标本身不过滤 MAPQ** |
@@ -109,9 +113,11 @@ element 数）、`n_elements_{slug}_<s>`（池内 ≥1 个该通道标记的分�
 | —（引擎侧默认） | `--selftest` | — | 跑内置 4 项等价性自检（含 1b 通道拆分自检）后退出（需同时给齐必填参数） |
 | `resources.repeatome.threads` | — | `8` | workflow `resources` 段，经 `rule_res("repeatome")` 进规则 |
 | `resources.repeatome.mem_mb` | — | `8000` | 同上，规则回退值 8000 |
+| `resources.repeatome_plot.threads` | — | `2` | 绘图规则 `repeatome_plot` 的 `rule_res` 条目 |
+| `resources.repeatome_plot.mem_mb` | — | `8000` | 同上，规则回退值 8000 |
 
-四个准入/抽样旋钮（`random_windows_n`、`random_seed`、`mapq_min`、准入四条阈值）与
-通道旋钮 `mod` 在 **五处同步**：模块模板 `repeatome.json`、项目 `config/Fiberseq.json` 的
+四个准入/抽样旋钮（`random_windows_n`、`random_seed`、`mapq_min`、准入四条阈值）、
+通道旋钮 `mod` 与出图旋钮 `formats` / `dpi` 在 **五处同步**：模块模板 `repeatome.json`、项目 `config/Fiberseq.json` 的
 `Params.repeatome`、双 schema（`repeatome.schema.json` + `config/Fiberseq.schema.json`）
 与本 README §1.4；smk 读点一律写全嵌套路径并带 `or <默认>`。
 
@@ -391,7 +397,60 @@ otherSat −0.110、LINE −0.140、200 随机窗 −0.138），而旧 mCpG 合�
 它同时给出边界：telomere_core 覆盖稀疏、cen_core 可比对性最差，两者的"梯度最深"
 候选措辞须等逐区域 MAPQ 全量审计（roadmap T1/T2）通过后才能升级为结论。
 
-## 3. 参考文献
+## 3. 图像结构与元件含义（怎么读）
+
+产物 `fig_repeatome_mod_channels.{fmt}` 由 `repeatome_plot` 规则调用
+`bin/plot_repeatome_mod_channels.py` 生成，是一张三面板对照图。统一视觉编码：
+**颜色 = 修饰通道**（Hia5-m6A 蓝、5mC 橙、5hmC 绿，若启用 `5mC+5hmC` 合并通道为紫）；
+面板 A/B 同一行里各通道沿纵向错位 ±0.3 行做 dodge，避免点重叠。通道由目录里存在的
+`class_summary{tag}.tsv` / `te_family_quant{tag}.tsv` / `random_windows{tag}.tsv`
+自动识别（`mod` 少选几个通道时图上就少几种颜色，不报错）；两组名称取自
+`Params.repeatome.groups`（第一组 = 对照/分母，第二组 = 实验），轴标签写作
+`log2(第二组 / 第一组)`。量的定义见 §2.5，图上每个点都是其表格原值。
+
+### 3.1 面板 A：单元层 log2FC 图谱
+
+- **行序（自上而下）**：`Random 5 kb windows`（genome-wide control）→
+  `LINE`、`SINE`、`LTR`、`DNA`、`Unknown`（TE classes (pooled)）→ 本数据集存在的
+  卫星阵列类（`otherSat`、`majorSat` 等）→ `subtelomere`、`cen_flank`、`cen_core`
+  （telomere / centromere regions）。最左侧竖排文字是行所属组名。
+- **横轴**：`log2(实验组/对照组)`，marks per aligned Mb；0 竖线 = 无差异，
+  **左 = 实验组更低**（取值为 `class_summary{tag}.tsv` 的 `log2fc_comparable`）。
+- **行来源与口径**：随机窗、卫星阵列、端粒/着丝粒区域行画 `log2fc_comparable`
+  （comparable 单元的均值 log2FC，§2.5）；TE 类行画 `pooled_log2fc`（跨家族池化率比）。
+  某一类在所有通道都没有 comparable 值（如某数据集 telomere_core comparable=0）时
+  整行不画。
+- **不画星号**：显著性在 `class_summary{tag}.tsv` 的 `wilcoxon_p_comparable`
+  （单元层）与 `pooled_rate_ratio_p`（TE 类）里看，图上只表达效应方向与大小。
+
+### 3.2 面板 B：显著 TE 家族散点
+
+- **行的单元** = `class_id`（只画 `LINE` / `SINE` / `LTR` / `DNA` / `Unknown`）；
+  **一个点** = `te_family_quant{tag}.tsv` 中 `verdict=comparable` 且
+  `rate_ratio_p_{slug} < 0.05` 的一个 (class_id, family_id) 池；横轴为该行的
+  `log2fc_{slug}`。点在行内的小抖动（固定种子 `20261213`）只为避让，无统计含义。
+- **只画显著家族**：p ≥ 0.05 的家族不入图、不入结论；每通道画的家族数记在日志
+  （`panel B families: m6A=.., 5mC=.., 5hmC=..`）。点的相对横向位置读该通道的家族层
+  变化方向；同家族三色并列时做通道对照（§2.5），5hmC 只表述特征位移。
+
+### 3.3 面板 C：随机 5 kb 窗 log2FC 分布
+
+- 每通道一条阶梯直方图（bin 宽 0.075），单元 = `verdict=comparable` 的
+  `random_window`；纵轴为窗数，横轴为逐窗 `log2(实验组 / 对照组)`（由各样本
+  `{slug}_per_mb` 的组均值求比）。
+- 读法：分布整体左/右移即基因组范围（不排重复区的长度加权抽样基线，§2.6）的位移；
+  面板 A 的 `Random 5 kb windows` 行是该分布按 comparable 单元汇总后的单点，
+  两者应同向。
+
+### 3.4 交付自查
+
+脚本把画图摘要写进 `logdir/repeatome/repeatome_plot.log`：渠道、两组名、
+`panel A rows`（行数及每行三通道数值）、`panel B families`（每通道显著家族数）、
+`panel C windows`（每通道窗数）与 `saved <path>`。自查时把这三组数字与
+`class_summary{tag}.tsv` / `te_family_quant{tag}.tsv` / `random_windows{tag}.tsv`
+对表即可；输出文件数 = `len(Params.repeatome.formats)`。
+
+## 4. 参考文献
 
 - Stergachis AB et al. Single-molecule regulatory architectures captured by
   nanometer-scale long-read sequencing. *Science* 360:eaaaz1646 (2020).

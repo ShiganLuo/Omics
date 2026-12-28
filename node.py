@@ -3616,6 +3616,43 @@ def runFiberseq(
             "Fiberseq: genome.references.<version>.genes_bed missing or "
             "invalid; rule genome_genes_bed will generate "
             "genes_tss.bed under the workflow genome dir.")
+    _fh_mg_cfg = ((_fh_cfg.get("fiberhmm_metagene") or {})
+                  if isinstance(_fh_cfg, dict) else {})
+    enable_fh_metagene = bool(enable_fiberhmm and isinstance(_fh_mg_cfg, dict)
+                              and _fh_mg_cfg.get("enabled", True))
+    _fh_mg_run_compare = False
+    if enable_fh_metagene and not (_rnap_genes_valid or _rnap_can_generate):
+        logger.warning(
+            "Fiberseq: fiberhmm_metagene requires genome.references."
+            "<version>.genes_bed (or a GTF readable by the genome dir); "
+            "skipping the TSS metagene analysis.")
+        enable_fh_metagene = False
+    if enable_fh_metagene:
+        _fh_gr = _fh_mg_cfg.get("groups") or {}
+        if not _fh_gr:
+            _fh_gr = _derive_two_groups(group_pairs)
+            if _fh_gr:
+                datajson.setdefault("Params", {}).setdefault(
+                    "fiberhmm", {}).setdefault(
+                    "fiberhmm_metagene", {})["groups"] = _fh_gr
+                logger.info(
+                    "Fiberseq: Params.fiberhmm.fiberhmm_metagene.groups "
+                    "auto-derived from the meta design columns (control "
+                    f"first, experimental second): {_fh_gr!r}")
+        if not _fh_gr:
+            logger.warning(
+                "Fiberseq: Params.fiberhmm.fiberhmm_metagene.groups is not "
+                "configured and the meta design yields no single contrast; "
+                "skipping the metagene comparison (per-sample metagene tables "
+                "are still produced).")
+        elif len(_fh_gr) != 2 or not all(_fh_gr.values()):
+            raise ValueError(
+                "Fiberseq: Params.fiberhmm.fiberhmm_metagene.groups must "
+                "define exactly 2 non-empty groups (label -> [samples]); got: "
+                f"{_fh_gr!r}. Set Params.fiberhmm.fiberhmm_metagene.enabled="
+                "false to skip this analysis.")
+        else:
+            _fh_mg_run_compare = True
     enable_spacing = _enabled(datajson, "spacing")
     _spacing_pairs = ((datajson.get("Params", {}).get("spacing", {}) or {})
                       .get("pairs_tsv") or "")
@@ -3704,17 +3741,22 @@ def runFiberseq(
             outfiles.append(f"{outdir}/fiberseq_analysis/track/{sample_id}/{sample_id}.m6a_density.bw")
             outfiles.append(f"{outdir}/fiberseq_analysis/track/{sample_id}/trackDb.txt")
         if enable_fiberhmm:
-            _fh_sdir = f"{outdir}/fiberseq_analysis/fiberhmm/{sample_id}"
-            outfiles.append(f"{_fh_sdir}/{sample_id}.fiberhmm.bam")
-            outfiles.append(f"{_fh_sdir}/{sample_id}.fiberhmm.bam.bai")
-            outfiles.append(f"{_fh_sdir}/qc/{sample_id}.fiberhmm.qc.tsv")
-            outfiles.append(f"{_fh_sdir}/qc/{sample_id}.fiberhmm.qc.json")
-            outfiles.append(f"{_fh_sdir}/qc/{sample_id}.fiberhmm.qc.curves.json")
-            outfiles.append(f"{_fh_sdir}/qc/{sample_id}.fiberhmm.qc.png")
-            outfiles.append(f"{_fh_sdir}/qc/{sample_id}.fiberhmm.qc.pdf")
+            _fh_bam_dir = f"{outdir}/common/7_fiberhmm_bam/{sample_id}"
+            outfiles.append(f"{_fh_bam_dir}/{sample_id}.fiberhmm.bam")
+            outfiles.append(f"{_fh_bam_dir}/{sample_id}.fiberhmm.bam.bai")
+            outfiles.append(f"{_fh_bam_dir}/qc/{sample_id}.fiberhmm.qc.tsv")
+            outfiles.append(f"{_fh_bam_dir}/qc/{sample_id}.fiberhmm.qc.json")
+            outfiles.append(f"{_fh_bam_dir}/qc/{sample_id}.fiberhmm.qc.curves.json")
+            outfiles.append(f"{_fh_bam_dir}/qc/{sample_id}.fiberhmm.qc.png")
+            outfiles.append(f"{_fh_bam_dir}/qc/{sample_id}.fiberhmm.qc.pdf")
+            _fh_sdir = f"{outdir}/fiberhmm/{sample_id}"
             for _fh_track in ("nucleosome", "msp", "tf", "m6a"):
                 outfiles.append(
                     f"{_fh_sdir}/tracks/{sample_id}.fiberhmm_{_fh_track}.bed.gz")
+            if enable_fh_metagene:
+                _fh_mg_dir = f"{_fh_sdir}/metagene"
+                outfiles.append(f"{_fh_mg_dir}/{sample_id}.fiberhmm_metagene.tsv")
+                outfiles.append(f"{_fh_mg_dir}/{sample_id}.fiberhmm_tss_proximal.tsv")
         if enable_rnap:
             _rnap_sdir = f"{outdir}/fiberseq_analysis/rnap/{sample_id}"
             outfiles.append(f"{_rnap_sdir}/{sample_id}.rnap_footprints.tsv")
@@ -3935,6 +3977,14 @@ def runFiberseq(
                             f"epigenetic_drift{_ed_tag}.json")
             outfiles += _figs(f"{outdir}/fiberseq_analysis/epi_drift/"
                               f"epigenetic_drift{_ed_tag}", _ed_fmts)
+    if enable_fiberhmm and enable_fh_metagene and _fh_mg_run_compare:
+        _fh_mg_fmts = _fh_mg_cfg.get("formats") or ["png", "pdf"]
+        if isinstance(_fh_mg_fmts, str):
+            _fh_mg_fmts = [_fh_mg_fmts]
+        _fh_cmp_base = f"{outdir}/fiberhmm/metagene_compare"
+        outfiles.append(f"{_fh_cmp_base}/metagene_compare.tsv")
+        outfiles.append(f"{_fh_cmp_base}/proximal_class_tests.tsv")
+        outfiles += _figs(f"{_fh_cmp_base}/tss_metagene", _fh_mg_fmts)
     if _run_compare.get("mods_relationship"):
         _mr_fmts = (datajson.get("Params", {}).get("mods_relationship", {})
                     .get("formats") or ["png"])
@@ -3986,6 +4036,11 @@ def runFiberseq(
                             "sat_arrays_quant", "te_family_quant",
                             "class_summary"):
                 outfiles.append(f"{_ra_out}/{_ra_tsv}{_rt_tag}.tsv")
+        _rt_fmts = (datajson.get("Params", {}).get("repeatome", {})
+                    .get("formats") or ["png"])
+        if isinstance(_rt_fmts, str):
+            _rt_fmts = [_rt_fmts]
+        outfiles += _figs(f"{_ra_out}/fig_repeatome_mod_channels", _rt_fmts)
 
     enable_replication = _enabled(datajson, "replication")
     _rep_labeled = ((datajson.get("Params", {}).get("replication", {}) or {})

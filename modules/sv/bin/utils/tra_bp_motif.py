@@ -55,6 +55,12 @@ def rc(seq):
     return seq.translate(RC_TABLE)[::-1]
 
 
+def cpg_oe(seq):
+    """CpG observed/expected ratio of a window (nan when C or G is absent)."""
+    denom = seq.count('C') * seq.count('G')
+    return (seq.count('CG') * len(seq)) / denom if denom > 0 else float('nan')
+
+
 # ------------------------------------------------------------ FASTA access
 class FaiFasta:
     """Random-access FASTA reader driven by the samtools .fai index."""
@@ -337,8 +343,7 @@ RE_ATRICH = None  # computed via at_rich_frac
 def window_features(seq):
     """Structural motif feature dict for one window."""
     gc = (seq.count('G') + seq.count('C')) / max(1, len(seq))
-    cpg = seq.count('CG')
-    cpg_oe = (cpg * len(seq)) / max(1, (seq.count('C') * seq.count('G')))
+    oe = cpg_oe(seq)
     max_homo, max_tandem = max_run_simple(seq)
     pur = purine_tract(seq)
     ir_hits, ir_stem = scan_inverted_repeats(seq)
@@ -346,7 +351,7 @@ def window_features(seq):
     at_rich = at_rich_frac(seq)
     return {
         'gc': gc,
-        'cpg_oe': cpg_oe if (seq.count('C') * seq.count('G')) > 0 else float('nan'),
+        'cpg_oe': oe,
         'max_homopolymer': max_homo,
         'max_tandem': max_tandem,
         'purine_tract': pur,
@@ -476,6 +481,71 @@ def fisher_or(a_hit, a_tot, b_hit, b_tot):
     return orr, p, ci_lo, ci_hi
 
 
+def cmh_or(flag_bp, bi_bp, flag_bg, bi_bg):
+    """Cluster-stratified (Mantel-Haenszel) test, cluster = source breakpoint.
+
+    Each breakpoint cluster contributes its own 1 breakpoint window vs its K
+    background windows, so the K windows drawn per cluster are NOT counted as
+    independent replicates (a plain window-level Fisher treats them as such).
+    Returns (MH odds ratio, two-sided CMH p, CI low, CI high, hits, expected);
+    the CI uses the Robins-Breslow-Greenland variance of log OR_MH.
+    """
+    from scipy.stats import chi2
+    bg_groups = defaultdict(list)
+    for f, bi in zip(flag_bg, bi_bg):
+        bg_groups[int(bi)].append(bool(f))
+    O = E = V = R = S = 0.0
+    vP = vQ = 0.0
+    for f, bi in zip(flag_bp, bi_bp):
+        bgv = bg_groups.get(int(bi))
+        if not bgv:
+            continue
+        a = 1 if f else 0
+        n1 = 1
+        c = sum(bgv)
+        n0 = len(bgv)
+        N = n1 + n0
+        b = n1 - a
+        d = n0 - c
+        O += a
+        E += n1 * (a + c) / N
+        V += n1 * n0 * (a + c) * (b + d) / (N * N * (N - 1)) if N > 1 else 0.0
+        R += a * d / N
+        S += b * c / N
+        P = (a + d) / N
+        Q = (b + c) / N
+        vP += P * a * d / N
+        vQ += Q * b * c / N
+    if V <= 0:
+        return float('nan'), float('nan'), float('nan'), float('nan'), int(O), E
+    orr = R / S if S > 0 else float('inf')
+    p = float(1.0 - chi2.cdf((O - E) ** 2 / V, 1))
+    if S > 0 and R > 0:
+        # RBG variance: vP = sum P_i*R_i, vQ = sum Q_i*S_i,
+        # cross = sum (P_i*S_i + Q_i*R_i) tracked via per-stratum terms below
+        cross = 0.0
+        for f, bi in zip(flag_bp, bi_bp):
+            bgv = bg_groups.get(int(bi))
+            if not bgv:
+                continue
+            a = 1 if f else 0
+            c = sum(bgv)
+            n0 = len(bgv)
+            N = 1 + n0
+            b = 1 - a
+            d = n0 - c
+            P = (a + d) / N
+            Q = (b + c) / N
+            cross += (P * b * c / N) + (Q * a * d / N)
+        var = vP / (2 * R * R) + cross / (2 * R * S) + vQ / (2 * S * S)
+        se = math.sqrt(var) if var > 0 else float('nan')
+        lo = math.exp(math.log(orr) - 1.96 * se) if se == se else float('nan')
+        hi = math.exp(math.log(orr) + 1.96 * se) if se == se else float('inf')
+    else:
+        lo, hi = float('nan'), float('nan')
+    return orr, p, lo, hi, int(O), E
+
+
 # -------------------------------------------------- junction microhomology
 def mh_len(left, right, max_k=30):
     """Longest suffix(left)==prefix(right) overlap up to max_k."""
@@ -568,16 +638,28 @@ def recover_form(events, sample_recs, tol=200):
 
 # ----------------------------------------------------------- background set
 def sample_background(fa, te_idx, breakpoints, k, rng, matched, exclude,
-                      gc_tol=0.05, max_tries=100):
-    """k random windows per breakpoint; matched = same TE-context + GC bin.
+                      gc_tol=0.05, cpg_tol=0.05, max_tries=5000):
+    """k random windows per breakpoint; matched = same TE-context + GC + CpG O/E.
 
-    `exclude` is a list of (chrom, pos) breakpoint coordinates; sampled
-    positions must stay >=10kb away from all of them.
+    `matched` draws stay on the breakpoint's chromosome, must match the TE
+    binary state, the window GC fraction within `gc_tol` and the window CpG
+    O/E within `cpg_tol`; when the attempts cap is hit the closest rejected
+    candidate is kept. `uniform` draws the chromosome proportional to its
+    length. `exclude` is a list of (chrom, pos) breakpoint coordinates;
+    sampled positions must stay >=10kb away from all of them.
     """
     out = []  # (chrom, pos, source_bp_index)
     chrom_lens = {c: fa.chrom_len(c) for c in fa.info}
     chroms = sorted(chrom_lens)
     eligible = [c for c in chroms if chrom_lens[c] > 2000] or chroms
+    cum_len = []
+    _tot = 0
+    for c in eligible:
+        _tot += chrom_lens[c]
+        cum_len.append(_tot)
+
+    def pick_chrom():
+        return eligible[bisect.bisect_left(cum_len, rng.random() * _tot)]
     excl = defaultdict(list)
     for ec, ep in exclude:
         excl[ec].append(ep)
@@ -596,17 +678,18 @@ def sample_background(fa, te_idx, breakpoints, k, rng, matched, exclude,
 
     for bi, (chrom, pos, _te) in enumerate(breakpoints):
         te_here = te_hit(te_idx, chrom, pos) is not None
-        gc_here = None
+        gc_here = cpg_here = None
         if matched:
             w = fa.fetch(chrom, pos - 250, pos + 251)
             if w:
                 gc_here = (w.count('G') + w.count('C')) / len(w)
+                cpg_here = cpg_oe(w)
         got = 0
         best = None
         for _ in range(max_tries):
-            c = chrom if matched else rng.choice(eligible)
+            c = chrom if matched else pick_chrom()
             if chrom_lens[c] <= 2000:
-                c = rng.choice(eligible)
+                c = pick_chrom()
             L = chrom_lens[c]
             p = rng.randint(1000, L - 1000) if L > 2000 else rng.randint(1, max(1, L - 1))
             if near_breakpoint(c, p):
@@ -618,12 +701,15 @@ def sample_background(fa, te_idx, breakpoints, k, rng, matched, exclude,
                 if not w:
                     continue
                 gc_cand = (w.count('G') + w.count('C')) / len(w)
-                if gc_here is not None:
-                    dev = abs(gc_cand - gc_here)
-                    if dev > gc_tol:
-                        if best is None or dev < best[0]:
-                            best = (dev, c, p)
-                        continue
+                cpg_cand = cpg_oe(w)
+                dev_gc = abs(gc_cand - gc_here) if gc_here is not None else 0.0
+                dev_cpg = (abs(cpg_cand - cpg_here) if (cpg_here == cpg_here and
+                           cpg_cand == cpg_cand) else 0.0)
+                if dev_gc > gc_tol or dev_cpg > cpg_tol:
+                    dev = max(dev_gc / gc_tol, dev_cpg / cpg_tol)
+                    if best is None or dev < best[0]:
+                        best = (dev, c, p)
+                    continue
             out.append((c, p, bi))
             got += 1
             if got >= k:
@@ -656,7 +742,10 @@ PLACEHOLDER_STAGE5 = [
     'motif', 'kind', 'feature', 'hits_bp', 'rate_bp', 'hits_bg_matched',
     'rate_bg_matched', 'or_bg_matched', 'ci_low_matched', 'ci_high_matched',
     'p_bg_matched', 'hits_bg_uniform', 'rate_bg_uniform', 'or_bg_uniform',
-    'p_bg_uniform', 'median_dist_bp', 'fdr_bg_matched', 'fdr_bg_uniform']
+    'p_bg_uniform', 'median_dist_bp', 'fdr_bg_matched', 'fdr_bg_uniform',
+    'cmh_or_bg_matched', 'cmh_ci_low_matched', 'cmh_ci_high_matched',
+    'cmh_p_bg_matched', 'cmh_or_bg_uniform', 'cmh_p_bg_uniform',
+    'cmh_fdr_bg_matched', 'cmh_fdr_bg_uniform']
 PLACEHOLDER_STAGE5_STRAT = [
     'motif', 'hits_nahr', 'n_nahr', 'rate_nahr', 'hits_non_nahr',
     'n_non_nahr', 'rate_non_nahr', 'or_nahr_vs_non', 'ci_low', 'ci_high',
@@ -709,8 +798,11 @@ def write_empty_outputs(outdir):
               'hits_bg_matched', 'n_bg_matched', 'rate_bg_matched',
               'or_bg_matched', 'ci_low_matched', 'ci_high_matched', 'p_bg_matched',
               'hits_bg_uniform', 'n_bg_uniform', 'rate_bg_uniform',
-              'or_bg_uniform', 'p_bg_uniform', 'fdr_bg_matched',
-              'fdr_bg_uniform']),
+              'or_bg_uniform', 'p_bg_uniform', 'cmh_or_bg_matched',
+              'cmh_ci_low_matched', 'cmh_ci_high_matched', 'cmh_p_bg_matched',
+              'cmh_or_bg_uniform', 'cmh_p_bg_uniform',
+              'fdr_bg_matched', 'fdr_bg_uniform', 'cmh_fdr_bg_matched',
+              'cmh_fdr_bg_uniform']),
             ('stage6_kmer_by_group.tsv',
              ['group', 'kmer', 'count_bp', 'rate_bp', 'count_bg_matched',
               'rate_bg_matched', 'or_bg_matched', 'p_bg_matched',
@@ -748,6 +840,8 @@ def main():
                     help='half-window around the breakpoint (default 250 -> 501bp)')
     ap.add_argument('-k', '--bg-per-bp', type=int, default=10,
                     help='background windows per breakpoint per background set')
+    ap.add_argument('--cpg-tol', type=float, default=0.05,
+                    help='matched background: CpG O/E tolerance (default 0.05)')
     ap.add_argument('-K', '--kmer', type=int, default=6,
                     help='k for k-mer enrichment (default 6)')
     ap.add_argument('-r', '--seed', type=int, default=42)
@@ -804,7 +898,7 @@ def main():
     # ---- windows ----------------------------------------------------------
     half = args.window
     rep_list = [(r.chrom, r.pos, r.te_hit) for r in reps.itertuples()]
-    exclude = [(r.chrom, r.pos) for r in reps.itertuples()]
+    exclude = [(r.chrom, r.pos) for r in bps.itertuples()]
     cluster_to_bi = {int(c): bi for bi, c in enumerate(reps.cluster)}
 
     def make_windows(positions, label):
@@ -822,12 +916,16 @@ def main():
     print(f'[stage4] breakpoint windows: {len(bp_seqs)} x {2 * half + 1}bp')
 
     bg_m = sample_background(fa, te_idx, rep_list, args.bg_per_bp, rng,
-                             matched=True, exclude=exclude)
+                             matched=True, exclude=exclude,
+                             cpg_tol=args.cpg_tol)
     bg_u = sample_background(fa, te_idx, rep_list, args.bg_per_bp, rng,
                              matched=False, exclude=exclude)
     bgm_seqs, bgm_bed, bgm_kept = make_windows(bg_m, 'bg_matched')
     bgu_seqs, bgu_bed, bgu_kept = make_windows(bg_u, 'bg_uniform')
     print(f'[stage4] background windows: matched {len(bgm_seqs)} uniform {len(bgu_seqs)}')
+    bp_bi = list(bp_kept)
+    bgm_bi = [bg_m[pi][2] for pi in bgm_kept]
+    bgu_bi = [bg_u[pi][2] for pi in bgu_kept]
 
     # ---- analysis groups (two group-specific strata + shared) -----------
     grp_by_cluster = {}
@@ -986,6 +1084,24 @@ def main():
     t5 = pd.DataFrame(rows5 + tf_rows)
     t5['fdr_bg_matched'] = bh_fdr(t5['p_bg_matched'].tolist())
     t5['fdr_bg_uniform'] = bh_fdr(t5['p_bg_uniform'].tolist())
+    vec_of = {k: ((feats_bp[k].values > 0), (feats_m[k].values > 0),
+                  (feats_u[k].values > 0)) for k in struct_keys}
+    for _name in sorted(tf_hitvec['bp']):
+        vec_of[_name] = (tf_hitvec['bp'][_name], tf_hitvec['m'][_name],
+                         tf_hitvec['u'][_name])
+    cm = []
+    for _f in t5['feature']:
+        vb, vm, vu = vec_of[_f]
+        om, pm, lom, him, _, _ = cmh_or(vb, bp_bi, vm, bgm_bi)
+        ou, pu, lou, hiu, _, _ = cmh_or(vb, bp_bi, vu, bgu_bi)
+        cm.append(dict(cmh_or_bg_matched=om, cmh_ci_low_matched=lom,
+                       cmh_ci_high_matched=him, cmh_p_bg_matched=pm,
+                       cmh_or_bg_uniform=ou, cmh_p_bg_uniform=pu))
+    t5 = pd.concat([t5, pd.DataFrame(cm)], axis=1)
+    t5['cmh_fdr_bg_matched'] = bh_fdr(
+        t5['cmh_p_bg_matched'].fillna(1.0).tolist())
+    t5['cmh_fdr_bg_uniform'] = bh_fdr(
+        t5['cmh_p_bg_uniform'].fillna(1.0).tolist())
     t5.sort_values('p_bg_matched').to_csv(
         os.path.join(args.outdir, 'stage5_motif_enrichment.tsv'), sep='\t', index=False)
 
@@ -1004,6 +1120,9 @@ def main():
                               vec_u=tf_hitvec['u'][name]))
     group_rows_spec = [('all', None)]
     group_rows_spec += [(g, g) for g in group_order]
+    bp_bi_arr = np.asarray(bp_bi)
+    bgm_bi_arr = np.asarray(bgm_bi)
+    bgu_bi_arr = np.asarray(bgu_bi)
     for g, gg in group_rows_spec:
         mb = np.ones(len(bp_group), bool) if gg is None else (bp_group == gg)
         mm = np.ones(len(bgm_group), bool) if gg is None else (bgm_group == gg)
@@ -1011,12 +1130,21 @@ def main():
         nb, nm, nu = int(mb.sum()), int(mm.sum()), int(mu.sum())
         if nb == 0:
             continue
+        sb, sm, su = bp_bi_arr[mb], bgm_bi_arr[mm], bgu_bi_arr[mu]
         for mrow in meta_rows:
             a = int(mrow['vec_bp'][mb].sum()) if nb else 0
             b = int(mrow['vec_m'][mm].sum()) if nm else 0
             c = int(mrow['vec_u'][mu].sum()) if nu else 0
             or_m, p_m, lo_m, hi_m = fisher_or(a, nb, b, nm) if nm else (float('nan'),) * 4
             or_u, p_u, lo_u, hi_u = fisher_or(a, nb, c, nu) if nu else (float('nan'),) * 4
+            if nm:
+                om, pm, lom, him, _, _ = cmh_or(mrow['vec_bp'][mb], sb, mrow['vec_m'][mm], sm)
+            else:
+                om = pm = lom = him = float('nan')
+            if nu:
+                ou, pu, _, _, _, _ = cmh_or(mrow['vec_bp'][mb], sb, mrow['vec_u'][mu], su)
+            else:
+                ou = pu = float('nan')
             g5_rows.append(dict(group=g, motif=mrow['motif'], kind=mrow['kind'],
                                 feature=mrow['feature'],
                                 hits_bp=a, n_bp=nb, rate_bp=a / nb,
@@ -1026,7 +1154,10 @@ def main():
                                 ci_high_matched=hi_m, p_bg_matched=p_m,
                                 hits_bg_uniform=c, n_bg_uniform=nu,
                                 rate_bg_uniform=c / nu if nu else float('nan'),
-                                or_bg_uniform=or_u, p_bg_uniform=p_u))
+                                or_bg_uniform=or_u, p_bg_uniform=p_u,
+                                cmh_or_bg_matched=om, cmh_p_bg_matched=pm,
+                                cmh_ci_low_matched=lom, cmh_ci_high_matched=him,
+                                cmh_or_bg_uniform=ou, cmh_p_bg_uniform=pu))
     g5 = pd.DataFrame(g5_rows)
     if len(g5):
         for g in g5.group.unique():
@@ -1035,6 +1166,10 @@ def main():
                 g5.loc[idx, 'p_bg_matched'].fillna(1.0).tolist())
             g5.loc[idx, 'fdr_bg_uniform'] = bh_fdr(
                 g5.loc[idx, 'p_bg_uniform'].fillna(1.0).tolist())
+            g5.loc[idx, 'cmh_fdr_bg_matched'] = bh_fdr(
+                g5.loc[idx, 'cmh_p_bg_matched'].fillna(1.0).tolist())
+            g5.loc[idx, 'cmh_fdr_bg_uniform'] = bh_fdr(
+                g5.loc[idx, 'cmh_p_bg_uniform'].fillna(1.0).tolist())
     g5.to_csv(os.path.join(args.outdir, 'stage5_motif_enrichment_by_group.tsv'),
               sep='\t', index=False)
 

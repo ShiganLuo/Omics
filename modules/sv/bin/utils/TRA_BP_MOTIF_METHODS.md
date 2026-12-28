@@ -25,12 +25,16 @@ mechanism calls.
    (501 bp) around each cluster representative; windows <60% of full length
    (chromosome ends) are dropped.
 2. **Two backgrounds**, K=10 windows per representative, positions >=10 kb from
-   any breakpoint:
-   - `bg_uniform`: uniform on the same chromosome (total enrichment view);
-   - `bg_matched`: same TE-context (in-TE vs non-TE at the exact position) and
-     GC within ±5 pp of the breakpoint window (residual enrichment view,
-     controls for GC and generic TE membership — NOT for TE family; see the
-     strata check below).
+   any of the 286 breakpoints:
+   - `bg_uniform`: random position, chromosome drawn proportional to its
+     length (total enrichment view);
+   - `bg_matched`: same chromosome, same TE-context (in-TE vs non-TE at the
+     exact position), window GC within ±5 pp (`gc_tol`) and window CpG O/E
+     within ±0.05 (`cpg_tol`, `Params.sv.tra_bp_motif.cpg_tol`) of the
+     breakpoint window (residual enrichment view; controls GC, CpG
+     composition and generic TE membership — NOT for TE family; see the
+     strata check below). Rejection caps at 5000 tries per cluster and keeps
+     the closest rejected candidate when short.
 3. **Composition** (stage4): GC, CpG O/E, max homopolymer, max mono/di/tri/tetra
    tandem run, purine-tract length, max AT fraction in any 30 bp —
    Mann-Whitney U vs each background.
@@ -94,32 +98,59 @@ strata next to the pooled result.
 
 ## Statistics
 
-Window-level presence, Fisher exact two-sided, odds ratio with Woolf 95% CI,
-BH-FDR over all motifs per background; composition via Mann-Whitney U;
-k-mers via count-level Fisher. All p-values are exploratory (n=143 events).
+Primary test is window-level presence with a **cluster-stratified
+Mantel-Haenszel test** (`cmh_or_bg_matched`, `cmh_ci_low/high_matched`,
+`cmh_p_bg_matched`, `cmh_fdr_bg_matched`; Robins-Breslow-Greenland CI):
+every breakpoint cluster contributes its 1 breakpoint window against its own
+K background windows, so the K background windows drawn per cluster are NOT
+counted as independent replicates. Plain window-level Fisher exact
+(two-sided, Woolf CI; `or_bg_matched`/`p_bg_matched`/`fdr_bg_matched`) is kept
+alongside as a descriptive rate comparison but is anti-conservative because it
+pools the K background windows per cluster. BH-FDR is computed per background
+and per test over the 22 motifs; composition via Mann-Whitney U; k-mers via
+count-level Fisher (still window-pooled, not cluster-stratified). All p-values
+are exploratory (n=143 events).
 
-## Key numbers (run 2026-11-28, seed 42)
+## Key numbers (run 2026-12-27, seed 42, cpg_tol 0.05)
 
-- 143 events -> 286 breakpoints -> 246 clusters; backgrounds 2304 matched /
-  2460 uniform windows.
-- Composition: CpG O/E 0.355 vs 0.236 matched (p=5.2e-21); GC 0.436 vs 0.426
-  (p=0.039); homopolymer/tandem/purine/AT-rich: ns.
-- Motifs (matched bg): G4 C-rich OR 3.70 (FDR 3.7e-4); G4 G-rich OR 3.26
-  (FDR 2.6e-3); E2F1 PWM OR 9.65 (FDR 4.6e-4). L1 EN (strict and relaxed),
-  Z-DNA, inverted/direct repeats, poly-A/T, telomere repeats, CTCF, YY1, Sp1,
-  NRF1, c-Myc, AP-1, ETS1, USF1: not significant.
-- TE-stratified confound check (`windows_all.tsv`): G4 G-rich survives in
-  non-TE windows (OR 4.1, p=9.4e-4); G4 C-rich survives in LTR (OR 7.0,
-  p=0.044) and non-TE (OR 3.8, p=9.7e-4); E2F1 survives in LTR (5/62 vs 0/278,
-  p=1.8e-4) and non-TE (OR 7.1, p=0.024); CpG O/E elevated in every stratum.
-  => signals are not ERV-LTR family-composition artifacts.
+- 143 events -> 286 breakpoints -> 246 clusters; backgrounds 2395 matched /
+  2460 uniform windows (matched GC 0.433 vs bp 0.436; CpG O/E 0.336 vs 0.355,
+  p=0.35; both matched within the ±0.05 tolerances except 65 fallback windows).
+- Composition: CpG O/E 0.355 vs 0.336 matched (ns, p=0.35) vs 0.237 uniform
+  (p=2.6e-21); GC 0.436 vs 0.433 (ns); homopolymer/tandem/purine/AT-rich: ns.
+- Motifs (matched bg, cluster-stratified CMH): G4 C-rich OR 3.56 (15/19 vs 58,
+  FDR 8.2e-5); G4 G-rich OR 2.33 (FDR 0.024). poly-A/T depleted (OR 0.68,
+  p=0.021, FDR 0.11). E2F1 PWM OR 2.50 (8 vs 31 window hits, p=0.013,
+  FDR 0.093 — nominal only after CpG matching); window-level Fisher would
+  give E2F1 OR 2.56 (FDR 0.16). L1 EN (strict and relaxed), Z-DNA,
+  inverted/direct repeats, telomere repeats, CTCF, YY1, Sp1, NRF1, c-Myc,
+  AP-1, ETS1, USF1: not significant. (Pre-2026-12-27 run, GC/TE-only matched
+  background: E2F1 OR 9.65 FDR 4.6e-4, G4 C-rich OR 3.70 — the drop is the
+  CpG-matching effect, see the CpG O/E stratification of that run: OR
+  3.70 -> 2.71 for G4 C-rich and 9.65 -> 2.47 for E2F1.)
+- By group (CMH, own matched background): youth_specific G4 C-rich OR 4.37
+  (13/132 vs 27/1290, FDR 3.9e-4), E2F1 OR 3.02 (6/132, p=0.0084, FDR 0.089);
+  aged_specific none (G4 C-rich OR 1.99, p=0.21; E2F1 OR 1.22, p=0.85);
+  shared none (n=16).
+- TE-stratified confound check (`verify_te_strata.tsv`, `windows_all.tsv`):
+  G4 C-rich and G4 G-rich survive inside the non-TE stratum (11/118 vs
+  36/1130, OR 3.1, p=0.003; 10/118 vs 35/1130, OR 2.9, p=0.007) and are ns
+  within LTR/LINE/SINE at this n; E2F1 is enriched only in the LTR stratum
+  (5/62 vs 2/187, p=0.012; nonTE 3/118 vs 8/1130, p=0.077).
 - Junction MH >=4 bp: 2/143 observed vs 0/143 null (Fisher p=0.50) — bulk
   repair is homology-free.
 - Mechanism: TE-NAHR 19, microhomology-altEJ 2, short-MH 2, blunt-NHEJ-like
   120. Join forms (recovered from sample BNDs): t[p[ 71, t]p] 72.
-- HOMER de novo + known enrichment (bg = matched windows, `homer/`): E-box
-  (E2A/NGA4/Ptf1a/ZEB1), GC-rich zinc-finger (GLIS3/KLF1/ZNF416), TATA-box,
-  poly-T — promoter/origin-like signature, consistent with the PWM layer.
+- HOMER de novo + known enrichment (`sv_tra_bp_motif_homer`, bg = matched windows,
+  `homer/`, run 2026-12-27 on the CpG-matched background, bp n=246): top known
+  matches E2A/near-PU.1 E-box (`NVCACCTGBN`, 116/246 vs 141.8/246 expected,
+  p=1e-23), NGA4 `TKNTCAGGTG`, ZNF416 `WDNCTGGGCA`, GLIS3 `CTCCCTGGGAGGCCN`,
+  poly-T `TTTTTTTTTT`, KLF1 `VDGGGYGGGGCY`, EBF1, ZEB1, TATA-box, Sp2, Ptf1a;
+  de novo top 10-mers `CTGGGCTCAG`, `CTTTCCAGGT`, `GCRKGGGACC`, `TYVTCCTGCT`
+  (all C/T-rich, CpG-containing), 8-mer `TCCCAGCC`, `AGGGGAAC`, `CTGGGCTC`,
+  `GGCWGCAG`; 6-mer `CTCTGG`, `CTCCCA`, `GGCAGG`, `CTCCTG` — promoter/GC-rich
+  signature, consistent with the PWM layer (E-box/E2F/GC-rich; no G4 motif in
+  the top known list).
 
 ## Rerun
 
@@ -141,11 +172,16 @@ in the rule receipts (`{outdir}/{comp}/sv_tra_bp_motif_*.sh`).
 - Junction sequence is NOT assembled (pbsv BND records carry no SVINSSEQ);
   microhomology is a reference-flank proxy for the junction overlap. Definitive
   junction evidence needs per-event read-level assembly (HiFi/fiber).
-- `bg_matched` controls GC + TE membership but not TE family; the
-  `windows_all.tsv` strata check addresses this, but family-level residual
-  confounding cannot be fully excluded with n=246 windows.
+- `bg_matched` controls GC + CpG O/E + TE membership but not TE family
+  (residual: family-level confounding cannot be fully excluded with n=246
+  windows) and not promoter/TSS, mappability or telomere/centromere context.
+  k-mer counts are still window-pooled (no cluster stratification); the
+  22-motif list is fixed a priori (unbiased layers: 6-mer scan and HOMER de
+  novo, `homer/knownResults.txt` + `homerResults/`).
 - TF PWMs come from human/mouse HOMER matrices; a hit is a sequence-similarity
-  call, not binding evidence. E2F1 hits are 8 windows — candidate level.
+  call, not binding evidence. E2F1 hits are 8 windows — candidate level;
+  after CpG matching + cluster-stratified test the pooled E2F1 signal is only
+  nominal (CMH p=0.013, FDR 0.093).
 - 1v1 design (one young, one aged individual): group labels indicate presence
   per individual, not group biology; "shared" events may include germline
   polymorphism or recurrent caller artifacts.

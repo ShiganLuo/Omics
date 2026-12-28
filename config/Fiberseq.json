@@ -275,6 +275,7 @@
         "enabled": true,
         "window": 250,
         "bg_per_bp": 10,
+        "cpg_tol": 0.05,
         "kmer": 6,
         "seed": 42,
         "pwm_threshold": 0.8,
@@ -794,6 +795,8 @@
       "groups": {},
       "mod": ["m6A", "5mC", "5hmC"],
       "threads": 8,
+      "formats": ["png"],
+      "dpi": 300,
       "random_windows_n": 200,
       "random_seed": 20261213,
       "mapq_min": 20,
@@ -893,6 +896,16 @@
         "min_mapq": 0,
         "prob_threshold": null,
         "block_scores": false
+      },
+      "fiberhmm_metagene": {
+        "enabled": true,
+        "window_up": 500,
+        "window_down": 1000,
+        "bin": 10,
+        "proximal": 100,
+        "min_exposure": 100,
+        "formats": ["png", "pdf"],
+        "dpi": 300
       }
     },
     "spacing": {
@@ -1310,6 +1323,10 @@
     },
     "repeatome": {
       "threads": 8,
+      "mem_mb": 8000
+    },
+    "repeatome_plot": {
+      "threads": 2,
       "mem_mb": 8000
     },
     "cen_read_level_known_aligned": {

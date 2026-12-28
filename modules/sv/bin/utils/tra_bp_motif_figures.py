@@ -65,12 +65,23 @@ def fig5_motif_enrichment(motif, outdir, dpi=300, window_len=0,
             for ci, g in enumerate(gorder):
                 ax = axes[ri, ci]
                 df = mbg[(mbg['group'] == g) & (mbg['kind'] == kind)].copy()
-                df = df.sort_values('or_bg_matched', na_position='first')
+                use_cmh = 'cmh_or_bg_matched' in df.columns
+                or_col = 'cmh_or_bg_matched' if use_cmh else 'or_bg_matched'
+                lo_col = ('cmh_ci_low_matched'
+                          if use_cmh and 'cmh_ci_low_matched' in df.columns
+                          else 'ci_low_matched')
+                hi_col = ('cmh_ci_high_matched'
+                          if use_cmh and 'cmh_ci_high_matched' in df.columns
+                          else 'ci_high_matched')
+                fdr_col = ('cmh_fdr_bg_matched'
+                           if use_cmh and 'cmh_fdr_bg_matched' in df.columns
+                           else 'fdr_bg_matched')
+                df = df.sort_values(or_col, na_position='first')
                 y = np.arange(len(df))
-                orr = df.or_bg_matched.astype(float).values
-                lo = df.ci_low_matched.astype(float).values
-                hi = df.ci_high_matched.astype(float).values
-                fdr = df.fdr_bg_matched.fillna(1.0).astype(float).values
+                orr = df[or_col].astype(float).values
+                lo = df[lo_col].astype(float).values
+                hi = df[hi_col].astype(float).values
+                fdr = df[fdr_col].fillna(1.0).astype(float).values
                 colors = [C_ENR if (o > 1 and f < 0.05) else
                           C_DEP if (o < 1 and f < 0.05) else C_NS
                           for o, f in zip(orr, fdr)]
@@ -111,10 +122,13 @@ def fig5_motif_enrichment(motif, outdir, dpi=300, window_len=0,
                 gtitle = ('pooled' if g == 'all' else g.replace('_', '-'))
                 ax.set_title(f'{ktitle}: {gtitle}' if ci == 0 else gtitle,
                              fontsize=8.5)
-                ax.set_xlabel('log2 odds ratio vs matched bg', fontsize=7.5)
+                ax.set_xlabel('log2 odds ratio vs matched bg'
+                              + (' (cluster-stratified CMH)' if use_cmh else ''),
+                              fontsize=7.5)
                 ax.tick_params(labelsize=7)
         win_tag = f'{window_len}bp windows; ' if window_len else ''
-        fig.suptitle(f'breakpoint motif enrichment by group ({win_tag}FDR<0.05 colored)',
+        fig.suptitle('breakpoint motif enrichment by group '
+                     f'({win_tag}cluster-stratified CMH; FDR<0.05 colored)',
                      fontsize=10, y=1.01)
         fig.tight_layout()
         fig.savefig(os.path.join(outdir, 'motif_enrichment.png'), dpi=dpi)
@@ -130,10 +144,13 @@ def fig5_motif_enrichment(motif, outdir, dpi=300, window_len=0,
                           (axes[1], tf, 'TF motifs (HOMER PWM)')):
         df = df.sort_values('or_bg_matched')
         y = np.arange(len(df))
-        orr = df.or_bg_matched.values
-        lo = df.ci_low_matched.values
-        hi = df.ci_high_matched.values
-        fdr = df.fdr_bg_matched.values
+        use_cmh = 'cmh_or_bg_matched' in df.columns
+        orr = (df['cmh_or_bg_matched'] if use_cmh
+               else df['or_bg_matched']).astype(float).values
+        lo = df['ci_low_matched'].astype(float).values
+        hi = df['ci_high_matched'].astype(float).values
+        fdr = (df['cmh_fdr_bg_matched'] if use_cmh
+               else df['fdr_bg_matched']).fillna(1.0).astype(float).values
         colors = [C_ENR if (o > 1 and f < 0.05) else
                   C_DEP if (o < 1 and f < 0.05) else C_NS
                   for o, f in zip(orr, fdr)]
@@ -148,8 +165,8 @@ def fig5_motif_enrichment(motif, outdir, dpi=300, window_len=0,
         ax.set_xlabel('log2 odds ratio vs matched background')
         ax.set_title(title)
     win_tag = f'{window_len}bp windows; ' if window_len else ''
-    fig.suptitle(f'breakpoint motif enrichment ({win_tag}FDR<0.05 colored)',
-                 fontsize=10, y=1.02)
+    fig.suptitle(f'breakpoint motif enrichment ({win_tag}cluster-stratified CMH; '
+                 'FDR<0.05 colored)', fontsize=10, y=1.02)
     fig.savefig(os.path.join(outdir, 'motif_enrichment.png'), dpi=dpi)
     plt.close(fig)
 

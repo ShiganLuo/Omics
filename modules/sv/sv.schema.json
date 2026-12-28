@@ -412,7 +412,14 @@
                 "nullable": true,
                 "required": false,
                 "default": 10,
-                "description": "Background windows per breakpoint cluster per background set (uniform and TE/GC-matched)."
+                "description": "Background windows per breakpoint cluster per background set (uniform and TE/GC/CpG-matched)."
+              },
+              "cpg_tol": {
+                "type": "float",
+                "nullable": true,
+                "required": false,
+                "default": 0.05,
+                "description": "Matched background: tolerated window CpG O/E deviation from the breakpoint window (GC tolerance is fixed at 0.05)."
               },
               "kmer": {
                 "type": "int",

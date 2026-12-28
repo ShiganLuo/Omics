@@ -177,9 +177,6 @@
     "sv": {
       "enabled": true,
       "exp_specific": {
-        "vep_cache": "/data/16T/Database/.vep",
-        "species": "mus_musculus",
-        "assembly": "GRCm39",
         "dist": 500
       },
       "tra_te": {
@@ -255,10 +252,7 @@
         "gtf_feature": "exon",
         "include_sex_chroms": false,
         "include_filtered": false,
-        "annotate": true,
-        "vep_cache": "/data/16T/Database/.vep",
-        "vep_species": null,
-        "vep_assembly": null
+        "annotate": true
       },
       "burden_cnv": {
         "min_abs_log2": 0.3
@@ -577,6 +571,14 @@
       "gtf": null,
       "structures_dir": "/data/16T/Database/Reference/mouse/AlphaFold",
       "dpi": 300
+    },
+    "vep": {
+      "vep_cache": "/data/16T/Database/.vep",
+      "species": null,
+      "assembly": null,
+      "custom_gtf": null,
+      "custom_fasta": null,
+      "unit_vcf_dict": {}
     }
   },
   "genome": {
@@ -656,7 +658,8 @@
     "DESeq2_TElocal_locus_boxplot": "/data/16T/Database/env/DESeq2/tefig.sif",
     "DESeq2_TElocal_subfamily_bar": "/data/16T/Database/env/DESeq2/tefig.sif",
     "tefig": "/data/16T/Database/env/DESeq2/tefig.sif",
-    "ProteinConsequence": "/data/16T/Database/env/ProteinConsequence/ProteinConsequence.sif"
+    "ProteinConsequence": "/data/16T/Database/env/ProteinConsequence/ProteinConsequence.sif",
+    "vep": "/data/16T/Database/env/burden/burden.sif"
   },
   "resources": {
     "ApplyBQSR": {

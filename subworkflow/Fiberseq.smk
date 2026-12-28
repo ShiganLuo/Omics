@@ -1266,6 +1266,28 @@ if isinstance(_mei.get("te_buckets"), dict):
 
 sv_outdir = f"{variation_outdir}/germline_sv_analysis"
 
+vep_outdir = f"{sv_outdir}/vep"
+_vep_user_params = dict(config.get("Params", {}).get("vep", {}))
+_vep_unit_vcf_dict = _vep_user_params.pop("unit_vcf_dict", {})
+vep_config = {
+    "resources": config.get("resources", {}),
+    "ROOT_DIR": ROOT_DIR,
+    "OUTDIR_ROOT": outdir,
+    "env": config.get("env", {}),
+    "outdir": vep_outdir,
+    "logdir": f"{logdir}/sample",
+    "logdir_combine": f"{logdir}/group",
+    "unit_vcf_dict": _vep_unit_vcf_dict,
+    "Params": {
+        "vep": _vep_user_params
+    },
+}
+module vep:
+    snakefile: "../modules/vep/vep.smk"
+    config: vep_config
+logger.debug(f"Fiberseq vep_config: {vep_config}")
+use rule vep_annotate from vep as Fiberseq_vep_annotate
+
 sv_config = {
     "resources": config.get("resources", {}),
     "ROOT_DIR": ROOT_DIR,
@@ -1273,6 +1295,7 @@ sv_config = {
     "env": config.get("env", {}),
     "indir": pbsv_config["outdir"],
     "outdir": sv_outdir,
+    "vep_outdir": f"{sv_outdir}/vep",
     "logdir": f"{logdir}/sample",
     "logdir_combine": f"{logdir}/group",
     "comparisons": comparisons_flat,
@@ -1296,6 +1319,7 @@ module sv:
     snakefile: "../modules/sv/sv.smk"
     config: sv_config
 logger.debug(f"Fiber-seq sv config: {sv_config}")
+use rule sv_exp_specific_prepare from sv as Fiberseq_sv_exp_specific_prepare
 use rule sv_exp_specific from sv as Fiberseq_sv_exp_specific
 use rule sv_mei from sv as Fiberseq_sv_mei
 use rule sv_tra_te from sv as Fiberseq_sv_tra_te
@@ -1316,7 +1340,7 @@ sv_go_kegg_config = {
     "ROOT_DIR": ROOT_DIR,
     "OUTDIR_ROOT": outdir,
     "env": config.get("env", {}),
-    "indir": sv_outdir,
+    "indir": f"{sv_outdir}/vep",
     "outdir": sv_outdir,
     "logdir": f"{logdir}/group",
     "comparisons": sv_config.get("comparisons", {}),

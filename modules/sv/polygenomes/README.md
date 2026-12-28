@@ -22,7 +22,7 @@ pbsv_sv_diff_analysis.py、run_OncoPrint.py)。
 ```
 {outdir}/{genome}/{comparison}/{comparison}_merged.vcf       # 合并 VCF
 {outdir}/{genome}/{comparison}/{comparison}_only.vcf         # 实验特异 SV
-{outdir}/{genome}/{comparison}/{comparison}_annotated.tab    # VEP 注释表
+{vep_outdir}/{genome}/{comparison}/{comparison}.vep.tab    # VEP 注释表(独立 vep 模块)
 {outdir}/{genome}/{comparison}/enrichment/                    # GO/KEGG 富集(directory)
 {outdir}/{genome}/{comparison}/circos/                        # Circos 图(directory)
 {outdir}/{genome}/{comparison}/gene_model/                    # 基因模型图(directory)
@@ -77,7 +77,7 @@ VCF,提取只在实验组出现的 SV(距离阈值 `dist` 内判同一位点),�
 在目标基因(`Params.genes`)结构图上叠加 SV 位置;`pbsv_sv_diff_analysis.py`
 跨比较组做差异 SV(按 `large_sv_threshold` 区分大小 SV);`run_OncoPrint.py`
 把 SV × 基因事件矩阵与 COSMIC 癌基因、DESeq2 表达联合可视化。结果怎么读:
-`_only.vcf` 是核心(实验特异 SV);`_annotated.tab` 看断点基因;OncoPrint 行
+`_only.vcf` 是核心(实验特异 SV);`.vep.tab` 看断点基因;OncoPrint 行
 为基因、列为比较,色块 = 事件类型,适合找复发驱动 SV。
 
 ## 3. 参考文献

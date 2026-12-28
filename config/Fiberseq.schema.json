@@ -136,7 +136,12 @@
                     "type": "str",
                     "required": false,
                     "nullable": true,
-                    "enum": ["consecutive", "vs_ref", "all_pairs", "helmert"],
+                    "enum": [
+                      "consecutive",
+                      "vs_ref",
+                      "all_pairs",
+                      "helmert"
+                    ],
                     "default": "consecutive",
                     "description": "对比编码:consecutive=相邻两两(前者参照)/vs_ref=其余每组对 ref/all_pairs=全两两(顺序前当参照)/helmert=第 k 组对此前 k-1 组均值(参照名 prev_mean)"
                   }
@@ -162,7 +167,11 @@
             "nullable": true,
             "items": {
               "type": "str",
-              "enum": ["pairwise", "omnibus", "trend"]
+              "enum": [
+                "pairwise",
+                "omnibus",
+                "trend"
+              ]
             },
             "description": "检验种类声明;当前仅 pairwise 消费(pseudobulk 两两 DE + sccoda 对基线),omnibus/trend 保留声明、未消费不传参"
           }
@@ -301,106 +310,105 @@
           "nullable": true,
           "required": false,
           "description": "Raster figure resolution; vector formats ignore it."
-        }
-      ,
-                  "allele_structure": {
-            "type": "dict",
-            "nullable": true,
-            "required": false,
-            "description": "Read-assembled full-provirus allele structure layer (optional). loci empty/absent = the layer is not run.",
-            "properties": {
-              "loci": {
-                "type": "list",
-                "nullable": true,
-                "required": false,
-                "description": "locus_id values of provirus_loci_t2t.tsv whose reads are assembled and scored; empty/absent = layer disabled."
-              },
-              "full_provirus_fasta": {
-                "type": "str",
-                "nullable": true,
-                "required": false,
-                "description": "Full provirus reference FASTA (LTR+int+LTR, first record used) the assembled alleles are scored against; optional, when both reference paths are absent the module builds the family default (consensus LTR + int + LTR)."
-              },
-              "full_provirus_gene_map": {
-                "type": "str",
-                "nullable": true,
-                "required": false,
-                "description": "Gene map TSV on the full provirus (0-based half-open spans + '# ltr_len'/'# total_len' metadata); optional, must be set together with full_provirus_fasta."
-              },
-              "fetch_pad": {
-                "type": "int",
-                "nullable": true,
-                "required": false,
-                "description": "Bases added on both sides of the T2T locus span when fetching reads from the BAM (default 5000)."
-              },
-              "flank": {
-                "type": "int",
-                "nullable": true,
-                "required": false,
-                "description": "Bases each side of the locus a read must cover to count as spanning (default 500)."
-              },
-              "query_pad": {
-                "type": "int",
-                "nullable": true,
-                "required": false,
-                "description": "Bases added on both sides of the T2T locus span for the megablast locus query (default 1000)."
-              },
-              "min_len": {
-                "type": "int",
-                "nullable": true,
-                "required": false,
-                "description": "Minimum alignment length of a contig hit to count as a full-length allele; default is min_len_frac of the locus query length."
-              },
-              "min_len_frac": {
-                "type": "float",
-                "nullable": true,
-                "required": false,
-                "description": "Fraction of the locus query length a hit must cover when min_len is not set (default 0.8)."
-              },
-              "min_pident": {
-                "type": "float",
-                "nullable": true,
-                "required": false,
-                "description": "Minimum percent identity of a contig hit to count as a full-length allele (default 99.0)."
-              },
-              "pad": {
-                "type": "int",
-                "nullable": true,
-                "required": false,
-                "description": "Bases kept on both sides of the hit when cutting the allele window out of the contig (default 1500)."
-              },
-              "blast_extra": {
-                "type": "str",
-                "nullable": true,
-                "required": false,
-                "description": "Extra blastn arguments for the allele-vs-provirus search (default empty = -task blastn -evalue 1e-5 -max_hsps 200)."
-              },
-              "title": {
-                "type": "str",
-                "nullable": true,
-                "required": false,
-                "description": "Optional figure title override."
-              },
-              "subtitle": {
-                "type": "str",
-                "nullable": true,
-                "required": false,
-                "description": "Optional figure subtitle."
-              },
-              "note": {
-                "type": "str",
-                "nullable": true,
-                "required": false,
-                "description": "Optional figure footnote."
-              },
-              "block_label": {
-                "type": "str",
-                "nullable": true,
-                "required": false,
-                "description": "Legend label of the aligned blocks (default 'aligned block (blastn)'); name the blast parameters here when they are not the defaults."
-              }
+        },
+        "allele_structure": {
+          "type": "dict",
+          "nullable": true,
+          "required": false,
+          "description": "Read-assembled full-provirus allele structure layer (optional). loci empty/absent = the layer is not run.",
+          "properties": {
+            "loci": {
+              "type": "list",
+              "nullable": true,
+              "required": false,
+              "description": "locus_id values of provirus_loci_t2t.tsv whose reads are assembled and scored; empty/absent = layer disabled."
+            },
+            "full_provirus_fasta": {
+              "type": "str",
+              "nullable": true,
+              "required": false,
+              "description": "Full provirus reference FASTA (LTR+int+LTR, first record used) the assembled alleles are scored against; optional, when both reference paths are absent the module builds the family default (consensus LTR + int + LTR)."
+            },
+            "full_provirus_gene_map": {
+              "type": "str",
+              "nullable": true,
+              "required": false,
+              "description": "Gene map TSV on the full provirus (0-based half-open spans + '# ltr_len'/'# total_len' metadata); optional, must be set together with full_provirus_fasta."
+            },
+            "fetch_pad": {
+              "type": "int",
+              "nullable": true,
+              "required": false,
+              "description": "Bases added on both sides of the T2T locus span when fetching reads from the BAM (default 5000)."
+            },
+            "flank": {
+              "type": "int",
+              "nullable": true,
+              "required": false,
+              "description": "Bases each side of the locus a read must cover to count as spanning (default 500)."
+            },
+            "query_pad": {
+              "type": "int",
+              "nullable": true,
+              "required": false,
+              "description": "Bases added on both sides of the T2T locus span for the megablast locus query (default 1000)."
+            },
+            "min_len": {
+              "type": "int",
+              "nullable": true,
+              "required": false,
+              "description": "Minimum alignment length of a contig hit to count as a full-length allele; default is min_len_frac of the locus query length."
+            },
+            "min_len_frac": {
+              "type": "float",
+              "nullable": true,
+              "required": false,
+              "description": "Fraction of the locus query length a hit must cover when min_len is not set (default 0.8)."
+            },
+            "min_pident": {
+              "type": "float",
+              "nullable": true,
+              "required": false,
+              "description": "Minimum percent identity of a contig hit to count as a full-length allele (default 99.0)."
+            },
+            "pad": {
+              "type": "int",
+              "nullable": true,
+              "required": false,
+              "description": "Bases kept on both sides of the hit when cutting the allele window out of the contig (default 1500)."
+            },
+            "blast_extra": {
+              "type": "str",
+              "nullable": true,
+              "required": false,
+              "description": "Extra blastn arguments for the allele-vs-provirus search (default empty = -task blastn -evalue 1e-5 -max_hsps 200)."
+            },
+            "title": {
+              "type": "str",
+              "nullable": true,
+              "required": false,
+              "description": "Optional figure title override."
+            },
+            "subtitle": {
+              "type": "str",
+              "nullable": true,
+              "required": false,
+              "description": "Optional figure subtitle."
+            },
+            "note": {
+              "type": "str",
+              "nullable": true,
+              "required": false,
+              "description": "Optional figure footnote."
+            },
+            "block_label": {
+              "type": "str",
+              "nullable": true,
+              "required": false,
+              "description": "Legend label of the aligned blocks (default 'aligned block (blastn)'); name the blast parameters here when they are not the defaults."
             }
           }
+        }
       }
     },
     "regionplot": {
@@ -431,9 +439,25 @@
       "formats": {
         "type": "list",
         "required": false,
-        "default": ["png", "pdf"],
+        "default": [
+          "png",
+          "pdf"
+        ],
         "description": "Output image formats (pyGenomeTracks --outFileName extensions).",
-        "enum": ["png", "pdf", "svg", "ps", "eps", "tif", "tiff", "jpg", "jpeg", "pgf", "raw", "rgba"]
+        "enum": [
+          "png",
+          "pdf",
+          "svg",
+          "ps",
+          "eps",
+          "tif",
+          "tiff",
+          "jpg",
+          "jpeg",
+          "pgf",
+          "raw",
+          "rgba"
+        ]
       },
       "dpi": {
         "type": "int",
@@ -487,9 +511,15 @@
       "variants": {
         "type": "list",
         "required": false,
-        "default": ["plain", "zoom"],
+        "default": [
+          "plain",
+          "zoom"
+        ],
         "description": "Figure variants per locus: 'plain' (<name>.<fmt>) and/or 'zoom' (<name>_zoom.<fmt>, representative-fiber light-blue box + key-region shadow + 150 bp zoom row).",
-        "enum": ["plain", "zoom"]
+        "enum": [
+          "plain",
+          "zoom"
+        ]
       },
       "max_fibers": {
         "type": "int",
@@ -506,9 +536,25 @@
       "formats": {
         "type": "list",
         "required": false,
-        "default": ["png", "pdf"],
+        "default": [
+          "png",
+          "pdf"
+        ],
         "description": "Output image formats (matplotlib savefig set).",
-        "enum": ["png", "pdf", "svg", "ps", "eps", "tif", "tiff", "jpg", "jpeg", "pgf", "raw", "rgba"]
+        "enum": [
+          "png",
+          "pdf",
+          "svg",
+          "ps",
+          "eps",
+          "tif",
+          "tiff",
+          "jpg",
+          "jpeg",
+          "pgf",
+          "raw",
+          "rgba"
+        ]
       },
       "dpi": {
         "type": "int",
@@ -546,7 +592,10 @@
           "call_peaks_mode": {
             "type": "str",
             "required": false,
-            "enum": ["fdr", "fire_frac"]
+            "enum": [
+              "fdr",
+              "fire_frac"
+            ]
           },
           "max_fdr": {
             "type": "float",
@@ -641,9 +690,25 @@
           "formats": {
             "type": "list",
             "required": false,
-            "default": ["png", "pdf"],
+            "default": [
+              "png",
+              "pdf"
+            ],
             "description": "图片格式(多种同时输出);合法值: png pdf svg ps eps tif tiff jpg jpeg pgf raw rgba(matplotlib savefig 全集;R 侧 ggsave 设备集)",
-            "enum": ["png", "pdf", "svg", "ps", "eps", "tif", "tiff", "jpg", "jpeg", "pgf", "raw", "rgba"]
+            "enum": [
+              "png",
+              "pdf",
+              "svg",
+              "ps",
+              "eps",
+              "tif",
+              "tiff",
+              "jpg",
+              "jpeg",
+              "pgf",
+              "raw",
+              "rgba"
+            ]
           },
           "dpi": {
             "type": "int",
@@ -668,9 +733,25 @@
           "formats": {
             "type": "list",
             "required": false,
-            "default": ["png", "pdf"],
+            "default": [
+              "png",
+              "pdf"
+            ],
             "description": "图片格式(多种同时输出);合法值: png pdf svg ps eps tif tiff jpg jpeg pgf raw rgba(matplotlib savefig 全集;R 侧 ggsave 设备集)",
-            "enum": ["png", "pdf", "svg", "ps", "eps", "tif", "tiff", "jpg", "jpeg", "pgf", "raw", "rgba"]
+            "enum": [
+              "png",
+              "pdf",
+              "svg",
+              "ps",
+              "eps",
+              "tif",
+              "tiff",
+              "jpg",
+              "jpeg",
+              "pgf",
+              "raw",
+              "rgba"
+            ]
           },
           "dpi": {
             "type": "int",
@@ -704,9 +785,25 @@
           "formats": {
             "type": "list",
             "required": false,
-            "default": ["png", "pdf"],
+            "default": [
+              "png",
+              "pdf"
+            ],
             "description": "图片格式(多种同时输出);合法值: png pdf svg ps eps tif tiff jpg jpeg pgf raw rgba(matplotlib savefig 全集;R 侧 ggsave 设备集)",
-            "enum": ["png", "pdf", "svg", "ps", "eps", "tif", "tiff", "jpg", "jpeg", "pgf", "raw", "rgba"]
+            "enum": [
+              "png",
+              "pdf",
+              "svg",
+              "ps",
+              "eps",
+              "tif",
+              "tiff",
+              "jpg",
+              "jpeg",
+              "pgf",
+              "raw",
+              "rgba"
+            ]
           },
           "dpi": {
             "type": "int",
@@ -727,9 +824,25 @@
           "formats": {
             "type": "list",
             "required": false,
-            "default": ["png", "pdf"],
+            "default": [
+              "png",
+              "pdf"
+            ],
             "description": "图片格式(多种同时输出);合法值: png pdf svg ps eps tif tiff jpg jpeg pgf raw rgba(matplotlib savefig 全集;R 侧 ggsave 设备集)",
-            "enum": ["png", "pdf", "svg", "ps", "eps", "tif", "tiff", "jpg", "jpeg", "pgf", "raw", "rgba"]
+            "enum": [
+              "png",
+              "pdf",
+              "svg",
+              "ps",
+              "eps",
+              "tif",
+              "tiff",
+              "jpg",
+              "jpeg",
+              "pgf",
+              "raw",
+              "rgba"
+            ]
           },
           "dpi": {
             "type": "int",
@@ -752,9 +865,25 @@
           "formats": {
             "type": "list",
             "required": false,
-            "default": ["png", "pdf"],
+            "default": [
+              "png",
+              "pdf"
+            ],
             "description": "图片格式(多种同时输出);合法值: png pdf svg ps eps tif tiff jpg jpeg pgf raw rgba(matplotlib savefig 全集;R 侧 ggsave 设备集)",
-            "enum": ["png", "pdf", "svg", "ps", "eps", "tif", "tiff", "jpg", "jpeg", "pgf", "raw", "rgba"]
+            "enum": [
+              "png",
+              "pdf",
+              "svg",
+              "ps",
+              "eps",
+              "tif",
+              "tiff",
+              "jpg",
+              "jpeg",
+              "pgf",
+              "raw",
+              "rgba"
+            ]
           },
           "dpi": {
             "type": "int",
@@ -783,9 +912,25 @@
           "formats": {
             "type": "list",
             "required": false,
-            "default": ["png", "pdf"],
+            "default": [
+              "png",
+              "pdf"
+            ],
             "description": "图片格式(多种同时输出);合法值: png pdf svg ps eps tif tiff jpg jpeg pgf raw rgba(matplotlib savefig 全集;R 侧 ggsave 设备集)",
-            "enum": ["png", "pdf", "svg", "ps", "eps", "tif", "tiff", "jpg", "jpeg", "pgf", "raw", "rgba"]
+            "enum": [
+              "png",
+              "pdf",
+              "svg",
+              "ps",
+              "eps",
+              "tif",
+              "tiff",
+              "jpg",
+              "jpeg",
+              "pgf",
+              "raw",
+              "rgba"
+            ]
           },
           "dpi": {
             "type": "int",
@@ -831,9 +976,25 @@
           "formats": {
             "type": "list",
             "required": false,
-            "default": ["png", "pdf"],
+            "default": [
+              "png",
+              "pdf"
+            ],
             "description": "图片格式(多种同时输出);合法值: png pdf svg ps eps tif tiff jpg jpeg pgf raw rgba(matplotlib savefig 全集;R 侧 ggsave 设备集)",
-            "enum": ["png", "pdf", "svg", "ps", "eps", "tif", "tiff", "jpg", "jpeg", "pgf", "raw", "rgba"]
+            "enum": [
+              "png",
+              "pdf",
+              "svg",
+              "ps",
+              "eps",
+              "tif",
+              "tiff",
+              "jpg",
+              "jpeg",
+              "pgf",
+              "raw",
+              "rgba"
+            ]
           },
           "dpi": {
             "type": "int",
@@ -869,7 +1030,10 @@
         "nullable": true,
         "required": false,
         "description": "修饰信号类型: cpg=5mC(读 cpg.bed.gz) / m6a=6mA(读 m6a.bed.gz);决定输入文件与输出文件名",
-        "enum": ["m6a", "cpg"]
+        "enum": [
+          "m6a",
+          "cpg"
+        ]
       },
       "region_axis": {
         "type": "dict",
@@ -880,7 +1044,10 @@
           "type": "str",
           "required": true,
           "description": "当前生效的轴: te=RepeatMasker TE locus(检验 subfamily/family 层级) / fire_peaks=各样本 FIRE peak(检验 peak)",
-          "enum": ["te", "fire_peaks"]
+          "enum": [
+            "te",
+            "fire_peaks"
+          ]
         },
         "options": {
           "type": "dict",
@@ -930,7 +1097,10 @@
             "nullable": true,
             "required": false,
             "description": "修饰信号类型: cpg=5mC(读 cpg.bed.gz) / m6a=6mA(读 m6a.bed.gz);决定输入文件与输出文件名",
-            "enum": ["m6a", "cpg"]
+            "enum": [
+              "m6a",
+              "cpg"
+            ]
           },
           "region_axis": {
             "type": "dict",
@@ -941,7 +1111,10 @@
               "type": "str",
               "required": true,
               "description": "当前生效的轴: te=RepeatMasker TE locus(检验 subfamily/family 层级) / fire_peaks=各样本 FIRE peak(检验 peak)",
-              "enum": ["te", "fire_peaks"]
+              "enum": [
+                "te",
+                "fire_peaks"
+              ]
             },
             "options": {
               "type": "dict",
@@ -997,7 +1170,10 @@
               "type": "str",
               "required": true,
               "description": "当前生效的轴: te=RepeatMasker TE locus(检验 subfamily/family 层级) / fire_peaks=各样本 FIRE peak(检验 peak)",
-              "enum": ["te", "fire_peaks"]
+              "enum": [
+                "te",
+                "fire_peaks"
+              ]
             },
             "options": {
               "type": "dict",
@@ -1049,7 +1225,10 @@
             "nullable": true,
             "required": false,
             "description": "修饰信号类型: cpg=5mC(读 cpg.bed.gz) / m6a=6mA(读 m6a.bed.gz);决定输入文件与输出文件名",
-            "enum": ["m6a", "cpg"]
+            "enum": [
+              "m6a",
+              "cpg"
+            ]
           },
           "region_axis": {
             "type": "dict",
@@ -1060,7 +1239,10 @@
               "type": "str",
               "required": true,
               "description": "当前生效的轴: te=RepeatMasker TE locus(检验 subfamily/family 层级) / fire_peaks=各样本 FIRE peak(检验 peak)",
-              "enum": ["te", "fire_peaks"]
+              "enum": [
+                "te",
+                "fire_peaks"
+              ]
             },
             "options": {
               "type": "dict",
@@ -1118,7 +1300,10 @@
             "nullable": true,
             "required": false,
             "description": "修饰信号类型: cpg=5mC(读 cpg.bed.gz) / m6a=6mA(读 m6a.bed.gz);决定输入文件与输出文件名",
-            "enum": ["m6a", "cpg"]
+            "enum": [
+              "m6a",
+              "cpg"
+            ]
           },
           "region_axis": {
             "type": "dict",
@@ -1129,7 +1314,10 @@
               "type": "str",
               "required": true,
               "description": "当前生效的轴: te=RepeatMasker TE locus(检验 subfamily/family 层级) / fire_peaks=各样本 FIRE peak(检验 peak)",
-              "enum": ["te", "fire_peaks"]
+              "enum": [
+                "te",
+                "fire_peaks"
+              ]
             },
             "options": {
               "type": "dict",
@@ -1178,14 +1366,26 @@
         "nullable": true,
         "required": false,
         "description": "检验方法: auto=按数据自动选(正态+方差齐→t检验,否则 Mann-Whitney;loci 数大时几乎总落 MW) / t-test / welch / mannwhitney / wilcoxon(配对) / chi2 / fisher(计数)",
-        "enum": ["auto", "t-test", "welch", "mannwhitney", "wilcoxon", "chi2", "fisher"]
+        "enum": [
+          "auto",
+          "t-test",
+          "welch",
+          "mannwhitney",
+          "wilcoxon",
+          "chi2",
+          "fisher"
+        ]
       },
       "correction": {
         "type": "str",
         "nullable": true,
         "required": false,
         "description": "多重检验校正: bh=Benjamini-Hochberg FDR(成百上千 feature 同时检验时的正确选择) / none=不校正",
-        "enum": ["none", "bh", "bonferroni"]
+        "enum": [
+          "none",
+          "bh",
+          "bonferroni"
+        ]
       },
       "alpha": {
         "type": "float",
@@ -1210,7 +1410,10 @@
         "nullable": true,
         "required": false,
         "description": "TE 轴检验层级: node.py 把每个组对×每层级展开成带后缀 contrast(youth_vs_aged.subfamily 等),结果并存;只要一个层级就删掉另一个",
-        "enum": ["subfamily", "family"]
+        "enum": [
+          "subfamily",
+          "family"
+        ]
       },
       "plot": {
         "type": "dict",
@@ -1219,11 +1422,27 @@
         "description": "柱状图输出控制",
         "properties": {
           "formats": {
-            "default": ["png", "pdf"],
+            "default": [
+              "png",
+              "pdf"
+            ],
             "type": "list",
             "nullable": true,
             "description": "图片格式列表(多种同时输出): png pdf svg ps eps tif tiff jpg jpeg pgf raw rgba;空列表 []=不出图(吸收旧 no_plot)",
-            "enum": ["png", "pdf", "svg", "ps", "eps", "tif", "tiff", "jpg", "jpeg", "pgf", "raw", "rgba"]
+            "enum": [
+              "png",
+              "pdf",
+              "svg",
+              "ps",
+              "eps",
+              "tif",
+              "tiff",
+              "jpg",
+              "jpeg",
+              "pgf",
+              "raw",
+              "rgba"
+            ]
           },
           "dpi": {
             "type": "int",
@@ -1382,36 +1601,52 @@
             "description": "Bucket name considered for full-length candidacy (L1 by default; e.g. an ERVK bucket for other clades)."
           },
           "te_buckets": {
-            "type": ["list", "dict"],
+            "type": [
+              "list",
+              "dict"
+            ],
             "required": false,
             "default": {
               "GRCh38": [
                 {
                   "name": "Alu",
-                  "family": ["Alu"],
+                  "family": [
+                    "Alu"
+                  ],
                   "retro_fingerprint": true
                 },
                 {
                   "name": "L1",
-                  "family": ["L1", "LINE"],
+                  "family": [
+                    "L1",
+                    "LINE"
+                  ],
                   "retro_fingerprint": true
                 },
                 {
                   "name": "SVA",
-                  "family": ["SVA"],
+                  "family": [
+                    "SVA"
+                  ],
                   "retro_fingerprint": true
                 },
                 {
                   "name": "LTR",
-                  "class": ["LTR"]
+                  "class": [
+                    "LTR"
+                  ]
                 },
                 {
                   "name": "DNA",
-                  "class": ["DNA"]
+                  "class": [
+                    "DNA"
+                  ]
                 },
                 {
                   "name": "microsatellite",
-                  "class": ["Simple_repeat"]
+                  "class": [
+                    "Simple_repeat"
+                  ]
                 },
                 {
                   "name": "other",
@@ -1425,35 +1660,51 @@
               "GRCm39": [
                 {
                   "name": "IAP/ETn",
-                  "family": ["ERVK"],
+                  "family": [
+                    "ERVK"
+                  ],
                   "retro_fingerprint": true
                 },
                 {
                   "name": "B1",
-                  "family": ["Alu"],
+                  "family": [
+                    "Alu"
+                  ],
                   "retro_fingerprint": true
                 },
                 {
                   "name": "B2/ID",
-                  "family": ["tRNA", "B2"],
+                  "family": [
+                    "tRNA",
+                    "B2"
+                  ],
                   "retro_fingerprint": true
                 },
                 {
                   "name": "L1",
-                  "family": ["L1", "LINE"],
+                  "family": [
+                    "L1",
+                    "LINE"
+                  ],
                   "retro_fingerprint": true
                 },
                 {
                   "name": "LTR",
-                  "class": ["LTR"]
+                  "class": [
+                    "LTR"
+                  ]
                 },
                 {
                   "name": "DNA",
-                  "class": ["DNA"]
+                  "class": [
+                    "DNA"
+                  ]
                 },
                 {
                   "name": "microsatellite",
-                  "class": ["Simple_repeat"]
+                  "class": [
+                    "Simple_repeat"
+                  ]
                 },
                 {
                   "name": "other",
@@ -1467,35 +1718,51 @@
               "T2T_mhaESC_v1.5": [
                 {
                   "name": "IAP/ETn",
-                  "family": ["ERVK"],
+                  "family": [
+                    "ERVK"
+                  ],
                   "retro_fingerprint": true
                 },
                 {
                   "name": "B1",
-                  "family": ["Alu"],
+                  "family": [
+                    "Alu"
+                  ],
                   "retro_fingerprint": true
                 },
                 {
                   "name": "B2/ID",
-                  "family": ["tRNA", "B2"],
+                  "family": [
+                    "tRNA",
+                    "B2"
+                  ],
                   "retro_fingerprint": true
                 },
                 {
                   "name": "L1",
-                  "family": ["L1", "LINE"],
+                  "family": [
+                    "L1",
+                    "LINE"
+                  ],
                   "retro_fingerprint": true
                 },
                 {
                   "name": "LTR",
-                  "class": ["LTR"]
+                  "class": [
+                    "LTR"
+                  ]
                 },
                 {
                   "name": "DNA",
-                  "class": ["DNA"]
+                  "class": [
+                    "DNA"
+                  ]
                 },
                 {
                   "name": "microsatellite",
-                  "class": ["Simple_repeat"]
+                  "class": [
+                    "Simple_repeat"
+                  ]
                 },
                 {
                   "name": "other",
@@ -1509,30 +1776,43 @@
               "Mmul_10": [
                 {
                   "name": "Alu",
-                  "family": ["Alu"],
+                  "family": [
+                    "Alu"
+                  ],
                   "retro_fingerprint": true
                 },
                 {
                   "name": "L1",
-                  "family": ["L1", "LINE"],
+                  "family": [
+                    "L1",
+                    "LINE"
+                  ],
                   "retro_fingerprint": true
                 },
                 {
                   "name": "SVA",
-                  "family": ["SVA"],
+                  "family": [
+                    "SVA"
+                  ],
                   "retro_fingerprint": true
                 },
                 {
                   "name": "LTR",
-                  "class": ["LTR"]
+                  "class": [
+                    "LTR"
+                  ]
                 },
                 {
                   "name": "DNA",
-                  "class": ["DNA"]
+                  "class": [
+                    "DNA"
+                  ]
                 },
                 {
                   "name": "microsatellite",
-                  "class": ["Simple_repeat"]
+                  "class": [
+                    "Simple_repeat"
+                  ]
                 },
                 {
                   "name": "other",
@@ -1546,30 +1826,43 @@
               "Mmul_T2T": [
                 {
                   "name": "Alu",
-                  "family": ["Alu"],
+                  "family": [
+                    "Alu"
+                  ],
                   "retro_fingerprint": true
                 },
                 {
                   "name": "L1",
-                  "family": ["L1", "LINE"],
+                  "family": [
+                    "L1",
+                    "LINE"
+                  ],
                   "retro_fingerprint": true
                 },
                 {
                   "name": "SVA",
-                  "family": ["SVA"],
+                  "family": [
+                    "SVA"
+                  ],
                   "retro_fingerprint": true
                 },
                 {
                   "name": "LTR",
-                  "class": ["LTR"]
+                  "class": [
+                    "LTR"
+                  ]
                 },
                 {
                   "name": "DNA",
-                  "class": ["DNA"]
+                  "class": [
+                    "DNA"
+                  ]
                 },
                 {
                   "name": "microsatellite",
-                  "class": ["Simple_repeat"]
+                  "class": [
+                    "Simple_repeat"
+                  ]
                 },
                 {
                   "name": "other",
@@ -1607,7 +1900,10 @@
                 "catch_all": {
                   "type": "str",
                   "required": false,
-                  "enum": ["classified", "unclassified"],
+                  "enum": [
+                    "classified",
+                    "unclassified"
+                  ],
                   "description": "classified: RM hit but no bucket matched; unclassified: no RM hit at all."
                 },
                 "retro_fingerprint": {
@@ -1635,9 +1931,25 @@
           "formats": {
             "type": "list",
             "required": false,
-            "default": ["png", "pdf"],
+            "default": [
+              "png",
+              "pdf"
+            ],
             "description": "图片格式(多种同时输出);合法值: png pdf svg ps eps tif tiff jpg jpeg pgf raw rgba(matplotlib savefig 全集;R 侧 ggsave 设备集)",
-            "enum": ["png", "pdf", "svg", "ps", "eps", "tif", "tiff", "jpg", "jpeg", "pgf", "raw", "rgba"]
+            "enum": [
+              "png",
+              "pdf",
+              "svg",
+              "ps",
+              "eps",
+              "tif",
+              "tiff",
+              "jpg",
+              "jpeg",
+              "pgf",
+              "raw",
+              "rgba"
+            ]
           },
           "dpi": {
             "type": "int",
@@ -1654,9 +1966,25 @@
           "formats": {
             "type": "list",
             "required": false,
-            "default": ["png", "pdf"],
+            "default": [
+              "png",
+              "pdf"
+            ],
             "description": "图片格式(多种同时输出);合法值: png pdf svg ps eps tif tiff jpg jpeg pgf raw rgba(matplotlib savefig 全集;R 侧 ggsave 设备集)",
-            "enum": ["png", "pdf", "svg", "ps", "eps", "tif", "tiff", "jpg", "jpeg", "pgf", "raw", "rgba"]
+            "enum": [
+              "png",
+              "pdf",
+              "svg",
+              "ps",
+              "eps",
+              "tif",
+              "tiff",
+              "jpg",
+              "jpeg",
+              "pgf",
+              "raw",
+              "rgba"
+            ]
           },
           "dpi": {
             "type": "int",
@@ -1677,9 +2005,25 @@
           "formats": {
             "type": "list",
             "required": false,
-            "default": ["png", "pdf"],
+            "default": [
+              "png",
+              "pdf"
+            ],
             "description": "图片格式(多种同时输出);合法值: png pdf svg ps eps tif tiff jpg jpeg pgf raw rgba(matplotlib savefig 全集;R 侧 ggsave 设备集)",
-            "enum": ["png", "pdf", "svg", "ps", "eps", "tif", "tiff", "jpg", "jpeg", "pgf", "raw", "rgba"]
+            "enum": [
+              "png",
+              "pdf",
+              "svg",
+              "ps",
+              "eps",
+              "tif",
+              "tiff",
+              "jpg",
+              "jpeg",
+              "pgf",
+              "raw",
+              "rgba"
+            ]
           },
           "dpi": {
             "type": "int",
@@ -1696,9 +2040,25 @@
           "formats": {
             "type": "list",
             "required": false,
-            "default": ["png", "pdf"],
+            "default": [
+              "png",
+              "pdf"
+            ],
             "description": "图片格式(多种同时输出);合法值: png pdf svg ps eps tif tiff jpg jpeg pgf raw rgba(matplotlib savefig 全集;R 侧 ggsave 设备集)",
-            "enum": ["png", "pdf", "svg", "ps", "eps", "tif", "tiff", "jpg", "jpeg", "pgf", "raw", "rgba"]
+            "enum": [
+              "png",
+              "pdf",
+              "svg",
+              "ps",
+              "eps",
+              "tif",
+              "tiff",
+              "jpg",
+              "jpeg",
+              "pgf",
+              "raw",
+              "rgba"
+            ]
           },
           "dpi": {
             "type": "int",
@@ -1715,9 +2075,25 @@
           "formats": {
             "type": "list",
             "required": false,
-            "default": ["png", "pdf"],
+            "default": [
+              "png",
+              "pdf"
+            ],
             "description": "图片格式(多种同时输出);合法值: png pdf svg ps eps tif tiff jpg jpeg pgf raw rgba(matplotlib savefig 全集;R 侧 ggsave 设备集)",
-            "enum": ["png", "pdf", "svg", "ps", "eps", "tif", "tiff", "jpg", "jpeg", "pgf", "raw", "rgba"]
+            "enum": [
+              "png",
+              "pdf",
+              "svg",
+              "ps",
+              "eps",
+              "tif",
+              "tiff",
+              "jpg",
+              "jpeg",
+              "pgf",
+              "raw",
+              "rgba"
+            ]
           },
           "dpi": {
             "type": "int",
@@ -1831,9 +2207,25 @@
           "formats": {
             "type": "list",
             "required": false,
-            "default": ["png", "pdf"],
+            "default": [
+              "png",
+              "pdf"
+            ],
             "description": "图片格式(多种同时输出);合法值: png pdf svg ps eps tif tiff jpg jpeg pgf raw rgba(matplotlib savefig 全集;R 侧 ggsave 设备集)",
-            "enum": ["png", "pdf", "svg", "ps", "eps", "tif", "tiff", "jpg", "jpeg", "pgf", "raw", "rgba"]
+            "enum": [
+              "png",
+              "pdf",
+              "svg",
+              "ps",
+              "eps",
+              "tif",
+              "tiff",
+              "jpg",
+              "jpeg",
+              "pgf",
+              "raw",
+              "rgba"
+            ]
           },
           "dpi": {
             "type": "int",
@@ -1856,9 +2248,25 @@
           "formats": {
             "type": "list",
             "required": false,
-            "default": ["png", "pdf"],
+            "default": [
+              "png",
+              "pdf"
+            ],
             "description": "图片格式(多种同时输出);合法值: png pdf svg ps eps tif tiff jpg jpeg pgf raw rgba(matplotlib savefig 全集;R 侧 ggsave 设备集)",
-            "enum": ["png", "pdf", "svg", "ps", "eps", "tif", "tiff", "jpg", "jpeg", "pgf", "raw", "rgba"]
+            "enum": [
+              "png",
+              "pdf",
+              "svg",
+              "ps",
+              "eps",
+              "tif",
+              "tiff",
+              "jpg",
+              "jpeg",
+              "pgf",
+              "raw",
+              "rgba"
+            ]
           },
           "dpi": {
             "type": "int",
@@ -1887,9 +2295,25 @@
           "formats": {
             "type": "list",
             "required": false,
-            "default": ["png", "pdf"],
+            "default": [
+              "png",
+              "pdf"
+            ],
             "description": "图片格式(多种同时输出);合法值: png pdf svg ps eps tif tiff jpg jpeg pgf raw rgba(matplotlib savefig 全集;R 侧 ggsave 设备集)",
-            "enum": ["png", "pdf", "svg", "ps", "eps", "tif", "tiff", "jpg", "jpeg", "pgf", "raw", "rgba"]
+            "enum": [
+              "png",
+              "pdf",
+              "svg",
+              "ps",
+              "eps",
+              "tif",
+              "tiff",
+              "jpg",
+              "jpeg",
+              "pgf",
+              "raw",
+              "rgba"
+            ]
           },
           "dpi": {
             "type": "int",
@@ -1907,7 +2331,11 @@
       "species": {
         "type": "str",
         "required": false,
-        "enum": ["human", "mouse", "macaque"]
+        "enum": [
+          "human",
+          "mouse",
+          "macaque"
+        ]
       },
       "gmt": {
         "type": "str",
@@ -1934,9 +2362,25 @@
           "formats": {
             "type": "list",
             "required": false,
-            "default": ["png", "pdf"],
+            "default": [
+              "png",
+              "pdf"
+            ],
             "description": "图片格式(多种同时输出);合法值: png pdf svg ps eps tif tiff jpg jpeg pgf raw rgba(matplotlib savefig 全集;R 侧 ggsave 设备集)",
-            "enum": ["png", "pdf", "svg", "ps", "eps", "tif", "tiff", "jpg", "jpeg", "pgf", "raw", "rgba"]
+            "enum": [
+              "png",
+              "pdf",
+              "svg",
+              "ps",
+              "eps",
+              "tif",
+              "tiff",
+              "jpg",
+              "jpeg",
+              "pgf",
+              "raw",
+              "rgba"
+            ]
           },
           "dpi": {
             "type": "int",
@@ -1953,9 +2397,25 @@
           "formats": {
             "type": "list",
             "required": false,
-            "default": ["png", "pdf"],
+            "default": [
+              "png",
+              "pdf"
+            ],
             "description": "图片格式(多种同时输出);R 侧 ggsave 设备集: png pdf svg ps eps tif tiff jpg jpeg(pgf/raw/rgba 为 matplotlib 专属,R 规则上快速失败)",
-            "enum": ["png", "pdf", "svg", "ps", "eps", "tif", "tiff", "jpg", "jpeg", "pgf", "raw", "rgba"]
+            "enum": [
+              "png",
+              "pdf",
+              "svg",
+              "ps",
+              "eps",
+              "tif",
+              "tiff",
+              "jpg",
+              "jpeg",
+              "pgf",
+              "raw",
+              "rgba"
+            ]
           },
           "dpi": {
             "type": "int",
@@ -1972,9 +2432,25 @@
           "formats": {
             "type": "list",
             "required": false,
-            "default": ["png", "pdf"],
+            "default": [
+              "png",
+              "pdf"
+            ],
             "description": "图片格式(多种同时输出);R 侧 ggsave 设备集: png pdf svg ps eps tif tiff jpg jpeg(pgf/raw/rgba 为 matplotlib 专属,R 规则上快速失败)",
-            "enum": ["png", "pdf", "svg", "ps", "eps", "tif", "tiff", "jpg", "jpeg", "pgf", "raw", "rgba"]
+            "enum": [
+              "png",
+              "pdf",
+              "svg",
+              "ps",
+              "eps",
+              "tif",
+              "tiff",
+              "jpg",
+              "jpeg",
+              "pgf",
+              "raw",
+              "rgba"
+            ]
           },
           "dpi": {
             "type": "int",
@@ -2054,9 +2530,25 @@
         "formats": {
           "type": "list",
           "required": false,
-          "default": ["png", "pdf"],
+          "default": [
+            "png",
+            "pdf"
+          ],
           "description": "图片格式(多种同时输出);合法值: png pdf svg ps eps tif tiff jpg jpeg pgf raw rgba(matplotlib savefig 全集)",
-          "enum": ["png", "pdf", "svg", "ps", "eps", "tif", "tiff", "jpg", "jpeg", "pgf", "raw", "rgba"]
+          "enum": [
+            "png",
+            "pdf",
+            "svg",
+            "ps",
+            "eps",
+            "tif",
+            "tiff",
+            "jpg",
+            "jpeg",
+            "pgf",
+            "raw",
+            "rgba"
+          ]
         },
         "dpi": {
           "type": "int",
@@ -2109,13 +2601,34 @@
       "method": {
         "type": "list",
         "required": false,
-        "enum": ["telogator2", "assembly_scan", "read_density", "tidk"]
+        "enum": [
+          "telogator2",
+          "assembly_scan",
+          "read_density",
+          "tidk"
+        ]
       },
       "formats": {
-        "default": ["png", "pdf"],
+        "default": [
+          "png",
+          "pdf"
+        ],
         "type": "list",
         "required": false,
-        "enum": ["png", "pdf", "svg", "ps", "eps", "tif", "tiff", "jpg", "jpeg", "pgf", "raw", "rgba"]
+        "enum": [
+          "png",
+          "pdf",
+          "svg",
+          "ps",
+          "eps",
+          "tif",
+          "tiff",
+          "jpg",
+          "jpeg",
+          "pgf",
+          "raw",
+          "rgba"
+        ]
       },
       "dpi": {
         "type": "int",
@@ -2262,9 +2775,25 @@
           "formats": {
             "type": "list",
             "required": false,
-            "default": ["png", "pdf"],
+            "default": [
+              "png",
+              "pdf"
+            ],
             "description": "图片格式(多种同时输出);合法值: png pdf svg ps eps tif tiff jpg jpeg pgf raw rgba(matplotlib savefig 全集;R 侧 ggsave 设备集)",
-            "enum": ["png", "pdf", "svg", "ps", "eps", "tif", "tiff", "jpg", "jpeg", "pgf", "raw", "rgba"]
+            "enum": [
+              "png",
+              "pdf",
+              "svg",
+              "ps",
+              "eps",
+              "tif",
+              "tiff",
+              "jpg",
+              "jpeg",
+              "pgf",
+              "raw",
+              "rgba"
+            ]
           },
           "dpi": {
             "type": "int",
@@ -2562,7 +3091,10 @@
             "type": "list",
             "nullable": true,
             "required": false,
-            "default": ["png", "pdf"],
+            "default": [
+              "png",
+              "pdf"
+            ],
             "description": "Image formats emitted for the coupling plot."
           },
           "dpi": {
@@ -2592,7 +3124,11 @@
             "nullable": true,
             "required": false,
             "default": "hia5",
-            "enum": ["hia5", "ddda", "dddb"],
+            "enum": [
+              "hia5",
+              "ddda",
+              "dddb"
+            ],
             "description": "Chemistry preset passed to fiberhmm-call --enzyme (Hia5 Fiber-seq default)."
           },
           "seq": {
@@ -2600,7 +3136,10 @@
             "nullable": true,
             "required": false,
             "default": "pacbio",
-            "enum": ["pacbio", "nanopore"],
+            "enum": [
+              "pacbio",
+              "nanopore"
+            ],
             "description": "Sequencing platform passed to fiberhmm-call --seq; selects the bundled emission model."
           },
           "region_parallel": {
@@ -2740,7 +3279,10 @@
             "type": "list",
             "nullable": true,
             "required": false,
-            "default": ["png", "pdf"],
+            "default": [
+              "png",
+              "pdf"
+            ],
             "description": "Figure formats written by the comparison rule (tss_metagene.<fmt>)."
           },
           "dpi": {
@@ -2860,9 +3402,25 @@
           "formats": {
             "type": "list",
             "required": false,
-            "default": ["png", "pdf"],
+            "default": [
+              "png",
+              "pdf"
+            ],
             "description": "图片格式(多种同时输出);合法值: png pdf svg ps eps tif tiff jpg jpeg pgf raw rgba(matplotlib savefig 全集;R 侧 ggsave 设备集)",
-            "enum": ["png", "pdf", "svg", "ps", "eps", "tif", "tiff", "jpg", "jpeg", "pgf", "raw", "rgba"]
+            "enum": [
+              "png",
+              "pdf",
+              "svg",
+              "ps",
+              "eps",
+              "tif",
+              "tiff",
+              "jpg",
+              "jpeg",
+              "pgf",
+              "raw",
+              "rgba"
+            ]
           },
           "dpi": {
             "type": "int",
@@ -2907,9 +3465,25 @@
           "formats": {
             "type": "list",
             "required": false,
-            "default": ["png", "pdf"],
+            "default": [
+              "png",
+              "pdf"
+            ],
             "description": "图片格式(多种同时输出);合法值: png pdf svg ps eps tif tiff jpg jpeg pgf raw rgba(matplotlib savefig 全集;R 侧 ggsave 设备集)",
-            "enum": ["png", "pdf", "svg", "ps", "eps", "tif", "tiff", "jpg", "jpeg", "pgf", "raw", "rgba"]
+            "enum": [
+              "png",
+              "pdf",
+              "svg",
+              "ps",
+              "eps",
+              "tif",
+              "tiff",
+              "jpg",
+              "jpeg",
+              "pgf",
+              "raw",
+              "rgba"
+            ]
           },
           "dpi": {
             "type": "int",
@@ -2940,9 +3514,25 @@
       "formats": {
         "type": "list",
         "required": false,
-        "default": ["png", "pdf"],
+        "default": [
+          "png",
+          "pdf"
+        ],
         "description": "图片格式(多种同时输出);合法值: png pdf svg ps eps tif tiff jpg jpeg pgf raw rgba(matplotlib savefig 全集;R 侧 ggsave 设备集)",
-        "enum": ["png", "pdf", "svg", "ps", "eps", "tif", "tiff", "jpg", "jpeg", "pgf", "raw", "rgba"]
+        "enum": [
+          "png",
+          "pdf",
+          "svg",
+          "ps",
+          "eps",
+          "tif",
+          "tiff",
+          "jpg",
+          "jpeg",
+          "pgf",
+          "raw",
+          "rgba"
+        ]
       },
       "dpi": {
         "type": "int",
@@ -3014,7 +3604,9 @@
       "formats": {
         "type": "list",
         "required": false,
-        "default": ["png"],
+        "default": [
+          "png"
+        ],
         "description": "Figure output formats (repeated --format flags)."
       },
       "dpi": {
@@ -3046,8 +3638,14 @@
       "mod": {
         "type": "list",
         "required": false,
-        "default": ["5mC"],
-        "enum": ["5mC", "5hmC", "5mC+5hmC"],
+        "default": [
+          "5mC"
+        ],
+        "enum": [
+          "5mC",
+          "5hmC",
+          "5mC+5hmC"
+        ],
         "description": "Modifications counted as marks for the per-fiber fraction, one result set per entry: 5mC (default), 5hmC, 5mC+5hmC (both combined, telocen_norm mCpG convention). Every entry labels its output basenames with its own suffix (_5mC / _5hmC / _5mC_5hmC)."
       },
       "threads": {
@@ -3094,9 +3692,25 @@
       "formats": {
         "type": "list",
         "required": false,
-        "default": ["png", "pdf"],
+        "default": [
+          "png",
+          "pdf"
+        ],
         "description": "图片格式(多种同时输出);合法值: png pdf svg ps eps tif tiff jpg jpeg pgf raw rgba(matplotlib savefig 全集;R 侧 ggsave 设备集)",
-        "enum": ["png", "pdf", "svg", "ps", "eps", "tif", "tiff", "jpg", "jpeg", "pgf", "raw", "rgba"]
+        "enum": [
+          "png",
+          "pdf",
+          "svg",
+          "ps",
+          "eps",
+          "tif",
+          "tiff",
+          "jpg",
+          "jpeg",
+          "pgf",
+          "raw",
+          "rgba"
+        ]
       },
       "dpi": {
         "type": "int",
@@ -3140,7 +3754,10 @@
             "required": false
           },
           "formats": {
-            "default": ["png", "pdf"],
+            "default": [
+              "png",
+              "pdf"
+            ],
             "type": "list",
             "nullable": true,
             "required": false
@@ -3174,8 +3791,17 @@
       "mod": {
         "type": "list",
         "required": false,
-        "default": ["m6A", "5mC", "5hmC"],
-        "enum": ["m6A", "5mC", "5hmC", "5mC+5hmC"],
+        "default": [
+          "m6A",
+          "5mC",
+          "5hmC"
+        ],
+        "enum": [
+          "m6A",
+          "5mC",
+          "5hmC",
+          "5mC+5hmC"
+        ],
         "description": "Modification channels quantified per aligned Mb, one tagged result set per entry: m6A (Hia5 accessibility, MM A+a), 5mC (MM C+m/G-m), 5hmC (MM C+h/G-h), optional 5mC+5hmC (both cytosine codes combined, telocen_norm mCpG convention). Default all three channels; every entry labels its output basenames (_m6A / _5mC / _5hmC / _5mC_5hmC)."
       },
       "threads": {
@@ -3187,8 +3813,23 @@
       "formats": {
         "type": "list",
         "required": false,
-        "default": ["png"],
-        "enum": ["png", "pdf", "svg", "ps", "eps", "tif", "tiff", "jpg", "jpeg", "pgf", "raw", "rgba"],
+        "default": [
+          "png"
+        ],
+        "enum": [
+          "png",
+          "pdf",
+          "svg",
+          "ps",
+          "eps",
+          "tif",
+          "tiff",
+          "jpg",
+          "jpeg",
+          "pgf",
+          "raw",
+          "rgba"
+        ],
         "description": "Image formats of fig_repeatome_mod_channels (repeatome_plot rule), one output file per entry; default png. Multiple formats may be requested at once."
       },
       "dpi": {
@@ -3969,7 +4610,9 @@
         "settings": {
           "type": "list",
           "required": false,
-          "default": ["fire_k2"],
+          "default": [
+            "fire_k2"
+          ],
           "description": "Setting labels = the module's {setting} wildcard values (one engine run each, the sigtest contrasts shape); every label needs a fiber_cluster.channel_by_setting and k_by_setting entry."
         },
         "fiber_cluster": {
@@ -4011,7 +4654,10 @@
               "required": false,
               "default": "any",
               "description": "bin open rule: any|frac (-B)",
-              "enum": ["any", "frac"]
+              "enum": [
+                "any",
+                "frac"
+              ]
             },
             "min_msp_bp": {
               "type": "int",
@@ -4040,7 +4686,10 @@
               "required": false,
               "default": "hierarchical",
               "description": "clustering method hierarchical|kmeans (-e)",
-              "enum": ["hierarchical", "kmeans"]
+              "enum": [
+                "hierarchical",
+                "kmeans"
+              ]
             },
             "min_fibers": {
               "type": "int",

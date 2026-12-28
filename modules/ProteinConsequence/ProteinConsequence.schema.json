@@ -25,7 +25,7 @@
     "type": "dict",
     "nullable": true,
     "required": true,
-    "description": "样本 -> burden 模块 VEP 注释 VCF(<sample>.vep.vcf)映射;解析 CSQ 取转录本/蛋白位置/外显子"
+    "description": "样本 -> vep 模块 VEP 注释 VCF(<sample>.vep.vcf)映射;解析 CSQ 取转录本/蛋白位置/外显子"
   },
   "gtf": {
     "type": "str",

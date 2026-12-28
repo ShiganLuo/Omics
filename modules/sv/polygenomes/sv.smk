@@ -6,6 +6,7 @@ ROOT_DIR = config.get("ROOT_DIR") or "."
 indir = config.get("indir") or "input"
 outdir = config.get("outdir") or "output"
 logdir = config.get("logdir") or "log"
+vep_outdir = config.get("vep_outdir") or outdir
 
 comparisons = config.get("comparisons", [])
 comparison_names = [c["name"] for c in comparisons]
@@ -38,7 +39,7 @@ rule sv_exp_specific:
     output:
         merged_vcf = outdir + "/{genome}/{comparison}/{comparison}_merged.vcf",
         specific_vcf = outdir + "/{genome}/{comparison}/{comparison}_only.vcf",
-        annotated_tab = outdir + "/{genome}/{comparison}/{comparison}_annotated.tab",
+        control_vcf = outdir + "/{genome}/{comparison}/{comparison}_control_callset.vcf",
     log:
         logdir + "/{genome}/{comparison}/sv_exp_specific.log"
     benchmark: logdir + "/{genome}/{comparison}/sv_exp_specific.benchmark.tsv",
@@ -48,9 +49,6 @@ rule sv_exp_specific:
             attempt=attempt).get("mem_mb", 8000),
     params:
         script = os.path.join(ROOT_DIR, "modules/sv/bin/exp_specific.py"),
-        vep_cache = config.get("Params", {}).get("exp_specific", {}).get("vep_cache", "~/.vep"),
-        species = config.get("Params", {}).get("exp_specific", {}).get("species", "mus_musculus"),
-        assembly = config.get("Params", {}).get("exp_specific", {}).get("assembly", "GRCm39"),
         dist = config.get("Params", {}).get("exp_specific", {}).get("dist", 500),
         formats = _formats_sv_exp_specific,
     conda:
@@ -72,14 +70,11 @@ rule sv_exp_specific:
                 fmt_args += ["-f", fmt]
             cmd = [
                 "python", params.script,
+                "--stage", "all",
                 "-c", input.control_vcf,
                 "-e", input.experiment_vcf,
                 "-o", outprefix,
                 "-d", str(params.dist),
-                "--vep_cache", params.vep_cache,
-                "--species", params.species,
-                "--assembly", params.assembly,
-                "--annotate_format", "tab",
             ] + fmt_args
             with open(script_path, "w") as f:
                 f.write("#!/usr/bin/env bash\nset -euo pipefail\n")
@@ -287,7 +282,7 @@ rule sv_diff_analysis:
 rule sv_oncoprint:
     """Generate OncoPrint plot from annotated SVs, COSMIC genes, and DESeq2 results."""
     input:
-        annotated_tabs = expand(outdir + "/{{genome}}/{comp}/{comp}_annotated.tab", comp=comparison_names),
+        annotated_tabs = expand(vep_outdir + "/{{genome}}/{comp}/{comp}.vep.tab", comp=comparison_names),
         cosmic_file = config.get("Params", {}).get("oncoprint", {}).get("cosmic_file", ""),
     output:
         oncoprint_matrix = outdir + "/{genome}/sv_oncoprint/oncoprint_matrix.csv",
@@ -319,7 +314,7 @@ rule sv_oncoprint:
             plain_script = os.path.join(outdir, f"{wildcards.genome}/sv_oncoprint.sh")
             group_args = []
             for c in comparisons:
-                tab_path = f"{outdir}/{wildcards.genome}/{c['name']}/{c['name']}_annotated.tab"
+                tab_path = f"{vep_outdir}/{wildcards.genome}/{c['name']}/{c['name']}.vep.tab"
                 group_args += ["-g", f"{c['name']}:{tab_path}"]
             deseq2_args = []
             for cond, path in params.deseq2_files.items():
@@ -352,7 +347,7 @@ rule sv_oncoprint:
 rule sv_result:
     """Aggregate all SV analysis outputs as dependency endpoint."""
     input:
-        annotated_tabs = expand(outdir + "/{{genome}}/{comp}/{comp}_annotated.tab", comp=comparison_names),
+        annotated_tabs = expand(vep_outdir + "/{{genome}}/{comp}/{comp}.vep.tab", comp=comparison_names),
         circos_dirs = expand(outdir + "/{{genome}}/{comp}/circos", comp=comparison_names),
         gene_model_dirs = expand(outdir + "/{{genome}}/{comp}/gene_model", comp=comparison_names),
         diff_dir = outdir + "/{genome}/sv_diff_analysis",

@@ -11,9 +11,6 @@
   "Params": {
     "sv": {
       "exp_specific": {
-        "vep_cache": "~/.vep",
-        "species": "mus_musculus",
-        "assembly": "GRCm39",
         "dist": 500
       },
       "circos": {

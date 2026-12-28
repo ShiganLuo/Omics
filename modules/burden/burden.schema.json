@@ -84,21 +84,6 @@
               "annotate": {
                 "type": "bool",
                 "required": false
-              },
-              "vep_cache": {
-                "type": "str",
-                "nullable": true,
-                "required": false
-              },
-              "vep_species": {
-                "type": "str",
-                "nullable": true,
-                "required": false
-              },
-              "vep_assembly": {
-                "type": "str",
-                "nullable": true,
-                "required": false
               }
             }
           },

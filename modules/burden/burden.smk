@@ -12,26 +12,23 @@ _annotate_burden_snv_indel = config.get("Params", {}).get("burden", {}).get("bur
 targets_bed = config.get("genome", {}).get("targets") or None
 gtf = config.get("genome", {}).get("gtf") or None
 SNV_TSV = outdir + "/{sample_id}/{sample_id}.snv_indel_burden.tsv"
-VEP_VCF = outdir + "/{sample_id}/{sample_id}.vep.vcf"
 SV_TSV = outdir + "/{sample_id}/{sample_id}.sv_burden.tsv"
 CNV_TSV = outdir + "/{sample_id}/{sample_id}.cnv_burden.tsv"
 SUMMARY_TSV = outdir + "/burden_summary.tsv"
 
 
 rule burden_snv_indel:
-    """Per-sample TMB and indel burden from a filtered somatic VCF.
+    """Per-sample TMB and indel burden from a VEP-annotated somatic VCF.
 
-    VEP annotation + meaningful-variant filtering on by default (see
-    Params.burden.burden_snv_indel.annotate); the annotated VCF is kept
-    beside the TSV.
+    Input VCF comes from the standalone vep module; consequence filtering
+    (VEP CSQ whitelist) is on by default (Params.burden.burden_snv_indel.annotate).
     """
     input:
         vcf = lambda wildcards: _require(
             sample_snv_vcf_dict.get(wildcards.sample_id),
             "sample_snv_vcf_dict", "burden")
     output:
-        tsv = SNV_TSV,
-        vep_vcf = [VEP_VCF] if _annotate_burden_snv_indel else []
+        tsv = SNV_TSV
     log:
         logdir + "/{sample_id}/burden_snv_indel.log"
     threads: rule_res("burden_snv_indel").get("threads", 1)
@@ -48,11 +45,6 @@ rule burden_snv_indel:
         include_sex = config.get("Params", {}).get("burden", {}).get("burden_snv_indel", {}).get("include_sex_chroms", False),
         include_filtered = config.get("Params", {}).get("burden", {}).get("burden_snv_indel", {}).get("include_filtered", False),
         annotate = _annotate_burden_snv_indel,
-        vep_cache = config.get("Params", {}).get("burden", {}).get("burden_snv_indel", {}).get("vep_cache", "~/.vep") or "~/.vep",
-        vep_species = config.get("Params", {}).get("burden", {}).get("burden_snv_indel", {}).get("vep_species", "mus_musculus") or "mus_musculus",
-        vep_assembly = config.get("Params", {}).get("burden", {}).get("burden_snv_indel", {}).get("vep_assembly", "GRCm39") or "GRCm39",
-        vep_custom_gtf = config.get("genome", {}).get("custom_gtf", ""),
-        vep_custom_fasta = config.get("genome", {}).get("custom_fasta", ""),
         targets_bed = targets_bed,
         gtf = gtf,
     conda:
@@ -80,17 +72,10 @@ rule burden_snv_indel:
                 "-v", str(params.min_vaf),
                 "-m", str(params.size_mb),
                 "-e", str(params.gtf_feature),
-                "-c", str(params.vep_cache),
-                "-p", str(params.vep_species),
-                "-y", str(params.vep_assembly),
                 "-w",
             ]
             if not params.annotate:
                 cmd += ["--no-annotate"]
-            if params.vep_custom_gtf:
-                cmd += ["--vep-custom-gtf", str(params.vep_custom_gtf)]
-                if params.vep_custom_fasta:
-                    cmd += ["--vep-custom-fasta", str(params.vep_custom_fasta)]
             if params.targets_bed:
                 cmd += ["-b", str(params.targets_bed)]
             elif params.gtf:

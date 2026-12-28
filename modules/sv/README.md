@@ -29,7 +29,7 @@ polygenomes 变体见 `polygenomes/`。
 # 每 comparison(每对比)
 {outdir}/{comp}/{comp}_merged.vcf            # SURVIVOR 合并 VCF(sv_exp_specific)
 {outdir}/{comp}/{comp}_only.vcf              # 比较特异 SV
-{outdir}/{comp}/{comp}_annotated.tab         # VEP 注释表
+{vep_outdir}/{comp}/{comp}.vep.tab           # VEP 注释表(由独立 vep 模块生成)
 {outdir}/{comp}/repeatmasker/repeatmasker.done  # RepeatMasker 注释完成标记(产物在 repeatmasker/ 内)
 {outdir}/{comp}/statistics/statistics.done      # 统计表完成标记(产物在 statistics/ 内)
 {outdir}/{comp}/circos/circos.done              # circos 图完成标记(sv_exp_circos,图在 circos/ 内)
@@ -62,8 +62,6 @@ config 位于 `Params.sv.<段>` 下(**注意**:`dist` 例外,读
 |---|---|---|---|
 | `Params.sv.formats` | `-f`(可重复) | `[png]` | 全部出图格式(matplotlib 全集;旧键 `Params.sv.image_formats` 兼容读取,以 `formats` 为准) |
 | `Params.genes` | `-g`(gene_model,可重复) | [] | 基因模型图的目标基因 |
-| `Params.sv.exp_specific.vep_cache` | `--vep_cache` | `~/.vep` | VEP 缓存目录 |
-| `Params.sv.exp_specific.species` / `.assembly` | `--species` / `--assembly` | `mus_musculus` / `GRCm39` | VEP 物种/组装 |
 | `Params.exp_specific.dist` | `-d` | 500 | 特异 SV 判定距离(bp) |
 | `genome.custom_gtf`(+`.custom_fasta`) | `--custom_gtf` / `--custom_fasta` | "" | 非空才传 |
 | `genome.te_lib` | `--te_lib` / `--te-lib` | "" | TE 共识库(exp_specific 富集 / mei legacy 分类器) |
@@ -104,7 +102,7 @@ python modules/sv/bin/exp_specific.py \
     -c young1.sv.vcf.gz young2.sv.vcf.gz \
     -e aged1.sv.vcf.gz aged2.sv.vcf.gz \
     -o out/young_vs_aged/young_vs_aged \
-    -d 500 --vep_cache ~/.vep --species mus_musculus --assembly GRCm39 \
+    -d 500 \
     --annotate_format tab -f png
 
 # MEI 分析(Dfam 分类器)
@@ -144,7 +142,7 @@ python modules/sv/bin/pbsv_sv_diff_analysis.py -o out/sv_diff_analysis \
     -s 10000 --groups-json '{"young_vs_aged": "out/young_vs_aged/young_vs_aged_only.vcf"}' -f png
 python modules/sv/bin/run_OncoPrint.py --cosmic_file cosmic_cancer_genes.txt \
     -o out/sv_oncoprint \
-    --groups-json '{"young_vs_aged": "out/young_vs_aged/young_vs_aged_annotated.tab"}' \
+    --groups-json '{"young_vs_aged": "out/young_vs_aged/young_vs_aged.vep.tab"}' \
     --deseq2-json '{"ctrl": "deseq2_ctrl.tsv"}' -f png
 ```
 

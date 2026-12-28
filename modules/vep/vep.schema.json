@@ -1,0 +1,81 @@
+{
+  "indir": {
+    "type": "str",
+    "nullable": true,
+    "required": true
+  },
+  "outdir": {
+    "type": "str",
+    "nullable": true,
+    "required": true
+  },
+  "logdir": {
+    "type": "str",
+    "nullable": true,
+    "required": true
+  },
+  "logdir_combine": {
+    "type": "str",
+    "nullable": true,
+    "required": false
+  },
+  "ROOT_DIR": {
+    "type": "str",
+    "path": "dir",
+    "nullable": true,
+    "required": false
+  },
+  "unit_vcf_dict": {
+    "type": "dict",
+    "nullable": true,
+    "required": true,
+    "description": "unit ID -> input VCF path (e.g. sample ID or comparison name).",
+    "properties": {}
+  },
+  "Params": {
+    "type": "dict",
+    "nullable": true,
+    "required": false,
+    "properties": {
+      "vep": {
+        "type": "dict",
+        "nullable": true,
+        "required": false,
+        "properties": {
+          "vep_cache": {
+            "type": "str",
+            "nullable": true,
+            "required": false
+          },
+          "species": {
+            "type": "str",
+            "nullable": true,
+            "required": false
+          },
+          "assembly": {
+            "type": "str",
+            "nullable": true,
+            "required": false
+          },
+          "custom_gtf": {
+            "type": "str",
+            "path": "file",
+            "nullable": true,
+            "required": false
+          },
+          "custom_fasta": {
+            "type": "str",
+            "path": "file",
+            "nullable": true,
+            "required": false
+          },
+          "formats": {
+            "type": "list",
+            "nullable": true,
+            "required": false
+          }
+        }
+      }
+    }
+  }
+}

@@ -52,19 +52,6 @@
           "nullable": true,
           "required": false,
           "properties": {
-            "vep_cache": {
-              "type": "str",
-              "required": false,
-              "path": "dir"
-            },
-            "species": {
-              "type": "str",
-              "required": false
-            },
-            "assembly": {
-              "type": "str",
-              "required": false
-            },
             "dist": {
               "type": "int",
               "required": false,
@@ -541,21 +528,6 @@
             "annotate": {
               "type": "bool",
               "required": false
-            },
-            "vep_cache": {
-              "type": "str",
-              "nullable": true,
-              "required": false
-            },
-            "vep_species": {
-              "type": "str",
-              "nullable": true,
-              "required": false
-            },
-            "vep_assembly": {
-              "type": "str",
-              "nullable": true,
-              "required": false
             }
           }
         },
@@ -777,7 +749,11 @@
           "type": "str",
           "nullable": true,
           "required": false,
-          "enum": ["grch38", "grch37", "mouse"],
+          "enum": [
+            "grch38",
+            "grch37",
+            "mouse"
+          ],
           "description": "scarHRD reference build: grch38 | grch37 | mouse. null -> filled by node.py from genome.default."
         },
         "window": {
@@ -925,53 +901,86 @@
         "type": "dict",
         "required": false,
         "properties": {
-          "threads": {"type": "int", "required": false},
-          "mem_mb": {"type": "int", "required": false}
+          "threads": {
+            "type": "int",
+            "required": false
+          },
+          "mem_mb": {
+            "type": "int",
+            "required": false
+          }
         }
       },
       "sv_tra_te": {
         "type": "dict",
         "required": false,
         "properties": {
-          "threads": {"type": "int", "required": false},
-          "mem_mb": {"type": "int", "required": false}
+          "threads": {
+            "type": "int",
+            "required": false
+          },
+          "mem_mb": {
+            "type": "int",
+            "required": false
+          }
         }
       },
       "sv_tra_event_checkpoint": {
         "type": "dict",
         "required": false,
         "properties": {
-          "mem_mb": {"type": "int", "required": false}
+          "mem_mb": {
+            "type": "int",
+            "required": false
+          }
         }
       },
       "sv_tra_bp_motif": {
         "type": "dict",
         "required": false,
         "properties": {
-          "threads": {"type": "int", "required": false},
-          "mem_mb": {"type": "int", "required": false}
+          "threads": {
+            "type": "int",
+            "required": false
+          },
+          "mem_mb": {
+            "type": "int",
+            "required": false
+          }
         }
       },
       "sv_tra_bp_motif_figures": {
         "type": "dict",
         "required": false,
         "properties": {
-          "mem_mb": {"type": "int", "required": false}
+          "mem_mb": {
+            "type": "int",
+            "required": false
+          }
         }
       },
       "sv_tra_bp_motif_homer": {
         "type": "dict",
         "required": false,
         "properties": {
-          "threads": {"type": "int", "required": false},
-          "mem_mb": {"type": "int", "required": false}
+          "threads": {
+            "type": "int",
+            "required": false
+          },
+          "mem_mb": {
+            "type": "int",
+            "required": false
+          }
         }
       },
       "sv_tra_bp_motif_strata": {
         "type": "dict",
         "required": false,
         "properties": {
-          "mem_mb": {"type": "int", "required": false}
+          "mem_mb": {
+            "type": "int",
+            "required": false
+          }
         }
       },
       "default": {

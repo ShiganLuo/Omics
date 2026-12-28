@@ -4,4 +4,3 @@ channels:
   - bioconda
 dependencies:
   - pandas=2.3.3
-  - ensembl-vep>=110

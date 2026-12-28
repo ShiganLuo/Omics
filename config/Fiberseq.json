@@ -16,7 +16,10 @@
       "keep_intermediates": true,
       "qc": {
         "enabled": true,
-        "formats": ["png", "pdf"],
+        "formats": [
+          "png",
+          "pdf"
+        ],
         "dpi": 300
       }
     },
@@ -51,13 +54,19 @@
     "motif": {
       "enabled": false,
       "motif_profile": {
-        "formats": ["png", "pdf"],
+        "formats": [
+          "png",
+          "pdf"
+        ],
         "dpi": 300,
         "flank": 250,
         "min_fibers": 10
       },
       "motif_result": {
-        "formats": ["png", "pdf"],
+        "formats": [
+          "png",
+          "pdf"
+        ],
         "dpi": 300
       },
       "motif_scan": {
@@ -67,26 +76,38 @@
     "footprint": {
       "enabled": false,
       "footprint_run": {
-        "formats": ["png", "pdf"],
+        "formats": [
+          "png",
+          "pdf"
+        ],
         "dpi": 300,
         "flank": 1000
       },
       "footprint_result": {
-        "formats": ["png", "pdf"],
+        "formats": [
+          "png",
+          "pdf"
+        ],
         "dpi": 300
       }
     },
     "nucpos": {
       "enabled": true,
       "nucpos_run": {
-        "formats": ["png", "pdf"],
+        "formats": [
+          "png",
+          "pdf"
+        ],
         "dpi": 300,
         "upstream_nucs": 5,
         "downstream_nucs": 5,
         "min_fibers": 10
       },
       "nucpos_result": {
-        "formats": ["png", "pdf"],
+        "formats": [
+          "png",
+          "pdf"
+        ],
         "dpi": 300
       }
     },
@@ -102,7 +123,10 @@
     "diff": {
       "enabled": false,
       "diff_run": {
-        "formats": ["png", "pdf"],
+        "formats": [
+          "png",
+          "pdf"
+        ],
         "dpi": 300,
         "alpha": 0.05,
         "annot_sample": null,
@@ -196,9 +220,15 @@
       "alpha": 0.05,
       "groups": [],
       "feature_col": null,
-      "te_levels": ["subfamily", "family"],
+      "te_levels": [
+        "subfamily",
+        "family"
+      ],
       "plot": {
-        "formats": ["png", "pdf"],
+        "formats": [
+          "png",
+          "pdf"
+        ],
         "dpi": 300,
         "ylabel": null
       }
@@ -214,7 +244,10 @@
       },
       "coactuation_fig": {
         "groups": {},
-        "formats": ["png", "pdf"],
+        "formats": [
+          "png",
+          "pdf"
+        ],
         "alpha": 0.05,
         "dpi": 300,
         "max_scatter": 40000,
@@ -250,9 +283,6 @@
     "sv": {
       "enabled": true,
       "exp_specific": {
-        "vep_cache": "/data/16T/Database/.vep",
-        "species": "T2T_mhaESC_v1.5",
-        "assembly": "T2T_mhaESC_v1.5",
         "dist": 500
       },
       "circos": {
@@ -303,30 +333,42 @@
           "GRCh38": [
             {
               "name": "Alu",
-              "family": ["Alu"],
+              "family": [
+                "Alu"
+              ],
               "retro_fingerprint": true
             },
             {
               "name": "L1",
-              "family": ["L1"],
+              "family": [
+                "L1"
+              ],
               "retro_fingerprint": true
             },
             {
               "name": "SVA",
-              "family": ["SVA"],
+              "family": [
+                "SVA"
+              ],
               "retro_fingerprint": true
             },
             {
               "name": "LTR",
-              "class": ["LTR"]
+              "class": [
+                "LTR"
+              ]
             },
             {
               "name": "DNA",
-              "class": ["DNA"]
+              "class": [
+                "DNA"
+              ]
             },
             {
               "name": "simple_repeat",
-              "class": ["Simple_repeat"]
+              "class": [
+                "Simple_repeat"
+              ]
             },
             {
               "name": "other",
@@ -340,48 +382,80 @@
           "GRCm39": [
             {
               "name": "MERVL",
-              "subfamily": ["MT2_Mm", "MERVL-int", "MERVL"],
+              "subfamily": [
+                "MT2_Mm",
+                "MERVL-int",
+                "MERVL"
+              ],
               "retro_fingerprint": true
             },
             {
               "name": "MERVL-2A/MT2-other",
-              "subfamily": ["MERVL_2A", "MERVL_2A-int", "MT2A", "MT2B", "MT2B1", "MT2B2", "MT2C_Mm", "MT2C", "MT2"]
+              "subfamily": [
+                "MERVL_2A",
+                "MERVL_2A-int",
+                "MT2A",
+                "MT2B",
+                "MT2B1",
+                "MT2B2",
+                "MT2C_Mm",
+                "MT2C",
+                "MT2"
+              ]
             },
             {
               "name": "ERVK",
-              "family": ["ERVK"],
+              "family": [
+                "ERVK"
+              ],
               "retro_fingerprint": true
             },
             {
               "name": "Alu",
-              "family": ["Alu"],
+              "family": [
+                "Alu"
+              ],
               "retro_fingerprint": true
             },
             {
               "name": "B2/B4/ID",
-              "family": ["B2", "B4", "ID"],
+              "family": [
+                "B2",
+                "B4",
+                "ID"
+              ],
               "retro_fingerprint": true
             },
             {
               "name": "L1",
-              "family": ["L1"],
+              "family": [
+                "L1"
+              ],
               "retro_fingerprint": true
             },
             {
               "name": "LTR",
-              "class": ["LTR"]
+              "class": [
+                "LTR"
+              ]
             },
             {
               "name": "DNA",
-              "class": ["DNA"]
+              "class": [
+                "DNA"
+              ]
             },
             {
               "name": "simple_repeat",
-              "class": ["Simple_repeat"]
+              "class": [
+                "Simple_repeat"
+              ]
             },
             {
               "name": "satellite",
-              "class": ["Satellite"]
+              "class": [
+                "Satellite"
+              ]
             },
             {
               "name": "other",
@@ -395,48 +469,80 @@
           "T2T_mhaESC_v1.5": [
             {
               "name": "MERVL",
-              "subfamily": ["MT2_Mm", "MERVL-int", "MERVL"],
+              "subfamily": [
+                "MT2_Mm",
+                "MERVL-int",
+                "MERVL"
+              ],
               "retro_fingerprint": true
             },
             {
               "name": "MERVL-2A/MT2-other",
-              "subfamily": ["MERVL_2A", "MERVL_2A-int", "MT2A", "MT2B", "MT2B1", "MT2B2", "MT2C_Mm", "MT2C", "MT2"]
+              "subfamily": [
+                "MERVL_2A",
+                "MERVL_2A-int",
+                "MT2A",
+                "MT2B",
+                "MT2B1",
+                "MT2B2",
+                "MT2C_Mm",
+                "MT2C",
+                "MT2"
+              ]
             },
             {
               "name": "ERVK",
-              "family": ["ERVK"],
+              "family": [
+                "ERVK"
+              ],
               "retro_fingerprint": true
             },
             {
               "name": "Alu",
-              "family": ["Alu"],
+              "family": [
+                "Alu"
+              ],
               "retro_fingerprint": true
             },
             {
               "name": "B2/B4/ID",
-              "family": ["B2", "B4", "ID"],
+              "family": [
+                "B2",
+                "B4",
+                "ID"
+              ],
               "retro_fingerprint": true
             },
             {
               "name": "L1",
-              "family": ["L1"],
+              "family": [
+                "L1"
+              ],
               "retro_fingerprint": true
             },
             {
               "name": "LTR",
-              "class": ["LTR"]
+              "class": [
+                "LTR"
+              ]
             },
             {
               "name": "DNA",
-              "class": ["DNA"]
+              "class": [
+                "DNA"
+              ]
             },
             {
               "name": "simple_repeat",
-              "class": ["Simple_repeat"]
+              "class": [
+                "Simple_repeat"
+              ]
             },
             {
               "name": "satellite",
-              "class": ["Satellite"]
+              "class": [
+                "Satellite"
+              ]
             },
             {
               "name": "other",
@@ -450,39 +556,55 @@
           "Mmul_10": [
             {
               "name": "ERVK",
-              "family": ["ERVK"],
+              "family": [
+                "ERVK"
+              ],
               "retro_fingerprint": true
             },
             {
               "name": "ERVL-MaLR",
-              "family": ["ERVL-MaLR"]
+              "family": [
+                "ERVL-MaLR"
+              ]
             },
             {
               "name": "Alu",
-              "family": ["Alu"],
+              "family": [
+                "Alu"
+              ],
               "retro_fingerprint": true
             },
             {
               "name": "L1",
-              "family": ["L1"],
+              "family": [
+                "L1"
+              ],
               "retro_fingerprint": true
             },
             {
               "name": "SVA",
-              "family": ["SVA"],
+              "family": [
+                "SVA"
+              ],
               "retro_fingerprint": true
             },
             {
               "name": "LTR",
-              "class": ["LTR"]
+              "class": [
+                "LTR"
+              ]
             },
             {
               "name": "DNA",
-              "class": ["DNA"]
+              "class": [
+                "DNA"
+              ]
             },
             {
               "name": "simple_repeat",
-              "class": ["Simple_repeat"]
+              "class": [
+                "Simple_repeat"
+              ]
             },
             {
               "name": "other",
@@ -496,39 +618,55 @@
           "Mmul_T2T": [
             {
               "name": "ERVK",
-              "family": ["ERVK"],
+              "family": [
+                "ERVK"
+              ],
               "retro_fingerprint": true
             },
             {
               "name": "ERVL-MaLR",
-              "family": ["ERVL-MaLR"]
+              "family": [
+                "ERVL-MaLR"
+              ]
             },
             {
               "name": "Alu",
-              "family": ["Alu"],
+              "family": [
+                "Alu"
+              ],
               "retro_fingerprint": true
             },
             {
               "name": "L1",
-              "family": ["L1"],
+              "family": [
+                "L1"
+              ],
               "retro_fingerprint": true
             },
             {
               "name": "SVA",
-              "family": ["SVA"],
+              "family": [
+                "SVA"
+              ],
               "retro_fingerprint": true
             },
             {
               "name": "LTR",
-              "class": ["LTR"]
+              "class": [
+                "LTR"
+              ]
             },
             {
               "name": "DNA",
-              "class": ["DNA"]
+              "class": [
+                "DNA"
+              ]
             },
             {
               "name": "simple_repeat",
-              "class": ["Simple_repeat"]
+              "class": [
+                "Simple_repeat"
+              ]
             },
             {
               "name": "other",
@@ -542,42 +680,66 @@
         }
       },
       "sv_exp_specific": {
-        "formats": ["png", "pdf"],
+        "formats": [
+          "png",
+          "pdf"
+        ],
         "dpi": 300
       },
       "sv_exp_circos": {
-        "formats": ["png", "pdf"],
+        "formats": [
+          "png",
+          "pdf"
+        ],
         "dpi": 300
       },
       "sv_gene_model": {
-        "formats": ["png", "pdf"],
+        "formats": [
+          "png",
+          "pdf"
+        ],
         "dpi": 300,
         "genes": []
       },
       "sv_diff_analysis": {
-        "formats": ["png", "pdf"],
+        "formats": [
+          "png",
+          "pdf"
+        ],
         "dpi": 300
       },
       "sv_oncoprint": {
-        "formats": ["png", "pdf"],
+        "formats": [
+          "png",
+          "pdf"
+        ],
         "dpi": 300
       },
       "sv_mei": {
-        "formats": ["png", "pdf"],
+        "formats": [
+          "png",
+          "pdf"
+        ],
         "dpi": 300
       }
     },
     "censat": {
       "enabled": false,
       "censat_run": {
-        "formats": ["png", "pdf"],
+        "formats": [
+          "png",
+          "pdf"
+        ],
         "dpi": 300,
         "msp_min_len": 50,
         "flank": 10000,
         "bin": 500
       },
       "censat_result": {
-        "formats": ["png", "pdf"],
+        "formats": [
+          "png",
+          "pdf"
+        ],
         "dpi": 300
       }
     },
@@ -594,15 +756,24 @@
         "impact": "HIGH,MODERATE,LOW",
         "top": 10,
         "format": "png",
-        "formats": ["png", "pdf"],
+        "formats": [
+          "png",
+          "pdf"
+        ],
         "dpi": 300
       },
       "go_kegg": {
-        "formats": ["png", "pdf"],
+        "formats": [
+          "png",
+          "pdf"
+        ],
         "dpi": 300
       },
       "gsea": {
-        "formats": ["png", "pdf"],
+        "formats": [
+          "png",
+          "pdf"
+        ],
         "dpi": 300
       }
     },
@@ -641,17 +812,26 @@
         "skip": false
       },
       "structure": {
-        "formats": ["png", "pdf"],
+        "formats": [
+          "png",
+          "pdf"
+        ],
         "dpi": 300,
         "max_per_fig": 12,
         "one_file_per_cycle": true
       },
       "plot": {
-        "formats": ["png", "pdf"],
+        "formats": [
+          "png",
+          "pdf"
+        ],
         "dpi": 300
       },
       "compare": {
-        "formats": ["png", "pdf"],
+        "formats": [
+          "png",
+          "pdf"
+        ],
         "dpi": 300
       },
       "igv": {
@@ -665,7 +845,10 @@
       "sample_order": [],
       "plot_height_per_track": 1.5,
       "plot_width": 12,
-      "formats": ["png", "pdf"],
+      "formats": [
+        "png",
+        "pdf"
+      ],
       "dpi": 300,
       "gtf_track": true
     },
@@ -673,16 +856,24 @@
       "enabled": false,
       "loci": null,
       "sample_group_dict": {},
-      "variants": ["plain", "zoom"],
+      "variants": [
+        "plain",
+        "zoom"
+      ],
       "max_fibers": 12,
       "zoom_bp": 2100,
-      "formats": ["png", "pdf"],
+      "formats": [
+        "png",
+        "pdf"
+      ],
       "dpi": 300
     },
     "fibercluster": {
       "enabled": false,
       "regions_bed": null,
-      "settings": ["auto"],
+      "settings": [
+        "auto"
+      ],
       "fiber_cluster": {
         "msp_suffix": ".msp.bed.gz",
         "nuc_suffix": ".nuc.bed.gz",
@@ -718,7 +909,10 @@
       "flank_pad": 500,
       "fetch_pad": 2000,
       "consensus_id": null,
-      "formats": ["png", "svg"],
+      "formats": [
+        "png",
+        "svg"
+      ],
       "dpi": 300
     },
     "sexcheck": {
@@ -727,8 +921,16 @@
     },
     "telomere": {
       "enabled": true,
-      "method": ["telogator2", "read_density", "assembly_scan", "tidk"],
-      "formats": ["png", "pdf"],
+      "method": [
+        "telogator2",
+        "read_density",
+        "assembly_scan",
+        "tidk"
+      ],
+      "formats": [
+        "png",
+        "pdf"
+      ],
       "dpi": 300,
       "telogator2": {
         "species": null,
@@ -746,7 +948,10 @@
       "enabled": true,
       "groups": {},
       "threads": 16,
-      "formats": ["png", "pdf"],
+      "formats": [
+        "png",
+        "pdf"
+      ],
       "dpi": 300,
       "force_rerun": false
     },
@@ -760,14 +965,20 @@
       "min_obs": 50,
       "min_fibers": 20,
       "min_cond_fibers": 10,
-      "formats": ["png", "pdf"],
+      "formats": [
+        "png",
+        "pdf"
+      ],
       "dpi": 200,
       "force_rerun": false
     },
     "epi_drift": {
       "enabled": true,
       "groups": {},
-      "mod": ["5mC", "5hmC"],
+      "mod": [
+        "5mC",
+        "5hmC"
+      ],
       "threads": 4,
       "win": 5000,
       "min_fibers": 20,
@@ -776,7 +987,10 @@
       "seed": 42,
       "min_chrom_len": 30000000,
       "chrom_prefix": "",
-      "formats": ["png", "pdf"],
+      "formats": [
+        "png",
+        "pdf"
+      ],
       "dpi": 300,
       "force_rerun": false
     },
@@ -786,16 +1000,25 @@
       "floor": 0.002,
       "density_min": 0.05,
       "threads": 2,
-      "formats": ["png", "pdf"],
+      "formats": [
+        "png",
+        "pdf"
+      ],
       "dpi": 200,
       "force_rerun": false
     },
     "repeatome": {
       "enabled": true,
       "groups": {},
-      "mod": ["m6A", "5mC", "5hmC"],
+      "mod": [
+        "m6A",
+        "5mC",
+        "5hmC"
+      ],
       "threads": 8,
-      "formats": ["png"],
+      "formats": [
+        "png"
+      ],
       "dpi": 300,
       "random_windows_n": 200,
       "random_seed": 20261213,
@@ -810,8 +1033,12 @@
       "labeled": {},
       "motifs_bed": null,
       "groups": {
-        "youth": ["luanchao-21310"],
-        "aged": ["luanchao-11236"]
+        "youth": [
+          "luanchao-21310"
+        ],
+        "aged": [
+          "luanchao-11236"
+        ]
       },
       "replication_run": {
         "n_draws": 100,
@@ -827,7 +1054,10 @@
         "min_typed": 200,
         "profile_step": 10,
         "seed": 42,
-        "formats": ["png", "pdf"],
+        "formats": [
+          "png",
+          "pdf"
+        ],
         "dpi": 300
       }
     },
@@ -874,7 +1104,10 @@
         "n_bins": 8,
         "n_boot": 1000,
         "seed": 0,
-        "formats": ["png", "pdf"],
+        "formats": [
+          "png",
+          "pdf"
+        ],
         "dpi": 300
       }
     },
@@ -904,7 +1137,10 @@
         "bin": 10,
         "proximal": 100,
         "min_exposure": 100,
-        "formats": ["png", "pdf"],
+        "formats": [
+          "png",
+          "pdf"
+        ],
         "dpi": 300
       }
     },
@@ -925,7 +1161,10 @@
         "max_nrl": 240,
         "ir_prominence": 0.05,
         "seed": 0,
-        "formats": ["png", "pdf"],
+        "formats": [
+          "png",
+          "pdf"
+        ],
         "dpi": 300
       },
       "spacing_homotypy": {
@@ -934,9 +1173,20 @@
         "min_pairs": 200,
         "min_pairs_bin": 50,
         "seed": 8,
-        "formats": ["png", "pdf"],
+        "formats": [
+          "png",
+          "pdf"
+        ],
         "dpi": 300
       }
+    },
+    "vep": {
+      "vep_cache": "/data/16T/Database/.vep",
+      "species": null,
+      "assembly": null,
+      "custom_gtf": null,
+      "custom_fasta": null,
+      "unit_vcf_dict": {}
     }
   },
   "genome": {
@@ -960,7 +1210,10 @@
         "sat_arrays_bed": null,
         "repeat_universe_bed": null,
         "alphasat_panel": null,
-        "sex_chroms": ["X", "Y"],
+        "sex_chroms": [
+          "X",
+          "Y"
+        ],
         "chrom_alias": {
           "1": "chr1",
           "2": "chr2",
@@ -1007,7 +1260,10 @@
         "sat_arrays_bed": "/data/16T/Database/Reference/mulatta/NCBI/Mmul_T2T/Mmul_T2T.sat_arrays.bed",
         "repeat_universe_bed": "/data/16T/Database/Reference/mulatta/NCBI/Mmul_T2T/repeat_universe.bed",
         "alphasat_panel": "/data/16T/Database/Reference/mulatta/NCBI/Mmul_T2T/Mmul_T2T.alphasat_panel_k17.npz",
-        "sex_chroms": ["NC_133426.1", "NC_133427.1"],
+        "sex_chroms": [
+          "NC_133426.1",
+          "NC_133427.1"
+        ],
         "chrom_alias": {
           "NC_133406.1": "chr1",
           "NC_133407.1": "chr2",
@@ -1051,7 +1307,10 @@
         "sat_arrays_bed": null,
         "repeat_universe_bed": null,
         "alphasat_panel": null,
-        "sex_chroms": ["chrX", "chrY"],
+        "sex_chroms": [
+          "chrX",
+          "chrY"
+        ],
         "chrom_alias": null
       },
       "T2T_mhaESC_v1.5": {
@@ -1074,7 +1333,10 @@
         "sat_arrays_bed": "/data/16T/Database/Reference/mouse/NCBI/T2T_mhaESC_v1.5/T2T_mhaESC_v1.5.sat_arrays.bed",
         "repeat_universe_bed": "/data/16T/Database/Reference/mouse/NCBI/T2T_mhaESC_v1.5/repeat_universe.bed",
         "alphasat_panel": "/data/16T/Database/Reference/mouse/NCBI/T2T_mhaESC_v1.5/majorsat_panel_k17.npz",
-        "sex_chroms": ["CM166267.1", "CM166268.1"],
+        "sex_chroms": [
+          "CM166267.1",
+          "CM166268.1"
+        ],
         "chrom_alias": {
           "CM166248.1": "chr1",
           "CM166249.1": "chr2",
@@ -1118,7 +1380,10 @@
         "sat_arrays_bed": null,
         "repeat_universe_bed": null,
         "alphasat_panel": null,
-        "sex_chroms": ["chrX", "chrY"],
+        "sex_chroms": [
+          "chrX",
+          "chrY"
+        ],
         "chrom_alias": null
       }
     }
@@ -1160,7 +1425,8 @@
     "sigtest": "/data/16T/Database/env/sv/sv.sif",
     "telomere": "/data/16T/Database/env/telomere/telomere.sif",
     "centromere": "/data/16T/Database/env/centromere/centromere.sif",
-    "hifiasm": "/data/16T/Database/env/centromere/centromere.sif"
+    "hifiasm": "/data/16T/Database/env/centromere/centromere.sif",
+    "vep": "/data/16T/Database/env/burden/burden.sif"
   },
   "resources": {
     "default": {

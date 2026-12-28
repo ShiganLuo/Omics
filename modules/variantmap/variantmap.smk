@@ -87,7 +87,7 @@ rule variantmap_te:
             if not params.vcf_map:
                 raise ValueError(
                     "sample_vep_vcf_dict is empty: set Params.variantmap."
-                    "sample_vep_vcf_dict (sample -> burden <sample>.vep.vcf), "
+                    "sample_vep_vcf_dict (sample -> vep module <sample>.vep.vcf), "
                     "then rerun.")
             if not params.group_map:
                 raise ValueError(
@@ -190,7 +190,7 @@ rule variantmap_program:
             if not params.vcf_map:
                 raise ValueError(
                     "sample_vep_vcf_dict is empty: set Params.variantmap."
-                    "sample_vep_vcf_dict (sample -> burden <sample>.vep.vcf), "
+                    "sample_vep_vcf_dict (sample -> vep module <sample>.vep.vcf), "
                     "then rerun.")
             if not params.group_map:
                 raise ValueError(

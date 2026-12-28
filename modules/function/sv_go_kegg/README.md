@@ -1,7 +1,7 @@
 # function/sv_go — SV-affected genes GO/KEGG enrichment (macaque-aware)
 
 GO/KEGG enrichment over the gene list carried by a VEP-annotated SV tab
-(`<comparison>_annotated.tab`, produced by modules/sv `sv_exp_specific`).
+(`<comparison>.vep.tab`, produced by modules/vep from the comparison-specific SV VCF).
 Engine is `bin/sv_go-kegg.r` (clusterProfiler + `org.Hs/Mm/Mmu.eg.db`),
 so **macaque is a first-class species** (`-s macaque`, KEGG organism `mcc`).
 
@@ -13,7 +13,7 @@ comparison and gates it behind `Params.function.sv_go`.
 
 | key | meaning |
 | --- | --- |
-| `indir` | root containing `<comparison>/<comparison>_annotated.tab` (modules/sv outdir) |
+| `indir` | root containing `<comparison>/<comparison>.vep.tab` (vep module outdir) |
 | `comparisons` | comparison name map (from sample_params.comparisons; drives target registration) |
 
 ## Parameters (`Params.function.sv_go`)

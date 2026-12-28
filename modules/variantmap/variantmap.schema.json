@@ -23,7 +23,7 @@
     "type": "dict",
     "nullable": true,
     "required": false,
-    "description": "样本 -> burden 模块 VEP 注释 VCF(<sample>.vep.vcf)映射;te 与 program 两个分析共用同一规范 somatic 集"
+    "description": "样本 -> vep 模块 VEP 注释 VCF(<sample>.vep.vcf)映射;te 与 program 两个分析共用同一规范 somatic 集"
   },
   "sample_group_dict": {
     "type": "dict",

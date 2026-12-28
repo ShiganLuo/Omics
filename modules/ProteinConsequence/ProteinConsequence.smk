@@ -26,7 +26,7 @@ def pc_analyze_inputs(wildcards):
     if not sample_vep_vcf_dict:
         raise ValueError(
             "Missing sample_vep_vcf_dict: set Params.ProteinConsequence."
-            "sample_vep_vcf_dict (sample -> burden <sample>.vep.vcf), then rerun.")
+            "sample_vep_vcf_dict (sample -> vep module <sample>.vep.vcf), then rerun.")
     if not gtf:
         raise ValueError(
             "Missing GTF: set Params.ProteinConsequence.gtf "

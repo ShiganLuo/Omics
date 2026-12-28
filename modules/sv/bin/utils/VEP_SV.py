@@ -13,42 +13,9 @@ except ImportError:
 logger = setup_logger("VEP_SV", level=logging.INFO)
 
 class VEP_SV:
-    def __init__(self, vep_cache_dir, species="mus_musculus", assembly="GRCm39",
-                 custom_gtf=None, custom_fasta=None):
-        """
-        Initialize the VEP_SV analysis class.
-
-        Parameters
-        ----------
-        vep_cache_dir : str
-            Root directory for the VEP cache. Created automatically if it
-            does not exist.
-        species : str, optional
-            Species name used by VEP. Default is ``"mus_musculus"``.
-        assembly : str, optional
-            Genome assembly version. Default is ``"GRCm39"``.
-        custom_gtf : str, optional
-            Sorted, bgzipped, tabix-indexed GTF/GFF for a custom genome.
-            When set, VEP runs in ``--gtf`` mode and the Ensembl cache
-            (species/assembly/vep_install) is bypassed entirely -- custom
-            assemblies have no Ensembl cache.
-        custom_fasta : str, optional
-            Genome FASTA matching *custom_gtf* (required with it; VEP needs
-            it for HGVS/indel handling in custom mode).
-
-        Returns
-        -------
-        None
-        """
-        self.vep_cache_dir = str(Path(vep_cache_dir).expanduser().resolve())
-        self.species = species
-        self.assembly = assembly
-        self.custom_gtf = custom_gtf
-        self.custom_fasta = custom_fasta
-        
-        if not os.path.exists(self.vep_cache_dir):
-            os.makedirs(self.vep_cache_dir, exist_ok=True)
-            logger.info(f"Created VEP cache directory: {self.vep_cache_dir}")
+    def __init__(self):
+        """SV merge/extract helper (VEP annotation lives in modules/vep)."""
+        pass
 
 
     def _run_cmd(self, cmd:list):
@@ -221,66 +188,6 @@ class VEP_SV:
         self._run_cmd(cmd)
         logger.info(f"Extracted SVs (VEC={vec}) to: {out_vcf}")
 
-    def annotate_sv_vep(
-            self, 
-            in_vcf:str, 
-            outfile:str,
-            result_format:str = "vcf"
-        ):
-        """
-        Annotate structural variants using Ensembl VEP.
-
-        Uses the custom annotation source (``--gtf``/``--gff`` + ``--fasta``)
-        when one was configured for a custom genome; otherwise falls back to
-        the Ensembl cache, installing it first if the species cache
-        directory is missing. Runs VEP in offline mode with
-        ``--everything`` and ``--pick`` flags.
-
-        Parameters
-        ----------
-        in_vcf : str
-            Input VCF file containing SVs.
-        outfile : str
-            Output file path for annotated results.
-        result_format : str, optional
-            Output format passed to VEP via ``--{result_format}``.
-            Default is ``"vcf"``.
-
-        Returns
-        -------
-        None
-            Writes annotated output to *outfile*.
-        """
-        if self.custom_gtf:
-            if not self.custom_fasta:
-                raise ValueError(
-                    "custom_fasta (genome FASTA) is required together with "
-                    "custom_gtf for VEP custom annotation mode"
-                )
-            cmd = [
-                "vep", "-i", in_vcf, "-o", outfile,
-                "--gtf", self.custom_gtf,
-                "--fasta", self.custom_fasta,
-                "--format", "vcf", f"--{result_format}", "--force_overwrite",
-                "--everything", "--pick", "--per_gene"
-            ]
-        else:
-            species_cache = os.path.join(self.vep_cache_dir, self.species)
-            logger.info(species_cache)
-            if not os.path.isdir(species_cache):
-                logger.warning(f"Cache for {self.species} not found. Attempting install...")
-                self.vep_annotation_install()
-            cmd = [
-                "vep", "-i", in_vcf, "-o", outfile,
-                "--cache", "--dir_cache", self.vep_cache_dir,
-                "--species", self.species,
-                "--assembly", self.assembly,
-                "--format", "vcf", f"--{result_format}", "--force_overwrite",
-                "--everything", "--pick", "--per_gene", "--offline"
-            ]
-        self._run_cmd(cmd)
-        logger.info(f"VEP annotation finished: {outfile}")
-
 
 def read_vep_tab(
         table_file:str,
@@ -320,25 +227,3 @@ def read_vep_tab(
         raise ValueError(f"Header line starting with '{col_line_prefiex}' not found in {table_file}")
     df = pd.read_csv(table_file, sep='\t', skiprows=header_line)
     return df
-
-if __name__ == "__main__":
-    analysis = VEP_SV(
-        vep_cache_dir="/home/luosg/.vep",
-        species="mus_musculus",
-        assembly="GRCm39"
-    )
-    
-    raw_vcfs = [
-        "/disk5/luosg/Totipotent20251031/data/Pacbio/unphased/DMSO.sv.vcf.gz",
-        "/disk5/luosg/Totipotent20251031/data/Pacbio/unphased/PlaB.sv.vcf.gz"
-    ]
-    work_dir = "/disk5/luosg/Totipotent20251031/PacBio/SV"
-    os.makedirs(work_dir, exist_ok=True)
-
-    merged = os.path.join(work_dir, "merged_sv.vcf")
-    specific = os.path.join(work_dir, "PlaB_only.vcf")
-    annotated = os.path.join(work_dir, "PlaB_only_annotated.vcf")
-
-    analysis.merge_sv_survivor(raw_vcfs, merged)
-    analysis.extract_specific_sv(merged, specific, vec="01")
-    analysis.annotate_sv_vep(specific, annotated)

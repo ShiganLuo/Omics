@@ -46,9 +46,6 @@
     "sv": {
       "enabled": true,
       "exp_specific": {
-        "vep_cache": "/data/16T/Database/.vep",
-        "species": "mus_musculus",
-        "assembly": "GRCm39",
         "dist": 500
       },
       "circos": {
@@ -604,6 +601,14 @@
     "sexcheck": {
       "ratio_xy_threshold": null,
       "y_min_frac": null
+    },
+    "vep": {
+      "vep_cache": "/data/16T/Database/.vep",
+      "species": null,
+      "assembly": null,
+      "custom_gtf": null,
+      "custom_fasta": null,
+      "unit_vcf_dict": {}
     }
   },
   "genome": {
@@ -744,7 +749,8 @@
     "telomere": "/data/16T/Database/env/telomere/telomere.sif",
     "trgt": "/data/16T/Database/env/trgt/trgt.sif",
     "regionplot": "/data/16T/Database/env/regionplot/regionplot.sif",
-    "sexcheck": "/data/16T/Database/env/fragment_size/fragment_size.sif"
+    "sexcheck": "/data/16T/Database/env/fragment_size/fragment_size.sif",
+    "vep": "/data/16T/Database/env/burden/burden.sif"
   },
   "resources": {
     "default": {

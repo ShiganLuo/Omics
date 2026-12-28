@@ -12,7 +12,7 @@
 
 | 规则 | 范围 | 输入 | 输出 |
 |---|---|---|---|
-| `burden_snv_indel` | 单样本 | 过滤后体细胞 VCF（`sample_snv_vcf_dict`） | `{outdir}/{sample}/{sample}.snv_indel_burden.tsv` |
+| `burden_snv_indel` | 单样本 | VEP 注释后的体细胞 VCF（`sample_snv_vcf_dict`，来自 vep 模块） | `{outdir}/{sample}/{sample}.snv_indel_burden.tsv` |
 | `burden_sv` | 单样本 | 体细胞 SV VCF（`sample_sv_vcf_dict`） | `{outdir}/{sample}/{sample}.sv_burden.tsv` |
 | `burden_cnv` | 单样本 | CNVkit `.cns`（`sample_cnv_dict`） | `{outdir}/{sample}/{sample}.cnv_burden.tsv` |
 | `burden_aggregate` | 全组 | 以上全部单样本 TSV | `{outdir}/burden_summary.tsv` |
@@ -29,11 +29,9 @@ SNV/InDel 按**等位基因（ALT）**计数，多等位位点逐个 ALT 拆开�
 1. **染色体宇宙**：只数标准常染色体（人 1–22、小鼠 1–19）；`include_sex_chroms`
    打开时加上 X/Y。计数与分母用同一宇宙。
 2. **FILTER**：默认只数 `PASS` 或 `.`；`--include-filtered` 可放开。
-3. **后果白名单**（`annotate` 模式，默认开）：记录必须带 VEP `CSQ` 注释（先跑
-   `bin/vep_ann.py` 离线 cache 注释，注释副本留存为 `<sample>.vep.vcf`；species/assembly
-   cache 缺失时自动调用 `vep_install` 下载，自定义基因组可经 `genome.custom_gtf` /
-   `genome.custom_fasta` 走 VEP `--gtf`/`--fasta` 模式绕过 cache），该 ALT
-   的 CSQ Consequence 与白名单有交集才计入。白名单 =
+3. **后果白名单**（`annotate` 模式，默认开）：记录必须带 VEP `CSQ` 注释（输入
+   VCF 由独立的 `vep` 模块预先注释为 `<sample>.vep.vcf`），该 ALT 的
+   CSQ Consequence 与白名单有交集才计入。白名单 =
    {transcript_ablation, splice_acceptor_variant, splice_donor_variant,
    stop_gained, frameshift_variant, stop_lost, start_lost, feature_elongation,
    feature_truncation, inframe_insertion, inframe_deletion, missense_variant,
@@ -136,23 +134,17 @@ altered 长度和基因数为主。
 | `Params.burden.include_sex_chroms` | 是否把 X/Y 计入（默认 false，只数常染色体） |
 | `Params.burden.include_filtered` | 是否计入 FILTER 非 PASS 的记录（默认 false） |
 | `Params.burden.min_abs_log2` | 无 `call` 列时 CNV altered 阈值（默认 0.3） |
-| `Params.burden.annotate` | VEP 注释 + 有意义变异过滤（默认 true） |
-| `Params.burden.vep_cache` | VEP cache 根目录（默认 `~/.vep`） |
-| `Params.burden.vep_species` | VEP 物种名（node.py 按 genome 自动填） |
-| `Params.burden.vep_assembly` | VEP 组装名（node.py 按 genome 自动填） |
+| `Params.burden.annotate` | 按输入 VCF 的 VEP CSQ 做有意义变异过滤（默认 true；输入须已由 vep 模块注释） |
 | `genome.targets` | 捕获靶区 BED，优先作为 per-Mb 分母 |
 | `genome.gtf` | 基因注释 GTF，特征合并长度作为分母 |
-| `genome.custom_gtf` | 自定义基因组 GTF/GFF（bgzip+tabix，VEP `--gtf` 模式，绕过 Ensembl cache） |
-| `genome.custom_fasta` | 自定义基因组 FASTA（与 `genome.custom_gtf` 配套） |
 
 ## 独立 CLI
 
 ```bash
-# TMB：VEP 注释 + 有意义变异过滤（默认）
+# TMB：输入 VEP 注释后的 VCF（由 modules/vep 生成），按 CSQ 白名单过滤（默认）
 python modules/burden/bin/burden.py snv-indel \
-    -i somatic_snv_indel/E14-1_vs_KSR-1/E14-1_vs_KSR-1.filtered.vcf.gz \
-    -s KSR-1 -o KSR-1.snv_indel_burden.tsv -b targets.bed -v 0.05 \
-    -c ~/.vep -p mus_musculus -y GRCm39
+    -i E14-1_vs_KSR-1.vep.vcf \
+    -s KSR-1 -o KSR-1.snv_indel_burden.tsv -b targets.bed -v 0.05
 
 # 不注释：通过过滤的等位基因全部计入
 python modules/burden/bin/burden.py snv-indel \

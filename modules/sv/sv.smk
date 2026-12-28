@@ -7,6 +7,7 @@ indir = config.get("indir") or "input"
 outdir = config.get("outdir") or "output"
 logdir = config.get("logdir") or "log"
 logdir_combine = config.get("logdir_combine", logdir)
+vep_outdir = config.get("vep_outdir") or outdir
 comparisons = config.get("comparisons", {})
 comparison_names = list(comparisons)
 vcf_dir = config.get("vcf_dir", "")
@@ -52,14 +53,80 @@ def sv_exp_specific_inputs(wildcards):
     }
 
 
-rule sv_exp_specific:
-    """Run experiment-specific SV analysis: merge, extract, annotate, plot, TE enrichment."""
+rule sv_exp_specific_prepare:
+    """Merge + extract experiment-specific SVs (no VEP annotation)."""
     input:
         unpack(sv_exp_specific_inputs),
     output:
         merged_vcf = outdir + "/{comparison}/{comparison}_merged.vcf",
         specific_vcf = outdir + "/{comparison}/{comparison}_only.vcf",
-        annotated_tab = outdir + "/{comparison}/{comparison}_annotated.tab",
+        control_vcf = outdir + "/{comparison}/{comparison}_control_callset.vcf",
+    log:
+        logdir + "/{comparison}/sv_exp_specific_prepare.log"
+    threads: rule_res("sv_exp_specific_prepare").get("threads", 1)
+    benchmark: logdir + "/{comparison}/sv_exp_specific_prepare.benchmark.tsv",
+    resources:
+        mem_mb = lambda wildcards, input, attempt: rule_res(
+            "sv_exp_specific_prepare", input_size=input_size_mb(input),
+            attempt=attempt).get("mem_mb", 8000),
+    params:
+        script = os.path.join(ROOT_DIR, "modules/sv/bin/exp_specific.py"),
+        dist = config.get("Params", {}).get("sv", {}).get("exp_specific", {}).get("dist", 500),
+    conda:
+        "sv.yaml"
+    container:
+        sif("sv.yaml", "sv_exp_specific_prepare")
+    run:
+        log_path = str(log)
+        open(log_path, "a").close()
+        rule_logger = setup_logger("sv_exp_specific_prepare", log_file=log_path)
+        start_ts = time.time()
+        try:
+            current_time = time.strftime("%Y%m%d_%H%M%S", time.localtime())
+            rule_logger.info(
+                f"Start sv_exp_specific_prepare for comparison {wildcards.comparison} at {current_time}")
+            sample_outdir = os.path.dirname(str(output.merged_vcf))
+            os.makedirs(sample_outdir, exist_ok=True)
+            outprefix = os.path.join(sample_outdir, wildcards.comparison)
+            script = receipt_script(f"sv_exp_specific_prepare_{wildcards.comparison}_{current_time}.sh")
+            plain_script = os.path.join(sample_outdir, f"sv_exp_specific_prepare_{wildcards.comparison}.sh")
+            cmd = [
+                "python", params.script, "--stage", "prepare",
+                "-c", *list(input.control_vcfs),
+                "-e", *list(input.experiment_vcfs),
+                "-o", outprefix,
+                "-d", str(params.dist),
+            ]
+            with open(script, "w") as f:
+                f.write("#!/bin/bash\nset -euo pipefail\n")
+                f.write(f"export OMP_NUM_THREADS={threads}\n")
+                f.write(f"export OPENBLAS_NUM_THREADS={threads}\n")
+                f.write(f"export MKL_NUM_THREADS={threads}\n")
+                f.write(f"export NUMBA_NUM_THREADS={threads}\n")
+                f.write(f"export VECLIB_MAXIMUM_THREADS={threads}\n")
+                f.write(" ".join(shlex.quote(str(x)) for x in cmd) + "\n")
+            rule_logger.info("Executing: " + " ".join(shlex.quote(str(x)) for x in cmd))
+            shutil.copyfile(script, plain_script)
+            if SCRIPT_ONLY:
+                script_only_touch(output)
+            else:
+                shell(f"bash {plain_script} >> {log_path} 2>&1")
+        except Exception as e:
+            rule_logger.error(f"Error occurred during sv_exp_specific_prepare for comparison {wildcards.comparison}: {e}\n")
+            raise RuntimeError(f"Error occurred during sv_exp_specific_prepare for comparison {wildcards.comparison}: {e}, you can check the log file {log_path} for more details.\n")
+        finally:
+            elapsed = time.time() - start_ts
+            rule_logger.info(f"sv_exp_specific_prepare for comparison {wildcards.comparison} finished at "
+                             f"{time.strftime('%Y%m%d_%H%M%S', time.localtime())} "
+                             f"(elapsed {elapsed:.1f}s)")
+
+
+rule sv_exp_specific:
+    """Analyze experiment-specific SVs: summary plots + TE enrichment."""
+    input:
+        specific_vcf = outdir + "/{comparison}/{comparison}_only.vcf",
+        control_vcf = outdir + "/{comparison}/{comparison}_control_callset.vcf",
+    output:
         repeatmasker_done = outdir + "/{comparison}/repeatmasker/repeatmasker.done",
         statistics_done = outdir + "/{comparison}/statistics/statistics.done",
     log:
@@ -72,13 +139,7 @@ rule sv_exp_specific:
             attempt=attempt).get("mem_mb", 8000),
     params:
         script = os.path.join(ROOT_DIR, "modules/sv/bin/exp_specific.py"),
-        vep_cache = config.get("Params", {}).get("sv", {}).get("exp_specific", {}).get("vep_cache", "~/.vep"),
-        species = config.get("Params", {}).get("sv", {}).get("exp_specific", {}).get("species", "mus_musculus"),
-        assembly = config.get("Params", {}).get("sv", {}).get("exp_specific", {}).get("assembly", "GRCm39"),
-        custom_gtf = config.get("genome", {}).get("custom_gtf", ""),
-        custom_fasta = config.get("genome", {}).get("custom_fasta", ""),
         te_lib = config.get("genome", {}).get("te_lib", ""),
-        dist = config.get("Params", {}).get("sv", {}).get("exp_specific", {}).get("dist", 500),
         formats = _formats_sv_exp_specific,
         dpi = config.get("Params", {}).get("sv", {}).get("sv_exp_specific", {}).get("dpi", 300),
     conda:
@@ -93,7 +154,7 @@ rule sv_exp_specific:
         try:
             current_time = time.strftime("%Y%m%d_%H%M%S", time.localtime())
             rule_logger.info(f"Start sv_exp_specific for comparison {wildcards.comparison} at {current_time}")
-            sample_outdir = os.path.dirname(str(output.merged_vcf))
+            sample_outdir = os.path.dirname(str(input.specific_vcf))
             os.makedirs(sample_outdir, exist_ok=True)
             outprefix = os.path.join(sample_outdir, wildcards.comparison)
             script = receipt_script(f"sv_exp_specific_{wildcards.comparison}_{current_time}.sh")
@@ -102,21 +163,10 @@ rule sv_exp_specific:
             for fmt in params.formats:
                 fmt_args += ["-f", fmt]
             cmd = [
-                "python", params.script,
-                "-c", *list(input.control_vcfs),
-                "-e", *list(input.experiment_vcfs),
+                "python", params.script, "--stage", "analyze",
                 "-o", outprefix,
-                "-d", str(params.dist),
-                "--vep_cache", params.vep_cache,
-                "--species", params.species,
-                "--assembly", params.assembly,
-                "--annotate_format", "tab",
                 "--dpi", str(params.dpi),
             ] + fmt_args
-            if params.custom_gtf:
-                cmd += ["--custom_gtf", params.custom_gtf]
-                if params.custom_fasta:
-                    cmd += ["--custom_fasta", params.custom_fasta]
             if params.te_lib:
                 cmd += ["--te_lib", params.te_lib]
             with open(script, "w") as f:
@@ -140,7 +190,6 @@ rule sv_exp_specific:
         except Exception as e:
             rule_logger.error(f"Error occurred during sv_exp_specific for comparison {wildcards.comparison}: {e}\n")
             raise RuntimeError(f"Error occurred during sv_exp_specific for comparison {wildcards.comparison}: {e}, you can check the log file {log_path} for more details.\n")
-
         finally:
             elapsed = time.time() - start_ts
             rule_logger.info(f"sv_exp_specific for comparison {wildcards.comparison} finished at "
@@ -375,7 +424,7 @@ rule sv_diff_analysis:
 rule sv_oncoprint:
     """Generate OncoPrint plot from annotated SVs, COSMIC genes, and DESeq2 results."""
     input:
-        annotated_tabs = expand(outdir + "/{comp}/{comp}_annotated.tab", comp=comparison_names),
+        annotated_tabs = expand(vep_outdir + "/{comp}/{comp}.vep.tab", comp=comparison_names),
         cosmic_file = lambda wildcards: _require(config.get("Params", {}).get("sv", {}).get("oncoprint", {}).get("cosmic_file"), "Params.sv.oncoprint.cosmic_file", "sv"),
     output:
         oncoprint_matrix = outdir + "/sv_oncoprint/oncoprint_matrix.csv",
@@ -1173,7 +1222,7 @@ rule sv_tra_bp_motif_figures:
 rule sv_result:
     """Aggregate all SV analysis outputs as dependency endpoint."""
     input:
-        annotated_tabs = expand(outdir + "/{comp}/{comp}_annotated.tab", comp=comparison_names),
+        annotated_tabs = expand(vep_outdir + "/{comp}/{comp}.vep.tab", comp=comparison_names),
         repeatmasker_done = expand(outdir + "/{comp}/repeatmasker/repeatmasker.done", comp=comparison_names),
         statistics_done = expand(outdir + "/{comp}/statistics/statistics.done", comp=comparison_names),
         circos_done = expand(outdir + "/{comp}/circos/circos.done", comp=comparison_names),

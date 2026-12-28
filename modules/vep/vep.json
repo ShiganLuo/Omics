@@ -1,0 +1,24 @@
+{
+  "indir": "input",
+  "outdir": "output",
+  "logdir": "log",
+  "ROOT_DIR": ".",
+  "unit_vcf_dict": {
+    "sample1": "path/to/sample1.vcf"
+  },
+  "Params": {
+    "vep": {
+      "vep_cache": "/data/16T/Database/.vep",
+      "species": "mus_musculus",
+      "assembly": "GRCm39",
+      "custom_gtf": null,
+      "custom_fasta": null,
+      "formats": [
+        "vcf"
+      ]
+    }
+  },
+  "env": {
+    "vep": "/data/16T/Database/env/burden/burden.sif"
+  }
+}

@@ -17,25 +17,21 @@ VALID_FORMATS = ("png", "pdf", "svg", "ps", "eps", "tif", "tiff", "jpg",
                  "jpeg", "pgf", "raw", "rgba")
 
 
-def run_exp_specific_annotation(
+def run_exp_specific_prepare(
     ctrl_vcfs:List[str],
     exp_vcfs:List[str],
     outprefix:str,
-    vep_cache: str = "~/.vep",
-    species: str = "mus_musculus",
-    assembly: str = "GRCm39",
-    custom_gtf: Optional[str] = None,
-    custom_fasta: Optional[str] = None,
     dist:int = 500,
-    min_support:int = 1,
-    annotate_format:str = "vcf"
+    min_support:int = 1
 ):
-    """Identify and annotate experiment-specific SVs using a VEP-based pipeline.
+    """Identify experiment-specific SVs (merge + extract; no VEP annotation).
 
     Merges control and experiment VCFs via SURVIVOR (controls first,
-    experiments second), extracts SVs supported by EVERY experiment sample
-    and no control sample (SUPP_VEC = ``"0" * n_ctrl + "1" * n_exp``), and
-    annotates them with VEP. Output format can be VCF or tab-delimited.
+    experiments second) and extracts SVs supported by EVERY experiment
+    sample and no control sample (SUPP_VEC = ``"0" * n_ctrl + "1" * n_exp``).
+    Writing ``<outprefix>_control_callset.vcf`` gives downstream TE
+    enrichment a deterministic background callset. VEP annotation is
+    performed by the standalone vep module.
 
     Parameters
     ----------
@@ -44,48 +40,28 @@ def run_exp_specific_annotation(
     exp_vcfs : list of str
         Experiment sample VCF paths (one per sample; replicate groups allowed).
     outprefix : str
-        Prefix for all output files (merged, specific, annotated).
-    vep_cache : str, optional
-        Path to the VEP cache directory. Default is ``"~/.vep"``.
-    species : str, optional
-        Species name for VEP annotation. Default is ``"mus_musculus"``.
-    assembly : str, optional
-        Genome assembly for VEP annotation. Default is ``"GRCm39"``.
+        Prefix for merged/specific/control-callset outputs.
     dist : int, optional
         Distance threshold (bp) for SURVIVOR merging. Default is 500.
     min_support : int, optional
         Minimum sample support for SURVIVOR merging. Default is 1.
-    annotate_format : str, optional
-        Output format for VEP annotation (``"vcf"`` or ``"tab"``).
-        Default is ``"vcf"``.
 
     Returns
     -------
-    tuple of (str, str)
-        Path to the annotated file containing experiment-specific SVs with
-        VEP annotations, and path to the control callset VCF (the TE
-        enrichment background): the single control VCF when one control is
-        given, otherwise a SURVIVOR merge of the control VCFs
-        (``<outprefix>_control_merged.vcf``).
+    str
+        Path to the control callset VCF (the TE enrichment background):
+        ``<outprefix>_control_callset.vcf`` (copy of the single control VCF
+        or a SURVIVOR merge of multiple controls).
     """
-
     outdir = os.path.dirname(outprefix)
     os.makedirs(outdir, exist_ok=True)
 
-    analysis = VEP_SV(
-        vep_cache_dir=vep_cache,
-        species=species,
-        assembly=assembly,
-        custom_gtf=custom_gtf,
-        custom_fasta=custom_fasta
-    )
-
+    analysis = VEP_SV()
 
     merged_vcf = f"{outprefix}_merged.vcf"
     specific_vcf = f"{outprefix}_only.vcf"
-    annotated_file = f"{outprefix}_annotated.{annotate_format}"
 
-    logger.info(">>> Starting Pipeline: Merge -> Extract -> Annotate")
+    logger.info(">>> Starting Pipeline: Merge -> Extract")
 
     raw_inputs = list(ctrl_vcfs) + list(exp_vcfs)
     analysis.merge_sv_survivor(raw_inputs, merged_vcf, dist=dist, min_support=min_support)
@@ -93,17 +69,15 @@ def run_exp_specific_annotation(
     vec = "0" * len(ctrl_vcfs) + "1" * len(exp_vcfs)
     analysis.extract_specific_sv(merged_vcf, specific_vcf, vec=vec)
 
-    analysis.annotate_sv_vep(specific_vcf, annotated_file, result_format=annotate_format)
-
+    control_callset = f"{outprefix}_control_callset.vcf"
     if len(ctrl_vcfs) == 1:
-        control_callset = ctrl_vcfs[0]
+        import shutil
+        shutil.copyfile(ctrl_vcfs[0], control_callset)
     else:
-        control_callset = f"{outprefix}_control_merged.vcf"
         analysis.merge_sv_survivor(list(ctrl_vcfs), control_callset, dist=dist, min_support=min_support)
 
-    logger.info(f">>> Pipeline Finished. Annotated VCF: {annotated_file}")
-
-    return annotated_file, control_callset
+    logger.info(f">>> Pipeline Finished. Specific VCF: {specific_vcf}")
+    return control_callset
 
 def run_vcf_analysis(
         vcf:str,
@@ -326,49 +300,48 @@ def main():
     None
     """
     paraser = argparse.ArgumentParser(description="PlaB specific SV analysis pipeline")
-    paraser.add_argument("-c","--ctrl_vcf",type=str,nargs="+",required=True,help="control sample VCF path(s)")
-    paraser.add_argument("-e","--exp_vcf",type=str,nargs="+",required=True,help="experiment sample VCF path(s)")
-    paraser.add_argument("-o","--outprefix",type=str,required=True,help="out prefix for merged, specific, and annotated files")
+    paraser.add_argument("--stage", choices=["prepare", "analyze", "all"],
+                         default="all",
+                         help="prepare(merge+extract) / analyze(plots+TE enrichment) / all")
+    paraser.add_argument("-c","--ctrl_vcf",type=str,nargs="+",default=None,help="control sample VCF path(s)")
+    paraser.add_argument("-e","--exp_vcf",type=str,nargs="+",default=None,help="experiment sample VCF path(s)")
+    paraser.add_argument("-o","--outprefix",type=str,required=True,help="out prefix for merged, specific, and control-callset files")
     paraser.add_argument("-d","--dist",type=int,default=500,help="SURVIVOR merge distance threshold")
-    paraser.add_argument("--vep_cache",type=str,default="~/.vep",help="VEP cache directory")
-    paraser.add_argument("--species",type=str,default="mus_musculus",help="species name for VEP annotation")
-    paraser.add_argument("--assembly",type=str,default="GRCm39",help="genome assembly for VEP annotation")
-    paraser.add_argument("--annotate_format",type=str,choices=["vcf","tab"],default="tab",help="output format for VEP annotation")
-    paraser.add_argument("--custom_gtf",type=str,default=None,help="sorted bgzipped tabix-indexed GTF/GFF for custom genomes (bypasses the Ensembl cache)")
-    paraser.add_argument("--custom_fasta",type=str,default=None,help="genome FASTA matching --custom_gtf (required with it)")
     paraser.add_argument("--te_lib",type=str,default=None,help="RepeatMasker library FASTA for TE annotation (for species whose Dfam partition is absent from the container, e.g. mouse)")
     paraser.add_argument("-f","--format",action="append",dest="formats",metavar="FMT",help="Image output format (png, pdf, svg, ...). Can be specified multiple times. Default: png.")
     paraser.add_argument("--dpi",type=int,default=300,help="Image resolution in dots per inch (default: 300)")
     args = paraser.parse_args()
 
-    annotated_file, control_callset = run_exp_specific_annotation(
-        ctrl_vcfs=args.ctrl_vcf,
-        exp_vcfs=args.exp_vcf,
-        outprefix=args.outprefix,
-        vep_cache=args.vep_cache,
-        species=args.species,
-        assembly=args.assembly,
-        custom_gtf=args.custom_gtf,
-        custom_fasta=args.custom_fasta,
-        dist=args.dist,
-        annotate_format=args.annotate_format,
-    )
+    if args.stage in ("prepare", "all"):
+        if not args.ctrl_vcf or not args.exp_vcf:
+            paraser.error("--stage prepare/all requires -c/--ctrl_vcf and -e/--exp_vcf")
+        run_exp_specific_prepare(
+            ctrl_vcfs=args.ctrl_vcf,
+            exp_vcfs=args.exp_vcf,
+            outprefix=args.outprefix,
+            dist=args.dist,
+        )
 
-    outdir = os.path.dirname(args.outprefix)
-    run_vcf_analysis(
-        vcf=f"{args.outprefix}_only.vcf",
-        out_dir=outdir,
-        image_formats=args.formats,
-        dpi=args.dpi
-    )
-    run_exp_enricher(
-        vcf_01=f"{args.outprefix}_only.vcf",
-        vcf_1x=control_callset,
-        out_dir=f"{outdir}/repeatmasker",
-        te_lib=args.te_lib,
-        image_formats=args.formats,
-        dpi=args.dpi
-    )
+    if args.stage in ("analyze", "all"):
+        outdir = os.path.dirname(args.outprefix)
+        control_callset = f"{args.outprefix}_control_callset.vcf"
+        if not os.path.isfile(control_callset):
+            raise FileNotFoundError(
+                f"control callset not found: {control_callset}; run --stage prepare first")
+        run_vcf_analysis(
+            vcf=f"{args.outprefix}_only.vcf",
+            out_dir=outdir,
+            image_formats=args.formats,
+            dpi=args.dpi
+        )
+        run_exp_enricher(
+            vcf_01=f"{args.outprefix}_only.vcf",
+            vcf_1x=control_callset,
+            out_dir=f"{outdir}/repeatmasker",
+            te_lib=args.te_lib,
+            image_formats=args.formats,
+            dpi=args.dpi
+        )
 
 if __name__ == "__main__":
     main()

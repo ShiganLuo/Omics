@@ -72,9 +72,6 @@
     "sv": {
       "enabled": true,
       "exp_specific": {
-        "vep_cache": "/data/16T/Database/.vep",
-        "species": "mus_musculus",
-        "assembly": "GRCm39",
         "dist": 500
       },
       "tra_te": {
@@ -133,10 +130,7 @@
         "gtf_feature": "exon",
         "include_sex_chroms": false,
         "include_filtered": false,
-        "annotate": true,
-        "vep_cache": "~/.vep",
-        "vep_species": null,
-        "vep_assembly": null
+        "annotate": true
       },
       "burden_cnv": {
         "min_abs_log2": 0.3
@@ -222,6 +216,14 @@
       "gtf": "/data/16T/Database/Reference/mouse/GENCODE/GRCm39/gencode.vM38.primary_assembly.basic.annotation.gtf",
       "structures_dir": "/data/16T/Database/Reference/mouse/AlphaFold",
       "dpi": 300
+    },
+    "vep": {
+      "vep_cache": "/data/16T/Database/.vep",
+      "species": null,
+      "assembly": null,
+      "custom_gtf": null,
+      "custom_fasta": null,
+      "unit_vcf_dict": {}
     }
   },
   "genome": {
@@ -334,7 +336,8 @@
     "Mutation_report": "/data/16T/Database/env/report/report.sif",
     "sexcheck": "/data/16T/Database/env/fragment_size/fragment_size.sif",
     "variantmap": "/data/16T/Database/env/spectrum/spectrum.sif",
-    "ProteinConsequence": "/data/16T/Database/env/ProteinConsequence/ProteinConsequence.sif"
+    "ProteinConsequence": "/data/16T/Database/env/ProteinConsequence/ProteinConsequence.sif",
+    "vep": "/data/16T/Database/env/burden/burden.sif"
   },
   "resources": {
     "default": {

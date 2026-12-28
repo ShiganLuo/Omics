@@ -591,6 +591,28 @@ use rule cnvkit_reference from cnvkit as DR_cnvkit_reference
 use rule cnvkit_batch from cnvkit as DR_cnvkit_batch
 use rule cnvkit_paired from cnvkit as DR_cnvkit_paired
 
+vep_outdir = f"{outdir}/DNA/stability/vep"
+_vep_user_params = dict(config.get("Params", {}).get("vep", {}))
+_vep_unit_vcf_dict = _vep_user_params.pop("unit_vcf_dict", {})
+vep_config = {
+    "resources": config.get("resources", {}),
+    "ROOT_DIR": ROOT_DIR,
+    "OUTDIR_ROOT": outdir,
+    "env": config.get("env", {}),
+    "outdir": vep_outdir,
+    "logdir": f"{logdir}/sample",
+    "logdir_combine": f"{logdir}/group",
+    "unit_vcf_dict": _vep_unit_vcf_dict,
+    "Params": {
+        "vep": _vep_user_params
+    },
+}
+module vep:
+    snakefile: "../modules/vep/vep.smk"
+    config: vep_config
+logger.debug(f"DR vep_config: {vep_config}")
+use rule vep_annotate from vep as DR_vep_annotate
+
 burden_config = {
     "resources": config.get("resources", {}),
     "ROOT_DIR": ROOT_DIR,
@@ -975,6 +997,7 @@ sv_config = {
     "env": config.get("env", {}),
     "indir": manta_config["outdir"],
     "outdir": sv_outdir,
+    "vep_outdir": f"{outdir}/DNA/stability/vep",
     "logdir": f"{logdir}/sample",
     "logdir_combine": f"{logdir}/group",
     "comparisons": comparisons_dna_flat,
@@ -999,6 +1022,7 @@ module sv:
     snakefile: "../modules/sv/sv.smk"
     config: sv_config
 logger.debug(f"DR sv_config: {sv_config}")
+use rule sv_exp_specific_prepare from sv as DR_sv_exp_specific_prepare
 use rule sv_exp_specific from sv as DR_sv_exp_specific
 use rule sv_tra_te from sv as DR_sv_tra_te
 use rule sv_tra_event_checkpoint from sv as DR_sv_tra_event_checkpoint

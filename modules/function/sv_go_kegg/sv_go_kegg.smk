@@ -14,7 +14,7 @@ if isinstance(sg_formats, str):
 rule sv_go_kegg:
     """GO/KEGG enrichment for one comparison's SV-affected gene list."""
     input:
-        annotated_tab=indir + "/{comparison}/{comparison}_annotated.tab"
+        annotated_tab=indir + "/{comparison}/{comparison}.vep.tab"
     output:
         genes=outdir + "/{comparison}/sv_go_kegg/sv_genes.txt",
         go_csv=outdir + "/{comparison}/sv_go_kegg/go_enrichment.csv",
@@ -59,7 +59,7 @@ rule sv_go_kegg:
                 raise FileNotFoundError(
                     f"VEP-annotated SV tab not found: {input.annotated_tab} — "
                     "expected the modules/sv layout "
-                    "<indir>/<comparison>/<comparison>_annotated.tab")
+                    "<indir>/<comparison>/<comparison>.vep.tab")
             sample_outdir = os.path.dirname(str(output.genes))
             os.makedirs(sample_outdir, exist_ok=True)
 

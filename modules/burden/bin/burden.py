@@ -10,11 +10,11 @@ Three burden metrics from three caller outputs, plus a summary merger:
 * ``cnv``: copy-number burden from a CNVkit ``.cns`` segment table.
 * ``aggregate``: merge per-sample burden tables into one summary TSV.
 
-The ``snv-indel`` step annotates the input VCF with Ensembl VEP (via
-``bin/vep_ann.py``, cache-based offline) and counts only meaningful —
-protein-impacting or core-splice — variants (VEP consequence whitelist).
-This annotation + filtering is switchable and ON by default: ``--no-annotate``
-skips VEP and counts every passing allele without consequence filtering.
+The ``snv-indel`` step consumes a VEP-annotated VCF (produced by the
+standalone ``vep`` module) and counts only meaningful — protein-impacting or
+core-splice — variants (VEP consequence whitelist). This consequence
+filtering is ON by default; ``--no-annotate`` counts every passing allele
+without consequence filtering (input VCF need not carry CSQ).
 
 Denominator for the per-megabase rates (``snv-indel`` only), resolved in
 precedence order: ``--targets-bed`` (captured territory) > ``--gtf``
@@ -23,7 +23,7 @@ counting and territory computation share the same chromosome universe
 (canonical human/mouse autosomes, optionally plus X/Y).
 
 Usage:
-    python burden.py snv-indel -i pair.filtered.vcf.gz -s TUMOR \\
+    python burden.py snv-indel -i pair.annotated.vep.vcf -s TUMOR \\
         -o TUMOR.snv_indel_burden.tsv -b targets.bed -v 0.05
     python burden.py snv-indel -i pair.filtered.vcf.gz -s TUMOR \\
         -o TUMOR.raw_burden.tsv --no-annotate
@@ -46,7 +46,6 @@ from typing import IO, NamedTuple, Optional, Sequence
 import pandas as pd
 
 from LogUtil import setup_logger
-from vep_ann import VEP_Annotation
 
 INCLUDE_CONSEQUENCES = {
     "transcript_ablation",
@@ -73,9 +72,6 @@ DEFAULT_MIN_VAF = 0.05
 DEFAULT_SIZE_MB = 34.0
 DEFAULT_GTF_FEATURE = "exon"
 DEFAULT_MIN_ABS_LOG2 = 0.3
-DEFAULT_VEP_CACHE = "~/.vep"
-DEFAULT_VEP_SPECIES = "mus_musculus"
-DEFAULT_VEP_ASSEMBLY = "GRCm39"
 
 
 logger = setup_logger("Burden", stream=sys.stdout)
@@ -598,24 +594,18 @@ def run_snv_indel(vcf: str,
                   gtf: Optional[str] = None,
                   gtf_feature: str = DEFAULT_GTF_FEATURE,
                   annotate: bool = True,
-                  vep_cache: str = DEFAULT_VEP_CACHE,
-                  vep_species: str = DEFAULT_VEP_SPECIES,
-                  vep_assembly: str = DEFAULT_VEP_ASSEMBLY,
-                  vep_custom_gtf: Optional[str] = None,
-                  vep_custom_fasta: Optional[str] = None,
                   include_sex: bool = False,
                   include_filtered: bool = False) -> None:
     """Compute SNV/InDel burden and TMB for one filtered somatic VCF.
 
-    With ``annotate`` (default) the VCF is first annotated with Ensembl VEP
-    (``vep_ann.VEP_Annotation``; the annotated copy is written beside the
-    output as ``<sample>.vep.vcf``) and only variants carrying VEP CSQ
-    consequences from the protein-impacting / core-splice whitelist are
-    counted — annotation is mandatory in this mode and an unannotatable VCF
-    raises. With ``annotate=False`` every allele passing the record FILTER
-    (PASS/``.`` unless ``include_filtered``) is counted without consequence
-    filtering. Both modes apply the VAF floor and the chromosome universe;
-    SNVs and indels split by allele length.
+    With ``annotate`` (default) the input VCF is expected to carry VEP CSQ
+    annotations (from the standalone ``vep`` module) and only variants whose
+    CSQ consequences intersect the protein-impacting / core-splice whitelist
+    are counted — missing CSQ raises. With ``annotate=False`` every allele
+    passing the record FILTER (PASS/``.`` unless ``include_filtered``) is
+    counted without consequence filtering, and no CSQ is required. Both modes
+    apply the VAF floor and the chromosome universe; SNVs and indels split by
+    allele length.
 
     Writes one row even for zero-count inputs (header + zero values).
 
@@ -641,19 +631,8 @@ def run_snv_indel(vcf: str,
     gtf_feature : str, optional
         GTF feature used for the GTF denominator, by default ``exon``.
     annotate : bool, optional
-        Annotate with VEP and count only protein-impacting / core-splice
-        variants, by default True.
-    vep_cache : str, optional
-        VEP cache root directory, by default ``~/.vep``.
-    vep_species : str, optional
-        VEP species name, by default ``mus_musculus``.
-    vep_assembly : str, optional
-        VEP assembly name, by default ``GRCm39``.
-    vep_custom_gtf : Optional[str], optional
-        Sorted bgzipped tabix-indexed GTF/GFF for a custom genome; when set,
-        VEP runs in ``--gtf`` mode and the Ensembl cache is bypassed.
-    vep_custom_fasta : Optional[str], optional
-        Genome FASTA matching ``vep_custom_gtf`` (required with it).
+        Count only protein-impacting / core-splice variants from VEP CSQ
+        annotations already present in the input VCF, by default True.
     include_sex : bool, optional
         Count X/Y in addition to autosomes, by default False.
     include_filtered : bool, optional
@@ -671,19 +650,6 @@ def run_snv_indel(vcf: str,
     universe = _chrom_universe(include_sex)
 
     source_vcf = vcf
-    if annotate:
-        vep_out = str(Path(out).parent / f"{sample}.vep.vcf")
-        Path(vep_out).parent.mkdir(parents=True, exist_ok=True)
-        analysis = VEP_Annotation(
-            vep_cache_dir=vep_cache,
-            species=vep_species,
-            assembly=vep_assembly,
-            custom_gtf=vep_custom_gtf,
-            custom_fasta=vep_custom_fasta,
-        )
-        analysis.annotate_sv_vep(vcf, vep_out)
-        source_vcf = vep_out
-
     territory = resolve_territory(size_mb=size_mb, targets_bed=targets_bed,
                                    gtf=gtf, gtf_feature=gtf_feature,
                                    universe=universe)
@@ -1037,10 +1003,6 @@ def _run_snv_indel_cli(args: argparse.Namespace) -> None:
                   min_vaf=args.min_vaf, size_mb=args.size,
                   targets_bed=args.targets_bed, gtf=args.gtf,
                   gtf_feature=args.gtf_feature, annotate=args.annotate,
-                  vep_cache=args.vep_cache, vep_species=args.vep_species,
-                  vep_assembly=args.vep_assembly,
-                  vep_custom_gtf=args.vep_custom_gtf,
-                  vep_custom_fasta=args.vep_custom_fasta,
                   include_sex=args.include_sex,
                   include_filtered=args.include_filtered)
 
@@ -1102,23 +1064,11 @@ def parse_args(argv: Optional[Sequence[str]] = None) -> argparse.Namespace:
                             f"(default: {DEFAULT_GTF_FEATURE})")
     p_snv.add_argument("-a", "--annotate", action=argparse.BooleanOptionalAction,
                        default=True,
-                       help="annotate with VEP and count only protein-"
-                            "impacting / core-splice variants (TMB numerator "
-                            "counts severe consequences only; default: "
-                            "enabled; --no-annotate counts every passing "
-                            "allele without consequence filtering)")
-    p_snv.add_argument("-c", "--vep-cache", default=DEFAULT_VEP_CACHE,
-                       help=f"VEP cache root directory (default: "
-                            f"{DEFAULT_VEP_CACHE})")
-    p_snv.add_argument("-p", "--vep-species", default=DEFAULT_VEP_SPECIES,
-                       help=f"VEP species name (default: {DEFAULT_VEP_SPECIES})")
-    p_snv.add_argument("-y", "--vep-assembly", default=DEFAULT_VEP_ASSEMBLY,
-                       help=f"VEP assembly name (default: {DEFAULT_VEP_ASSEMBLY})")
-    p_snv.add_argument("--vep-custom-gtf", default=None,
-                       help="sorted bgzipped tabix-indexed GTF/GFF for custom "
-                            "genomes (VEP --gtf mode; bypasses the cache)")
-    p_snv.add_argument("--vep-custom-fasta", default=None,
-                       help="genome FASTA matching --vep-custom-gtf")
+                       help="count only protein-impacting / core-splice "
+                            "variants from VEP CSQ annotations present in the "
+                            "input VCF (TMB numerator counts severe consequences "
+                            "only; default: enabled; --no-annotate counts every "
+                            "passing allele without consequence filtering)")
     p_snv.add_argument("-x", "--include-sex", action="store_true",
                        help="count X/Y in addition to autosomes")
     p_snv.add_argument("-F", "--include-filtered", action="store_true",

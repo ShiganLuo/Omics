@@ -21,7 +21,7 @@ DR_proteinconsequence_*` / `Mutation_proteinconsequence_*`），各自传入独�
 流程侧自动派生：`program_variant` 取 `variantmap` 的
 `variantmap_program_variant.tsv`；`sample_vep_vcf_dict` 取
 `Params.ProteinConsequence.sample_vep_vcf_dict`，缺省回退回
-`Params.variantmap.sample_vep_vcf_dict`（node.py 按样本从 burden 的 `<sample>.vep.vcf`
+`Params.variantmap.sample_vep_vcf_dict`（node.py 按样本从 vep 模块的 `<sample>.vep.vcf`
 聚合）；`gtf`/`genome` 取流程 genome 参考（`genome_ref.gtf` / `fasta` / `fai_index`）。
 `node.py` 的 `_enabled(..., "ProteinConsequence")` 控制是否在 runDR / runMutation 中注册
 输出清单（`Params.ProteinConsequence.enabled`，由 node.py 消费，`.smk` 不读）。
@@ -31,7 +31,7 @@ DR_proteinconsequence_*` / `Mutation_proteinconsequence_*`），各自传入独�
 | 配置键 / 文件 | 形态 | 来源 | 说明 |
 |---|---|---|---|
 | `program_variant` | TSV | `variantmap` 模块 `variantmap_program_variant.tsv` | 程序基因体细胞 SNV 后果表（含 `sample_id / gene / variant / consequence / display_class / gene_sets` 等）；本模块从中挑截短型事件 |
-| `sample_vep_vcf_dict` | `{sample: vcf}` | burden 模块 `<sample>.vep.vcf` | 需含 `##INFO=<ID=CSQ` 头；解析 CSQ 的 `Feature`（转录本）、`Protein_position`、`HGVSc`/`HGVSp`、`SWISSPROT`/`TREMBL`、`CANONICAL`/`MANE`，只保留 `CANONICAL=YES` 或 `MANE=YES` 的记录 |
+| `sample_vep_vcf_dict` | `{sample: vcf}` | vep 模块 `<sample>.vep.vcf` | 需含 `##INFO=<ID=CSQ` 头；解析 CSQ 的 `Feature`（转录本）、`Protein_position`、`HGVSc`/`HGVSp`、`SWISSPROT`/`TREMBL`、`CANONICAL`/`MANE`，只保留 `CANONICAL=YES` 或 `MANE=YES` 的记录 |
 | `gtf` | GTF | GENCODE basic（含 CDS 记录） | 提供外显子/编码区结构与 `Ensembl_canonical` 标签；蛋白长度 = CDS 长度 / 3 |
 | `genome.fasta` + `genome.fai_index` | FASTA + .fai | genome 参考 | 按基因组坐标重建跳读转录本序列并翻译；引擎自读 `.fai` 建立随机访问索引 |
 | `structures_dir`（可选） | 目录，模型文件名 `<GENE>*.pdb` | AlphaFold DB 模型（如 `/data/16T/Database/Reference/mouse/AlphaFold`） | 配置则画结构面板；留空跳过结构图（只出阅读框图与明细表） |

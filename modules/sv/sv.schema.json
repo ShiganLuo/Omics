@@ -62,21 +62,6 @@
             "nullable": true,
             "required": false,
             "properties": {
-              "vep_cache": {
-                "type": "str",
-                "nullable": true,
-                "required": false
-              },
-              "species": {
-                "type": "str",
-                "nullable": true,
-                "required": false
-              },
-              "assembly": {
-                "type": "str",
-                "nullable": true,
-                "required": false
-              },
               "dist": {
                 "type": "int",
                 "nullable": true,

@@ -133,6 +133,18 @@
         "path": "file",
         "nullable": true,
         "required": false
+      },
+      "custom_gtf": {
+        "type": "str",
+        "path": "file",
+        "nullable": true,
+        "required": false
+      },
+      "custom_fasta": {
+        "type": "str",
+        "path": "file",
+        "nullable": true,
+        "required": false
       }
     }
   }

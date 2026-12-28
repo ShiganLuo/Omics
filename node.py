@@ -104,6 +104,46 @@ def _fill_sv_exp_specific_vep(datajson: Dict[str, Any], genome_name: str,
     es.setdefault("species", vep_species)
     es.setdefault("assembly", vep_assembly)
 
+def _fill_burden_vep(datajson: Dict[str, Any], workflow: str) -> None:
+    """Fill Params.burden.burden_snv_indel VEP species/assembly.
+
+    Mirrors ``_fill_sv_exp_specific_vep``: explicit config wins; otherwise
+    the active genome's GENOME_VEP_SPECIES mapping is used. Genomes outside
+    that mapping annotate via ``genome.references.<genome>.custom_gtf``
+    (VEP --gtf/--fasta mode, cache bypassed) or must set
+    ``vep_species``/``vep_assembly`` explicitly — never guess a species.
+    """
+    bs = (datajson.setdefault("Params", {}).setdefault("burden", {})
+          .setdefault("burden_snv_indel", {}))
+    if not bs.get("annotate", True):
+        return
+    if bs.get("vep_species") and bs.get("vep_assembly"):
+        return
+    genome_name = str(datajson.get("genome", {}).get("default") or "")
+    ref = ((datajson.get("genome", {}).get("references", {}) or {})
+           .get(genome_name) or {})
+    mapped = GENOME_VEP_SPECIES.get(genome_name)
+    if not mapped:
+        if ref.get("custom_gtf"):
+            logger.info(
+                f"{workflow}: burden VEP uses custom GTF/FASTA mode for "
+                f"genome '{genome_name}' (Ensembl cache bypassed)")
+            return
+        raise ValueError(
+            f"{workflow}: genome '{genome_name}' has no known VEP "
+            f"species/assembly for the burden annotation; set "
+            f"'Params.burden.burden_snv_indel.vep_species' and "
+            f"'Params.burden.burden_snv_indel.vep_assembly' in the config "
+            f"JSON, or disable annotation with "
+            f"Params.burden.burden_snv_indel.annotate=false."
+        )
+    bs.setdefault("vep_species", mapped[0])
+    bs.setdefault("vep_assembly", mapped[1])
+    logger.info(
+        f"{workflow}: burden VEP settings auto-filled for genome "
+        f"'{genome_name}': species={mapped[0]} assembly={mapped[1]}")
+
+
 def _validate_te_lib(datajson: Dict[str, Any], workflow: str) -> None:
     """Warn when the genome's TE library lacks species sentinel families.
 
@@ -1993,25 +2033,7 @@ def runMutation(
             if not burden_cfg.get(key):
                 burden_cfg[key] = derived
         _burden_snvi = burden_cfg.setdefault("burden_snv_indel", {})
-        if _burden_snvi.get("annotate", True):
-            if not _burden_snvi.get("vep_species") \
-                    or not _burden_snvi.get("vep_assembly"):
-                _genome_key = str(datajson["genome"]["default"])
-                mapped = GENOME_VEP_SPECIES.get(_genome_key)
-                if not mapped:
-                    raise ValueError(
-                        f"Mutation: genome '{_genome_key}' has no known VEP "
-                        f"species/assembly for the burden annotation; set "
-                        f"'Params.burden.burden_snv_indel.vep_species' and "
-                        f"'Params.burden.burden_snv_indel.vep_assembly' in the config JSON, or "
-                        f"disable annotation with Params.burden.burden_snv_indel.annotate=false."
-                    )
-                _burden_snvi.setdefault("vep_species", mapped[0])
-                _burden_snvi.setdefault("vep_assembly", mapped[1])
-                logger.info(
-                    f"Mutation: burden VEP settings auto-filled for genome "
-                    f"'{_genome_key}': species={mapped[0]} assembly={mapped[1]}"
-                )
+        _fill_burden_vep(datajson, "Mutation")
         for sample_id in burden_cfg["sample_snv_vcf_dict"]:
             outfiles.append(f"{outdir}/stability/burden/{sample_id}/{sample_id}.snv_indel_burden.tsv")
         for sample_id in burden_cfg["sample_sv_vcf_dict"]:
@@ -5091,25 +5113,7 @@ def runDR(
             if not burden_cfg.get(key):
                 burden_cfg[key] = derived
         _burden_snvi = burden_cfg.setdefault("burden_snv_indel", {})
-        if _burden_snvi.get("annotate", True):
-            if not _burden_snvi.get("vep_species") \
-                    or not _burden_snvi.get("vep_assembly"):
-                _genome_key = str(datajson["genome"]["default"])
-                mapped = GENOME_VEP_SPECIES.get(_genome_key)
-                if not mapped:
-                    raise ValueError(
-                        f"DR: genome '{_genome_key}' has no known VEP "
-                        f"species/assembly for the burden annotation; set "
-                        f"'Params.burden.burden_snv_indel.vep_species' and "
-                        f"'Params.burden.burden_snv_indel.vep_assembly' in the config JSON, or "
-                        f"disable annotation with Params.burden.burden_snv_indel.annotate=false."
-                    )
-                _burden_snvi.setdefault("vep_species", mapped[0])
-                _burden_snvi.setdefault("vep_assembly", mapped[1])
-                logger.info(
-                    f"DR: burden VEP settings auto-filled for genome "
-                    f"'{_genome_key}': species={mapped[0]} assembly={mapped[1]}"
-                )
+        _fill_burden_vep(datajson, "DR")
         for sample_id in burden_cfg["sample_snv_vcf_dict"]:
             outfiles.append(f"{outdir}/DNA/stability/burden/{sample_id}/{sample_id}.snv_indel_burden.tsv")
         for sample_id in burden_cfg["sample_sv_vcf_dict"]:

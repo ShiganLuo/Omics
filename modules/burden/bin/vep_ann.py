@@ -2,8 +2,11 @@
 """Cache-based Ensembl VEP annotation wrapper for mutation-burden inputs.
 
 Wraps the ``vep`` command-line tool: offline cache annotation of a VCF
-(``--everything --pick --per_gene``), with automatic cache installation via
-``vep_install`` when the species cache is missing. Used by ``burden.py`` to
+(``--everything --pick --per_gene``). When the species/assembly cache is
+missing under the cache root it is downloaded automatically with
+``vep_install``; custom genomes can bypass the Ensembl cache entirely via
+``--custom-gtf`` / ``--custom-fasta`` (VEP ``--gtf``/``--fasta`` mode),
+mirroring ``modules/sv/bin/utils/VEP_SV.py``. Used by ``burden.py`` to
 annotate filtered somatic VCFs before TMB counting.
 
 Ported from ``genome-stability/index/burden/vep/vep_ann.py`` and reworked
@@ -37,14 +40,25 @@ class VEP_Annotation:
         VEP species name, e.g. ``mus_musculus``.
     assembly : str
         Assembly name as known to the cache, e.g. ``GRCm39``.
+    custom_gtf : str, optional
+        Sorted, bgzipped, tabix-indexed GTF/GFF for a custom genome. When
+        set, VEP runs in ``--gtf`` mode and the Ensembl cache
+        (species/assembly/vep_install) is bypassed entirely.
+    custom_fasta : str, optional
+        Genome FASTA matching *custom_gtf* (required with it; VEP needs it
+        for HGVS/indel handling in custom mode).
     """
 
     def __init__(self, vep_cache_dir: str = "~/.vep",
                  species: str = "mus_musculus",
-                 assembly: str = "GRCm39"):
+                 assembly: str = "GRCm39",
+                 custom_gtf: str = None,
+                 custom_fasta: str = None):
         self.vep_cache_dir = str(Path(vep_cache_dir).expanduser().resolve())
         self.species = species
         self.assembly = assembly
+        self.custom_gtf = custom_gtf
+        self.custom_fasta = custom_fasta
         os.makedirs(self.vep_cache_dir, exist_ok=True)
         logger.debug(f"VEP cache root: {self.vep_cache_dir}")
 
@@ -85,12 +99,35 @@ class VEP_Annotation:
             "-c", self.vep_cache_dir,
         ])
 
+    def _cache_available(self) -> bool:
+        """Return True when an assembly cache dir exists (or custom mode).
+
+        The Ensembl installer unpacks caches as
+        ``<cache_root>/<species>/<version>_<assembly>``; a species directory
+        that exists but lacks a matching ``*_<assembly>`` subdirectory (e.g.
+        an interrupted download or another assembly only) counts as missing
+        so the cache is re-installed.
+        """
+        if self.custom_gtf:
+            return True
+        species_cache = Path(self.vep_cache_dir) / self.species
+        if not species_cache.is_dir():
+            return False
+        suffix = f"_{self.assembly}"
+        return any(
+            entry.is_dir() and entry.name.endswith(suffix)
+            for entry in species_cache.iterdir()
+        )
+
     def annotate_sv_vep(self, in_vcf: str, outfile: str,
                         result_format: str = "vcf"):
         """Annotate a VCF with VEP (offline cache; everything + pick per gene).
 
-        Installs the species cache first when it is missing under the cache
-        root. Output format follows ``result_format`` (``vcf`` or ``tab``).
+        Uses the custom annotation source (``--gtf`` + ``--fasta``) when a
+        custom genome was configured; otherwise falls back to the Ensembl
+        cache, installing it first when the species/assembly cache
+        directory is missing. Output format follows ``result_format``
+        (``vcf`` or ``tab``).
 
         Args:
             in_vcf: input VCF path (plain or gzipped).
@@ -100,20 +137,37 @@ class VEP_Annotation:
         Returns:
             str: the output path.
         """
-        species_cache = os.path.join(self.vep_cache_dir, self.species)
-        if not os.path.exists(species_cache):
-            logger.warning(
-                f"Cache for {self.species} not found under "
-                f"{self.vep_cache_dir}; attempting install")
-            self.vep_annotation_install()
-        self._run_cmd([
-            "vep", "-i", in_vcf, "-o", outfile,
-            "--cache", "--dir_cache", self.vep_cache_dir,
-            "--species", self.species,
-            "--assembly", self.assembly,
-            "--format", "vcf", f"--{result_format}", "--force_overwrite",
-            "--everything", "--pick", "--per_gene", "--offline",
-        ])
+        if self.custom_gtf:
+            if not self.custom_fasta:
+                raise ValueError(
+                    "custom_fasta is required together with custom_gtf for "
+                    "VEP custom annotation mode")
+            cmd = [
+                "vep", "-i", in_vcf, "-o", outfile,
+                "--gtf", self.custom_gtf,
+                "--fasta", self.custom_fasta,
+                "--format", "vcf", f"--{result_format}", "--force_overwrite",
+                "--everything", "--pick", "--per_gene",
+            ]
+        else:
+            if not self._cache_available():
+                logger.warning(
+                    f"VEP cache for {self.species}/{self.assembly} not found "
+                    f"under {self.vep_cache_dir}; attempting install")
+                self.vep_annotation_install()
+                if not self._cache_available():
+                    raise RuntimeError(
+                        f"VEP cache for {self.species}/{self.assembly} still "
+                        f"missing under {self.vep_cache_dir} after vep_install")
+            cmd = [
+                "vep", "-i", in_vcf, "-o", outfile,
+                "--cache", "--dir_cache", self.vep_cache_dir,
+                "--species", self.species,
+                "--assembly", self.assembly,
+                "--format", "vcf", f"--{result_format}", "--force_overwrite",
+                "--everything", "--pick", "--per_gene", "--offline",
+            ]
+        self._run_cmd(cmd)
         logger.info(f"VEP annotation finished: {outfile}")
         return outfile
 
@@ -131,6 +185,11 @@ def main(argv=None):
                         help="VEP species name (default: mus_musculus)")
     parser.add_argument("-y", "--assembly", default="GRCm39",
                         help="assembly name (default: GRCm39)")
+    parser.add_argument("--custom-gtf", default=None,
+                        help="sorted bgzipped tabix-indexed GTF/GFF for custom "
+                             "genomes (bypasses the Ensembl cache)")
+    parser.add_argument("--custom-fasta", default=None,
+                        help="genome FASTA matching --custom-gtf (required with it)")
     parser.add_argument("-l", "--log", default=None,
                         help="optional log file path (default: stdout only)")
     args = parser.parse_args(argv)
@@ -144,6 +203,8 @@ def main(argv=None):
         vep_cache_dir=args.vep_cache,
         species=args.species,
         assembly=args.assembly,
+        custom_gtf=args.custom_gtf,
+        custom_fasta=args.custom_fasta,
     )
     analysis.annotate_sv_vep(args.vcf, args.out)
 

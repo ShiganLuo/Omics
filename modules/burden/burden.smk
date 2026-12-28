@@ -51,6 +51,8 @@ rule burden_snv_indel:
         vep_cache = config.get("Params", {}).get("burden", {}).get("burden_snv_indel", {}).get("vep_cache", "~/.vep") or "~/.vep",
         vep_species = config.get("Params", {}).get("burden", {}).get("burden_snv_indel", {}).get("vep_species", "mus_musculus") or "mus_musculus",
         vep_assembly = config.get("Params", {}).get("burden", {}).get("burden_snv_indel", {}).get("vep_assembly", "GRCm39") or "GRCm39",
+        vep_custom_gtf = config.get("genome", {}).get("custom_gtf", ""),
+        vep_custom_fasta = config.get("genome", {}).get("custom_fasta", ""),
         targets_bed = targets_bed,
         gtf = gtf,
     conda:
@@ -85,6 +87,10 @@ rule burden_snv_indel:
             ]
             if not params.annotate:
                 cmd += ["--no-annotate"]
+            if params.vep_custom_gtf:
+                cmd += ["--vep-custom-gtf", str(params.vep_custom_gtf)]
+                if params.vep_custom_fasta:
+                    cmd += ["--vep-custom-fasta", str(params.vep_custom_fasta)]
             if params.targets_bed:
                 cmd += ["-b", str(params.targets_bed)]
             elif params.gtf:

@@ -30,7 +30,9 @@ SNV/InDel 按**等位基因（ALT）**计数，多等位位点逐个 ALT 拆开�
    打开时加上 X/Y。计数与分母用同一宇宙。
 2. **FILTER**：默认只数 `PASS` 或 `.`；`--include-filtered` 可放开。
 3. **后果白名单**（`annotate` 模式，默认开）：记录必须带 VEP `CSQ` 注释（先跑
-   `bin/vep_ann.py` 离线 cache 注释，注释副本留存为 `<sample>.vep.vcf`），该 ALT
+   `bin/vep_ann.py` 离线 cache 注释，注释副本留存为 `<sample>.vep.vcf`；species/assembly
+   cache 缺失时自动调用 `vep_install` 下载，自定义基因组可经 `genome.custom_gtf` /
+   `genome.custom_fasta` 走 VEP `--gtf`/`--fasta` 模式绕过 cache），该 ALT
    的 CSQ Consequence 与白名单有交集才计入。白名单 =
    {transcript_ablation, splice_acceptor_variant, splice_donor_variant,
    stop_gained, frameshift_variant, stop_lost, start_lost, feature_elongation,
@@ -140,6 +142,8 @@ altered 长度和基因数为主。
 | `Params.burden.vep_assembly` | VEP 组装名（node.py 按 genome 自动填） |
 | `genome.targets` | 捕获靶区 BED，优先作为 per-Mb 分母 |
 | `genome.gtf` | 基因注释 GTF，特征合并长度作为分母 |
+| `genome.custom_gtf` | 自定义基因组 GTF/GFF（bgzip+tabix，VEP `--gtf` 模式，绕过 Ensembl cache） |
+| `genome.custom_fasta` | 自定义基因组 FASTA（与 `genome.custom_gtf` 配套） |
 
 ## 独立 CLI
 

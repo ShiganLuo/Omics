@@ -256,7 +256,7 @@
         "include_sex_chroms": false,
         "include_filtered": false,
         "annotate": true,
-        "vep_cache": "~/.vep",
+        "vep_cache": "/data/16T/Database/.vep",
         "vep_species": null,
         "vep_assembly": null
       },

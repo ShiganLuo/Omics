@@ -601,6 +601,8 @@ def run_snv_indel(vcf: str,
                   vep_cache: str = DEFAULT_VEP_CACHE,
                   vep_species: str = DEFAULT_VEP_SPECIES,
                   vep_assembly: str = DEFAULT_VEP_ASSEMBLY,
+                  vep_custom_gtf: Optional[str] = None,
+                  vep_custom_fasta: Optional[str] = None,
                   include_sex: bool = False,
                   include_filtered: bool = False) -> None:
     """Compute SNV/InDel burden and TMB for one filtered somatic VCF.
@@ -647,6 +649,11 @@ def run_snv_indel(vcf: str,
         VEP species name, by default ``mus_musculus``.
     vep_assembly : str, optional
         VEP assembly name, by default ``GRCm39``.
+    vep_custom_gtf : Optional[str], optional
+        Sorted bgzipped tabix-indexed GTF/GFF for a custom genome; when set,
+        VEP runs in ``--gtf`` mode and the Ensembl cache is bypassed.
+    vep_custom_fasta : Optional[str], optional
+        Genome FASTA matching ``vep_custom_gtf`` (required with it).
     include_sex : bool, optional
         Count X/Y in addition to autosomes, by default False.
     include_filtered : bool, optional
@@ -671,6 +678,8 @@ def run_snv_indel(vcf: str,
             vep_cache_dir=vep_cache,
             species=vep_species,
             assembly=vep_assembly,
+            custom_gtf=vep_custom_gtf,
+            custom_fasta=vep_custom_fasta,
         )
         analysis.annotate_sv_vep(vcf, vep_out)
         source_vcf = vep_out
@@ -1029,7 +1038,10 @@ def _run_snv_indel_cli(args: argparse.Namespace) -> None:
                   targets_bed=args.targets_bed, gtf=args.gtf,
                   gtf_feature=args.gtf_feature, annotate=args.annotate,
                   vep_cache=args.vep_cache, vep_species=args.vep_species,
-                  vep_assembly=args.vep_assembly, include_sex=args.include_sex,
+                  vep_assembly=args.vep_assembly,
+                  vep_custom_gtf=args.vep_custom_gtf,
+                  vep_custom_fasta=args.vep_custom_fasta,
+                  include_sex=args.include_sex,
                   include_filtered=args.include_filtered)
 
 
@@ -1102,6 +1114,11 @@ def parse_args(argv: Optional[Sequence[str]] = None) -> argparse.Namespace:
                        help=f"VEP species name (default: {DEFAULT_VEP_SPECIES})")
     p_snv.add_argument("-y", "--vep-assembly", default=DEFAULT_VEP_ASSEMBLY,
                        help=f"VEP assembly name (default: {DEFAULT_VEP_ASSEMBLY})")
+    p_snv.add_argument("--vep-custom-gtf", default=None,
+                       help="sorted bgzipped tabix-indexed GTF/GFF for custom "
+                            "genomes (VEP --gtf mode; bypasses the cache)")
+    p_snv.add_argument("--vep-custom-fasta", default=None,
+                       help="genome FASTA matching --vep-custom-gtf")
     p_snv.add_argument("-x", "--include-sex", action="store_true",
                        help="count X/Y in addition to autosomes")
     p_snv.add_argument("-F", "--include-filtered", action="store_true",

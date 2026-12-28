@@ -593,7 +593,9 @@ burden_config = {
     },
     "genome": {
         "targets": _targets_bed,
-        "gtf": genome_ref.get("gtf")
+        "gtf": genome_ref.get("gtf"),
+        "custom_gtf": genome_ref.get("custom_gtf"),
+        "custom_fasta": genome_ref.get("custom_fasta")
     }
 }
 module burden:

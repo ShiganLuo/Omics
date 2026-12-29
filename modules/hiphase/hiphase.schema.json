@@ -41,6 +41,26 @@
       }
     }
   },
+  "Params": {
+    "type": "dict",
+    "nullable": true,
+    "required": false,
+    "properties": {
+      "hiphase": {
+        "type": "dict",
+        "nullable": true,
+        "required": false,
+        "properties": {
+          "keep_intermediates": {
+            "type": "bool",
+            "required": false,
+            "default": true,
+            "description": "Keep the HP/PS-tagged phased BAM. Default true; false marks it temp() so it is removed after its last consumer finishes."
+          }
+        }
+      }
+    }
+  },
   "genome": {
     "type": "dict",
     "nullable": true,

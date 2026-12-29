@@ -987,6 +987,9 @@ hiphase_config = {
     "Procedure": {
         "hiphase": config.get("Procedure", {}).get("hiphase")
     },
+    "Params": {
+        "hiphase": config.get("Params", {}).get("hiphase", {})
+    },
     "genome": {
         "fasta": fasta
     }

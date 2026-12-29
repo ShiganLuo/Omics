@@ -3852,8 +3852,10 @@ def runFiberseq(
             outfiles.append(f"{outdir}/fiberseq_analysis/track/{sample_id}/trackDb.txt")
         if enable_fiberhmm:
             _fh_bam_dir = f"{outdir}/common/7_fiberhmm_bam/{sample_id}"
-            outfiles.append(f"{_fh_bam_dir}/{sample_id}.fiberhmm.bam")
-            outfiles.append(f"{_fh_bam_dir}/{sample_id}.fiberhmm.bam.bai")
+            _fh_keep = ((datajson.get("Params", {}) or {}).get("fiberhmm", {}) or {}).get("keep_intermediates", True)
+            if _fh_keep is not False:
+                outfiles.append(f"{_fh_bam_dir}/{sample_id}.fiberhmm.bam")
+                outfiles.append(f"{_fh_bam_dir}/{sample_id}.fiberhmm.bam.bai")
             outfiles.append(f"{_fh_bam_dir}/qc/{sample_id}.fiberhmm.qc.tsv")
             outfiles.append(f"{_fh_bam_dir}/qc/{sample_id}.fiberhmm.qc.json")
             outfiles.append(f"{_fh_bam_dir}/qc/{sample_id}.fiberhmm.qc.curves.json")
@@ -3972,7 +3974,9 @@ def runFiberseq(
             outfiles.append(f"{outdir}/variation/germline_sv/{sample_id}/{sample_id}.svsig.gz")
             outfiles.append(f"{outdir}/variation/germline_sv/{sample_id}/{sample_id}.sv.vcf.gz")
             outfiles.append(f"{outdir}/variation/germline_sv/{sample_id}/{sample_id}.sv.vcf.gz.csi")
-            outfiles.append(f"{outdir}/common/5_phased_bam/{sample_id}/{sample_id}.phased.bam")
+            _hip_keep = ((datajson.get("Params", {}) or {}).get("hiphase", {}) or {}).get("keep_intermediates", True)
+            if _hip_keep is not False:
+                outfiles.append(f"{outdir}/common/5_phased_bam/{sample_id}/{sample_id}.phased.bam")
             outfiles.append(f"{outdir}/common/5_phased_bam/{sample_id}/{sample_id}.phased.vcf.gz")
             outfiles.append(f"{outdir}/common/5_phased_bam/{sample_id}/{sample_id}.phased.vcf.gz.tbi")
             phased_dir = f"{outdir}/common/5_phased_bam"

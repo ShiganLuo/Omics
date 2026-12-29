@@ -64,6 +64,12 @@
         "nullable": true,
         "required": false,
         "properties": {
+          "keep_intermediates": {
+            "type": "bool",
+            "required": false,
+            "default": true,
+            "description": "Keep the called fiberhmm BAM (bam_outdir). Default true; false marks it temp() so it is removed after its last consumer finishes."
+          },
           "fiberhmm_call": {
             "type": "dict",
             "nullable": true,

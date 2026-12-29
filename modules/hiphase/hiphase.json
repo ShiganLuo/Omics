@@ -8,6 +8,11 @@
   "Procedure": {
     "hiphase": null
   },
+  "Params": {
+    "hiphase": {
+      "keep_intermediates": true
+    }
+  },
   "genome": {
     "fasta": null
   },

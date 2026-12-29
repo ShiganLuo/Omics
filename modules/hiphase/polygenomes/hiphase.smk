@@ -33,7 +33,10 @@ rule hiphase_phase:
         unpack(get_input_for_hiphase_phase)
     output:
         vcf = outdir + "/{genome}/{sample_id}/{sample_id}.phased.vcf.gz" if output_substring == "" else outdir + "/{genome}/{sample_id}/{sample_id}." + output_substring + ".phased.vcf.gz",
-        bam = outdir + "/{genome}/{sample_id}/{sample_id}.phased.bam" if output_substring == "" else outdir + "/{genome}/{sample_id}/{sample_id}." + output_substring + ".phased.bam"
+        bam = maybe_temp(
+            outdir + "/{genome}/{sample_id}/{sample_id}.phased.bam" if output_substring == ""
+            else outdir + "/{genome}/{sample_id}/{sample_id}." + output_substring + ".phased.bam",
+            "hiphase")
     log:
         logdir + "/{genome}/{sample_id}/hiphase.log"
     threads: rule_res("hiphase_phase").get("threads", 8)

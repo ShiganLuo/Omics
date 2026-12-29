@@ -35,7 +35,10 @@ rule hiphase_phase:
     output:
         vcf = outdir + "/{sample_id}/{sample_id}.phased.vcf.gz" if output_substring == "" else outdir + "/{sample_id}/{sample_id}." + output_substring + ".phased.vcf.gz",
         vcf_tbi = outdir + "/{sample_id}/{sample_id}.phased.vcf.gz.tbi" if output_substring == "" else outdir + "/{sample_id}/{sample_id}." + output_substring + ".phased.vcf.gz.tbi",
-        bam = outdir + "/{sample_id}/{sample_id}.phased.bam" if output_substring == "" else outdir + "/{sample_id}/{sample_id}." + output_substring + ".phased.bam",
+        bam = maybe_temp(
+            outdir + "/{sample_id}/{sample_id}.phased.bam" if output_substring == ""
+            else outdir + "/{sample_id}/{sample_id}." + output_substring + ".phased.bam",
+            "hiphase"),
     log:
         logdir + "/{sample_id}/hiphase.log"
     threads: rule_res("hiphase_phase").get("threads", 8)

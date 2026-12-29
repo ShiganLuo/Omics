@@ -3130,12 +3130,26 @@
         }
       }
     },
+    "hiphase": {
+      "keep_intermediates": {
+        "type": "bool",
+        "required": false,
+        "default": true,
+        "description": "Keep the HP/PS-tagged phased BAM (common/5_phased_bam). Default true; false marks it temp() so it is deleted after its last consumer (ft_split_hap / hiphase_result) finishes — the phased VCF and hap BEDs stay."
+      }
+    },
     "fiberhmm": {
       "enabled": {
         "type": "bool",
         "required": false,
         "default": false,
         "description": "Gate for fiberhmm (FiberHMM per-read footprint calling on the aligned Fiber-seq BAM + feature BED12 tracks + bounded QC report). Default OFF — the full-genome call writes a read-sized called BAM per sample; set true to run."
+      },
+      "keep_intermediates": {
+        "type": "bool",
+        "required": false,
+        "default": true,
+        "description": "Keep the called fiberhmm BAM (common/7_fiberhmm_bam). Default true; false marks it temp() so it is deleted after its last consumer (fiberhmm_extract / fiberhmm_result) finishes — QC reports and the four BED12 tracks stay."
       },
       "fiberhmm_call": {
         "type": "dict",

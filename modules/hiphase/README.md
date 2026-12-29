@@ -38,6 +38,7 @@ BAM(HP/PS 标签)与 phased VCF。目录下另有 `polygenomes/` 子模块(多�
 | `input_vcf_substring` | — | `""` | 输入 VCF 文件名前的修饰段 |
 | `output_substring` | — | `""` | 输出文件名 `.phased.` 前的修饰段 |
 | `genome.fasta` | `--reference` | — | 参考 FASTA |
+| `Params.hiphase.keep_intermediates` | — | `true` | phased BAM 保留开关：`true` 保留；`false` 时 `hiphase_phase` 的 BAM 输出标 `temp()`，最后一个消费者（`ft_split_hap` / `hiphase_result`）跑完即删，phased VCF 与下游 hap BED 不受影响 |
 | `indir` / `outdir` / `logdir` | — | `input` / `output` / `log` | 输入/输出/日志根目录 |
 
 资源默认:`threads = 8`、`mem_mb = 16000`(经 `rule_res("hiphase_phase")`

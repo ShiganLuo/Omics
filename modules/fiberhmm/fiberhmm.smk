@@ -41,8 +41,12 @@ rule fiberhmm_call:
     input:
         bam = _fiberhmm_bam,
     output:
-        bam = bam_outdir + "/{sample_id}/{sample_id}.fiberhmm.bam",
-        bai = bam_outdir + "/{sample_id}/{sample_id}.fiberhmm.bam.bai",
+        bam = maybe_temp(
+            bam_outdir + "/{sample_id}/{sample_id}.fiberhmm.bam",
+            "fiberseq_fiberhmm"),
+        bai = maybe_temp(
+            bam_outdir + "/{sample_id}/{sample_id}.fiberhmm.bam.bai",
+            "fiberseq_fiberhmm"),
         qc_tsv = bam_outdir + "/{sample_id}/qc/{sample_id}.fiberhmm.qc.tsv",
         qc_json = bam_outdir + "/{sample_id}/qc/{sample_id}.fiberhmm.qc.json",
         qc_curves = bam_outdir + "/{sample_id}/qc/{sample_id}.fiberhmm.qc.curves.json",

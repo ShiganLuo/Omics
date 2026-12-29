@@ -11,6 +11,11 @@
   "Procedure": {
     "hiphase": "hiphase"
   },
+  "Params": {
+    "hiphase": {
+      "keep_intermediates": true
+    }
+  },
   "genome": {
     "genome1": {
       "fasta": "path/to/genome1.fa"

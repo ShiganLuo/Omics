@@ -39,6 +39,7 @@ logdir/{genome}/{sample_id}/hiphase.log                   # 运行日志
 | `input_vcf_substring` | — | "" | 输入 VCF 名后缀(如 `sv` → `{s}.sv.vcf.gz`) |
 | `output_substring` | — | "" | 输出文件名中 `phased` 前的附加后缀 |
 | `genome.{genome}.fasta` | `--reference` | — | 每 genome 参考 FASTA |
+| `Params.hiphase.keep_intermediates` | — | `true` | phased BAM 保留开关：`true` 保留；`false` 时 `hiphase_phase` 的 BAM 输出标 `temp()`，最后一个消费者跑完即删，phased VCF 不受影响 |
 | `samples` | — | [] | 样本 ID 列表 |
 | `indir` / `outdir` / `logdir` | — | `input` / `output` / `log` | 目录基路径(输出按 `{genome}/{sample_id}` 分层) |
 

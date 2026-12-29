@@ -111,6 +111,10 @@ Wilcoxon 符号秩检验（`q_*` 为按 class 做 BH 的 FDR）。
 
 ### 参数（用户侧 `Params.fiberhmm.*`，模块内映射 `Params.fiberseq_fiberhmm`）
 
+`keep_intermediates`（默认 `true`）：`fiberhmm_call` 产出的 called BAM（`bam_outdir`）
+保留开关；置 `false` 时该 BAM/索引输出标 `temp()`，最后一个消费者
+（`fiberhmm_extract` / `fiberhmm_result`）跑完即删，QC 报告与四类 BED12 轨道不受影响。
+
 `fiberhmm_call` 子段：
 
 | 参数 | CLI | 默认 | 说明 |

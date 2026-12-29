@@ -2,44 +2,54 @@
   "indir": "data",
   "outdir": "output",
   "logdir": "logs",
-  "genome": {
+  "ROOT_DIR": "/path/to/workflow/directory",
+  "comparisons": {
     "GRCm39": {
-      "geneIDAnno": "path/to/geneIDAnnotation.csv",
-      "gtf": "path/to/annotation.gtf",
-      "gene_map": "path/to/gene_map.pkl",
-      "TEind": "path/to/GRCm39_GENCODE_rmsk_TE.gtf.locInd"
-    },
-    "GRCh38": {
-      "geneIDAnno": "path/to/geneIDAnnotation.csv",
-      "gtf": "path/to/annotation.gtf",
-      "gene_map": "path/to/gene_map.pkl",
-      "TEind": "path/to/GRCh38_GENCODE_rmsk_TE.gtf.locInd"
+      "ctrl_vs_exp": {
+        "control_group_name": "ctrl",
+        "experimental_group_name": "exp",
+        "control_samples": [],
+        "experimental_samples": []
+      }
+    }
+  },
+  "genome": {
+    "references": {
+      "GRCm39": {
+        "geneIDAnno": "path/to/geneIDAnnotation.csv",
+        "gtf": "path/to/annotation.gtf",
+        "gene_map": "path/to/gene_map.pkl",
+        "TEind": "path/to/GRCm39_GENCODE_rmsk_TE.gtf.locInd"
+      },
+      "GRCh38": {
+        "geneIDAnno": "path/to/geneIDAnnotation.csv",
+        "gtf": "path/to/annotation.gtf",
+        "gene_map": "path/to/gene_map.pkl",
+        "TEind": "path/to/GRCh38_GENCODE_rmsk_TE.gtf.locInd"
+      }
     }
   },
   "Params": {
     "DESeq2": {
-      "formats": [
-        "png"
-      ],
-      "group_pairs": {
-        "GRCm39": {},
-        "GRCh38": {}
+      "DESeq2_TEcount": {
+        "formats": ["png"],
+        "dpi": 300
       },
-      "manhattan": {
-        "formats": [
-          "png"
-        ],
+      "DESeq2_TElocal": {
+        "formats": ["png"],
+        "dpi": 300
+      },
+      "DESeq2_TElocal_manhattan": {
         "label_top": 10,
         "ylabel": "log2(1+|delta TPM|)",
         "highlight_families": {
           "GRCm39": {},
           "GRCh38": {}
-        }
+        },
+        "formats": ["png"],
+        "dpi": 300
       },
-      "locus_boxplot": {
-        "formats": [
-          "png"
-        ],
+      "DESeq2_TElocal_locus_boxplot": {
         "match_field": "subfamily",
         "match_mode": "exact",
         "normalize": "log2tpm",
@@ -47,12 +57,11 @@
         "families": {
           "GRCm39": {},
           "GRCh38": {}
-        }
+        },
+        "formats": ["png"],
+        "dpi": 300
       },
-      "subfamily_bar": {
-        "formats": [
-          "png"
-        ],
+      "DESeq2_TElocal_subfamily_bar": {
         "match_field": "subfamily",
         "match_mode": "exact",
         "value": "total",
@@ -62,7 +71,9 @@
         "families": {
           "GRCm39": {},
           "GRCh38": {}
-        }
+        },
+        "formats": ["png"],
+        "dpi": 300
       }
     }
   },

@@ -1,71 +1,92 @@
 #!/usr/bin/env python
-"""benchmark 校准闭环脚本(对应 docs/resource-balancing-proposal.md §6):benchmark tsv → resource_history.tsv → resources_suggest.tsv →(--apply) config。
+"""Benchmark calibration loop (see docs/resource-balancing-proposal.md §6):
+benchmark tsv -> resource_history.tsv -> resources_suggest.tsv -> (--apply) config.
 
-用法(在 workflow 输出目录或其父目录下):
+Usage (from a workflow output directory or its parent):
     python src/common/util/calibrate_resources.py --root OUTDIR [--root OUTDIR2 ...] \
         [--history PATH] [--config config/X.json] [--apply]
-    多项目时可重复 --root 各项目输出目录,观测合并进同一历史;历史表位置由
-    调用方以 --history 指定(不预设共享路径,多 --root 时必填)。
+    Multiple projects may pass --root repeatedly; observations merge into one
+    history. The history table location is given by the caller via --history
+    (no default shared path; required when more than one --root is passed).
 
-行为(对应 docs/resource-balancing-proposal.md §6):
-  6.1 收集:扫描 --root 下所有 benchmark 输出——`**/benchmarks/*.tsv`
-     或 Omics 实际布局 `**/*.benchmark.tsv` / `**/*.benchmark.txt`
-     (snakemake `benchmark:` 输出,列 s / h:m:s / max_rss / max_vms,
-     max_rss 单位为 MB),每 job 每 attempt 追加多行,**追加**进 --history
-     (append-only;默认 <root>/resource_history.tsv,跨运行累积时显式
-     传同一共享路径);同一 benchmark 行按内容键去重,重复校准不重复追加;
-  规则名:benchmark 文件名即规则名;模块文件名与 config 资源键不一致的按
-     RULE_ALIASES/SUFFIX_ALIASES 固定映射;PE/SE 规则共用同一 benchmark
-     文件名的(bowtie2_align/trimming)按 raw.json 样本布局逐行归属,
-     归属不了的行丢弃并计数(不猜);
-  规模(§6.2 拟合所需,与运行期 rule_res input_size 同口径):优先取
-     `.snakemake/metadata` 里该 job 的真实输入文件(benchmark 路径与
-     metadata 的 log 路径同干换后缀关联,次选 (log 主名, 样本) 匹配),
-     按 bam / fastq 分型求和;取不到回退 `common/1_raw_data/<sample>/`
-     原始链接规模;仍取不到则留空——该行不参与 scale 拟合,不猜。
-     sample_count 口径记录当次样本数。历史表新增 input_size_mb /
-     size_metric 两列(旧表自动迁移,旧行留空)。
-  6.3 建议:静态规则 = 历史 max_rss p90 × 安全系数(默认 1.3);
-     配 scale 的规则校准对象是整条曲线 mem = A + B×size:
-     稳健仿射拟合 a+b×size(OOM 删失只抬升不压低),安全系数乘在拟合
-     曲线上,基准点等值重算换回三参数——ref_input_size = 观测规模中位数,
-     base_mem_mb = A + B×ref,fixed_frac = A / base;
-     动 fixed_frac/ref 的门槛:n≥MIN_POINTS、≥2 个不同规模、跨度
-     ≥ --fit-min-span(默认 3×,窄带斜率不可辨识);门槛不足时按旧
-     scale 形状归一化只校 base。
-  输出 --out(默认 <root>/resources_suggest.tsv):rule、n、observed_p90_mb、
-     suggest_mb、prev_declared_mb、delta_pct、note,scale 拟合块
-     (fit_size_metric、fit_n、size_min/max_mb、fit_a_mb、fit_b_mb_per_mb、
-     suggest_ref_input_size_mb、suggest_fixed_frac、prev_ref_input_size_mb、
-     prev_fixed_frac、curve_delta_max_pct),外加 io 列 io_n、
-     observed_io_p90_mb_s、suggest_io_bandwidth_mb_s、io_delta_pct
-     (设计 §10.1:io 权重 = p90((io_in+io_out)/s),±30% 限幅,只出建议
-     人工合入)与 io 规模归一拟合列 io_fit_a_mb_s / io_fit_b_mb_s_per_mb
-     (§8.3 输入跨数量级规则 io 配 scale 的备数据,只出建议)。
-  --io-probe(默认关):实测 sustainable_disk_bandwidth_mb_s(设计 §10.2),
-     优先现成工具 fio/hdparm,缺失时内置 256MB 测速;结果写 <probe-dir>/io_probe.json。
-  --apply:把建议值写回 --config 的 resources.<rule>.mem_mb,拟合达标时同步
-     写 scale.ref_input_size / scale.fixed_frac(默认只出表不写)。
-     护栏:已有声明值的 mem 调整须 n>=MIN_POINTS(样本不足不动)且单次
-     ±30% 限幅;config 里不存在的规则键 n>=1 新建锚定(首个真实数据集
-     起步,家族聚合名除外,首次写入无 prev 不限幅);scale 更新/新建须拟合
-     达标,且新旧曲线在各观测规模(含 ref)处 ±30% 限幅(不达标按二分向
-     旧曲线回缩),OOM 删失点处新曲线 ≥ 删失 rss × 安全系数;新建 scale
-     的 min/max 暂定 0.5×/4× base(出表注明,请人工审定);值取整、
-     无变化不动。每次写回是一次可回滚的 config 变更,依据都在 tsv 里
-     可审计。
+Behaviour (see docs/resource-balancing-proposal.md §6):
+  §6.1 Collection: scan all benchmark outputs under --root, i.e.
+     `**/benchmarks/*.tsv` or the actual Omics layout
+     `**/*.benchmark.tsv` / `**/*.benchmark.txt` (snakemake `benchmark:`
+     output; columns s / h:m:s / max_rss / max_vms, max_rss in MB). One row
+     per job attempt is appended to --history (append-only; defaults to
+     <root>/resource_history.tsv, pass the same shared path explicitly to
+     accumulate across runs). Duplicate rows are deduplicated by content key,
+     so re-running calibration does not append twice.
+     Rule names: the benchmark file name is the rule name; module file names
+     that differ from the config resource key are mapped through
+     RULE_ALIASES/SUFFIX_ALIASES. PE/SE rules sharing one benchmark file name
+     (bowtie2_align/trimming) are attributed row by row via the raw.json
+     sample layout; unattributable rows are dropped and counted (never
+     guessed).
+     Size (§6.2, needed for the fit, same metric as runtime rule_res
+     input_size): prefer the job's real input files in `.snakemake/metadata`
+     (benchmark path linked to the metadata log path by same stem with
+     swapped suffix, fallback to (log stem, sample) match), summed per
+     bam / fastq; otherwise fall back to the `common/1_raw_data/<sample>/`
+     input-link sizes; if still unavailable leave empty - such rows take no
+     part in the scale fit (never guessed). sample_count records the run's
+     sample count. Two columns input_size_mb / size_metric are added to the
+     history table (older tables are migrated automatically; old rows stay
+     empty).
+  §6.3 Suggestion: for static rules, history max_rss p90 x safety factor
+     (default 1.3). For rules with a scale, the calibration target is the
+     whole curve mem = A + B*size: robust affine fit a + b*size (OOM censored
+     points only raise, never lower it), safety factor applied to the fitted
+     curve, then recomputed at an equal-valued reference point:
+     ref_input_size = median observed size, base_mem_mb = A + B*ref,
+     fixed_frac = A / base.
+     Thresholds for touching fixed_frac/ref: n >= MIN_POINTS, >= 2 distinct
+     sizes, span >= --fit-min-span (default 3x; slope is unidentifiable in a
+     narrow band). Below threshold, normalize the old scale shape and
+     calibrate base only.
+  Output --out (default <root>/resources_suggest.tsv): rule, n,
+     observed_p90_mb, suggest_mb, prev_declared_mb, delta_pct, note, the
+     scale fit block (fit_size_metric, fit_n, size_min/max_mb, fit_a_mb,
+     fit_b_mb_per_mb, suggest_ref_input_size_mb, suggest_fixed_frac,
+     prev_ref_input_size_mb, prev_fixed_frac, curve_delta_max_pct), plus io
+     columns io_n, observed_io_p90_mb_s, suggest_io_bandwidth_mb_s,
+     io_delta_pct (design §10.1: io weight = p90((io_in+io_out)/s), +-30%
+     damping, suggestions only for manual merge) and the io size-normalized
+     fit columns io_fit_a_mb_s / io_fit_b_mb_s_per_mb (§8.3 data for rules
+     whose input spans orders of magnitude, suggestions only).
+  --io-probe (off by default): measure sustainable_disk_bandwidth_mb_s
+     (design §10.2), preferring fio/hdparm when installed and falling back
+     to a built-in 256 MB benchmark; result written to <probe-dir>/io_probe.json.
+  --apply: write suggested values back to resources.<rule>.mem_mb in
+     --config, and when the fit qualifies also scale.ref_input_size /
+     scale.fixed_frac (default is suggestions only, no write).
+     Guardrails: changing an existing mem declaration needs n >= MIN_POINTS
+     and +-30% per step; a rule missing from config resources is created at
+     n >= 1 (anchored on the first real dataset, family aggregate names
+     excluded, first write un-damped); scale updates/creations need a
+     qualifying fit and the new curve within +-30% of the old one at every
+     observed size (including ref), bisecting back toward the old curve when
+     not; at OOM censored points the new curve must stay >= censored rss x
+     safety factor; a new scale gets provisional min/max of 0.5x/4x base
+     (flagged in the table for manual review); values are rounded and
+     unchanged values are not rewritten. Every write-back is a reversible
+     config change whose evidence is auditable in the tsv.
 """
 import argparse
 import csv
 import datetime
 import glob
 import json
+import logging
 import os
 import re
 import shutil
 import subprocess
 import sys
 import time
+
+logger = logging.getLogger(__name__)
 
 DEFAULT_SAFETY = 1.3
 DAMPING = 0.30
@@ -111,7 +132,14 @@ HIST_HEADER = ["run_id", "ts", "rule", "attempt", "seconds", "max_rss_mb",
 
 
 def parse_hms(v):
-    """snakemake benchmark 'h:m:s' → seconds."""
+    """Convert a snakemake benchmark 'h:m:s' value to seconds.
+
+    Args:
+        v: h:m:s string, or any colon-separated numeric string.
+
+    Returns:
+        Seconds as float, or None when the value cannot be parsed.
+    """
     try:
         parts = [float(x) for x in str(v).split(":")]
     except ValueError:
@@ -123,7 +151,14 @@ def parse_hms(v):
 
 
 def load_raw_json(root):
-    """raw.json 解析(候选 <root>/raw.json 与 <root>/common/raw.json);读不到返回 {}。"""
+    """Parse raw.json, trying <root>/raw.json and <root>/common/raw.json.
+
+    Args:
+        root: workflow output root directory.
+
+    Returns:
+        Parsed JSON dict, or {} when no readable file is found.
+    """
     for cand in ("raw.json", os.path.join("common", "raw.json")):
         p = os.path.join(root, cand)
         if not os.path.exists(p):
@@ -137,7 +172,15 @@ def load_raw_json(root):
 
 
 def load_sample_layout(root):
-    """raw.json → {sample_id: "paired"/"single"};读不到返回 {}(归属不了的行丢弃)。"""
+    """Read per-sample sequencing layout from raw.json.
+
+    Args:
+        root: workflow output root directory.
+
+    Returns:
+        {sample_id: "paired" | "single"}; {} when raw.json is unreadable
+        (unattributable rows are dropped).
+    """
     wf = (load_raw_json(root).get("Params") or {}).get("workflow") or {}
     layout = {}
     for sids in (wf.get("genome_paired_samples") or {}).values():
@@ -150,11 +193,20 @@ def load_sample_layout(root):
 
 
 def load_sample_meta(root):
-    """(sample_ids, n_samples, raw_sizes);raw_sizes = {sample: {"bam_mb", "fastq_mb"}}。
+    """Collect sample ids and raw input sizes for a run.
 
-    样本清单来自 sample_params.samples / workflow.samples / genome_*_samples;
-    原始输入规模来自 common/1_raw_data/<sample>/ 原始链接(次选 raw.json
-    raw_files 文件名/路径精确匹配),取不到的样本不出现,不猜。
+    Sample ids come from sample_params.samples / workflow.samples /
+    genome_*_samples. Raw input sizes come from the input links under
+    common/1_raw_data/<sample>/ (fallback: exact file name/path match in
+    raw.json raw_files); samples without usable sizes are omitted, never
+    guessed.
+
+    Args:
+        root: workflow output root directory.
+
+    Returns:
+        Tuple (sample_ids, n_samples, raw_sizes) where raw_sizes maps
+        sample -> {"bam_mb", "fastq_mb"} (MB, None when zero).
     """
     raw = load_raw_json(root)
     sp = raw.get("sample_params") or {}
@@ -194,6 +246,14 @@ def load_sample_meta(root):
 
 
 def _classify_input(path):
+    """Classify an input file as "bam", "fastq" or "other" by file name.
+
+    Args:
+        path: input file path.
+
+    Returns:
+        One of "bam", "fastq", "other".
+    """
     name = os.path.basename(path).lower()
     if name.endswith(".bam"):
         return "bam"
@@ -205,7 +265,15 @@ def _classify_input(path):
 
 
 def _sum_files(paths):
-    """{"bam_mb", "fastq_mb"}(MB,0 记 None);一个文件都取不到返回 None。"""
+    """Sum BAM and FASTQ input sizes in MB over the given paths.
+
+    Args:
+        paths: iterable of file paths (missing files are skipped).
+
+    Returns:
+        {"bam_mb", "fastq_mb"} in MB with a zero total recorded as None, or
+        None when none of the files could be stat'ed.
+    """
     bam = fastq = 0.0
     seen = 0
     for p in paths:
@@ -225,11 +293,17 @@ def _sum_files(paths):
 
 
 def load_job_inputs(root):
-    """(by_log, by_stem):benchmark 路径 → 该 job 真实输入规模(.snakemake/metadata)。
+    """Map benchmark paths to the real input sizes of the job (.snakemake/metadata).
 
-    by_log 键 = log 路径换 .benchmark.tsv/.benchmark.txt 后缀的绝对路径;
-    by_stem 键 = (log 文件主名, 路径中的样本 ID)。值 = {"bam_mb", "fastq_mb"}。
-    同键指向不同输入的 job 标记 None(歧义,不猜)。
+    Args:
+        root: workflow output root directory.
+
+    Returns:
+        Tuple (by_log, by_stem). ``by_log`` keys are absolute log paths with
+        the .benchmark.tsv/.benchmark.txt suffix; ``by_stem`` keys are
+        (log file stem, sample id in path). Values are {"bam_mb", "fastq_mb"}.
+        A key pointing at different inputs for different jobs is set to None
+        (ambiguous, never guessed).
     """
     by_log = {}
     by_stem = {}
@@ -268,7 +342,18 @@ def load_job_inputs(root):
 
 
 def sample_from_path(path, layout):
-    """benchmark 源路径里出现的样本 ID(路径分量与 raw.json 样本名精确匹配)。"""
+    """Find the sample id present in a benchmark source path.
+
+    Path components are matched exactly against the sample names from
+    raw.json.
+
+    Args:
+        path: benchmark source path.
+        layout: iterable of known sample ids.
+
+    Returns:
+        Matching sample id, or None.
+    """
     for part in path.split(os.sep):
         if part in layout:
             return part
@@ -276,7 +361,18 @@ def sample_from_path(path, layout):
 
 
 def resolve_rule(base, path, layout):
-    """benchmark 文件名 → config 资源键;归属不了返回 (None, 原因)。"""
+    """Resolve a benchmark file name to a config resource key.
+
+    Args:
+        base: benchmark file name without extension.
+        path: full benchmark path (used for sample attribution).
+        layout: sample id -> paired/single mapping.
+
+    Returns:
+        Tuple (rule_key, why); (None, reason) when the row cannot be
+        attributed. ``why`` is "family" for family-aggregate names and ""
+        otherwise.
+    """
     if base in RULE_ALIASES:
         return RULE_ALIASES[base], ""
     if base in LAYOUT_ALIASES:
@@ -302,7 +398,22 @@ def resolve_rule(base, path, layout):
 
 
 def _row_size(metric, sums, tsv, ids, raw_sizes, n_samples, size_src):
-    """单行 (input_size_mb, size_metric, size_src);取不到 → (None, "", "")。"""
+    """Resolve the input size of one benchmark row.
+
+    Args:
+        metric: declared size metric (e.g. "bam_mb", "fastq_mb",
+            "sample_count"), or None to pick the larger of bam/fastq.
+        sums: job input sizes from metadata, or None.
+        tsv: benchmark path (used to attribute a sample for raw sizes).
+        ids: known sample ids.
+        raw_sizes: sample id -> {"bam_mb", "fastq_mb"} from raw input links.
+        n_samples: sample count of the run.
+        size_src: source tag of ``sums``.
+
+    Returns:
+        Tuple (input_size_mb, size_metric, size_src); (None, "", "") when no
+        size is available.
+    """
     if metric == "sample_count":
         return (n_samples, "sample_count", "job_input") if n_samples else (None, "", "")
     src = size_src
@@ -325,17 +436,25 @@ def _row_size(metric, sums, tsv, ids, raw_sizes, n_samples, size_src):
 
 
 def read_benchmarks(root, declared=None):
-    """Collect (rule, attempt, seconds, max_rss_mb, io_mb_s, size, size_metric,
-    size_src, source) from benchmark outputs.
+    """Collect benchmark observations from all benchmark outputs under root.
 
     Accepts both layouts: benchmarks/<rule>.tsv and the Omics log layout
     <...>/<rule>.benchmark.tsv(.txt) (snakemake ``benchmark:`` output).
-    io_mb_s = (io_in + io_out) / wall seconds (设计 §8.3); None when the tsv
+    io_mb_s = (io_in + io_out) / wall seconds (design §8.3); None when the tsv
     has no io columns (old benchmarks) so zeros never fake "no I/O".
     size/size_metric = per-row input size in the rule's scale metric
-    (设计 §6.2,与运行期 input_size 同口径;size_src = job_input/raw/"" 为
-    来源标记);metric 取该规则声明的 scale.size_metric,无声明时取 job
-    输入里 bam/fastq 的大者;取不到规模的行 size=None,不猜。
+    (design §6.2, same metric as runtime input_size; size_src =
+    job_input/raw/"" is the provenance tag); metric is the rule's declared
+    scale.size_metric when present, otherwise the larger of bam/fastq in the
+    job inputs; rows without a size get size=None and are never guessed.
+
+    Args:
+        root: workflow output root directory.
+        declared: config resources mapping used to read declared size_metric.
+
+    Returns:
+        List of tuples (rule, attempt, seconds, max_rss_mb, io_mb_s, size,
+        size_metric, size_src, source).
     """
     rows = []
     dropped = 0
@@ -394,11 +513,20 @@ def read_benchmarks(root, declared=None):
         except OSError:
             continue
     if dropped:
-        print(f"dropped {dropped} unattributable benchmark rows(不猜归属)", file=sys.stderr)
+        logger.warning("dropped %d unattributable benchmark row(s) (never guessed)", dropped)
     return rows
 
 
 def percentile(vals, q):
+    """Nearest-rank quantile of vals.
+
+    Args:
+        vals: iterable of numbers (must be non-empty for a value).
+        q: quantile in [0, 1].
+
+    Returns:
+        The selected value, or None when vals is empty.
+    """
     if not vals:
         return None
     xs = sorted(vals)
@@ -407,7 +535,16 @@ def percentile(vals, q):
 
 
 def fit_affine(xs, ys):
-    """least-squares a + b×x;返回 (a, b),不可拟合返回 None。"""
+    """Least-squares fit of a + b*x.
+
+    Args:
+        xs: x values.
+        ys: y values, same length as xs.
+
+    Returns:
+        Tuple (a, b), or None when fewer than two points or a degenerate x
+        spread makes the fit impossible.
+    """
     n = len(xs)
     if n < 2:
         return None
@@ -424,7 +561,16 @@ def fit_affine(xs, ys):
 
 
 def curve_ok(a, b, xs, old_a, old_b):
-    """新曲线在各 x 处 ∈ [0.7, 1.3]×旧曲线。"""
+    """Check the new curve stays within [0.7, 1.3]x the old one at every x.
+
+    Args:
+        a, b: new curve intercept and slope.
+        xs: guardrail x values.
+        old_a, old_b: old curve intercept and slope.
+
+    Returns:
+        True when the guardrail holds at every x.
+    """
     for x in xs:
         y = a + b * x
         old = old_a + old_b * x
@@ -434,7 +580,18 @@ def curve_ok(a, b, xs, old_a, old_b):
 
 
 def blend_curve(a_new, b_new, old_a, old_b, xs):
-    """二分最大 keep∈[0,1],使 keep×新+(1-keep)×旧满足曲线护栏;返回 (a, b, keep)。"""
+    """Bisect the largest keep in [0, 1] whose blended curve passes the guardrail.
+
+    The blended curve is keep*new + (1-keep)*old.
+
+    Args:
+        a_new, b_new: proposed curve intercept and slope.
+        old_a, old_b: current curve intercept and slope.
+        xs: guardrail x values.
+
+    Returns:
+        Tuple (a, b, keep): the blended curve and its keep factor.
+    """
     if curve_ok(a_new, b_new, xs, old_a, old_b):
         return a_new, b_new, 1.0
     lo, hi = 0.0, 1.0
@@ -451,13 +608,33 @@ def blend_curve(a_new, b_new, old_a, old_b, xs):
 
 
 def detect_indent(text):
-    """config json 的缩进宽度(写回时保持原格式)。"""
+    """Detect the JSON indentation width used in a config file.
+
+    Args:
+        text: raw config file text.
+
+    Returns:
+        Indent width in spaces (default 2 when undetectable), preserved on
+        write-back.
+    """
     m = re.search(r"\n( +)\"", text)
     return len(m.group(1)) if m else 2
 
 
 def apply_to_config(config_path, applies):
-    """把 {rule: {"mem_mb", "scale", "create_scale"}} 写回 config 的 resources(保持缩进与键序)。"""
+    """Write suggestions back into config's resources section.
+
+    Parameters
+    ----------
+    config_path : str
+        Path of the workflow config JSON.
+    applies : dict
+        {rule: {"mem_mb", "scale", "create_scale"}} updates to apply.
+
+    Returns
+    -------
+    None
+    """
     with open(config_path) as fh:
         text = fh.read()
     cfg = json.loads(text)
@@ -482,12 +659,14 @@ def apply_to_config(config_path, applies):
 
 
 def _median(vals):
+    """Median of a non-empty list of numbers."""
     xs = sorted(vals)
     n = len(xs)
     return xs[n // 2] if n % 2 else (xs[n // 2 - 1] + xs[n // 2]) / 2.0
 
 
 def _majority_metric(pts):
+    """Most frequent non-empty size metric among fit points ("" when none)."""
     counts = {}
     for _x, _r, _c, label, _io, _src in pts:
         if label:
@@ -496,15 +675,26 @@ def _majority_metric(pts):
 
 
 def probe_disk_bandwidth(probe_dir, size_mb=256, rounds=3):
-    """sustainable_disk_bandwidth_mb_s 实测(设计 §10.2)。
+    """Measure sustainable_disk_bandwidth_mb_s on the disk holding probe_dir.
 
-    优先现成 Linux 测速工具(2026-11-27 已决):fio 顺序写+读 → hdparm(只读
-    上界估计)→ 内置 256 MB 写+读回退;每轮取写/读较慢者(混合读写口径),
-    3 轮取中位。返回 (mb_s, method)。测速本身写盘,只在空闲时人工开启。
+    Prefers ready-made Linux tools (decided 2026-11-27): fio sequential
+    write+read, then hdparm (read-only upper bound), then a built-in 256 MB
+    write+read fallback. Each round takes the slower of write/read (mixed
+    read/write metric) and 3 rounds take the median. The probe itself writes
+    to disk, so enable it manually when the host is idle.
+
+    Args:
+        probe_dir: directory on the target filesystem.
+        size_mb: probe file size in MB.
+        rounds: number of build-in fallback rounds.
+
+    Returns:
+        Tuple (mb_s, method).
     """
     fn = os.path.join(probe_dir, ".io_probe.bin")
 
     def _cleanup():
+        """Remove the temporary probe file if it exists."""
         try:
             os.remove(fn)
         except OSError:
@@ -526,7 +716,7 @@ def probe_disk_bandwidth(probe_dir, size_mb=256, rounds=3):
             return min(rates), "fio(write+read)"
         except (subprocess.CalledProcessError, KeyError, ValueError, OSError,
                 IndexError) as e:
-            print(f"io-probe: fio failed ({e}), falling back", file=sys.stderr)
+            logger.warning("io-probe: fio failed (%s), falling back", e)
             _cleanup()
 
     if shutil.which("hdparm"):
@@ -545,13 +735,12 @@ def probe_disk_bandwidth(probe_dir, size_mb=256, rounds=3):
                                      capture_output=True, text=True, check=True)
                 m = re.search(r"=\s*([\d.]+)\s*MB/sec", out.stdout)
                 if m:
-                    return float(m.group(1)), "hdparm(read-only 上界估计)"
+                    return float(m.group(1)), "hdparm(read-only upper bound)"
         except (subprocess.CalledProcessError, OSError, ValueError) as e:
-            print(f"io-probe: hdparm failed ({e}), falling back", file=sys.stderr)
+            logger.warning("io-probe: hdparm failed (%s), falling back", e)
 
-    # 内置回退:256 MB 顺序写+读,3 轮取中位
     rates = []
-    block = os.urandom(1 << 20)  # 1 MB,避免全零被压缩/稀疏化
+    block = os.urandom(1 << 20)
     try:
         for _ in range(rounds):
             t0 = time.monotonic()
@@ -569,39 +758,60 @@ def probe_disk_bandwidth(probe_dir, size_mb=256, rounds=3):
             rates.append(min(w_rate, r_rate))
     finally:
         _cleanup()
-    return _median(rates), "builtin(write+read, 256MB×3 取中位)"
+    return _median(rates), "builtin(write+read, 256MB x3 median)"
 
 
 def _content_key(rule, attempt, rss, secs, src):
+    """Deduplication key of one benchmark observation."""
     return (rule, str(attempt), f"{rss:.0f}", f"{secs:.1f}" if secs else "", src)
 
 
 def main(argv=None):
+    """CLI entry point of the benchmark calibration loop.
+
+    Args:
+        argv: argument list; None uses sys.argv[1:].
+
+    Returns:
+        Exit code 0 on success, 1 when no benchmark rows are found.
+    """
+    logging.basicConfig(level=logging.INFO,
+                        format="%(asctime)s - %(levelname)s - %(message)s")
     ap = argparse.ArgumentParser(description=__doc__,
                                  formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--root", action="append", default=None, dest="roots", metavar="ROOT",
-                    help="workflow 输出根目录(递归找 benchmark);可重复传多个项目 "
-                         "(--root A --root B),各项目观测合并进同一历史")
+                    help="workflow output root directory (benchmarks are found "
+                         "recursively); repeatable for multiple projects "
+                         "(--root A --root B), observations merge into one history")
     ap.add_argument("--history", default=None,
-                    help="累计历史表(append-only;单 --root 时默认 <root>/resource_history.tsv;"
-                         "多项目累积时须显式指定,位置由调用方决定,不预设共享路径)")
+                    help="accumulated history table (append-only; default "
+                         "<root>/resource_history.tsv for a single --root; "
+                         "required when accumulating across projects, its "
+                         "location is chosen by the caller, no shared default)")
     ap.add_argument("--out", default=None,
-                    help="建议表输出(默认 <root>/resources_suggest.tsv)")
-    ap.add_argument("--safety", type=float, default=DEFAULT_SAFETY, help="安全系数(默认 1.3)")
+                    help="suggestion table output (default <root>/resources_suggest.tsv)")
+    ap.add_argument("--safety", type=float, default=DEFAULT_SAFETY,
+                    help="safety factor (default 1.3)")
     ap.add_argument("--fit-min-span", type=float, default=SCALE_FIT_MIN_SPAN,
-                    help="动 fixed_frac/ref_input_size 的最小规模跨度(默认 3×;窄带斜率不可辨识,"
-                         "门槛内只校 base)")
-    ap.add_argument("--config", default=None, help="workflow config json,读当前声明值列")
+                    help="minimum size span required to change fixed_frac/"
+                         "ref_input_size (default 3x; the slope is unidentifiable "
+                         "in a narrow band, below threshold only base is calibrated)")
+    ap.add_argument("--config", default=None,
+                    help="workflow config json; its declared values fill the prev columns")
     ap.add_argument("--apply", action="store_true",
-                    help="把建议值写回 --config 的 resources.<rule>.mem_mb,拟合达标时同步写 "
-                         "scale.ref_input_size / scale.fixed_frac"
-                         f"(护栏:n<{MIN_POINTS} 不动、±30%% 限幅、取整、无变化不动)")
-    ap.add_argument("--no-append", action="store_true", help="只出建议,不追加历史")
+                    help="write the suggestions back to resources.<rule>.mem_mb in "
+                         "--config, plus scale.ref_input_size / scale.fixed_frac when "
+                         "the fit qualifies "
+                         f"(guardrails: n<{MIN_POINTS} untouched, +-30%% damping, "
+                         "rounded, no-op writes skipped)")
+    ap.add_argument("--no-append", action="store_true",
+                    help="produce suggestions without appending to the history")
     ap.add_argument("--io-probe", action="store_true",
-                    help="实测 sustainable_disk_bandwidth_mb_s(设计 §10.2,默认关;优先 "
-                         "fio/hdparm,缺失时内置 256MB 测速;测速写盘,只在空闲时人工开启)")
+                    help="measure sustainable_disk_bandwidth_mb_s (design §10.2, off "
+                         "by default; prefers fio/hdparm and falls back to a built-in "
+                         "256MB benchmark; it writes to disk, run manually when idle)")
     ap.add_argument("--probe-dir", default=None,
-                    help="--io-probe 的测速目录(默认第一个 --root)")
+                    help="directory for --io-probe (default: the first --root)")
     args = ap.parse_args(argv)
 
     roots = args.roots or ["."]
@@ -609,8 +819,8 @@ def main(argv=None):
     if args.io_probe:
         probe_dir = os.path.abspath(args.probe_dir or roots[0])
         mb_s, method = probe_disk_bandwidth(probe_dir)
-        print(f"io-probe: sustainable_disk_bandwidth_mb_s = {mb_s:.0f} "
-              f"({method}; dir={probe_dir})")
+        logger.info("io-probe: sustainable_disk_bandwidth_mb_s = %.0f (%s; dir=%s)",
+                    mb_s, method, probe_dir)
         try:
             with open(os.path.join(probe_dir, "io_probe.json"), "w") as fh:
                 json.dump({"sustainable_disk_bandwidth_mb_s": mb_s,
@@ -621,12 +831,13 @@ def main(argv=None):
             pass
     if args.history is None:
         if len(roots) > 1:
-            ap.error("多 --root 须显式 --history(历史表位置由调用方指定,不预设共享路径)")
+            ap.error("multiple --root requires an explicit --history "
+                     "(the history location is chosen by the caller, no shared default)")
         args.history = os.path.join(roots[0], "resource_history.tsv")
     if args.out is None:
         args.out = os.path.join(roots[0], "resources_suggest.tsv")
     if args.apply and not args.config:
-        ap.error("--apply 需要 --config")
+        ap.error("--apply requires --config")
 
     declared = {}
     if args.config and os.path.exists(args.config):
@@ -637,10 +848,10 @@ def main(argv=None):
     for r in roots:
         got = read_benchmarks(r, declared)
         if not got:
-            print(f"warning: no benchmark tsv under {r}", file=sys.stderr)
+            logger.warning("no benchmark tsv under %s", r)
         rows += got
     if not rows:
-        print("no benchmark tsv under any --root(先跑一次带 benchmark 的运行)", file=sys.stderr)
+        logger.error("no benchmark tsv under any --root (run once with benchmarks enabled first)")
         return 1
 
     new_history = 0
@@ -683,7 +894,7 @@ def main(argv=None):
                             f"{size:.1f}" if size is not None else "", size_label,
                             _src])
                 new_history += 1
-        print(f"history: appended {new_history} rows -> {args.history}")
+        logger.info("history: appended %d rows -> %s", new_history, args.history)
 
     hist = {}
     family_rules = set()
@@ -759,16 +970,17 @@ def main(argv=None):
         pts_m = [p for p in pts if p[3] == metric]
         excluded = len([p for p in pts if p[3] and p[3] != metric])
         if excluded:
-            note.append(f"{excluded} 行规模口径与目标 metric({metric})不符,未参与拟合")
+            note.append(f"{excluded} row(s) size metric differs from target metric "
+                        f"({metric}); excluded from fit")
         src_counts = {}
         for p in pts_m:
             src_counts[p[5]] = src_counts.get(p[5], 0) + 1
         if len(src_counts) > 1:
             fit_src = "job_input" if src_counts.get("job_input") \
                 else max(src_counts, key=src_counts.get)
-            note.append("规模口径来源混杂("
+            note.append("mixed size sources ("
                         + "/".join(f"{k or 'unknown'}:{v}" for k, v in src_counts.items())
-                        + f"),拟合仅用 {fit_src or 'unknown'}")
+                        + f"), fit uses {fit_src or 'unknown'} only")
         else:
             fit_src = next(iter(src_counts), "")
         pts_m = [p for p in pts_m if p[5] == fit_src] or pts_m
@@ -799,6 +1011,7 @@ def main(argv=None):
             scale_rows["fit_b_mb_per_mb"] = f"{b:.5f}"
 
         def curve_delta(a, b, guard_xs, old_a, old_b):
+            """Largest percentage delta between two curves over guard_xs."""
             deltas = [100.0 * ((a + b * x) / (old_a + old_b * x) - 1)
                       for x in guard_xs if (old_a + old_b * x) > 0]
             return f"{max(deltas, key=abs):+.0f}" if deltas else ""
@@ -808,7 +1021,8 @@ def main(argv=None):
         create_scale = False
         damped_value = True
         if sc and not prev_num:
-            note.append("scale 存在但无 mem_mb 声明,跳过曲线校准(仅静态建议)")
+            note.append("scale present but no mem_mb declared; skipping curve "
+                        "calibration (static suggestion only)")
         if sc and prev_num:
             base_old = float(prev)
             ref_old = float(sc.get("ref_input_size") or 0)
@@ -821,11 +1035,12 @@ def main(argv=None):
                 guard_xs = list(distinct) + ([ref_old] if ref_old > 0 else [])
                 A, B, keep = blend_curve(A_raw, B_raw, old_a, old_b, guard_xs)
                 if keep < 1.0:
-                    note.append(f"scale fit damped to {keep:.0%} keep(曲线护栏 ±30%)")
+                    note.append(f"scale fit damped to {keep:.0%} keep (curve guardrail +-30%)")
                 unmet = [(x, f) for x, f in floor_pts if A + B * x < f - 1]
                 if unmet:
-                    note.append(f"censored floor 未达({len(unmet)} 点,±30% 限幅内不可及,"
-                                f"连续同向后放宽)")
+                    note.append(f"censored floor not met ({len(unmet)} point(s), "
+                                f"unreachable within +-30% guardrail; relax after "
+                                f"consecutive same-direction runs)")
                 ref_new = _median(xs)
                 base_new = max(A + B * ref_new, 1.0)
                 frac_new = min(max(A / base_new, 0.0), 1.0)
@@ -846,30 +1061,31 @@ def main(argv=None):
                     floor = max(f / max(factor(x), 1e-9) for x, f in floor_pts)
                     if suggest is None or floor > suggest:
                         suggest = floor
-                        note.append(f"censored floor applied({n_cen} oom rows)")
-                note.append(f"scale shape kept(span {span:.2f}× < {args.fit_min_span:.0f}× "
-                            f"或 fit 点 {len(fit_pts)}<{MIN_POINTS}:只校 base)")
+                        note.append(f"censored floor applied ({n_cen} oom rows)")
+                note.append(f"scale shape kept (span {span:.2f}x < {args.fit_min_span:.0f}x "
+                            f"or fit points {len(fit_pts)}<{MIN_POINTS}: base only)")
         else:
             if n_ok:
                 suggest = p90 * args.safety
             else:
                 suggest = p90 * args.safety
-                note.append(f"censored-only({n_cen} oom rows), lower-bound suggestion")
+                note.append(f"censored-only ({n_cen} oom rows), lower-bound suggestion")
             if n_cen:
                 floor = max(cen) * args.safety
                 if floor > suggest:
                     suggest = floor
-                    note.append(f"censored floor applied({n_cen} oom rows)")
+                    note.append(f"censored floor applied ({n_cen} oom rows)")
             if fit_ready and not sc:
                 old_a = float(prev) if prev_num else 0.0
                 guard_xs = list(distinct)
                 A, B, keep = blend_curve(A_raw, B_raw, old_a, 0.0, guard_xs)
                 if prev_num and keep < 1.0:
-                    note.append(f"scale fit damped to {keep:.0%} keep(曲线护栏 ±30%)")
+                    note.append(f"scale fit damped to {keep:.0%} keep (curve guardrail +-30%)")
                 unmet = [(x, f) for x, f in floor_pts if A + B * x < f - 1]
                 if unmet:
-                    note.append(f"censored floor 未达({len(unmet)} 点,±30% 限幅内不可及,"
-                                f"连续同向后放宽)")
+                    note.append(f"censored floor not met ({len(unmet)} point(s), "
+                                f"unreachable within +-30% guardrail; relax after "
+                                f"consecutive same-direction runs)")
                 ref_new = _median(xs)
                 base_new = max(A + B * ref_new, 1.0)
                 base_i = int(round(base_new))
@@ -889,11 +1105,12 @@ def main(argv=None):
                 scale_rows["suggest_fixed_frac"] = f"{frac_new:.3f}"
                 if prev_num:
                     scale_rows["curve_delta_max_pct"] = curve_delta(A, B, guard_xs, old_a, 0.0)
-                note.append("scale 未配,拟合达标(--apply 新建 scale;"
-                            "min/max 暂定 0.5×/4× base,请人工审定)")
+                note.append("scale not configured, fit qualifies (--apply creates the "
+                            "scale; min/max provisionally 0.5x/4x base, review manually)")
                 damped_value = False
             elif pts_m:
-                note.append("scale 未配;拟合不足(跨度/点数门槛),仅静态 mem")
+                note.append("scale not configured; fit insufficient (span/point "
+                            "thresholds), static mem only")
         if suggest is None:
             suggest = float(prev) if prev_num else 0.0
 
@@ -910,11 +1127,12 @@ def main(argv=None):
             delta = None
             if declared:
                 if rule in family_rules:
-                    note.append("family aggregate(家族聚合名,非规则键,不合入)")
+                    note.append("family aggregate (not a rule key; not applied)")
                 else:
-                    note.append("not in config resources(--apply 新建条目)")
+                    note.append("not in config resources (--apply creates an entry)")
                     if low_n:
-                        note.append(f"insufficient points({n_ok + n_cen}<{MIN_POINTS}), 单点锚定")
+                        note.append(f"insufficient points({n_ok + n_cen}<{MIN_POINTS}), "
+                                    f"single-point anchor")
         io_obs = hist[rule]["io"]
         io_n = len(io_obs)
         io_p90_raw = percentile(io_obs, 0.90) if io_obs else None
@@ -973,9 +1191,9 @@ def main(argv=None):
             w = csv.DictWriter(fh, fieldnames=list(out_rows[0].keys()), delimiter="\t")
             w.writeheader()
             w.writerows(out_rows)
-        print(f"suggest: {len(out_rows)} rules -> {args.out}")
+        logger.info("suggest: %d rules -> %s", len(out_rows), args.out)
     else:
-        print("no rules with usable history")
+        logger.info("no rules with usable history")
 
     if args.apply:
         apply_to_config(args.config, applies)
@@ -983,12 +1201,13 @@ def main(argv=None):
             upd = applies[rule]
             old = declared.get(rule, {}).get("mem_mb")
             if upd.get("mem_mb") is not None:
-                print(f"apply: {rule} {old if old else '(new)'} -> {upd['mem_mb']}")
+                logger.info("apply: %s %s -> %s", rule, old if old else "(new)", upd["mem_mb"])
             if upd.get("scale"):
                 kind = "new" if upd.get("create_scale") else "update"
-                print(f"apply: {rule} scale({kind}) -> {upd['scale']}")
-        print(f"apply: {len(applies)} rules written -> {args.config}"
-              f"(n<{MIN_POINTS} 未动 {sum(1 for r in out_rows if 'insufficient' in r['note'])} 条)")
+                logger.info("apply: %s scale(%s) -> %s", rule, kind, upd["scale"])
+        logger.info("apply: %d rules written -> %s (n<%d untouched %d rows)",
+                    len(applies), args.config, MIN_POINTS,
+                    sum(1 for r in out_rows if "insufficient" in r["note"]))
     return 0
 
 

@@ -1,10 +1,7 @@
 from typing import List,Tuple
 import logging
-try:
-    from src.download.LogUtil import setup_logger
-except ImportError:
-    from ...download.LogUtil import setup_logger
-logger = setup_logger(__name__, logging.INFO)
+import logging
+logger = logging.getLogger(__name__)
 
 def run_accession_match(
     ftp_urls: List[str],

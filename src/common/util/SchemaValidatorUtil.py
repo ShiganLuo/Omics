@@ -9,7 +9,6 @@ import os
 from pathlib import Path
 from typing import Any, Dict, Iterator, List, Optional, Tuple
 import logging
-
 logger = logging.getLogger(__name__)
 
 
@@ -47,6 +46,7 @@ class SchemaValidator:
     """Validate workflow configs against per-workflow schema files."""
 
     def __init__(self):
+        """Initialise with an empty schema and schema directory."""
         self._schema: Dict[str, Any] = {}
         self._schema_dir: str = ""
 
@@ -65,6 +65,11 @@ class SchemaValidator:
 
     @property
     def schema(self) -> Dict[str, Any]:
+        """Return the loaded schema dict.
+
+        Raises:
+            RuntimeError: if load() has not been called yet.
+        """
         if not self._schema:
             raise RuntimeError("Schema not loaded. Call load() first.")
         return self._schema
@@ -188,7 +193,7 @@ class SchemaValidator:
             type_str, nullable, items_def, path_type = self._parse_field_def(field_def)
 
             if (value is None or value == "") and not nullable:
-                errors.append(f"字段 '{key}' 不允许为空")
+                errors.append(f"Field '{key}' must not be empty")
                 result[key] = value
                 continue
 
@@ -236,8 +241,8 @@ class SchemaValidator:
                         result[key] = json.loads(value)
                     except (json.JSONDecodeError, ValueError):
                         errors.append(
-                            f"字段 '{key}' 期望 dict/object，"
-                            f"无法解析 JSON: '{value}'"
+                            f"Field '{key}' expects dict/object, "
+                            f"cannot parse JSON: '{value}'"
                         )
                         result[key] = value
                 else:
@@ -282,7 +287,7 @@ class SchemaValidator:
                 return int(value), errors
             except (ValueError, TypeError):
                 errors.append(
-                    f"字段 '{field_name}' 期望 int，收到 '{value}'"
+                    f"Field '{field_name}' expects int, got '{value}'"
                 )
                 return value, errors
 
@@ -291,7 +296,7 @@ class SchemaValidator:
                 return float(value), errors
             except (ValueError, TypeError):
                 errors.append(
-                    f"字段 '{field_name}' 期望 float，收到 '{value}'"
+                    f"Field '{field_name}' expects float, got '{value}'"
                 )
                 return value, errors
 
@@ -308,8 +313,8 @@ class SchemaValidator:
             if isinstance(value, int) and value in (0, 1):
                 return bool(value), errors
             errors.append(
-                f"字段 '{field_name}' 期望 bool，收到 '{value}'，"
-                f"有效值: true/false/yes/no/1/0"
+                f"Field '{field_name}' expects bool, got '{value}', "
+                f"valid values: true/false/yes/no/1/0"
             )
             return value, errors
 
@@ -358,13 +363,13 @@ class SchemaValidator:
         if path_type == "file":
             if not os.path.isfile(value):
                 errors.append(
-                    f"字段 '{field_name}' path=file，文件不存在: '{value}'"
+                    f"Field '{field_name}' path=file, file not found: '{value}'"
                 )
 
         elif path_type == "dir":
             if not os.path.isdir(value):
                 errors.append(
-                    f"字段 '{field_name}' path=dir，目录不存在: '{value}'"
+                    f"Field '{field_name}' path=dir, directory not found: '{value}'"
                 )
 
         elif path_type == "prefix":
@@ -378,14 +383,14 @@ class SchemaValidator:
                 has_any = any(os.path.exists(value + ext) for ext in exts)
                 if not has_any:
                     errors.append(
-                        f"字段 '{field_name}' path=prefix，索引文件不存在: "
-                        f"'{value}' (检查了 {tool} 扩展名: {', '.join(exts[:3])}...)"
+                        f"Field '{field_name}' path=prefix, index file not found: "
+                        f"'{value}' (checked {tool} extensions: {', '.join(exts[:3])}...)"
                     )
             else:
                 parent = os.path.dirname(value)
                 if parent and not os.path.isdir(parent):
                     errors.append(
-                        f"字段 '{field_name}' path=prefix，父目录不存在: '{parent}'"
+                        f"Field '{field_name}' path=prefix, parent directory not found: '{parent}'"
                     )
 
         return errors
@@ -412,16 +417,16 @@ class SchemaValidator:
             display = ", ".join(repr(v) for v in allowed[:10])
             suffix = "..." if len(allowed) > 10 else ""
             return [
-                f"字段 '{field_name}' 不在允许值范围内: "
-                f"收到 {bad!r}，有效值: {display}{suffix}"
+                f"Field '{field_name}' not in allowed values: "
+                f"got {bad!r}, valid values: {display}{suffix}"
             ]
         if value in allowed:
             return []
         display = ", ".join(repr(v) for v in allowed[:10])
         suffix = "..." if len(allowed) > 10 else ""
         return [
-            f"字段 '{field_name}' 不在允许值范围内: "
-            f"收到 '{value}'，有效值: {display}{suffix}"
+            f"Field '{field_name}' not in allowed values: "
+            f"got '{value}', valid values: {display}{suffix}"
         ]
 
 
@@ -483,11 +488,11 @@ class SchemaValidator:
         errors: List[str] = []
         if minimum is not None and value < minimum:
             errors.append(
-                f"字段 '{field_name}' 值 {value} 小于下限 {minimum}"
+                f"Field '{field_name}' value {value} below minimum {minimum}"
             )
         if maximum is not None and value > maximum:
             errors.append(
-                f"字段 '{field_name}' 值 {value} 大于上限 {maximum}"
+                f"Field '{field_name}' value {value} above maximum {maximum}"
             )
         return errors
 
@@ -536,6 +541,7 @@ class SchemaValidator:
 
     @staticmethod
     def _type_ok(value: Any, declared) -> bool:
+        """Check value against one declared type or a list of alternatives."""
         if isinstance(declared, list):
             return any(SchemaValidator._type_ok(value, t) for t in declared)
         check = SchemaValidator._TYPE_CHECK.get(declared)

@@ -337,6 +337,7 @@ def instance_samples(datajson):
     ids = set()
 
     def add(value):
+        """Collect sample ids from a str / list / nested dict value into ids."""
         if isinstance(value, str):
             ids.add(value)
         elif isinstance(value, list):
@@ -443,6 +444,13 @@ def instance_inputs(datajson, samples, allow_missing=False):
     missing = []
 
     def add_file(path, size, sid):
+        """Accumulate one input file into totals and per-sample basis.
+
+        Args:
+            path: input file path.
+            size: file size in bytes.
+            sid: owning sample id, or None when unattributable.
+        """
         kind = input_kind(path)
         totals["input_total"] += size
         if kind:
@@ -499,10 +507,11 @@ def instance_inputs(datajson, samples, allow_missing=False):
 
 
 def _design_blocks(design):
-    """sample_params.design → 逐组织块列表(stdlib-only,形状逻辑同 MetaUtil)。
+    """Return the per-tissue blocks of ``sample_params.design`` (stdlib-only, same shape logic as MetaUtil).
 
-    design v2 {groups(全局), comparisons: {<tissue>: {...}}} 取 comparisons
-    各组织块;单键外壳 {"design": {...}} 先拆掉;`_` 前缀键为注释位,跳过。
+    For design v2 ``{groups, comparisons: {<tissue>: {...}}}`` the values of
+    ``comparisons`` are taken. A single-key wrapper ``{"design": {...}}`` is
+    unwrapped first; keys starting with ``_`` are comment slots and skipped.
     """
     if not isinstance(design, dict):
         return []
@@ -522,7 +531,7 @@ def instance_comparisons(datajson):
     """Count derived comparison pairs recorded in the instantiated json.
 
     sample_params.design (design v2: {groups, comparisons:
-    {scope: {对比名: entry}}}) is the single design model; each comparison
+    {scope: {<comparison name>: entry}}}) is the single design model; each comparison
     expands per coding (consecutive / vs_ref / all_pairs / helmert) into
     two-group contrasts. Legacy flat / organism-nested comparison fields are
     understood too.
@@ -591,6 +600,15 @@ def detect_workflow(datajson, config_dir=None):
     config_dir = config_dir or os.path.join(_PROJECT_ROOT, "config")
 
     def dotted_keys(d, prefix):
+        """Flatten a nested dict into a set of dotted key paths.
+
+        Args:
+            d: dict to flatten (None is treated as empty).
+            prefix: leading dotted segment for the top level.
+
+        Returns:
+            Set of dotted key paths.
+        """
         keys = set()
         for k, v in (d or {}).items():
             p = f"{prefix}.{k}" if prefix else k
@@ -736,6 +754,7 @@ def calibrated_ratio(hist, workflow, cls_id, manifest_lo, manifest_mid, manifest
     xs = sorted(obs)
 
     def pct(q):
+        """Return the quantile q of the sorted list xs (nearest-rank)."""
         k = max(0, min(len(xs) - 1, int(round(q * (len(xs) - 1)))))
         return xs[k]
     return pct(0.10), pct(0.50), pct(0.90), len(obs), True
@@ -882,6 +901,7 @@ def do_estimate(args):
     covered_res = []
 
     def fold(lo, mid, hi, temp):
+        """Add one class's low/mid/high byte totals to transient or final."""
         for i, v in enumerate((lo, mid, hi)):
             (transient if temp else final)[i] += v
 
@@ -896,6 +916,7 @@ def do_estimate(args):
         basis_key = cls["basis"] if cls["basis"] != "fixed" else None
 
         def sid_basis(sid, basis_key=basis_key):
+            """Input-basis bytes for one sample (genome size for genome_fasta)."""
             if not basis_key:
                 return 0.0
             if basis_key == "genome_fasta":
@@ -1056,6 +1077,7 @@ def classify_matcher(workflow=None):
             entries.append((glob_to_re(pat), cid))
 
     def match(relpath):
+        """Map a file path to a class id, or 'fb_other' when nothing matches."""
         for rx, cid in entries:
             if rx.match(relpath):
                 return cid
@@ -1268,6 +1290,7 @@ def do_calibrate(args):
                         "sample_id", "basis_bytes", "observed_bytes", "ratio", "source"])
 
         def emit(cid, scope, sid, basis_b, obs_b, cls):
+            """Append one history row for a class observation, if usable."""
             nonlocal new_rows
             if obs_b <= 0:
                 return
@@ -1311,6 +1334,14 @@ def do_calibrate(args):
 
 
 def main(argv=None):
+    """CLI entry point for the estimate / measure / calibrate subcommands.
+
+    Args:
+        argv: argument list; None uses sys.argv[1:].
+
+    Returns:
+        Process exit code (0 on success).
+    """
     ap = argparse.ArgumentParser(
         description=__doc__,
         formatter_class=argparse.RawDescriptionHelpFormatter)

@@ -65,6 +65,7 @@ class ExecutionCallback:
     def __init__(self, url: str, execution_id: Any, token: str,
                  timeout: float = 10.0, attempts: int = 2,
                  logger: Optional[logging.Logger] = None) -> None:
+        """Store endpoint/ids/retry settings and the logger; sent starts False."""
         self.url = url
         try:
             self.execution_id: Any = int(execution_id)

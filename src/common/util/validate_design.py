@@ -1,18 +1,20 @@
 #!/usr/bin/env python3
-"""validate_design.py — design JSON(design v2)校验与展开清单。
+"""validate_design.py - design JSON (design v2) validation and expansion listings.
 
-用法:
+Usage:
     python src/common/util/validate_design.py <design.json>
 
-做什么:
-    1. 形状校验:design v2 唯一合法(groups 平铺全局、comparisons 按组织
-       嵌套、顶层 overlap/tests);旧逐组织平铺形状拒收。
-    2. 打印派生对比清单(对比名 → <参照组>_vs_<检验组>,含 tissue/coding/
-       control/test)。
-    3. 打印 overlap 展开清单(analysis → 成员 → 来源条目),成员不是本
-       design 派生对比时报错并列出全部合法派生名。
+What it does:
+    1. Shape validation: design v2 is the only accepted shape (groups flat at
+       top level, comparisons nested per tissue, top-level overlap/tests); the
+       legacy per-tissue flat shape is rejected.
+    2. Prints the derived comparison list (comparison name ->
+       <control>_vs_<test>, with tissue/coding/control/test).
+    3. Prints the overlap expansion (analysis -> members -> source entry) and
+       fails when a member is not a derived comparison of this design, listing
+       all valid derived names.
 
-退出码:0 = 通过;1 = 校验失败(错误信息在 stderr)。
+Exit code: 0 = passed; 1 = validation failed (error message on stderr).
 """
 import argparse
 import os
@@ -26,9 +28,22 @@ from src.common.util.MetaUtil import (design_derived_entries,  # noqa: E402
 
 
 def main(argv=None) -> int:
+    """Validate a design JSON file and print derived comparisons and overlap expansion.
+
+    Parameters
+    ----------
+    argv : list of str, optional
+        Command-line arguments; ``None`` uses ``sys.argv[1:]``.
+
+    Returns
+    -------
+    int
+        0 when validation and overlap resolution succeed, 1 on failure
+        (details written to stderr).
+    """
     ap = argparse.ArgumentParser(
-        description="design JSON 校验与派生/overlap 展开清单")
-    ap.add_argument("design", help="design JSON 文件")
+        description="Validate a design JSON and list derived comparisons and overlap expansion")
+    ap.add_argument("design", help="design JSON file")
     args = ap.parse_args(argv)
 
     try:
@@ -41,8 +56,8 @@ def main(argv=None) -> int:
         print(f"[FAIL] {e}", file=sys.stderr)
         return 1
 
-    print(f"[OK] design 形状通过: {args.design}")
-    print(f"\n== 派生对比清单({len(derived)} 条)==")
+    print(f"[OK] design shape valid: {args.design}")
+    print(f"\n== derived comparisons ({len(derived)}) ==")
     for name in sorted(derived):
         e = derived[name]
         print(f"  {name}"
@@ -51,18 +66,18 @@ def main(argv=None) -> int:
               f" control={e.get('control')} test={e.get('test')}"
               f" groups={e.get('groups')}")
 
-    print(f"\n== overlap 展开({len(shape.overlap)} 个分析)==")
+    print(f"\n== overlap expansion ({len(shape.overlap)} analyses) ==")
     for analysis, members in shape.overlap.items():
-        print(f"  {analysis}: {len(members)} 成员")
+        print(f"  {analysis}: {len(members)} members")
         for m in members:
             src = derived.get(m)
             if src is None:
-                print(f"[FAIL] {analysis}: 成员 {m} 不是本 design 的派生对比",
+                print(f"[FAIL] {analysis}: member {m} is not a derived comparison of this design",
                       file=sys.stderr)
                 return 1
             print(f"    {m}  <- {src['tissue']}/{src['comparison']}"
                   f" ({src['coding']})")
-    print("\n[PASS] overlap 成员全部解析为派生对比")
+    print("\n[PASS] all overlap members resolve to derived comparisons")
     return 0
 
 

@@ -29,12 +29,8 @@ from typing import Dict, List, Optional, Tuple
 from urllib.parse import urlparse
 from urllib.request import Request, urlopen
 from urllib.error import HTTPError, URLError
-try:
-    from src.download.LogUtil import setup_logger
-except ImportError:
-    from ...download.LogUtil import setup_logger
-
-logger = setup_logger(__name__, level=logging.INFO)
+import logging
+logger = logging.getLogger(__name__)
 
 _BUILD_RE = re.compile(r"#\s*Build:\s*docker\s+build\s+-t\s+(\S+)")
 _SOURCE_RE = re.compile(r"#\s*Source:\s*(.+)")
@@ -73,6 +69,10 @@ class EnvUtil:
         modules_dir: str,
         output_dir: str,
     ) -> None:
+        """Resolve the modules/output roots and create the output directory.
+
+        Raises FileNotFoundError when ``modules_dir`` does not exist.
+        """
         self.modules_dir = Path(modules_dir).resolve()
         self.output_dir = Path(output_dir).resolve()
 
@@ -1837,6 +1837,7 @@ CMD ["bash"]
         def _process_one(
             index: int, yaml: Path
         ) -> Tuple[str, Optional[Dict[str, str]], Optional[str]]:
+            """Process one YAML; return (relative label, result or None, error or None)."""
             rel = self.get_module_relpath_for_module(yaml.parent)
             prefix = f"[{rel.name}] " if jobs > 1 else ""
             logger.info(f"{prefix}[{index}/{len(yamls)}] Processing: {rel}/{yaml.name}")
@@ -2599,6 +2600,7 @@ def is_path_like(value: object) -> bool:
 
     return False
 def main() -> None:
+    """CLI entry point: build Apptainer SIF / Docker images from conda env YAMLs."""
     parser = argparse.ArgumentParser(
         prog="EnvUtil.py",
         description=(

@@ -1,9 +1,7 @@
 from typing import Dict,Union, Literal
-try:
-    from src.download.LogUtil import setup_logger
-except ImportError:
-    from ...download.LogUtil import setup_logger
-logger = setup_logger(__name__)
+import logging
+logger = logging.getLogger(__name__)
+
 SPECIES_TO_GENOME: Dict[str, str] = {
     "mouse": "GRCm39",
     "mus musculus": "GRCm39",

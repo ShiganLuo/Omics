@@ -36,6 +36,7 @@ class BedRecord:
     blocks: List[Tuple[int, int]] = field(default_factory=list)
 
     def iter_blocks(self) -> Iterator[Tuple[int, int]]:
+        """Yield the element block intervals (start, end) of this record."""
         for b in self.blocks:
             yield b
 
@@ -186,6 +187,15 @@ class ChromSweep:
 
     def __init__(self, paths: Sequence[str],
                  anchors: Sequence[Tuple[str, int, int]]) -> None:
+        """Open one BED stream per path and prime each stream's pending record.
+
+        Parameters
+        ----------
+        paths : sequence of str
+            BED files to join, all chromosome-grouped in the same order.
+        anchors : sequence of (str, int, int)
+            Anchors as (chrom, start, end) windows to evaluate.
+        """
         self._paths = list(paths)
         self._streams = [stream_bed_records(p) for p in self._paths]
         self._pending: List[Optional[BedRecord]] = [
@@ -248,6 +258,7 @@ class ChromSweep:
             self._last[i] = None
 
     def _anchors_by_chrom(self) -> Dict[str, List[Tuple[int, int, int]]]:
+        """Bucket anchors per chromosome as sorted (start, end, index) tuples."""
         buckets: Dict[str, List[Tuple[int, int, int]]] = {}
         for k, (c, s, e) in enumerate(self._anchors):
             buckets.setdefault(c, []).append((s, e, k))
@@ -300,6 +311,7 @@ class RegionIndex:
     """
 
     def __init__(self, records: Sequence[BedRecord]) -> None:
+        """Index records per chromosome as parallel (starts, ends, indices) lists."""
         self.by_chrom: Dict[str, Tuple[List[int], List[int], List[int]]] = {}
         tmp: Dict[str, List[Tuple[int, int, int]]] = {}
         for i, r in enumerate(records):
@@ -428,6 +440,7 @@ def write_tsv(path: str, header: Sequence[str], rows: Sequence[Sequence]) -> Non
     """Atomically write a TSV table."""
 
     def _w(fh):
+        """Write the header line and every row as TSV into fh."""
         fh.write("\t".join(str(x) for x in header) + "\n")
         for row in rows:
             fh.write("\t".join(str(x) for x in row) + "\n")

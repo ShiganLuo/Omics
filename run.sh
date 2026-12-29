@@ -13,8 +13,7 @@ python ${SCRIPT_DIR}/run.py \
     -o /data/16T/luosg/output/GSI \
     --log /data/16T/luosg/log/RNAseq_GSI_mouse.log \
     --sdm \
-    --forcerun featureCounts_merge \
-    --dry-run
+    --forcerun featureCounts_merge
 
 # python ${SCRIPT_DIR}/run.py \
 #     -m /data/16T/luosg/data/meta_ATACseq_mESC.tsv \

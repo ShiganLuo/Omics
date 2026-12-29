@@ -1,21 +1,24 @@
-"""子进程生命周期管理:独立进程组 + 注册表 + 分级终止。
+"""Child-process lifecycle management: own process group, registry and staged termination.
 
-设计约定(维护者请先读这里):
+Design contract (maintainers read this first):
 
-1. CmdUtil 启动的每个外部命令都必须经 launch_managed():子进程自成
-   进程组(start_new_session=True),不会随终端 Ctrl+C 直接收到信号——
-   信号由父进程(run.py)统一转发,行为与启动方式无关。
-2. 不变量:CmdUtil 的启动函数(_run_cmd / _run_cmds_parallel)以
-   try/finally 调 terminate_all_children() 收尾,函数返回或抛出时
-   受管子进程连同其进程组内成员必已清场。Unix 不提供"父死子亡"
-   语义,孤儿清理只能显式做,这里是唯一实现出口。
-3. run.py 的退出路径只调 terminate_all_children() 兜底清扫,
-   信号处理器里不写任何 kill 逻辑。
-4. 分级终止:SIGINT(优雅,snakemake 会停作业、清临时文件)→ 宽限
-   DEFAULT_GRACE_S → SIGTERM → 短宽限 → SIGKILL;最后对发过信号的
-   进程组做一次 best-effort SIGKILL 组清扫(组内可能有继承 SIG_IGN
-   的漏网成员,如非交互 shell 以 & 起的后台任务);force=True 跳过
-   优雅阶段直接 SIGKILL(二次信号、兜底清扫用)。
+1. Every external command launched by CmdUtil must go through launch_managed():
+   each child gets its own process group (start_new_session=True) and therefore
+   never receives Ctrl+C directly; signals are forwarded by the parent (run.py)
+   so behaviour does not depend on how the child was started.
+2. Invariant: CmdUtil's launch functions (_run_cmd / _run_cmds_parallel) call
+   terminate_all_children() in a try/finally. When the function returns or
+   raises, every managed child and its process-group members are gone. Unix has
+   no parent-death-kills-child semantics, so orphan cleanup must be explicit;
+   this module is the single exit point for it.
+3. run.py's exit path calls terminate_all_children() as a final sweep; its
+   signal handlers contain no kill logic.
+4. Staged termination: SIGINT (graceful, snakemake stops jobs and removes temp
+   files) -> DEFAULT_GRACE_S grace -> SIGTERM -> short grace -> SIGKILL; a final
+   best-effort SIGKILL sweep is issued per signalled process group (members
+   may have inherited SIG_IGN, e.g. background jobs started with & from a
+   non-interactive shell). force=True skips the graceful stage and sends
+   SIGKILL immediately (used for the second signal and the final sweep).
 """
 import logging
 import os
@@ -31,28 +34,53 @@ _children: List[subprocess.Popen] = []
 
 
 class SignalExit(BaseException):
-    """外部终止信号(SIGTERM 等)转成的异常。
+    """Exception raised for an external termination signal (SIGTERM, ...).
 
-    继承 BaseException 而非 Exception:绝不允许被业务代码的
-    except Exception 误吞(例如 run.py 测试模式按工作流容错的循环),
-    必须一路走到 __main__ 的统一退出路径。
+    Inherits from BaseException rather than Exception so business code cannot
+    swallow it with a blanket ``except Exception`` (e.g. the test-mode
+    per-workflow error loop in run.py). It must reach the single exit path in
+    __main__.
+
+    Parameters
+    ----------
+    signum : int
+        Signal number that triggered the exit.
+
+    Attributes
+    ----------
+    signum : int
+        Signal number that triggered the exit.
     """
 
     def __init__(self, signum: int):
+        """Store the signal number that triggered the exit."""
         super().__init__(f"terminated by signal {signum}")
         self.signum = signum
 
     @property
     def exit_code(self) -> int:
+        """Shell-style exit code for the signal (128 + signum)."""
         return 128 + self.signum
 
 
 def launch_managed(cmd: List[str], cwd: Optional[str] = None,
                    env: Optional[dict] = None) -> subprocess.Popen:
-    """启动自成进程组的受管子进程并登记注册表。
+    """Start a managed child in its own process group and register it.
 
-    stdout/stderr 均为 PIPE + text,与原 subprocess.run(capture_output=True)
-    的可见性一致。
+    Parameters
+    ----------
+    cmd : list of str
+        Command and arguments to execute.
+    cwd : str, optional
+        Working directory of the child.
+    env : dict, optional
+        Environment for the child; ``None`` inherits the parent environment.
+
+    Returns
+    -------
+    subprocess.Popen
+        The started process, with stdout/stderr as text pipes (same visibility
+        as the former ``subprocess.run(capture_output=True)``).
     """
     p = subprocess.Popen(
         cmd,
@@ -68,7 +96,7 @@ def launch_managed(cmd: List[str], cwd: Optional[str] = None,
 
 
 def _signal_children(children: List[subprocess.Popen], sig: int) -> None:
-    """按进程组给子进程发信号(只波及子进程自己的组,永不误伤父进程)。"""
+    """Send ``sig`` to each child's process group only (never the parent's)."""
     for p in children:
         try:
             os.killpg(os.getpgid(p.pid), sig)
@@ -80,7 +108,13 @@ def _signal_children(children: List[subprocess.Popen], sig: int) -> None:
 
 
 def _wait_children(children: List[subprocess.Popen], timeout: float) -> bool:
-    """等待 children 全部退出;True=全部已退出, False=超时。"""
+    """Wait up to ``timeout`` seconds for all children to exit.
+
+    Returns
+    -------
+    bool
+        True if every child exited, False on timeout.
+    """
     deadline = time.monotonic() + timeout
     while time.monotonic() < deadline:
         if all(p.poll() is not None for p in children):
@@ -92,15 +126,30 @@ def _wait_children(children: List[subprocess.Popen], timeout: float) -> bool:
 def terminate_all_children(grace_s: float = DEFAULT_GRACE_S,
                            force: bool = False,
                            logger: Optional[logging.Logger] = None) -> None:
-    """终止所有受管子进程(连同其进程组),幂等,可重复调用。
+    """Terminate all managed children including their process groups.
 
-    force=False:SIGINT → 宽限 grace_s → SIGTERM → 短宽限 → SIGKILL。
-    force=True :直接 SIGKILL 并立即返回(不做等待),用于二次信号和
-                退出前兜底清扫。
-    无论走哪条路,最后都对发过信号的进程组做一次 SIGKILL 组清扫,
-    保证"函数退出时整组无生还"(组内可能有 SIGINT 被继承为 SIG_IGN
-    的漏网成员,优雅信号清不掉它们)。
-    调用结束后注册表清空:子进程的生命周期所有权就此了结。
+    Idempotent: safe to call repeatedly (the registry is cleared on return).
+
+    Parameters
+    ----------
+    grace_s : float, default=DEFAULT_GRACE_S
+        Seconds to wait after SIGINT before escalating to SIGTERM.
+    force : bool, default=False
+        If True, send SIGKILL immediately without waiting (used for the second
+        signal and the pre-exit sweep).
+    logger : logging.Logger, optional
+        Logger to use; defaults to the module logger.
+
+    Returns
+    -------
+    None
+
+    Notes
+    -----
+    force=False runs SIGINT -> grace_s -> SIGTERM -> short grace -> SIGKILL.
+    Either way a final SIGKILL sweep is sent to every signalled process group,
+    so no member survives the call (members may have SIGINT inherited as
+    SIG_IGN and ignore the graceful signals).
     """
     log = logger or logging.getLogger(__name__)
     alive = [p for p in _children if p.poll() is None]

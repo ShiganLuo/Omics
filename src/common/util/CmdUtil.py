@@ -6,6 +6,7 @@ import shlex
 import os
 from src.common.util.ProcessUtil import launch_managed, terminate_all_children
 logger = logging.getLogger(__name__)
+
 def _shell_join(cmd: List[str]) -> str:
     """Render a command list as a shell-like string for logging.
 

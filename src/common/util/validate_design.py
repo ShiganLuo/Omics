@@ -17,14 +17,14 @@ What it does:
 Exit code: 0 = passed; 1 = validation failed (error message on stderr).
 """
 import argparse
-import os
 import sys
 
-sys.path.insert(0, os.path.abspath(
-    os.path.join(os.path.dirname(__file__), "..", "..", "..")))
-from src.common.util.MetaUtil import (design_derived_entries,  # noqa: E402
-                                      load_json_no_dup_keys,
-                                      normalize_design)
+try:
+    from MetaUtil import (design_derived_entries, load_json_no_dup_keys,
+                          normalize_design)
+except ImportError:
+    from .MetaUtil import (design_derived_entries, load_json_no_dup_keys,
+                           normalize_design)
 
 
 def main(argv=None) -> int:

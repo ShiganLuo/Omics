@@ -78,7 +78,7 @@ TE_LIB_SENTINELS = {
 
 def _fill_vep_params(datajson: Dict[str, Any], workflow: str, genome_name: str,
                      custom_gtf: Optional[str] = None,
-                     custom_fasta: Optional[str] = None) -> None:
+                     custom_fasta: Optional[str] = None) -> bool:
     """Fill Params.vep (cache/species/assembly/custom GTF) for the vep module.
 
     Explicit config wins. Otherwise the active genome's GENOME_VEP_SPECIES
@@ -87,6 +87,10 @@ def _fill_vep_params(datajson: Dict[str, Any], workflow: str, genome_name: str,
     genome.references.<genome>.custom_gtf/custom_fasta (VEP --gtf/--fasta
     mode, cache bypassed) or must set Params.vep.species/assembly explicitly
     — never guess a species.
+
+    Returns True when VEP resources are available, False (with a warning)
+    when they are not; callers then skip VEP annotation and its dependent
+    outputs instead of aborting the run.
     """
     vp = datajson.setdefault("Params", {}).setdefault("vep", {})
     vp.setdefault("vep_cache", "/data/16T/Database/.vep")
@@ -95,7 +99,7 @@ def _fill_vep_params(datajson: Dict[str, Any], workflow: str, genome_name: str,
         if custom_fasta:
             vp.setdefault("custom_fasta", custom_fasta)
     if vp.get("species") and vp.get("assembly"):
-        return
+        return True
     mapped = GENOME_VEP_SPECIES.get(genome_name)
     if mapped:
         vp.setdefault("species", mapped[0])
@@ -103,17 +107,18 @@ def _fill_vep_params(datajson: Dict[str, Any], workflow: str, genome_name: str,
         logger.info(
             f"{workflow}: vep params auto-filled for genome '{genome_name}': "
             f"species={mapped[0]} assembly={mapped[1]}")
-        return
+        return True
     if vp.get("custom_gtf"):
         logger.info(
             f"{workflow}: vep uses custom GTF/FASTA mode for genome "
             f"'{genome_name}' (Ensembl cache bypassed)")
-        return
-    raise ValueError(
-        f"{workflow}: genome '{genome_name}' has no GENOME_VEP_SPECIES entry "
-        f"in node.py; set Params.vep.species/assembly in the config JSON or "
-        f"provide genome.references.{genome_name}.custom_gtf/custom_fasta — "
-        f"never guess a species")
+        return True
+    logger.warning(
+        f"{workflow}: genome '{genome_name}' has no VEP resources (no "
+        f"GENOME_VEP_SPECIES entry, no Params.vep.species/assembly, no "
+        f"genome.references.{genome_name}.custom_gtf/custom_fasta); skipping "
+        f"VEP annotation and VEP-dependent outputs")
+    return False
 
 
 def _validate_te_lib(datajson: Dict[str, Any], workflow: str) -> None:
@@ -1700,14 +1705,20 @@ def runPacVar(
     if enable_sv and comparisons:
         sv_outdir = f"{outdir}/variation/germline_sv_analysis"
         _vep_outdir_sv = f"{sv_outdir}/vep"
-        _fill_vep_params(datajson, "PacVar", _genome_name,
-                         _genome_ref.get("custom_gtf"),
-                         _genome_ref.get("custom_fasta"))
-        _vep_params = datajson.setdefault("Params", {}).setdefault("vep", {})
-        _vep_units = dict(_vep_params.get("unit_vcf_dict") or {})
-        for name in comparisons:
-            _vep_units[name] = f"{sv_outdir}/{name}/{name}_only.vcf"
-        _vep_params["unit_vcf_dict"] = _vep_units
+        _vep_ok = _fill_vep_params(datajson, "PacVar", _genome_name,
+                                   _genome_ref.get("custom_gtf"),
+                                   _genome_ref.get("custom_fasta"))
+        if _vep_ok:
+            _vep_params = datajson.setdefault("Params", {}).setdefault("vep", {})
+            _vep_units = dict(_vep_params.get("unit_vcf_dict") or {})
+            for name in comparisons:
+                _vep_units[name] = f"{sv_outdir}/{name}/{name}_only.vcf"
+            _vep_params["unit_vcf_dict"] = _vep_units
+        else:
+            logger.warning(
+                f"PacVar: VEP resources unavailable for genome "
+                f"'{_genome_name}'; skipping VEP annotation (vep.tab) and "
+                f"VEP-dependent outputs (sv_go_kegg, sv_oncoprint)")
         sv_genes = (datajson.get("Params", {}).get("sv", {})
                     .get("sv_gene_model", {}).get("genes") or [])
         sv_oncoprint = sv_params.get("oncoprint") or {}
@@ -1723,7 +1734,8 @@ def runPacVar(
             base = f"{sv_outdir}/{name}"
             outfiles.append(f"{base}/{name}_merged.vcf")
             outfiles.append(f"{base}/{name}_only.vcf")
-            outfiles.append(f"{_vep_outdir_sv}/{name}/{name}.vep.tab")
+            if _vep_ok:
+                outfiles.append(f"{_vep_outdir_sv}/{name}/{name}.vep.tab")
             outfiles.append(f"{base}/repeatmasker/repeatmasker.done")
             outfiles.append(f"{base}/statistics/statistics.done")
             outfiles.append(f"{base}/circos/circos.done")
@@ -1741,19 +1753,29 @@ def runPacVar(
                 outfiles.append(f"{base}/gene_model/gene_model.done")
         outfiles.append(f"{sv_outdir}/sv_diff_analysis/sv_diff_analysis.done")
         if sv_oncoprint.get("cosmic_file"):
-            outfiles.append(f"{sv_outdir}/sv_oncoprint/oncoprint_matrix.csv")
+            if _vep_ok:
+                outfiles.append(f"{sv_outdir}/sv_oncoprint/oncoprint_matrix.csv")
+            else:
+                logger.warning(
+                    "PacVar: Params.sv.oncoprint skipped - VEP resources "
+                    "unavailable")
         svgokegg_params = datajson.get("Params", {}).get("function", {}).get("sv_go_kegg", {}) or {}
         if svgokegg_params.get("enabled"):
-            svgokegg_species = resolve_genome(_genome_name,"alias")
-            if svgokegg_species not in ("human", "mouse", "macaque"):
-                raise ValueError(
-                    "PacVar: Params.function.sv_go_kegg.enabled=true requires "
-                    "Params.function.sv_go_kegg.species to be one of "
-                    f"human/mouse/macaque (got: {svgokegg_species!r})."
-                )
-            datajson["Params"]["function"]["sv_go_kegg"]["species"] = svgokegg_species
-            for name in comparisons:
-                outfiles.append(f"{sv_outdir}/{name}/sv_go_kegg/sv_go_kegg.done")
+            if not _vep_ok:
+                logger.warning(
+                    "PacVar: Params.function.sv_go_kegg skipped - VEP "
+                    "resources unavailable")
+            else:
+                svgokegg_species = resolve_genome(_genome_name,"alias")
+                if svgokegg_species not in ("human", "mouse", "macaque"):
+                    raise ValueError(
+                        "PacVar: Params.function.sv_go_kegg.enabled=true requires "
+                        "Params.function.sv_go_kegg.species to be one of "
+                        f"human/mouse/macaque (got: {svgokegg_species!r})."
+                    )
+                datajson["Params"]["function"]["sv_go_kegg"]["species"] = svgokegg_species
+                for name in comparisons:
+                    outfiles.append(f"{sv_outdir}/{name}/sv_go_kegg/sv_go_kegg.done")
 
     datajson["sample_params"]["samples"] = samples
     outfiles += _register_regionplot(datajson, samples_info_dict, samples, outdir, "PacVar")
@@ -2028,19 +2050,27 @@ def runMutation(
         _burden_snvi = burden_cfg.setdefault("burden_snv_indel", {})
         _vep_outdir = f"{outdir}/stability/vep"
         if _burden_snvi.get("annotate", True):
-            _fill_vep_params(datajson, "Mutation",
-                             str(datajson.get("genome", {}).get("default") or ""),
-                             _genome_ref.get("custom_gtf"),
-                             _genome_ref.get("custom_fasta"))
-            _raw_snv_vcfs = dict(burden_cfg["sample_snv_vcf_dict"])
-            _vep_params = datajson.setdefault("Params", {}).setdefault("vep", {})
-            _vep_units = dict(_vep_params.get("unit_vcf_dict") or {})
-            _vep_units.update(_raw_snv_vcfs)
-            _vep_params["unit_vcf_dict"] = _vep_units
-            burden_cfg["sample_snv_vcf_dict"] = {
-                sample_id: f"{_vep_outdir}/{sample_id}/{sample_id}.vep.vcf"
-                for sample_id in _raw_snv_vcfs
-            }
+            _mutation_genome = str(datajson.get("genome", {}).get("default") or "")
+            _vep_ok = _fill_vep_params(datajson, "Mutation",
+                                       _mutation_genome,
+                                       _genome_ref.get("custom_gtf"),
+                                       _genome_ref.get("custom_fasta"))
+            if _vep_ok:
+                _raw_snv_vcfs = dict(burden_cfg["sample_snv_vcf_dict"])
+                _vep_params = datajson.setdefault("Params", {}).setdefault("vep", {})
+                _vep_units = dict(_vep_params.get("unit_vcf_dict") or {})
+                _vep_units.update(_raw_snv_vcfs)
+                _vep_params["unit_vcf_dict"] = _vep_units
+                burden_cfg["sample_snv_vcf_dict"] = {
+                    sample_id: f"{_vep_outdir}/{sample_id}/{sample_id}.vep.vcf"
+                    for sample_id in _raw_snv_vcfs
+                }
+            else:
+                _burden_snvi["annotate"] = False
+                logger.warning(
+                    f"Mutation: genome '{_mutation_genome}' has no VEP "
+                    f"resources; skipping VEP annotation of sample SNV VCFs "
+                    f"and running burden without consequence annotation")
         for sample_id in burden_cfg["sample_snv_vcf_dict"]:
             outfiles.append(f"{outdir}/stability/burden/{sample_id}/{sample_id}.snv_indel_burden.tsv")
         for sample_id in burden_cfg["sample_sv_vcf_dict"]:
@@ -2125,15 +2155,20 @@ def runMutation(
     if enable_sv and comparisons:
         sv_outdir = f"{outdir}/variation/germline_sv_analysis"
         _vep_outdir_sv = f"{outdir}/stability/vep"
-        _fill_vep_params(datajson, "Mutation",
-                         str(datajson.get("genome", {}).get("default") or ""),
-                         _genome_ref.get("custom_gtf"),
-                         _genome_ref.get("custom_fasta"))
-        _vep_params = datajson.setdefault("Params", {}).setdefault("vep", {})
-        _vep_units = dict(_vep_params.get("unit_vcf_dict") or {})
-        for name in comparisons:
-            _vep_units[name] = f"{sv_outdir}/{name}/{name}_only.vcf"
-        _vep_params["unit_vcf_dict"] = _vep_units
+        _vep_ok = _fill_vep_params(datajson, "Mutation",
+                                   str(datajson.get("genome", {}).get("default") or ""),
+                                   _genome_ref.get("custom_gtf"),
+                                   _genome_ref.get("custom_fasta"))
+        if _vep_ok:
+            _vep_params = datajson.setdefault("Params", {}).setdefault("vep", {})
+            _vep_units = dict(_vep_params.get("unit_vcf_dict") or {})
+            for name in comparisons:
+                _vep_units[name] = f"{sv_outdir}/{name}/{name}_only.vcf"
+            _vep_params["unit_vcf_dict"] = _vep_units
+        else:
+            logger.warning(
+                "Mutation: VEP resources unavailable; skipping VEP "
+                "annotation (vep.tab)")
         known_samples = set(samples_info_dict)
         tra_bp_motif = (sv_params.get("tra_bp_motif", {}) or {})
         for name, c in comparisons.items():
@@ -2147,7 +2182,8 @@ def runMutation(
             base = f"{sv_outdir}/{name}"
             outfiles.append(f"{base}/{name}_merged.vcf")
             outfiles.append(f"{base}/{name}_only.vcf")
-            outfiles.append(f"{_vep_outdir_sv}/{name}/{name}.vep.tab")
+            if _vep_ok:
+                outfiles.append(f"{_vep_outdir_sv}/{name}/{name}.vep.tab")
             outfiles.append(f"{base}/repeatmasker/repeatmasker.done")
             outfiles.append(f"{base}/statistics/statistics.done")
             if tra_bp_motif.get("enabled", True):
@@ -4300,14 +4336,20 @@ def runFiberseq(
                 f"config genome.default '{order_genome_version}'; vep "
                 f"annotation follows genome.default (the reference used by "
                 f"the subworkflow fasta/gtf) to keep annotation aligned")
-        _fill_vep_params(datajson, "Fiberseq", order_genome_version,
-                         default_ref.get("custom_gtf"),
-                         default_ref.get("custom_fasta"))
-        _vep_params = datajson.setdefault("Params", {}).setdefault("vep", {})
-        _vep_units = dict(_vep_params.get("unit_vcf_dict") or {})
-        for name in comparisons:
-            _vep_units[name] = f"{sv_outdir}/{name}/{name}_only.vcf"
-        _vep_params["unit_vcf_dict"] = _vep_units
+        _vep_ok = _fill_vep_params(datajson, "Fiberseq", order_genome_version,
+                                   default_ref.get("custom_gtf"),
+                                   default_ref.get("custom_fasta"))
+        if _vep_ok:
+            _vep_params = datajson.setdefault("Params", {}).setdefault("vep", {})
+            _vep_units = dict(_vep_params.get("unit_vcf_dict") or {})
+            for name in comparisons:
+                _vep_units[name] = f"{sv_outdir}/{name}/{name}_only.vcf"
+            _vep_params["unit_vcf_dict"] = _vep_units
+        else:
+            logger.warning(
+                f"Fiberseq: VEP resources unavailable for genome "
+                f"'{order_genome_version}'; skipping VEP annotation (vep.tab) "
+                f"and VEP-dependent outputs (sv_go_kegg, sv_oncoprint)")
         sv_genes = (datajson.get("Params", {}).get("sv", {})
                     .get("sv_gene_model", {}).get("genes") or [])
         sv_oncoprint = sv_params.get("oncoprint") or {}
@@ -4323,7 +4365,8 @@ def runFiberseq(
             base = f"{sv_outdir}/{name}"
             outfiles.append(f"{base}/{name}_merged.vcf")
             outfiles.append(f"{base}/{name}_only.vcf")
-            outfiles.append(f"{_vep_outdir_sv}/{name}/{name}.vep.tab")
+            if _vep_ok:
+                outfiles.append(f"{_vep_outdir_sv}/{name}/{name}.vep.tab")
             outfiles.append(f"{base}/repeatmasker/repeatmasker.done")
             outfiles.append(f"{base}/statistics/statistics.done")
             outfiles.append(f"{base}/circos/circos.done")
@@ -4341,19 +4384,29 @@ def runFiberseq(
                 outfiles.append(f"{base}/gene_model/gene_model.done")
         svgokegg_params = datajson.get("Params", {}).get("function", {}).get("sv_go_kegg", {}) or {}
         if svgokegg_params.get("enabled"):
-            svgokegg_species = resolve_genome(genome_version,"alias")
-            if svgokegg_species not in ("human", "mouse", "macaque"):
-                raise ValueError(
-                    "Fiberseq: Params.function.sv_go_kegg.enabled=true requires "
-                    "Params.function.sv_go_kegg.species to be one of "
-                    f"human/mouse/macaque (got: {svgokegg_species!r})."
-                )
-            datajson["Params"]["function"]["sv_go_kegg"]["species"] = svgokegg_species
-            for name in comparisons:
-                outfiles.append(f"{sv_outdir}/{name}/sv_go_kegg/sv_go_kegg.done")
+            if not _vep_ok:
+                logger.warning(
+                    "Fiberseq: Params.function.sv_go_kegg skipped - VEP "
+                    "resources unavailable")
+            else:
+                svgokegg_species = resolve_genome(genome_version,"alias")
+                if svgokegg_species not in ("human", "mouse", "macaque"):
+                    raise ValueError(
+                        "Fiberseq: Params.function.sv_go_kegg.enabled=true requires "
+                        "Params.function.sv_go_kegg.species to be one of "
+                        f"human/mouse/macaque (got: {svgokegg_species!r})."
+                    )
+                datajson["Params"]["function"]["sv_go_kegg"]["species"] = svgokegg_species
+                for name in comparisons:
+                    outfiles.append(f"{sv_outdir}/{name}/sv_go_kegg/sv_go_kegg.done")
         outfiles.append(f"{sv_outdir}/sv_diff_analysis/sv_diff_analysis.done")
         if sv_oncoprint.get("cosmic_file"):
-            outfiles.append(f"{sv_outdir}/sv_oncoprint/oncoprint_matrix.csv")
+            if _vep_ok:
+                outfiles.append(f"{sv_outdir}/sv_oncoprint/oncoprint_matrix.csv")
+            else:
+                logger.warning(
+                    "Fiberseq: Params.sv.oncoprint skipped - VEP resources "
+                    "unavailable")
 
     if enable_quant or enable_diff:
         for metric in ("percent_accessible", "nuc_occupancy", "m6a_per_fiber", "fire_frac"):
@@ -5097,15 +5150,20 @@ def runDR(
     if enable_sv and comparisons_sv:
         sv_outdir = f"{outdir}/DNA/variation/germline_sv_analysis"
         _vep_outdir_sv = f"{outdir}/DNA/stability/vep"
-        _fill_vep_params(datajson, "DR",
-                         str(datajson.get("genome", {}).get("default") or ""),
-                         _ref_entry.get("custom_gtf"),
-                         _ref_entry.get("custom_fasta"))
-        _vep_params = datajson.setdefault("Params", {}).setdefault("vep", {})
-        _vep_units = dict(_vep_params.get("unit_vcf_dict") or {})
-        for name in comparisons_sv:
-            _vep_units[name] = f"{sv_outdir}/{name}/{name}_only.vcf"
-        _vep_params["unit_vcf_dict"] = _vep_units
+        _vep_ok = _fill_vep_params(datajson, "DR",
+                                   str(datajson.get("genome", {}).get("default") or ""),
+                                   _ref_entry.get("custom_gtf"),
+                                   _ref_entry.get("custom_fasta"))
+        if _vep_ok:
+            _vep_params = datajson.setdefault("Params", {}).setdefault("vep", {})
+            _vep_units = dict(_vep_params.get("unit_vcf_dict") or {})
+            for name in comparisons_sv:
+                _vep_units[name] = f"{sv_outdir}/{name}/{name}_only.vcf"
+            _vep_params["unit_vcf_dict"] = _vep_units
+        else:
+            logger.warning(
+                "DR: VEP resources unavailable; skipping VEP annotation "
+                "(vep.tab)")
         tra_bp_motif = (sv_params.get("tra_bp_motif", {}) or {})
         for name, c in comparisons_sv.items():
             for key in ("control_samples", "experimental_samples"):
@@ -5118,7 +5176,8 @@ def runDR(
             base = f"{sv_outdir}/{name}"
             outfiles.append(f"{base}/{name}_merged.vcf")
             outfiles.append(f"{base}/{name}_only.vcf")
-            outfiles.append(f"{_vep_outdir_sv}/{name}/{name}.vep.tab")
+            if _vep_ok:
+                outfiles.append(f"{_vep_outdir_sv}/{name}/{name}.vep.tab")
             outfiles.append(f"{base}/repeatmasker/repeatmasker.done")
             outfiles.append(f"{base}/statistics/statistics.done")
             if tra_bp_motif.get("enabled", True):
@@ -5238,19 +5297,27 @@ def runDR(
         _burden_snvi = burden_cfg.setdefault("burden_snv_indel", {})
         _vep_outdir = f"{outdir}/DNA/stability/vep"
         if _burden_snvi.get("annotate", True):
-            _fill_vep_params(datajson, "DR",
-                             str(datajson.get("genome", {}).get("default") or ""),
-                             _ref_entry.get("custom_gtf"),
-                             _ref_entry.get("custom_fasta"))
-            _raw_snv_vcfs = dict(burden_cfg["sample_snv_vcf_dict"])
-            _vep_params = datajson.setdefault("Params", {}).setdefault("vep", {})
-            _vep_units = dict(_vep_params.get("unit_vcf_dict") or {})
-            _vep_units.update(_raw_snv_vcfs)
-            _vep_params["unit_vcf_dict"] = _vep_units
-            burden_cfg["sample_snv_vcf_dict"] = {
-                sample_id: f"{_vep_outdir}/{sample_id}/{sample_id}.vep.vcf"
-                for sample_id in _raw_snv_vcfs
-            }
+            _dr_genome = str(datajson.get("genome", {}).get("default") or "")
+            _vep_ok = _fill_vep_params(datajson, "DR",
+                                       _dr_genome,
+                                       _ref_entry.get("custom_gtf"),
+                                       _ref_entry.get("custom_fasta"))
+            if _vep_ok:
+                _raw_snv_vcfs = dict(burden_cfg["sample_snv_vcf_dict"])
+                _vep_params = datajson.setdefault("Params", {}).setdefault("vep", {})
+                _vep_units = dict(_vep_params.get("unit_vcf_dict") or {})
+                _vep_units.update(_raw_snv_vcfs)
+                _vep_params["unit_vcf_dict"] = _vep_units
+                burden_cfg["sample_snv_vcf_dict"] = {
+                    sample_id: f"{_vep_outdir}/{sample_id}/{sample_id}.vep.vcf"
+                    for sample_id in _raw_snv_vcfs
+                }
+            else:
+                _burden_snvi["annotate"] = False
+                logger.warning(
+                    f"DR: genome '{_dr_genome}' has no VEP resources; "
+                    f"skipping VEP annotation of sample SNV VCFs and running "
+                    f"burden without consequence annotation")
         for sample_id in burden_cfg["sample_snv_vcf_dict"]:
             outfiles.append(f"{outdir}/DNA/stability/burden/{sample_id}/{sample_id}.snv_indel_burden.tsv")
         for sample_id in burden_cfg["sample_sv_vcf_dict"]:

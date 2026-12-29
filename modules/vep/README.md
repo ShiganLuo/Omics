@@ -31,6 +31,10 @@ VEP tab 表,供 burden、variantmap、ProteinConsequence、sv 等下游按文件
 | `Params.vep.custom_fasta` | null | 与 custom_gtf 配套的 FASTA |
 | `Params.vep.formats` | `["vcf"]` | `vep_result` 汇总的格式列表(vcf/tab) |
 
+无 VEP 资源时(无 species/assembly 且无 custom_gtf/custom_fasta)模块不报错:
+解析期给出 warning 并停用注释(不构建 unit 目标),node.py 同步跳过注册
+`Params.vep.unit_vcf_dict` 与 VEP 相关输出(vep.tab、sv_go_kegg、sv_oncoprint 等)。
+
 ## 算法原理与能力
 
 模块把「VCF → VEP 注释」做成单个原子步骤:

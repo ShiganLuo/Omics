@@ -15,10 +15,10 @@ assembly = _vep_params.get("assembly")
 custom_gtf = _vep_params.get("custom_gtf") or ""
 custom_fasta = _vep_params.get("custom_fasta") or ""
 if not custom_gtf and not (species and assembly):
-    raise ValueError(
-        "vep module: Params.vep.species and Params.vep.assembly are required "
-        "for Ensembl-cache annotation (or set genome.references.<genome>."
-        "custom_gtf/custom_fasta) — never guess a species")
+    logger.warning(
+        "vep module: no Params.vep.species/assembly and no custom_gtf/"
+        "custom_fasta — VEP annotation disabled (no unit targets will be "
+        "built; set the VEP resources in the config JSON to enable it)")
 _vep_formats = _vep_params.get("formats") or ["vcf"]
 if isinstance(_vep_formats, str):
     _vep_formats = [_vep_formats]

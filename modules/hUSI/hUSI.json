@@ -3,11 +3,10 @@
   "outdir": "output",
   "logdir": "logs",
   "samples": [],
-  "counts_dir": "path/to/counts/featureCounts",
+  "normalization_dir": "path/to/normalization",
   "genomes": [
     "GRCm39"
   ],
-  "gene_maps": {},
   "outfiles": [
     "output/GRCm39/hUSI_scores.tsv",
     "output/GRCm39/hUSI_scores_barplot.png"

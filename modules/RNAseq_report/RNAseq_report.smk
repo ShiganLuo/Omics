@@ -10,8 +10,6 @@ contrasts = config.get("contrasts", [])
 genome_label = config.get("Params", {}).get("report", {}).get("generate_report", {}).get("genome") or "all"
 
 _formats = config.get("Params", {}).get("report", {}).get("generate_report", {}).get("formats") or ["png"]
-if isinstance(_formats, str):
-    _formats = [_formats]
 _dpi = config.get("Params", {}).get("report", {}).get("generate_report", {}).get("dpi", 300)
 
 _RASTER_FMT_ORDER = ("png", "jpg", "jpeg", "tif", "tiff")
@@ -31,26 +29,12 @@ def _producer_fmt(formats):
 
 
 _st_formats = config.get("Params", {}).get("StringTie", {}).get("generate_report", {}).get("formats") or ["png"]
-if isinstance(_st_formats, str):
-    _st_formats = [_st_formats]
 _deseq2_formats = config.get("Params", {}).get("DESeq2", {}).get("generate_report", {}).get("formats") or ["png"]
-if isinstance(_deseq2_formats, str):
-    _deseq2_formats = [_deseq2_formats]
 _arriba_formats = config.get("Params", {}).get("arriba", {}).get("generate_report", {}).get("formats") or ["png"]
-if isinstance(_arriba_formats, str):
-    _arriba_formats = [_arriba_formats]
 _go_kegg_formats = config.get("Params", {}).get("function", {}).get("generate_report", {}).get("go_kegg_formats") or ["png"]
-if isinstance(_go_kegg_formats, str):
-    _go_kegg_formats = [_go_kegg_formats]
 _gsea_formats = config.get("Params", {}).get("function", {}).get("generate_report", {}).get("gsea_formats") or ["jpeg"]
-if isinstance(_gsea_formats, str):
-    _gsea_formats = [_gsea_formats]
 _gsva_formats = config.get("Params", {}).get("function", {}).get("generate_report", {}).get("gsva_formats") or ["png"]
-if isinstance(_gsva_formats, str):
-    _gsva_formats = [_gsva_formats]
 _ov_formats = config.get("Params", {}).get("overlap", {}).get("generate_report", {}).get("formats") or ["png"]
-if isinstance(_ov_formats, str):
-    _ov_formats = [_ov_formats]
 venn_dir = config.get("venn_dir", "")
 
 REPORT_SCRIPT = os.path.join(ROOT_DIR, "modules", "RNAseq_report", "bin", "generate_report.py")

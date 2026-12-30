@@ -1,6 +1,6 @@
 # SignallingEntropy — 信号熵(signalling entropy rate)模块
 
-把 bulk RNA-seq 的 featureCounts 计数矩阵换算成 TPM，逐样本整合进 STRING 蛋白
+把上游 normalization 模块产出的 TPM 表达矩阵逐样本整合进 STRING 蛋白
 互作网络(表达子网的最大连通分量)，在网络上构建质量作用转移矩阵并计算信号熵率
 (signalling entropy rate, SR)，输出归一化 SR 表与每样本柱状图。两个规则：
 `signallingentropy_run`(按基因组出表出图)与收尾 `signallingentropy_result`
@@ -17,9 +17,9 @@ digest / R.utils，镜像 `/data/16T/Database/env/SignallingEntropy/SignallingEn
 
 | 输入(config 键) | 形态与要求 | 路径由谁给 |
 |---|---|---|
-| `counts_dir`(顶层键) | featureCounts 计数目录，引擎读 `<counts_dir>/<genome>/<genome>_featureCounts.tsv`。TSV 首行 `#` 注释跳过，须含 `Geneid`(带版本 Ensembl ID)、`Length`(bp) 与样本列(BAM 路径) | subworkflow 传上游 `featureCounts_config["outdir"]` |
+| `normalization_dir`(顶层键) | 上游 `normalization` 模块 outdir，引擎读 `<normalization_dir>/<genome>/<genome>_tpm.tsv`；矩阵须含 `gene_id`(带版本 Ensembl ID，`gene_name` 列自动忽略)与样本列 | subworkflow 传上游 `normalization_config["outdir"]` |
 | `Params.SignallingEntropy.networks.<genome>` | STRING 基因级边表 TSV(`.gz` 可直读)：`gene1	 gene2	[combined_score]`，基因 ID 为无版本 Ensembl gene ID | 配置 JSON 直接给绝对路径 |
-| `genomes`(顶层键) | 参与聚合的基因组标签列表(= `counts_dir` 子目录名)，`signallingentropy_result` 的展开轴 | subworkflow 传 `sorted(genomes)` |
+| `genomes`(顶层键) | 参与聚合的基因组标签列表(= `normalization_dir` 子目录名)，`signallingentropy_result` 的展开轴 | subworkflow 传 `sorted(genomes)` |
 | `resources.signallingentropy_run` | `threads` / `mem_mb` | subworkflow 传上游 `resources` |
 | `Procedure.Rscript` | R 可执行文件，缺省 `Rscript` | 可选 |
 
@@ -31,9 +31,9 @@ digest / R.utils，镜像 `/data/16T/Database/env/SignallingEntropy/SignallingEn
 - 人类：`/data/16T/Database/Reference/human/STRING/GRCh38/GRCh38_string_edges.tsv.gz`
   (STRING v12.0，GENCODE v49 映射，13,227,204 条边，19,127 个基因)
 
-**数据要求**：边表基因 ID 必须与 GTF `gene_id` 去版本后的 Ensembl ID 同空间；样本列名
-须是可解析的 BAM 路径(见 §4.1)。流程接线：已接入 `subworkflow/RNAseq.smk`
-(`function/signalling_entropy/{genome}/`)，`counts_dir` 取 featureCounts outdir，
+**数据要求**：边表基因 ID 必须与 normalization 矩阵 `gene_id` 去版本后的 Ensembl ID 同空间；
+样本列名为上游 normalization 矩阵的样本列。流程接线：已接入 `subworkflow/RNAseq.smk`
+(`function/signalling_entropy/{genome}/`)，`normalization_dir` 取 normalization 模块 outdir，
 `node.py` 在 `Params.SignallingEntropy.enabled` 且该 genome 配了 network 时注册
 `{outdir}/function/signalling_entropy/{genome}/signalling_entropy.tsv` 与各格式图。
 
@@ -56,7 +56,7 @@ digest / R.utils，镜像 `/data/16T/Database/env/SignallingEntropy/SignallingEn
 
 | config 键 | 引擎 CLI | 默认值 | 说明 |
 |---|---|---|---|
-| `counts_dir`(拼 `{counts_dir}/{genome}/{genome}_featureCounts.tsv`) | `-c/--counts` | 必填 | featureCounts 计数矩阵 TSV |
+| `normalization_dir`(拼 `{normalization_dir}/{genome}/{genome}_tpm.tsv`) | `-e/--expression` | 必填 | normalization 模块产出的 TPM 矩阵 TSV |
 | `Params.SignallingEntropy.networks.<genome>` | `-n/--network` | 必填(缺该 genome 建 DAG 期报 `_require` 错) | STRING 基因级边表 TSV(.gz) |
 | `outdir`(规则拼 `{outdir}/{genome}`) | `-o/--outdir` | 必填 | 输出目录(规则传 `{outdir}/{genome}`) |
 | `resources.signallingentropy_run.threads` | `-t/--threads` | 4 | 并行 worker 数(future multicore) |
@@ -75,7 +75,7 @@ digest / R.utils，镜像 `/data/16T/Database/env/SignallingEntropy/SignallingEn
 apptainer exec --bind /data/16T \
   /data/16T/Database/env/SignallingEntropy/SignallingEntropy.sif \
   Rscript /data/16T/luosg/workflow/Omics/modules/SignallingEntropy/bin/signalling_entropy.R \
-    -c /data/16T/luosg/output/PlaB_P6/RNAseq/counts/featureCounts/GRCm39/GRCm39_featureCounts.tsv \
+    -e /data/16T/luosg/output/PlaB_P6/RNAseq/normalization/GRCm39/GRCm39_tpm.tsv \
     -n /data/16T/Database/Reference/mouse/STRING/GRCm39/GRCm39_string_edges.tsv.gz \
     -o /tmp/se_out -t 4 --score-cutoff 0 --min-expression 1e-6 \
     -f png -f pdf --dpi 300
@@ -87,14 +87,13 @@ apptainer exec --bind /data/16T \
 
 ## 2. 核心口径(量怎么算出来的)
 
-记号：基因 $i$ 的原始计数 $C_i$，featureCounts 特征长度(单位 bp) $L_i$，样本
-表达 $E_i = \mathrm{TPM}_i$，网络二值邻接 $A_{ij}\in\{0,1\}$(对称、无自环)，
+记号：基因 $i$ 的上游 TPM 表达 $E_i$，网络二值邻接 $A_{ij}\in\{0,1\}$(对称、无自环)，
 $D_i = \sum_k A_{ik} E_k$ 为第 $i$ 节点的表达加权强度，$P_{ij}$ 为转移概率，
 $S_i$ 为局部熵，$\pi_i$ 为平稳分布，$\lambda_{\max}$ 为邻接矩阵最大特征值。
 
-1. **TPM(表内不再输出，只作计算中间量)**：
-   $$\mathrm{TPM}_i = \frac{C_i / L_i}{\sum_j C_j / L_j} \times 10^6$$
-   分母为该样本全部 feature 的 $(C_j/L_j)$ 之和(不做基因过滤)。
+1. **TPM 来源**：由上游 `normalization` 模块产出(`modules/normalization`，公式
+   $\mathrm{TPM}_i = (C_i/L_i)/\sum_j(C_j/L_j)\times 10^6$)，本模块不再自行从
+   counts 计算。
 
 2. **每样本表达过滤**：保留 $E_i >$ `min_expression` 的基因(默认 $10^{-6}$ TPM)。
 
@@ -161,10 +160,9 @@ $\mathrm{SR}^* = 1$。
 
 ### 4.1 输入解析
 
-- **样本名**：featureCounts 列头为 BAM 路径；取 basename 后，若含 `.Aligned` 取其
-  前段(featureCounts/STAR 旧布局)，否则去最后一级扩展名。去重后顺序保持不变。
-- **基因 ID**：`Geneid` 去 Ensembl 版本后缀(`\.\d+$`)；去版本后若出现重复 ID，保留
-  首行并告警。`Length` 以 bp 计，换算 kb 后再算 TPM。
+- **样本名**：直接使用上游 normalization 矩阵的样本列名。
+- **表达矩阵**：读 `gene_id` 列并去版本号后缀，同一基因 ID 保留首行并告警；
+  数值直接作为 TPM 使用。
 - **边表**：`fread` 读 TSV(.gz 由 R.utils 支持)；无 `combined_score` 列而
   `score_cutoff > 0` 时告警并忽略阈值。端点去版本后规范化为 $a<b$，自环丢弃，
   有序对去重后展开为对称二值邻接阵($n\times n$ 稀疏 `dgCMatrix`)。

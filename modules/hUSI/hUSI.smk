@@ -2,7 +2,7 @@ include: "../common/common.smk"
 
 outdir = config.get("outdir") or "output"
 logdir = config.get("logdir") or "log"
-counts_dir = config.get("counts_dir") or "counts"
+normalization_dir = config.get("normalization_dir") or "output/normalization"
 genomes = [str(g) for g in (config.get("genomes") or [])]
 formats = config.get("Params", {}).get("hUSI", {}).get("formats") or ["png"]
 if isinstance(formats, str):
@@ -10,15 +10,12 @@ if isinstance(formats, str):
 
 
 def _husi_inputs(wildcards):
-    """Resolve featureCounts matrix, gene map and SenOCLR features for one genome."""
+    """Resolve normalized TPM matrix and SenOCLR features for one genome."""
     genome = wildcards.genome
-    gene_map = (config.get("gene_maps") or {}).get(genome)
     features = (config.get("Params", {}).get("hUSI", {})
                 .get("features_rdata"))
     return {
-        "counts": f"{counts_dir}/{genome}/{genome}_featureCounts.tsv",
-        "gene_map": _require(
-            gene_map, f"genome.references.{genome}.geneIDAnno", tool="hUSI"),
+        "expression": f"{normalization_dir}/{genome}/{genome}_tpm.tsv",
         "features": _require(
             features, "Params.hUSI.features_rdata", tool="hUSI"),
     }
@@ -65,8 +62,7 @@ rule husi_run:
             plain_script = os.path.join(out_root, "husi_run.sh")
             cmd = [
                 params.rscript, params.script,
-                "-c", str(input.counts),
-                "-g", str(input.gene_map),
+                "-e", str(input.expression),
                 "-r", str(input.features),
                 "-o", out_root,
                 "-m", str(params.method),

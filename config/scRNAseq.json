@@ -380,6 +380,39 @@
         "formats": ["png"],
         "dpi": 300
       }
+    },
+    "scCNV": {
+      "enabled": false,
+      "method": "infercnv",
+      "tissues": [],
+      "counters": [],
+      "h5ad_auto_suffix": "auto",
+      "h5ad_counts_suffix": "merged",
+      "gtf_gene_field": "auto",
+      "annotation_key": "cell_type",
+      "cluster_key": "leiden",
+      "reference_key": "cell_type",
+      "reference_categories": [],
+      "window_size": 100,
+      "step": 10,
+      "lfc_clip": 3.0,
+      "dynamic_threshold": 1.5,
+      "chunksize": 1000,
+      "exclude_chromosomes": [],
+      "organism": "",
+      "copykat_segmentation_cut": 0.1,
+      "copykat_distance": "euclidean",
+      "copykat_min_genes_chr": 5,
+      "copykat_cell_line": "no",
+      "copykat_window_size": 25,
+      "cnv_pca_components": 50,
+      "cnv_n_neighbors": 15,
+      "cnv_leiden_resolution": 1.0,
+      "burden_threshold": null,
+      "heatmap_vmax": 0.0,
+      "formats": ["png", "pdf"],
+      "dpi": 300,
+      "seed": 0
     }
   },
   "genome": {
@@ -500,6 +533,7 @@
     "scanpy": "/data/16T/Database/env/scanpy/scanpy.sif",
     "sccoda": "/data/16T/Database/env/sccoda/sccoda.sif",
     "cell_communication": "/data/16T/Database/env/scanpy/scanpy.sif",
+    "scCNV": "/data/16T/Database/env/scanpy/scanpy.sif",
     "overlap": "/data/16T/Database/env/report/report.sif"
   },
   "resources": {
@@ -681,6 +715,13 @@
     "renewal_baseline_figure": {
       "threads": 4,
       "mem_mb": 8000
+    },
+    "scCNV_run": {
+      "threads": 8,
+      "mem_mb": 32000
+    },
+    "scCNV_done": {
+      "threads": 1
     }
   },
   "Procedure": {

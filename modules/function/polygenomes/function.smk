@@ -1,12 +1,11 @@
 include: "../../common/common.smk"
 
 indir = config.get("indir") or "output/diff_expression"
-counts_dir = config.get("counts_dir", "output/counts")
+normalization_dir = config.get("normalization_dir", "output/normalization")
 outdir = config.get("outdir") or "output/function"
 logdir = config.get("logdir") or "logs"
 ROOT_DIR = config.get("ROOT_DIR") or "."
 comparisons = config.get("comparisons", {})
-genome = config.get("genome", {})
 
 # {genome}/{contrast} 不得跨段吞斜杠:function/ 子树里有其它模块的
 # 子目录(如 rnaseq_ora_gsea/),无约束时 {genome} 会把 "rnaseq_ora_gsea/
@@ -274,34 +273,28 @@ rule function_gsea:
                              f"{time.strftime('%Y%m%d_%H%M%S', time.localtime())} "
                              f"(elapsed {elapsed:.1f}s)")
 def get_input_for_function_gsva(wildcards):
-    """Resolve inputs for function_gsva: featureCounts counts matrix + GMT file."""
+    """Resolve inputs for function_gsva: upstream TPM matrix + GMT file."""
     logger.debug(f"[get_input_for_function_gsva] called with wildcards: {wildcards}")
     in_dict = {}
-    counts_file = counts_dir + f"/{wildcards.genome}/{wildcards.genome}_featureCounts.tsv"
-    in_dict['counts'] = counts_file
+    in_dict['tpm'] = normalization_dir + f"/{wildcards.genome}/{wildcards.genome}_tpm.tsv"
     gmt = config.get("Params", {}).get("function", {}).get(wildcards.genome, {}).get("function_gsva", {}).get("gmt", None)
     if not gmt or not os.path.exists(gmt):
         raise ValueError(
             f"GSVA requires a GMT file. {gmt} is not exists, please set Params.function.{wildcards.genome}.function_gsva.gmt in config."
         )
     in_dict['gmt'] = gmt
-    gtf = genome.get("references", {}).get(wildcards.genome, {}).get("gtf")
-    if not gtf:
-        raise ValueError(f"GTF not found for genome {wildcards.genome} in config.genome.references.")
-    in_dict['gtf'] = gtf
     return in_dict
 
 rule function_gsva:
-    """GSVA enrichment analysis on featureCounts normalized expression.
+    """GSVA enrichment analysis on an upstream TPM expression matrix.
 
     Pipeline:
-    1. featureCounts raw counts → normalization.py (TPM) → normalized matrix
-    2. Normalized matrix + GMT → gsva.py → GSVA scores + heatmap
+    1. normalization module → TPM matrix
+    2. TPM matrix + GMT → gsva.py → GSVA scores + heatmap
 
     Inputs:
-        - counts: merged featureCounts output (PE + SE)
+        - tpm: TPM matrix produced by the normalization module
         - GMT gene set file
-        - GTF annotation for gene ID conversion
 
     Outputs:
         - gsva_scores.tsv: enrichment score matrix (geneset × samples)
@@ -320,7 +313,6 @@ rule function_gsva:
     resources:
         mem_mb=rule_res("function_gsva").get("mem_mb", 8000),
     params:
-        norm_script = ROOT_DIR + "/modules/function/bin/normalization.py",
         gsva_script = ROOT_DIR + "/modules/function/bin/gsva.py",
         species = lambda wildcards: config.get("Params", {}).get("function", {}).get(wildcards.genome, {}).get("function_gsva", {}).get("species", "mouse") or "mouse",
         formats = _gsva_formats,
@@ -341,19 +333,10 @@ rule function_gsva:
             gsva_outdir = os.path.dirname(str(output.gsva_scores))
             os.makedirs(gsva_outdir, exist_ok=True)
 
-            tpm_matrix = os.path.join(gsva_outdir, "expression_tpm.tsv")
-            norm_cmd = [
-                "python", params.norm_script,
-                "-i", input.counts,
-                "-o", tpm_matrix,
-                "--method", "tpm",
-                "--gtf", input.gtf,
-                "--convert-gene-name",
-            ]
             species_name = params.species
             gsva_cmd = [
                 "python", params.gsva_script,
-                "-i", tpm_matrix,
+                "-i", input.tpm,
                 "-g", input.gmt,
                 "-o", gsva_outdir,
                 "--title", f"GSVA ({species_name}) - {wildcards.genome}",
@@ -366,7 +349,6 @@ rule function_gsva:
             plain_script = os.path.join(gsva_outdir, f"gsva.sh")
             with open(script, 'w') as f:
                 f.write("#!/usr/bin/env bash\nset -euo pipefail\n")
-                f.write(" ".join(norm_cmd) + "\n")
                 f.write(" ".join(shlex.quote(str(x)) for x in gsva_cmd) + "\n")
             shutil.copyfile(script, plain_script)
             if SCRIPT_ONLY:

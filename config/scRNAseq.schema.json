@@ -58,6 +58,12 @@
         "nullable": true,
         "required": false,
         "description": "RenewalBaseline 模块 SIF 路径(sif(\"RenewalBaseline.yaml\") 的 config[env] 映射)"
+      },
+      "scCNV": {
+        "type": "str",
+        "nullable": true,
+        "required": false,
+        "description": "scCNV 模块 SIF 路径(sif(\"scCNV.yaml\", \"scCNV_run\") 的 config[env] 映射;复用 scanpy.sif)"
       }
     }
   },
@@ -446,6 +452,30 @@
           "required": false
         },
         "mem_mb": {
+          "type": "int",
+          "required": false
+        }
+      }
+    },
+    "scCNV_run": {
+      "type": "dict",
+      "required": false,
+      "properties": {
+        "threads": {
+          "type": "int",
+          "required": false
+        },
+        "mem_mb": {
+          "type": "int",
+          "required": false
+        }
+      }
+    },
+    "scCNV_done": {
+      "type": "dict",
+      "required": false,
+      "properties": {
+        "threads": {
           "type": "int",
           "required": false
         }
@@ -1647,6 +1677,192 @@
             "required": false,
             "default": 300
           }
+        }
+      }
+    },
+    "scCNV": {
+      "type": "dict",
+      "nullable": true,
+      "required": false,
+      "properties": {
+        "enabled": {
+          "type": "bool",
+          "required": false,
+          "default": false,
+          "description": "true 时 node.py 注册 stability/scCNV/scCNV.done,scCNV_run 进入 DAG"
+        },
+        "method": {
+          "type": "str",
+          "required": false,
+          "nullable": true,
+          "enum": ["infercnv", "copykat"],
+          "default": "infercnv",
+          "description": "CNV 推断引擎: infercnv(infercnvpy, 表达窗口平滑 vs 参考细胞)| copykat(infercnvpy R 桥, 需 rpy2+R copykat 环境)"
+        },
+        "tissues": {
+          "type": "list",
+          "required": false,
+          "description": "组织列表;空则在 enabled=true 时取 tissue_samples 的键"
+        },
+        "counters": {
+          "type": "list",
+          "required": false,
+          "description": "计数通道列表;空则在 enabled=true 时取 Params.workflow.counters"
+        },
+        "h5ad_auto_suffix": {
+          "type": "str",
+          "required": false,
+          "nullable": true,
+          "default": "auto"
+        },
+        "h5ad_counts_suffix": {
+          "type": "str",
+          "required": false,
+          "nullable": true,
+          "default": "merged"
+        },
+        "gtf_gene_field": {
+          "type": "str",
+          "required": false,
+          "nullable": true,
+          "enum": ["auto", "gene_name", "gene_id"],
+          "default": "auto",
+          "description": "GTF 与表达 var_names 的匹配字段"
+        },
+        "annotation_key": {
+          "type": "str",
+          "required": false,
+          "nullable": true,
+          "default": "cell_type",
+          "description": "obs 细胞类型注释列"
+        },
+        "cluster_key": {
+          "type": "str",
+          "required": false,
+          "nullable": true,
+          "default": "leiden",
+          "description": "obs 表达聚类列"
+        },
+        "reference_key": {
+          "type": "str",
+          "required": false,
+          "nullable": true,
+          "default": "cell_type",
+          "description": "参考细胞类型所在 obs 列"
+        },
+        "reference_categories": {
+          "type": "list",
+          "required": false,
+          "description": "正常参考细胞类型标签列表;空 = 以全部细胞均值为参考"
+        },
+        "window_size": {
+          "type": "int",
+          "required": false,
+          "default": 100
+        },
+        "step": {
+          "type": "int",
+          "required": false,
+          "default": 10
+        },
+        "lfc_clip": {
+          "type": "float",
+          "required": false,
+          "default": 3.0
+        },
+        "dynamic_threshold": {
+          "type": "float",
+          "required": false,
+          "nullable": true,
+          "default": 1.5,
+          "description": "噪声阈值(stddev 倍数);<=0 或 null 关闭"
+        },
+        "chunksize": {
+          "type": "int",
+          "required": false,
+          "default": 1000
+        },
+        "exclude_chromosomes": {
+          "type": "list",
+          "required": false,
+          "description": "排除染色体列表;空 = 用 genome.sex_chroms(缺省 chrX/chrY)+chrM"
+        },
+        "organism": {
+          "type": "str",
+          "required": false,
+          "nullable": true,
+          "default": "",
+          "description": "copykat 物种(human|mouse);一般由 subworkflow 从 genome 键派生"
+        },
+        "copykat_segmentation_cut": {
+          "type": "float",
+          "required": false,
+          "default": 0.1
+        },
+        "copykat_distance": {
+          "type": "str",
+          "required": false,
+          "nullable": true,
+          "default": "euclidean"
+        },
+        "copykat_min_genes_chr": {
+          "type": "int",
+          "required": false,
+          "default": 5
+        },
+        "copykat_cell_line": {
+          "type": "str",
+          "required": false,
+          "nullable": true,
+          "default": "no"
+        },
+        "copykat_window_size": {
+          "type": "int",
+          "required": false,
+          "default": 25
+        },
+        "cnv_pca_components": {
+          "type": "int",
+          "required": false,
+          "default": 50
+        },
+        "cnv_n_neighbors": {
+          "type": "int",
+          "required": false,
+          "default": 15
+        },
+        "cnv_leiden_resolution": {
+          "type": "float",
+          "required": false,
+          "default": 1.0
+        },
+        "burden_threshold": {
+          "type": "float",
+          "required": false,
+          "nullable": true,
+          "description": "可选 CNV burden 阈值;给定则细胞类型汇总输出 frac_burden_geq_threshold"
+        },
+        "heatmap_vmax": {
+          "type": "float",
+          "required": false,
+          "default": 0.0,
+          "description": "热图颜色上限;0 = 自动(99 分位)"
+        },
+        "formats": {
+          "type": "list",
+          "required": false,
+          "default": ["png", "pdf"],
+          "description": "图片格式(png pdf svg ps eps tif tiff jpg jpeg pgf raw rgba)"
+        },
+        "dpi": {
+          "type": "int",
+          "required": false,
+          "default": 300
+        },
+        "seed": {
+          "type": "int",
+          "required": false,
+          "default": 0
         }
       }
     },

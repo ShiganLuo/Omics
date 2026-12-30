@@ -19,12 +19,12 @@
     "nullable": true,
     "required": false
   },
-  "counts_dir": {
+  "normalization_dir": {
     "type": "str",
     "nullable": false,
     "required": true,
     "path": "dir",
-    "description": "featureCounts 计数目录(上游 config 的 outdir);引擎按 <counts_dir>/<genome>/<genome>_featureCounts.tsv 读取"
+    "description": "上游 normalization 模块 outdir;引擎按 <normalization_dir>/<genome>/<genome>_tpm.tsv 读取"
   },
   "genomes": {
     "type": "list",
@@ -33,16 +33,7 @@
     "items": {
       "type": "str"
     },
-    "description": "参与分析的基因组标签列表(= counts_dir 子目录名);<module>_result 聚合轴"
-  },
-  "gene_maps": {
-    "type": "dict",
-    "nullable": true,
-    "required": false,
-    "additionalProperties": {
-      "type": "str"
-    },
-    "description": "基因组标签 -> gene_id/gene_name 映射表(genomeIDAnnotation 布局;subworkflow 由 genome.references.<g>.geneIDAnno 派生)"
+    "description": "参与分析的基因组标签列表(= normalization_dir 子目录名);<module>_result 聚合轴"
   },
   "Procedure": {
     "type": "dict",

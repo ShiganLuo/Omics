@@ -1,7 +1,7 @@
 # hUSI — 衰老 OCLR 特征指数(当前工作流 hUSI)模块
 
-以 SenOCLR 的 OCLR 学习特征权重为签名，对 bulk RNA-seq 的 featureCounts 计数矩阵
-换算 TPM 后逐样本计算 hUSI(特征权重与样本表达谱的 Spearman 相关)，并按 SSE 阈值
+以 SenOCLR 的 OCLR 学习特征权重为签名，对上游 normalization 模块输出的 TPM
+表达矩阵逐样本计算 hUSI(特征权重与样本表达谱的 Spearman 相关)，并按 SSE 阈值
 或高斯混合(GMM)给出二分类 `senclass`；输出每样本得分表与得分柱状图。两个规则：
 `husi_run`(按基因组出表出图)与收尾 `husi_result`(只声明 input 的依赖聚合，供
 subworkflow `use rule` 引用)。引擎 `bin/husi.R` 自包含(无跨目录 source)。
@@ -15,25 +15,20 @@ subworkflow `use rule` 引用)。引擎 `bin/husi.R` 自包含(无跨目录 sour
 
 | 输入(config 键) | 形态与要求 | 路径由谁给 |
 |---|---|---|
-| `counts_dir`(顶层键) | featureCounts 计数目录，引擎读 `<counts_dir>/<genome>/<genome>_featureCounts.tsv`；首行 `#` 注释跳过，须含 `Geneid`(带版本 Ensembl ID)、`Length`(bp) 与样本列(BAM 路径) | subworkflow 传上游 `featureCounts_config["outdir"]` |
-| `gene_maps.<genome>`(顶层键) | `gene_id → gene_name` 映射表 TSV(如 GENCODE `geneIDAnnotation.csv`，含 `gene_id`/`gene_name` 列，或前两列依次为 id/name)；小鼠 / 人类注释均可 | subworkflow 由 `genome.references.<genome>.geneIDAnno` 派生字典传入 |
+| `normalization_dir`(顶层键) | 上游 `normalization` 模块 outdir；引擎读 `<normalization_dir>/<genome>/<genome>_tpm.tsv`，矩阵列须含 `gene_name`、`gene_id` 与样本列 | subworkflow 传上游 `normalization_config["outdir"]` |
 | `Params.hUSI.features_rdata` | SenOCLR 特征 RData；`load()` 后须有对象 `SenOCLR`，其 `$w` 为命名数值向量(13,346 个基因符号的 OCLR 权重) | 配置 JSON 直给绝对路径 |
-| `genomes`(顶层键) | 参与聚合的基因组标签列表(= `counts_dir` 子目录名)，`husi_result` 的展开轴 | subworkflow 传 `sorted(genomes)` |
+| `genomes`(顶层键) | 参与聚合的基因组标签列表(= `normalization_dir` 子目录名)，`husi_result` 的展开轴 | subworkflow 传 `sorted(genomes)` |
 | `resources.husi_run` | `threads` / `mem_mb` | subworkflow 传上游 `resources` |
 | `Procedure.Rscript` | R 可执行文件，缺省 `Rscript` | 可选 |
 
 参考资源：`/data/16T/Database/Reference/geneset/hUSI/SenOCLR_features.rdata`
-(同 Contents 的 `.csv` 与 `README.md`；原始文件来自
+(同目录的 `.csv` 与 `README.md`；原始文件来自
 `workflow/genome-stability/index/hUSI/`，对应 hUSI 补充表 4 "OCLR-features")。
-两个基因组的 `geneIDAnno` 路径见上游 `genome.references`(GRCm39:
-`/data/16T/Database/Reference/mouse/GENCODE/GRCm39/geneIDAnnotation.csv`；
-GRCh38: `/data/16T/Database/Reference/human/GENCODE/GRCh38/geneIDAnnotation.csv`)。
 
-**数据要求**：基因映射表必须把 featureCounts 的 Ensembl `Geneid` 映射到与
-`SenOCLR$w` 同名的基因符号空间(引擎按大小写不敏感匹配，见 §4.2)。流程接线：已接入
-`subworkflow/RNAseq.smk`(`function/husi/{genome}/`)，`counts_dir` 取 featureCounts
-outdir，`gene_maps` 由 `genome.references.<genome>.geneIDAnno` 派生，`node.py` 在
-`Params.hUSI.enabled`、`features_rdata` 与 `geneIDAnno` 都存在时注册
+**数据要求**：上游 TPM 矩阵的 `gene_name` 必须与 `SenOCLR$w` 同符号空间
+(引擎按大小写不敏感匹配，见 §4.2)。流程接线：已接入 `subworkflow/RNAseq.smk`
+(`function/husi/{genome}/`)，`normalization_dir` 取 normalization 模块 outdir，
+`node.py` 在 `Params.hUSI.enabled`、`features_rdata` 与基因组 `gtf` 都存在时注册
 `{outdir}/function/husi/{genome}/hUSI_scores.tsv` 与各格式图。
 
 ### 1.2 输出(均在模块 `outdir` 下)
@@ -52,8 +47,7 @@ outdir，`gene_maps` 由 `genome.references.<genome>.geneIDAnno` 派生，`node.
 
 | config 键 | 引擎 CLI | 默认值 | 说明 |
 |---|---|---|---|
-| `counts_dir`(拼 `{counts_dir}/{genome}/{genome}_featureCounts.tsv`) | `-c/--counts` | 必填 | featureCounts 计数矩阵 TSV |
-| `gene_maps.<genome>` | `-g/--gene-map` | 必填(缺该 genome 建 DAG 期报 `_require` 错，键名 `genome.references.<genome>.geneIDAnno`) | gene_id→gene_name 映射 TSV |
+| `normalization_dir`(拼 `{normalization_dir}/{genome}/{genome}_tpm.tsv`) | `-e/--expression` | 必填 | normalization 模块产出的 TPM 矩阵 TSV |
 | `Params.hUSI.features_rdata` | `-r/--features-rdata` | 必填(缺报 `_require` 错，键名 `Params.hUSI.features_rdata`) | SenOCLR 特征 RData |
 | `outdir`(规则拼 `{outdir}/{genome}`) | `-o/--outdir` | 必填 | 输出目录(规则传 `{outdir}/{genome}`) |
 | `resources.husi_run.threads` | — | 1 | 引擎单线程(规则传给 `OMP_NUM_THREADS`) |
@@ -68,8 +62,7 @@ outdir，`gene_maps` 由 `genome.references.<genome>.geneIDAnno` 派生，`node.
 ```bash
 apptainer exec --bind /data/16T /data/16T/Database/env/hUSI/hUSI.sif \
   Rscript /data/16T/luosg/workflow/Omics/modules/hUSI/bin/husi.R \
-    -c /data/16T/luosg/output/PlaB_P6/RNAseq/counts/featureCounts/GRCm39/GRCm39_featureCounts.tsv \
-    -g /data/16T/Database/Reference/mouse/GENCODE/GRCm39/geneIDAnnotation.csv \
+    -e /data/16T/luosg/output/PlaB_P6/RNAseq/normalization/GRCm39/GRCm39_tpm.tsv \
     -r /data/16T/Database/Reference/geneset/hUSI/SenOCLR_features.rdata \
     -o /tmp/husi_out -m SSE -f png -f pdf --dpi 300
 ```
@@ -79,16 +72,16 @@ apptainer exec --bind /data/16T /data/16T/Database/env/hUSI/hUSI.sif \
 
 ## 2. 核心口径(量怎么算出来的)
 
-记号：基因 $i$ 计数 $C_i$，featureCounts 长度(bp) $L_i$，表达 $E_i$，样本 $s$ 的
-SenOCLR 权重 $w_g$(特征基因 $g \in G$)。
+记号：基因 $i$ 的上游 TPM 值 $E_i$，样本 $s$ 的 SenOCLR 权重 $w_g$(特征基因
+$g \in G$)。
 
-1. **TPM**：
-   $$\mathrm{TPM}_i = \frac{C_i / L_i}{\sum_j C_j / L_j} \times 10^6$$
-   分母为该样本全部 feature 的 $(C_j/L_j)$ 之和。
+1. **TPM 来源**：由上游 `normalization` 模块产出(`modules/normalization`，公式
+   $\mathrm{TPM}_i = (C_i/L_i)/\sum_j(C_j/L_j)\times 10^6$)，hUSI 不再自行从
+   counts 计算。
 
-2. **基因符号映射**：`Geneid` 先按带版本原样查映射表，查不到再按去版本
-   (`\.\d+$`) 查；仍查不到的 feature 行丢弃；映射到同一符号的多行按符号**求和**
-   (`rowsum`)，得到符号 × 样本 TPM 矩阵(求和后不再重新归一化到 $10^6$)。
+2. **基因符号映射**：读 `gene_name` 与 `gene_id` 列；两列相同的行视为未映射并
+   丢弃；映射到同一符号的多行按符号**求和**(`rowsum`)，得到符号 × 样本 TPM
+   矩阵(求和后不再重新归一化到 $10^6$)。
 
 3. **hUSI 得分**：权重符号与表达符号统一转大写后取交集 $G$，对每个样本计算
    Spearman 秩相关：
@@ -143,11 +136,9 @@ featureCounts 78,334 行 → 全部映射符号并求和为 78,028 符号 × 4 �
 
 ### 4.1 输入解析
 
-- **样本名**取自计数表列头(BAM 路径)：basename 含 `.Aligned` 取前段，否则去最后
-  一级扩展名；顺序与计数表列序一致。
-- **计数矩阵**：`fread` 跳过 `#` 首行；`Length`(bp) 转 kb 后算 TPM；`NA` 计为 0。
-- **基因映射表**：优先识别 `gene_id`/`gene_name` 列名，否则取前两列；缺失/空名
-  条目丢弃。映射失败的 featureCounts 行丢弃，覆盖数写入日志。
+- **表达矩阵**：上游 normalization 矩阵 `fread` 读取；`gene_name` 与 `gene_id`
+  相同的行视为未映射丢弃；数值列 `NA` 计为 0；列名即样本名。
+- **基因符号**：映射到同一符号的多行按符号求和(`rowsum`)；未映射行数量写入日志。
 - **SenOCLR 特征**：在空环境 `load()`，要求存在对象 `SenOCLR` 且 `$w` 为命名数值
   向量，否则报错。
 

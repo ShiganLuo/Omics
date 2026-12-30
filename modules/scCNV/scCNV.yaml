@@ -1,0 +1,16 @@
+name: scCNV
+channels:
+  - conda-forge
+  - bioconda
+dependencies:
+  - python=3.11
+  - anndata
+  - scanpy
+  - leidenalg
+  - python-igraph
+  - matplotlib
+  - pandas
+  - numpy
+  - scipy
+  - pip:
+    - infercnvpy

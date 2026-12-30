@@ -1,18 +1,16 @@
 {
   "indir": "output/diff_expression",
-  "counts_dir": "output/counts",
+  "normalization_dir": "output/normalization",
   "outdir": "output/function",
   "logdir": "logs",
   "ROOT_DIR": "/path/to/workflow/Omics",
   "group_pairs": {},
   "genome": {
     "GRCm39": {
-      "geneIDAnno": "path/to/geneIDAnnotation.csv",
-      "gtf": "path/to/annotation.gtf"
+      "geneIDAnno": "path/to/geneIDAnnotation.csv"
     },
     "GRCh38": {
-      "geneIDAnno": "path/to/geneIDAnnotation.csv",
-      "gtf": "path/to/annotation.gtf"
+      "geneIDAnno": "path/to/geneIDAnnotation.csv"
     }
   },
   "Params": {

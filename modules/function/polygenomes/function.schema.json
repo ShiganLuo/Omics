@@ -4,11 +4,12 @@
     "nullable": true,
     "required": true
   },
-  "counts_dir": {
+  "normalization_dir": {
     "type": "str",
     "path": "dir",
     "nullable": true,
-    "required": false
+    "required": false,
+    "description": "上游 normalization 模块 outdir;GSVA 按 <normalization_dir>/<genome>/<genome>_tpm.tsv 读取"
   },
   "outdir": {
     "type": "str",
@@ -46,12 +47,6 @@
             "type": "str",
             "nullable": true,
             "required": false
-          },
-          "gtf": {
-            "type": "str",
-            "path": "file",
-            "nullable": true,
-            "required": false
           }
         }
       },
@@ -62,12 +57,6 @@
         "properties": {
           "geneIDAnno": {
             "type": "str",
-            "nullable": true,
-            "required": false
-          },
-          "gtf": {
-            "type": "str",
-            "path": "file",
             "nullable": true,
             "required": false
           }

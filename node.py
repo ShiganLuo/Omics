@@ -3288,8 +3288,8 @@ def runRNAseq(
             _hu_fmts = [_hu_fmts]
         _hu_refs = (datajson.get("genome", {}) or {}).get("references", {}) or {}
         for organism in sorted(Organisms):
-            if not (_hu_refs.get(organism) or {}).get("geneIDAnno"):
-                logger.warning(f"hUSI enabled but no geneIDAnno configured "
+            if not (_hu_refs.get(organism) or {}).get("gtf"):
+                logger.warning(f"hUSI enabled but no gtf configured "
                                f"for organism {organism}")
                 continue
             outfiles.append(f"{outdir}/function/husi/{organism}/hUSI_scores.tsv")
@@ -3578,6 +3578,9 @@ def runscRNAseq(
             outfiles.append(f"{outdir}/diff/markerexpr/{me_query}/README.md")
             for me_fmt in me_formats:
                 outfiles.append(f"{outdir}/diff/markerexpr/{me_query}/{me_query}_dotplot.{me_fmt}")
+    scnv_cfg = datajson["Params"].get("scCNV", {}) or {}
+    if scnv_cfg.get("enabled"):
+        outfiles.append(f"{outdir}/stability/scCNV/scCNV.done")
     tep_cfg = datajson["Params"].get("teprofile", {}) or {}
     if tep_cfg.get("enabled"):
         tep_formats = tep_cfg.get("formats")

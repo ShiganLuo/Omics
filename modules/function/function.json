@@ -1,15 +1,12 @@
 {
   "indir": "output/diff_expression",
-  "counts_dir": "output/counts",
+  "tpm_matrix": "path/to/expression_tpm.tsv",
   "outdir": "output/function",
   "logdir": "logs",
   "ROOT_DIR": "/path/to/workflow/directory",
   "group_pairs": {},
-  "paired_samples": [],
-  "single_samples": [],
   "genome": {
-    "geneIDAnno": null,
-    "gtf": null
+    "geneIDAnno": null
   },
   "Params": {
     "function": {

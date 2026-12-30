@@ -2,7 +2,7 @@ include: "../common/common.smk"
 
 outdir = config.get("outdir") or "output"
 logdir = config.get("logdir") or "log"
-counts_dir = config.get("counts_dir") or "counts"
+normalization_dir = config.get("normalization_dir") or "output/normalization"
 genomes = [str(g) for g in (config.get("genomes") or [])]
 formats = config.get("Params", {}).get("SignallingEntropy", {}).get("formats") or ["png"]
 if isinstance(formats, str):
@@ -10,12 +10,12 @@ if isinstance(formats, str):
 
 
 def _signalling_entropy_inputs(wildcards):
-    """Resolve featureCounts matrix and STRING edge list for one genome."""
+    """Resolve normalized TPM matrix and STRING edge list for one genome."""
     genome = wildcards.genome
     network = (config.get("Params", {}).get("SignallingEntropy", {})
                .get("networks", {}) or {}).get(genome)
     return {
-        "counts": f"{counts_dir}/{genome}/{genome}_featureCounts.tsv",
+        "expression": f"{normalization_dir}/{genome}/{genome}_tpm.tsv",
         "network": _require(
             network, f"Params.SignallingEntropy.networks.{genome}",
             tool="SignallingEntropy"),
@@ -67,7 +67,7 @@ rule signallingentropy_run:
             plain_script = os.path.join(out_root, "signallingentropy_run.sh")
             cmd = [
                 params.rscript, params.script,
-                "-c", str(input.counts),
+                "-e", str(input.expression),
                 "-n", str(input.network),
                 "-o", out_root,
                 "-t", str(threads),

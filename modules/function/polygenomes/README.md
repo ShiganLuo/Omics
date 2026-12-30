@@ -2,8 +2,7 @@
 
 对 DESeq2 差异结果做功能富集:GO/KEGG 上下调富集、GSEA(基因集富集分析)、
 GSVA(单样本变异打分)。C 形态子模块,共享父目录 `../function.yaml` 环境与
-父目录 `modules/function/bin/` 脚本(go-kegg.r、gsea.r、normalization.py、
-gsva.py)。
+父目录 `modules/function/bin/` 脚本(go-kegg.r、gsea.r、gsva.py)。
 
 ## 1. 模块输入输出与参数
 
@@ -12,9 +11,8 @@ gsva.py)。
 | 输入 | 说明 |
 |---|---|
 | `indir`(DESeq2 输出目录) | 形态 A 拼接:GO/KEGG 用 `{indir}/{genome}/{contrast}/TEcount/{contrast}.TEcount_Gene.name.tsv`;GSEA 用同目录 `{contrast}.TEcount_Gene.tsv` |
-| `counts_dir` | featureCounts 合并矩阵 `{counts_dir}/{genome}/{genome}_featureCounts.tsv`(GSVA 输入) |
+| `normalization_dir` | 上游 `normalization` 模块 outdir;GSVA 读取 `{normalization_dir}/{genome}/{genome}_tpm.tsv` |
 | `genome.references.<g>.geneIDAnno` | 基因 ID 注释 CSV(GSEA `-a`);缺失报错。注意 .smk 读 `genome.references`(复数),json 示例平铺 `genome.<g>.geneIDAnno`,以 .smk 为准 |
-| `genome.references.<g>.gtf` | 注释 GTF(GSVA 基因 ID→名转换) |
 | `Params.function.<genome>.gsea.gmt` | GSEA 基因集 GMT,必需 |
 | `Params.function.<genome>.gsva.gmt` | GSVA 基因集 GMT,必需 |
 | `comparisons` | 对比组定义(顶层读取,规则目标由 subworkflow 按 `{contrast}` 注册) |
@@ -41,7 +39,7 @@ gsva.py)。
 
 | 参数 | CLI | 默认 | 说明 |
 |---|---|---|---|
-| `indir` / `counts_dir` / `outdir` / `logdir` | — | `output/diff_expression` / `output/counts` / `output/function` / `logs` | 目录 |
+| `indir` / `normalization_dir` / `outdir` / `logdir` | — | `output/diff_expression` / `output/normalization` / `output/function` / `logs` | 目录 |
 | `Params.function.<genome>.go_kegg.species` | `-s` | `mouse` | 物种(orgdb 选择) |
 | `Params.function.<genome>.go_kegg.lfc_cut` | `--lfc-cut` | `1` | 上下调基因 log2FC 阈值 |
 | `Params.function.<genome>.go_kegg.p_cut` | `--p-cut` | `0.05` | 显著性阈值 |
@@ -60,8 +58,8 @@ gsva.py)。
 
 固定调用:go-kegg.r `-i <deseq2 tsv> -o <outdir> -s <species> --lfc-cut --p-cut
 --top`;gsea.r `-m Gene -g <gmt> -i <tsv> -o <outdir> -a <geneIDAnno> -t <title>`;
-GSVA 两步:`normalization.py -i <counts> -o <tpm> --method tpm --gtf <gtf>
---convert-gene-name` → `gsva.py -i <tpm> -g <gmt> -o <outdir> --title <title>`。
+GSVA 两步:上游 `normalization` 模块产 `{normalization_dir}/{genome}/{genome}_tpm.tsv`
+→ `gsva.py -i <tpm> -g <gmt> -o <outdir> --title <title>`。
 json 另声明 `Params.function.<genome>.enabled/species`(`func_params` 顶层读取,
 本 .smk 各规则直接按 genome 取子键)。环境:`conda: "../function.yaml"`。
 
@@ -74,7 +72,7 @@ Rscript modules/function/bin/go-kegg.r \
 Rscript modules/function/bin/gsea.r -m Gene -g sets.gmt \
   -i out/GRCm39/aged_vs_youth/TEcount/aged_vs_youth.TEcount_Gene.tsv \
   -o out/function/GRCm39/aged_vs_youth -a geneIDAnnotation.csv -t "GSEA"
-python modules/function/bin/normalization.py -i counts.tsv -o tpm.tsv \
+python modules/normalization/bin/normalization.py -i counts.tsv -o tpm.tsv \
   --method tpm --gtf annotation.gtf --convert-gene-name
 python modules/function/bin/gsva.py -i tpm.tsv -g sets.gmt \
   -o out/function/GRCm39/gsva --title "GSVA (mouse) - GRCm39"
@@ -87,7 +85,7 @@ python modules/function/bin/gsva.py -i tpm.tsv -g sets.gmt \
   哪些通路/功能"。
 - **GSEA**:不切基因集,按全基因排序统计量检验基因集是否富集于排序两端,
   输出 NES 与 FDR,灵敏度高于硬阈值法,适合微弱一致的通路信号。
-- **GSVA**:先 TPM 归一化(`normalization.py`),再对每个样本独立计算基因集
+- **GSVA**:消费上游 `normalization` 模块的 TPM 矩阵,再对每个样本独立计算基因集
   富集分数,得到 geneset × sample 矩阵与聚类热图,适合多样本/多分组比较
   通路活性(如衰老通路随年龄的分数变化)。
 

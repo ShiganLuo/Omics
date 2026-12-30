@@ -1081,12 +1081,33 @@ logger.debug(f"rna_ReplicationStress_config: {rna_ReplicationStress_config}")
 use rule replicationstress_figure from rna_ReplicationStress as DR_replicationstress_figure
 use rule replicationstress_result from rna_ReplicationStress as DR_replicationstress_result
 
+rna_normalization_config = {
+    "ROOT_DIR": ROOT_DIR,
+    "OUTDIR_ROOT": outdir,
+    "env": config.get("env", {}),
+    "outdir": f"{outdir}/RNA/normalization",
+    "logdir": os.path.join(logdir, "group"),
+    "counts_dir": rna_featureCounts_config["outdir"],
+    "genomes": sorted(genomes),
+    "genome": config.get('genome', {}),
+    "Params": {
+        "normalization": config.get("Params", {}).get("normalization", {})
+    },
+    "resources": config.get("resources", {}),
+}
+module rna_normalization:
+    snakefile: "../modules/normalization/normalization.smk"
+    config: rna_normalization_config
+logger.debug(f"rna_normalization_config: {rna_normalization_config}")
+use rule normalization_run from rna_normalization as DR_normalization_run
+use rule normalization_result from rna_normalization as DR_normalization_result
+
 rna_function_config = {
     "ROOT_DIR": ROOT_DIR,
     "OUTDIR_ROOT": outdir,
     "env": config.get("env", {}),
     "indir": rna_DESeq2_config["outdir"],
-    "counts_dir": rna_featureCounts_config["outdir"],
+    "normalization_dir": rna_normalization_config["outdir"],
     "outdir": f"{outdir}/RNA/function",
     "logdir": os.path.join(logdir, "group"),
     "comparisons": comparisons_rna,

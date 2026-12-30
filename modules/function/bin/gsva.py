@@ -327,6 +327,8 @@ def main() -> None:
     os.makedirs(args.outdir, exist_ok=True)
 
     expr = pd.read_csv(args.input, sep="\t", index_col=0)
+    if "gene_id" in expr.columns:
+        expr = expr.drop(columns=["gene_id"])
     logger.info(f"Loaded expression matrix: {expr.shape[0]} genes × {expr.shape[1]} samples")
 
     gene_sets = parse_gmt(args.gmt)

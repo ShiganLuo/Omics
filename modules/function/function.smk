@@ -2,13 +2,11 @@ include: "../common/common.smk"
 
 
 indir = config.get("indir") or "output/diff_expression"
-counts_dir = config.get("counts_dir", "output/counts")
+tpm_matrix = config.get("tpm_matrix")
 outdir = config.get("outdir") or "output/function"
 logdir = config.get("logdir") or "logs"
 ROOT_DIR = config.get("ROOT_DIR") or "."
 comparisons = config.get("comparisons", {})
-paired_samples = config.get("paired_samples", [])
-single_samples = config.get("single_samples", [])
 _go_kegg_formats = config.get("Params", {}).get("function", {}).get("function_go_kegg", {}).get("formats") or ["png"]
 _gsea_formats = config.get("Params", {}).get("function", {}).get("function_gsea", {}).get("formats") or ["jpeg"]
 _gsva_formats = config.get("Params", {}).get("function", {}).get("function_gsva", {}).get("formats") or ["png"]
@@ -209,43 +207,33 @@ rule function_gsea:
                              f"{time.strftime('%Y%m%d_%H%M%S', time.localtime())} "
                              f"(elapsed {elapsed:.1f}s)")
 def get_input_for_function_gsva(wildcards):
-    """Resolve inputs for function_gsva: featureCounts counts matrix + GMT + GTF."""
+    """Resolve inputs for function_gsva: upstream TPM matrix + GMT file."""
     logger.debug(f"[get_input_for_function_gsva] called with wildcards: {wildcards}")
     in_dict = {}
-    counts = []
-    if paired_samples:
-        counts.append(counts_dir + "/all_paired_featureCounts.tsv")
-    if single_samples:
-        counts.append(counts_dir + "/all_single_featureCounts.tsv")
-    if not counts:
+    if not tpm_matrix or not os.path.exists(tpm_matrix):
         raise ValueError(
-            "GSVA requires featureCounts counts. "
-            "Please set paired_samples/single_samples in config."
+            f"GSVA requires a TPM matrix from the normalization module, "
+            f"but {tpm_matrix} is not exists. Please set tpm_matrix in config."
         )
-    in_dict['counts'] = counts
+    in_dict['tpm'] = tpm_matrix
     gsva_gmt = config.get("Params", {}).get("function", {}).get("function_gsva", {}).get("gmt", None)
     if not gsva_gmt or not os.path.exists(gsva_gmt):
         raise ValueError(
             f"GSVA requires a GMT file. {gsva_gmt} is not exists, please set Params.function.function_gsva.gmt in config."
         )
     in_dict['gmt'] = gsva_gmt
-    gtf = config.get("genome",{}).get("gtf")
-    if not gtf:
-        raise ValueError("GSVA requires a GTF. Please set genome.gtf in config.")
-    in_dict['gtf'] = gtf
     return in_dict
 
 rule function_gsva:
-    """GSVA enrichment analysis on featureCounts normalized expression.
+    """GSVA enrichment analysis on an upstream TPM expression matrix.
 
     Pipeline:
-    1. featureCounts raw counts (PE + SE merged) → normalization.py (TPM) → normalized matrix
-    2. Normalized matrix + GMT → gsva.py → GSVA scores + heatmap
+    1. normalization module → TPM matrix
+    2. TPM matrix + GMT → gsva.py → GSVA scores + heatmap
 
     Inputs:
-        - counts: featureCounts cross-sample matrices (PE and/or SE)
+        - tpm: TPM matrix produced by the normalization module
         - GMT gene set file
-        - GTF annotation for gene ID conversion
 
     Outputs:
         - gsva_scores.tsv: enrichment score matrix (geneset × samples)
@@ -266,7 +254,6 @@ rule function_gsva:
             "function_gsva", input_size=input_size_mb(input),
             attempt=attempt).get("mem_mb", 8000),
     params:
-        norm_script = ROOT_DIR + "/modules/function/bin/normalization.py",
         gsva_script = ROOT_DIR + "/modules/function/bin/gsva.py",
         species = config.get("Params", {}).get("function", {}).get("function_gsva", {}).get("species", "mouse"),
         formats = _gsva_formats,
@@ -286,33 +273,9 @@ rule function_gsva:
             gsva_outdir = os.path.dirname(str(output.gsva_scores))
             os.makedirs(gsva_outdir, exist_ok=True)
 
-            counts_list = list(input.counts)
-            if len(counts_list) > 1:
-                import pandas as pd
-                counts_file = os.path.join(gsva_outdir, "all_featureCounts.tsv")
-                df_pe = pd.read_csv(counts_list[0], sep="\t", comment='#')
-                df_pe.columns = [re.sub(r'.*\/([^\/]+)\.[^.]+$', r'\1', c) if '/' in c else c for c in df_pe.columns]
-                df_se = pd.read_csv(counts_list[1], sep="\t", comment='#')
-                df_se.drop(columns=['Chr', 'Start', 'End', 'Strand', 'Length'], inplace=True, errors='ignore')
-                df_se.columns = [re.sub(r'.*\/([^\/]+)\.[^.]+$', r'\1', c) if '/' in c else c for c in df_se.columns]
-                df_merged = pd.merge(df_pe, df_se, on='Geneid')
-                df_merged.to_csv(counts_file, sep="\t", index=False)
-                rule_logger.info(f"PE+SE merged: {df_merged.shape[0]} genes × {df_merged.shape[1] - 6} samples")
-            else:
-                counts_file = counts_list[0]
-
-            tpm_matrix = os.path.join(gsva_outdir, "expression_tpm.tsv")
-            norm_cmd = [
-                "python", params.norm_script,
-                "-i", counts_file,
-                "-o", tpm_matrix,
-                "--method", "tpm",
-                "--gtf", input.gtf,
-                "--convert-gene-name",
-            ]
             gsva_cmd = [
                 "python", params.gsva_script,
-                "-i", tpm_matrix,
+                "-i", input.tpm,
                 "-g", input.gmt,
                 "-o", gsva_outdir,
                 "--title", f"GSVA ({params.species})",
@@ -324,7 +287,6 @@ rule function_gsva:
             plain_script = os.path.join(gsva_outdir, f"gsva.sh")
             with open(script, 'w') as f:
                 f.write("#!/usr/bin/env bash\nset -euo pipefail\n")
-                f.write(" ".join(shlex.quote(str(x)) for x in norm_cmd) + "\n")
                 f.write(" ".join(shlex.quote(str(x)) for x in gsva_cmd) + "\n")
             shutil.copyfile(script, plain_script)
             if SCRIPT_ONLY:

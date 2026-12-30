@@ -463,6 +463,42 @@ logger.debug(f"Using RenewalBaseline for renewing-compartment / baseline prolife
 
 use rule * from renewal_baseline as scRNAseq_*
 
+_scnv_params = dict(config.get("Params", {}).get("scCNV", {}) or {})
+if _scnv_params.get("enabled"):
+    _scnv_params["tissues"] = _scnv_params.get("tissues") or list(
+        (config.get("sample_params", {}).get("tissue_samples", {}) or {}).keys())
+    _scnv_params["counters"] = _scnv_params.get("counters") or list(counters)
+_scnv_genome = (
+    config.get("genome", {}).get("references", {}) or {}).get(genome, {}) or {}
+_scnv_organism = {"GRCm39": "mouse", "GRCh38": "human"}.get(genome, "")
+scCNV_config = {
+    "ROOT_DIR": ROOT_DIR,
+    "OUTDIR_ROOT": outdir,
+    "env": config.get("env", {}),
+    "resources": config.get("resources", {}),
+    "indir": combine_dir,
+    "outdir": f"{outdir}/stability/scCNV",
+    "logdir": f"{logdir}/group",
+    "tissue_samples": config.get("sample_params", {}).get("tissue_samples", {}) or {},
+    "genome": {
+        "gtf": _scnv_genome.get("gtf") or "",
+        "sex_chroms": _scnv_genome.get("sex_chroms") or [],
+        "organism": _scnv_organism,
+    },
+    "Params": {
+        "scCNV": _scnv_params,
+    },
+    "Procedure": {
+        "python": config.get("Procedure", {}).get("python") or "python",
+    },
+}
+module scCNV:
+    snakefile: "../modules/scCNV/scCNV.smk"
+    config: scCNV_config
+logger.debug(f"Using scCNV for copy-number variation inference. config: {scCNV_config}")
+
+use rule * from scCNV as scRNAseq_*
+
 # pseudobulk DEG 集合重叠(overlap/pseudobulk_overlap 子模块)。overlap_analyses /
 # deg_inputs 由 node.py runscRNAseq 解析(design overlap 块 + 各成员的 pseudobulk
 # DEG 表路径)并挂 sample_params;deg_inputs 为空 = 节点层判定不接入(enabled、

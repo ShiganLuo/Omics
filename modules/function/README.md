@@ -14,12 +14,11 @@
 | 输入 | 说明 |
 |---|---|
 | `indir` (config) | 差异表达目录(上游 DESeq2 的 `outdir`,默认 `output/diff_expression`):go_kegg 取 `{indir}/{contrast}/TEcount/{contrast}.TEcount_Gene.name.tsv`,gsea 取 `{indir}/{contrast}/TEcount/{contrast}.TEcount_Gene.tsv`(缺失即报错) |
-| `counts_dir` (config) | featureCounts 计数目录(gsva 用):`all_paired_featureCounts.tsv` / `all_single_featureCounts.tsv`,按 `paired_samples`/`single_samples` 是否非空决定取哪些 |
+| `tpm_matrix` (config) | 上游 `normalization` 模块产出的 TPM 矩阵路径(GSVA 输入;缺失或文件不存在即报错) |
 | `comparisons` (config) | `{contrast: {"control_group_name", "experimental_group_name"}}` 对比定义;contrast 不在其中直接 `ValueError` |
 | `Params.function.gsea.gmt` (config) | GSEA 基因集 GMT(必需,存在性校验;示例 json 写作 `Params.function.gmt`,以 .smk 为准) |
 | `Params.function.gsva.gmt` (config) | GSVA 基因集 GMT(必需) |
 | `genome.references.geneIDAnno` (config) | 基因 ID 注释(gsea 用;注意取的是 `genome.references` 下,错误信息/示例 json 写作 `genome.geneIDAnno`) |
-| `genome.gtf` (config) | GTF(gsva 的基因 ID → 名转换,必需) |
 
 ### 1.2 输出
 
@@ -37,7 +36,6 @@
 # function_gsva(全队列;热图默认 png)
 {outdir}/gsva/gsva_scores.tsv          # geneset × 样本富集评分
 {outdir}/gsva/gsva_heatmap.<fmt>       # 聚类热图
-{outdir}/gsva/expression_tpm.tsv       # 中间产物:TPM 标准化矩阵
 ```
 
 回执:`{outdir}/{contrast}/go_kegg.sh`、`gsea.sh`、`{outdir}/gsva/gsva.sh`;
@@ -60,7 +58,7 @@ config 位于 `Params.function` 下:
 | `Params.function.gsva.gmt` | `-g`(gsva) | — | 必需 |
 | `Params.function.gsva.formats` | `-f`/`--format`(可重复) | `[png]` | GSVA 热图输出格式(matplotlib 全集) |
 | `genome.references.geneIDAnno` | `-a`(gsea) | — | 必需 |
-| `genome.gtf` | `normalization.py --gtf` | — | 必需 |
+| `tpm_matrix` | `gsva.py -i` | — | 必需;来自 `normalization` 模块的 TPM 矩阵 |
 | (threads) | — | 1 | 各规则 `rule_res` 可覆盖 |
 | (mem_mb) | — | 8000 | 资源声明 |
 
@@ -78,12 +76,12 @@ Rscript modules/function/bin/gsea.r -m Gene \
     -i out/diff_expression/treat_vs_ctrl/TEcount/treat_vs_ctrl.TEcount_Gene.tsv \
     -o out/function/treat_vs_ctrl -a geneIDAnno -t treat_vs_ctrl --format jpeg
 
-python modules/function/bin/normalization.py \
+python modules/normalization/bin/normalization.py \
     -i out/counts/all_paired_featureCounts.tsv \
-    -o out/function/gsva/expression_tpm.tsv \
+    -o out/normalization/GRCm39_tpm.tsv \
     --method tpm --gtf annotation.gtf --convert-gene-name
 python modules/function/bin/gsva.py \
-    -i out/function/gsva/expression_tpm.tsv -g geneset.gmt \
+    -i out/normalization/GRCm39_tpm.tsv -g geneset.gmt \
     -o out/function/gsva --title "GSVA (mouse)" --format png
 ```
 
@@ -185,7 +183,7 @@ CDK2 算例(GSI `Cell Cycle` 集):`CDK2` → human GeneID `1017` → 同源对 `
   顶部通路出富集曲线图;汇总条形图按 padj < 0.05 双档着色(显著
   #D73027、ns 灰),图例注明阈值口径。与过表征不同,GSEA 不设基因
   截断,能捕捉协同微弱变化的通路;
-- **GSVA(gsva.py,自研 Python 实现)**:TPM 标准化(`normalization.py`)
+- **GSVA(gsva.py,自研 Python 实现)**:消费上游 `normalization` 模块的 TPM 矩阵
   后,逐样本对每基因集计算 KS 型富集评分(rankdata 累积统计,符号约定
   与 GSVA/GSEA 一致),输出 geneset × 样本评分矩阵与聚类热图——把
   「基因差异」提升为「样本级通路表型」,可与分组/临床表型并列解读。

@@ -1,0 +1,37 @@
+{
+  "indir": "input",
+  "outdir": "output/normalization",
+  "logdir": "logs",
+  "counts_dir": "path/to/counts/featureCounts",
+  "genomes": [
+    "GRCm39"
+  ],
+  "genome": {
+    "references": {
+      "GRCm39": {
+        "gtf": "path/to/annotation.gtf"
+      }
+    }
+  },
+  "ROOT_DIR": ".",
+  "tmp_dir": "tmp",
+  "resources": {
+    "normalization_run": {
+      "threads": 1,
+      "mem_mb": 4000
+    }
+  },
+  "env": {
+    "env_dir": "/data/16T/Database/env",
+    "normalization": "/data/16T/Database/env/function/function.sif"
+  },
+  "Procedure": {
+    "python": "python"
+  },
+  "Params": {
+    "normalization": {
+      "method": "tpm",
+      "convert_gene_name": true
+    }
+  }
+}

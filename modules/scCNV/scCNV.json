@@ -1,0 +1,54 @@
+{
+  "indir": "",
+  "outdir": "output",
+  "logdir": "logs",
+  "ROOT_DIR": ".",
+  "tissue_samples": {},
+  "genome": {
+    "gtf": "",
+    "sex_chroms": [],
+    "organism": ""
+  },
+  "env": {
+    "env_dir": "/data/16T/Database/env",
+    "scCNV": "/data/16T/Database/env/scanpy/scanpy.sif"
+  },
+  "Procedure": {
+    "python": "python"
+  },
+  "Params": {
+    "scCNV": {
+      "enabled": false,
+      "method": "infercnv",
+      "tissues": [],
+      "counters": [],
+      "h5ad_auto_suffix": "auto",
+      "h5ad_counts_suffix": "merged",
+      "gtf_gene_field": "auto",
+      "annotation_key": "cell_type",
+      "cluster_key": "leiden",
+      "reference_key": "cell_type",
+      "reference_categories": [],
+      "window_size": 100,
+      "step": 10,
+      "lfc_clip": 3.0,
+      "dynamic_threshold": 1.5,
+      "chunksize": 1000,
+      "exclude_chromosomes": [],
+      "organism": "",
+      "copykat_segmentation_cut": 0.1,
+      "copykat_distance": "euclidean",
+      "copykat_min_genes_chr": 5,
+      "copykat_cell_line": "no",
+      "copykat_window_size": 25,
+      "cnv_pca_components": 50,
+      "cnv_n_neighbors": 15,
+      "cnv_leiden_resolution": 1.0,
+      "burden_threshold": null,
+      "heatmap_vmax": 0.0,
+      "formats": ["png"],
+      "dpi": 300,
+      "seed": 0
+    }
+  }
+}

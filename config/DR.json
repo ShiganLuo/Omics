@@ -14,6 +14,10 @@
     "sample_groups": {}
   },
   "Params": {
+    "normalization": {
+      "method": "tpm",
+      "convert_gene_name": true
+    },
     "workflow": {
       "indir": "input",
       "outdir": "output",
@@ -671,6 +675,7 @@
     "arriba": "/data/16T/Database/env/arriba/arriba.sif",
     "bowtie2": "/data/16T/Database/env/bowtie2/bowtie2.sif",
     "function": "/data/16T/Database/env/function/function.sif",
+    "normalization": "/data/16T/Database/env/function/function.sif",
     "hisat2": "/data/16T/Database/env/hisat2/hisat2.sif",
     "trim-galore": "/data/16T/Database/env/trim-galore/trim-galore.sif",
     "trimmomatic": "/data/16T/Database/env/trimmomatic/trimmomatic.sif",
@@ -1053,6 +1058,10 @@
     },
     "function_gsva": {
       "mem_mb": 616
+    },
+    "normalization_run": {
+      "threads": 1,
+      "mem_mb": 4000
     },
     "hisat2_index": {
       "mem_mb": 7797

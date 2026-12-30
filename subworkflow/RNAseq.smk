@@ -335,13 +335,28 @@ logger.debug(f"ReplicationStress_config: {ReplicationStress_config}")
 use rule replicationstress_figure from ReplicationStress as RNAseq_replicationstress_figure
 use rule replicationstress_result from ReplicationStress as RNAseq_replicationstress_result
 
+normalization_config = {
+    "ROOT_DIR": ROOT_DIR,
+    "OUTDIR_ROOT": outdir,
+    "env": config.get("env", {}),
+    "outdir": f"{outdir}/normalization",
+    "logdir": os.path.join(logdir, "group"),
+    "counts_dir": featureCounts_config["outdir"],
+    "genomes": sorted(genomes),
+    "genome": config.get('genome', {}),
+    "Params": {
+        "normalization": config.get("Params", {}).get("normalization", {})
+    },
+    "resources": config.get("resources", {}),
+}
+
 signalling_entropy_config = {
     "ROOT_DIR": ROOT_DIR,
     "OUTDIR_ROOT": outdir,
     "env": config.get("env", {}),
     "outdir": f"{outdir}/function/signalling_entropy",
     "logdir": os.path.join(logdir, "group"),
-    "counts_dir": featureCounts_config["outdir"],
+    "normalization_dir": normalization_config["outdir"],
     "genomes": sorted(genomes),
     "Procedure": {
         "Rscript": config.get("Procedure", {}).get("Rscript") or "Rscript"
@@ -364,13 +379,8 @@ husi_config = {
     "env": config.get("env", {}),
     "outdir": f"{outdir}/function/husi",
     "logdir": os.path.join(logdir, "group"),
-    "counts_dir": featureCounts_config["outdir"],
+    "normalization_dir": normalization_config["outdir"],
     "genomes": sorted(genomes),
-    "gene_maps": {
-        g: refs.get("geneIDAnno")
-        for g, refs in (config.get("genome", {}) or {}).get("references", {}).items()
-        if refs.get("geneIDAnno")
-    },
     "Procedure": {
         "Rscript": config.get("Procedure", {}).get("Rscript") or "Rscript"
     },
@@ -386,12 +396,19 @@ logger.debug(f"husi_config: {husi_config}")
 use rule husi_run from hUSI as RNAseq_husi_run
 use rule husi_result from hUSI as RNAseq_husi_result
 
+module normalization:
+    snakefile: "../modules/normalization/normalization.smk"
+    config: normalization_config
+logger.debug(f"normalization_config: {normalization_config}")
+use rule normalization_run from normalization as RNAseq_normalization_run
+use rule normalization_result from normalization as RNAseq_normalization_result
+
 function_config = {
     "ROOT_DIR": ROOT_DIR,
     "OUTDIR_ROOT": outdir,
     "env": config.get("env", {}),
     "indir": DESeq2_config["outdir"],
-    "counts_dir": featureCounts_config["outdir"],
+    "normalization_dir": normalization_config["outdir"],
     "outdir": f"{outdir}/function",
     "logdir": os.path.join(logdir,"group"),
     "comparisons": comparisons_view,

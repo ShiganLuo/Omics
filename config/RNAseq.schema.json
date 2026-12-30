@@ -514,6 +514,20 @@
           }
         }
       },
+      "normalization_run": {
+        "type": "dict",
+        "required": false,
+        "properties": {
+          "threads": {
+            "type": "int",
+            "required": false
+          },
+          "mem_mb": {
+            "type": "int",
+            "required": false
+          }
+        }
+      },
       "generate_report": {
         "type": "dict",
         "required": false,
@@ -912,6 +926,26 @@
     "type": "dict",
     "required": true,
     "properties": {
+      "normalization": {
+        "type": "dict",
+        "nullable": true,
+        "required": false,
+        "properties": {
+          "method": {
+            "type": "str",
+            "nullable": true,
+            "required": false,
+            "enum": ["tpm", "cpm", "rpkm", "fpkm", "count"],
+            "description": "归一化方法;输出 {genome}_{method}.tsv"
+          },
+          "convert_gene_name": {
+            "type": "bool",
+            "nullable": true,
+            "required": false,
+            "description": "是否用 GTF 把 Geneid 转为 gene_name"
+          }
+        }
+      },
       "workflow": {
         "type": "dict",
         "required": true,

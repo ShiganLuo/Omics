@@ -1,0 +1,272 @@
+{
+  "indir": {
+    "type": "str",
+    "nullable": true,
+    "required": false,
+    "path": "dir"
+  },
+  "outdir": {
+    "type": "str",
+    "nullable": true,
+    "required": true,
+    "default": "output",
+    "path": "dir"
+  },
+  "logdir": {
+    "type": "str",
+    "nullable": true,
+    "required": true,
+    "default": "logs",
+    "path": "dir"
+  },
+  "ROOT_DIR": {
+    "type": "str",
+    "nullable": true,
+    "required": false
+  },
+  "tissue_samples": {
+    "type": "dict",
+    "nullable": true,
+    "required": false
+  },
+  "genome": {
+    "type": "dict",
+    "nullable": true,
+    "required": false,
+    "gtf": {
+      "type": "str",
+      "nullable": true,
+      "required": false,
+      "path": "file",
+      "description": "基因注释 GTF(基因坐标来源,支持 .gtf/.gtf.gz)"
+    },
+    "sex_chroms": {
+      "type": "list",
+      "nullable": true,
+      "required": false,
+      "description": "性染色体名(如 ['chrX','chrY']);未显式配置 exclude_chromosomes 时与显式值一起排除"
+    },
+    "organism": {
+      "type": "str",
+      "nullable": true,
+      "required": false,
+      "description": "copykat 引擎的物种标识(human|mouse);infercnv 引擎不使用"
+    }
+  },
+  "env": {
+    "type": "dict",
+    "nullable": true,
+    "required": false,
+    "env_dir": {
+      "type": "str",
+      "nullable": true,
+      "required": false
+    },
+    "scCNV": {
+      "type": "str",
+      "nullable": true,
+      "required": false
+    }
+  },
+  "Procedure": {
+    "type": "dict",
+    "nullable": true,
+    "required": false,
+    "python": {
+      "type": "str",
+      "nullable": true,
+      "required": false,
+      "default": "python"
+    }
+  },
+  "Params": {
+    "type": "dict",
+    "nullable": true,
+    "required": false,
+    "scCNV": {
+      "type": "dict",
+      "nullable": true,
+      "required": false,
+      "enabled": {
+        "type": "bool",
+        "nullable": true,
+        "required": false,
+        "default": false,
+        "description": "true 时 node.py 注册 scCNV.done,scCNV_run 进入 DAG"
+      },
+      "method": {
+        "type": "str",
+        "nullable": true,
+        "required": false,
+        "default": "infercnv",
+        "description": "CNV 推断引擎: infercnv(默认, 表达窗口平滑, infercnvpy)| copykat(贝叶斯非整倍体/亚克隆, 需 rpy2+R copykat 环境)"
+      },
+      "tissues": {
+        "type": "list",
+        "nullable": true,
+        "required": false,
+        "description": "组织列表(空则取 tissue_samples 的键);与 counters 笛卡尔积构成单元"
+      },
+      "counters": {
+        "type": "list",
+        "nullable": true,
+        "required": false,
+        "description": "计数通道列表(如 ['scTE','cellranger'])"
+      },
+      "h5ad_auto_suffix": {
+        "type": "str",
+        "nullable": true,
+        "required": false,
+        "default": "auto"
+      },
+      "h5ad_counts_suffix": {
+        "type": "str",
+        "nullable": true,
+        "required": false,
+        "default": "merged",
+        "description": "copykat 引擎的原始计数 h5ad 后缀"
+      },
+      "gtf_gene_field": {
+        "type": "str",
+        "nullable": true,
+        "required": false,
+        "default": "auto",
+        "description": "GTF 与 var_names 匹配的标识字段: auto|gene_name|gene_id"
+      },
+      "annotation_key": {
+        "type": "str",
+        "nullable": true,
+        "required": false,
+        "default": "cell_type",
+        "description": "obs 细胞类型注释列"
+      },
+      "cluster_key": {
+        "type": "str",
+        "nullable": true,
+        "required": false,
+        "default": "leiden",
+        "description": "obs 表达聚类列"
+      },
+      "reference_key": {
+        "type": "str",
+        "nullable": true,
+        "required": false,
+        "default": "cell_type",
+        "description": "参考细胞类型所在的 obs 列"
+      },
+      "reference_categories": {
+        "type": "list",
+        "nullable": true,
+        "required": false,
+        "description": "正常参考细胞类型标签列表;空 = 以全部细胞均值为参考"
+      },
+      "window_size": {
+        "type": "int",
+        "nullable": true,
+        "required": false
+      },
+      "step": {
+        "type": "int",
+        "nullable": true,
+        "required": false
+      },
+      "lfc_clip": {
+        "type": "float",
+        "nullable": true,
+        "required": false
+      },
+      "dynamic_threshold": {
+        "type": "float",
+        "nullable": true,
+        "required": false,
+        "description": "噪声阈值(stddev 倍数);<=0 关闭"
+      },
+      "chunksize": {
+        "type": "int",
+        "nullable": true,
+        "required": false,
+        "description": "inferCNV 每块细胞数(内存/速度权衡)"
+      },
+      "exclude_chromosomes": {
+        "type": "list",
+        "nullable": true,
+        "required": false,
+        "description": "排除的染色体名;空则排除 sex_chroms 与线粒体"
+      },
+      "organism": {
+        "type": "str",
+        "nullable": true,
+        "required": false,
+        "description": "copykat 物种(human|mouse);一般由 subworkflow 从 genome 键派生"
+      },
+      "copykat_segmentation_cut": {
+        "type": "float",
+        "nullable": true,
+        "required": false
+      },
+      "copykat_distance": {
+        "type": "str",
+        "nullable": true,
+        "required": false
+      },
+      "copykat_min_genes_chr": {
+        "type": "int",
+        "nullable": true,
+        "required": false
+      },
+      "copykat_cell_line": {
+        "type": "str",
+        "nullable": true,
+        "required": false,
+        "description": "copykat 是否纯细胞系合成基线: yes|no"
+      },
+      "copykat_window_size": {
+        "type": "int",
+        "nullable": true,
+        "required": false
+      },
+      "cnv_pca_components": {
+        "type": "int",
+        "nullable": true,
+        "required": false
+      },
+      "cnv_n_neighbors": {
+        "type": "int",
+        "nullable": true,
+        "required": false
+      },
+      "cnv_leiden_resolution": {
+        "type": "float",
+        "nullable": true,
+        "required": false
+      },
+      "burden_threshold": {
+        "type": "float",
+        "nullable": true,
+        "required": false,
+        "description": "可选 CNV burden 阈值;给定则汇总表输出 frac_burden_geq_threshold"
+      },
+      "heatmap_vmax": {
+        "type": "float",
+        "nullable": true,
+        "required": false,
+        "description": "热图颜色上限;0 = 自动(99 分位)"
+      },
+      "formats": {
+        "type": "list",
+        "nullable": true,
+        "required": false
+      },
+      "dpi": {
+        "type": "int",
+        "nullable": true,
+        "required": false
+      },
+      "seed": {
+        "type": "int",
+        "nullable": true,
+        "required": false
+      }
+    }
+  }
+}

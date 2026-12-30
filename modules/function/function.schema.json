@@ -4,11 +4,12 @@
     "nullable": true,
     "required": true
   },
-  "counts_dir": {
+  "tpm_matrix": {
     "type": "str",
-    "path": "dir",
+    "path": "file",
     "nullable": true,
-    "required": false
+    "required": false,
+    "description": "上游 normalization 模块产出的 TPM 表达矩阵(GSVA 输入)"
   },
   "outdir": {
     "type": "str",
@@ -32,27 +33,12 @@
     "required": false,
     "properties": {}
   },
-  "paired_samples": {
-    "type": "list",
-    "nullable": true,
-    "required": false
-  },
-  "single_samples": {
-    "type": "list",
-    "nullable": true,
-    "required": false
-  },
   "genome": {
     "type": "dict",
     "nullable": true,
     "required": false,
     "properties": {
       "geneIDAnno": {
-        "type": "null",
-        "nullable": true,
-        "required": false
-      },
-      "gtf": {
         "type": "null",
         "nullable": true,
         "required": false

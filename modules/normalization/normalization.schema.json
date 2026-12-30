@@ -1,0 +1,148 @@
+{
+  "indir": {
+    "type": "str",
+    "nullable": true,
+    "required": false
+  },
+  "outdir": {
+    "type": "str",
+    "nullable": true,
+    "required": true
+  },
+  "logdir": {
+    "type": "str",
+    "nullable": true,
+    "required": true
+  },
+  "counts_dir": {
+    "type": "str",
+    "nullable": false,
+    "required": true,
+    "path": "dir",
+    "description": "featureCounts 计数目录(上游 config 的 outdir);引擎按 <counts_dir>/<genome>/<genome>_featureCounts.tsv 读取"
+  },
+  "genomes": {
+    "type": "list",
+    "nullable": true,
+    "required": false,
+    "items": {
+      "type": "str"
+    },
+    "description": "参与归一化的基因组标签列表(= counts_dir 子目录名);<module>_result 聚合轴"
+  },
+  "genome": {
+    "type": "dict",
+    "nullable": true,
+    "required": false,
+    "properties": {
+      "references": {
+        "type": "dict",
+        "nullable": true,
+        "required": false,
+        "properties": {
+          "GRCm39": {
+            "type": "dict",
+            "nullable": true,
+            "required": false,
+            "properties": {
+              "gtf": {
+                "type": "str",
+                "path": "file",
+                "nullable": true,
+                "required": false
+              }
+            }
+          },
+          "GRCh38": {
+            "type": "dict",
+            "nullable": true,
+            "required": false,
+            "properties": {
+              "gtf": {
+                "type": "str",
+                "path": "file",
+                "nullable": true,
+                "required": false
+              }
+            }
+          },
+          "Mmul_10": {
+            "type": "dict",
+            "nullable": true,
+            "required": false,
+            "properties": {
+              "gtf": {
+                "type": "str",
+                "path": "file",
+                "nullable": true,
+                "required": false
+              }
+            }
+          }
+        }
+      }
+    },
+    "description": "基因组配置;convert_gene_name=true 时读取 genome.references.<genome>.gtf"
+  },
+  "ROOT_DIR": {
+    "type": "str",
+    "path": "dir",
+    "nullable": true,
+    "required": false
+  },
+  "tmp_dir": {
+    "type": "str",
+    "nullable": true,
+    "required": false
+  },
+  "Procedure": {
+    "type": "dict",
+    "nullable": true,
+    "required": false,
+    "properties": {
+      "python": {
+        "type": "str",
+        "nullable": true,
+        "required": false,
+        "description": "Python 可执行文件(容器/conda 环境内);缺省回退 python"
+      }
+    }
+  },
+  "env": {
+    "type": "dict",
+    "nullable": true,
+    "required": false
+  },
+  "resources": {
+    "type": "dict",
+    "nullable": true,
+    "required": false
+  },
+  "Params": {
+    "type": "dict",
+    "nullable": true,
+    "required": false,
+    "properties": {
+      "normalization": {
+        "type": "dict",
+        "nullable": true,
+        "required": false,
+        "properties": {
+          "method": {
+            "type": "str",
+            "nullable": true,
+            "required": false,
+            "enum": ["tpm", "cpm", "rpkm", "fpkm", "count"],
+            "description": "归一化方法;输出 {genome}_{method}.tsv;默认 tpm"
+          },
+          "convert_gene_name": {
+            "type": "bool",
+            "nullable": true,
+            "required": false,
+            "description": "是否用 GTF 把 Geneid 转为 gene_name(输出首列 gene_name);默认 true"
+          }
+        }
+      }
+    }
+  }
+}

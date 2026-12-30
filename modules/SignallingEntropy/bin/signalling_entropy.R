@@ -1,8 +1,9 @@
 #!/usr/bin/env Rscript
 ## Signalling entropy (signalling entropy rate, SR) per sample.
 ##
-## Reads a featureCounts count matrix, converts it to TPM (Transcripts Per
-## Million), integrates each sample's expression profile into a STRING
+## Reads a normalized TPM expression matrix (gene_name, gene_id, samples)
+## produced by the normalization module, integrates each sample's expression
+## profile into a STRING
 ## protein interaction network (largest connected component of the expressed
 ## sub-network), builds the mass-action transition matrix P_ij = A_ij E_j /
 ## sum_k A_ik E_k, and computes the signalling entropy rate SR = sum_i pi_i S_i
@@ -20,7 +21,7 @@
 ##
 ## Usage:
 ##   Rscript signalling_entropy.R \
-##       -c GRCm39_featureCounts.tsv \
+##       -e GRCm39_tpm.tsv \
 ##       -n GRCm39_string_edges.tsv.gz \
 ##       -o outdir -t 4 --score-cutoff 0 --format png --format pdf
 
@@ -66,63 +67,38 @@ validate_formats <- function(formats) {
 strip_version <- function(x) sub("\\.[0-9]+$", "", x)
 
 
-#' Derive sample names from featureCounts column headers (BAM paths).
+#' Read a normalized TPM expression matrix (gene_name, gene_id, samples).
 #'
-#' Mirrors the repository normalization convention: take the token before
-#' ``.Aligned`` when present, otherwise the basename without its extension.
-extract_sample_name <- function(cols) {
-  base <- basename(cols)
-  out <- sub("\\.[^.]+$", "", base)
-  aligned <- grepl("\\.Aligned", base)
-  out[aligned] <- sub("(.*?)\\.Aligned.*", "\\1", base[aligned])
-  out
-}
-
-
-#' Read a featureCounts TSV and compute TPM (genes x samples).
-#'
-#' TPM_i = (C_i / L_i) / sum_j (C_j / L_j) * 1e6 with L_i the feature length in
-#' kb (featureCounts ``Length`` column, in bp). Gene identifiers keep their
-#' Ensembl form with the version suffix stripped.
-read_counts_tpm <- function(counts_path) {
-  first <- readLines(counts_path, n = 1)
-  skip <- if (startsWith(first, "#")) 1 else 0
-  dt <- data.table::fread(counts_path, skip = skip, header = TRUE,
-                          data.table = FALSE)
-  required <- c("Geneid", "Length")
-  if (!all(required %in% colnames(dt))) {
-    stop(sprintf("featureCounts matrix must contain columns %s",
-                 paste(required, collapse = ", ")))
+#' Gene identifiers are taken from the gene_id column with the Ensembl version
+#' suffix stripped; duplicate IDs keep the first row.
+read_expression_tpm <- function(expr_path) {
+  dt <- data.table::fread(expr_path, header = TRUE, data.table = FALSE)
+  id_col <- if ("gene_id" %in% colnames(dt)) "gene_id" else if ("Geneid" %in% colnames(dt)) "Geneid" else NULL
+  if (is.null(id_col)) {
+    stop("expression matrix must contain a gene_id column")
   }
-  meta_cols <- c("Geneid", "Chr", "Start", "End", "Strand", "Length")
+  meta_cols <- c("gene_name", "gene_id", "Geneid")
   sample_cols <- setdiff(colnames(dt), meta_cols)
   if (length(sample_cols) == 0) {
-    stop("featureCounts matrix has no sample columns")
+    stop("expression matrix has no sample columns")
   }
-  counts <- as.matrix(dt[, sample_cols, drop = FALSE])
-  storage.mode(counts) <- "double"
-  counts[is.na(counts)] <- 0
-  gene_ids <- strip_version(as.character(dt$Geneid))
+  expr <- as.matrix(dt[, sample_cols, drop = FALSE])
+  storage.mode(expr) <- "double"
+  expr[is.na(expr)] <- 0
+  gene_ids <- strip_version(as.character(dt[[id_col]]))
   if (anyDuplicated(gene_ids)) {
     dup <- unique(gene_ids[duplicated(gene_ids)])
     log_msg("WARN", "Duplicated gene IDs after version stripping, keeping first:",
             paste(head(dup, 5), collapse = ","))
     keep <- !duplicated(gene_ids)
-    counts <- counts[keep, , drop = FALSE]
+    expr <- expr[keep, , drop = FALSE]
     gene_ids <- gene_ids[keep]
-    lengths <- dt$Length[keep]
-  } else {
-    lengths <- dt$Length
   }
-  length_kb <- as.numeric(lengths) / 1000
-  rpk <- counts / length_kb
-  col_totals <- colSums(rpk)
-  tpm <- sweep(rpk, 2, col_totals, "/") * 1e6
-  rownames(tpm) <- gene_ids
-  colnames(tpm) <- extract_sample_name(sample_cols)
+  rownames(expr) <- gene_ids
+  colnames(expr) <- sample_cols
   log_msg("INFO", sprintf("Expression matrix: %d genes x %d samples (TPM)",
-                          nrow(tpm), ncol(tpm)))
-  tpm
+                          nrow(expr), ncol(expr)))
+  expr
 }
 
 
@@ -373,9 +349,9 @@ write_tsv_atomic <- function(df, path) {
 
 parse_args <- function() {
   parser <- ArgumentParser(
-    description = "Signalling entropy rate per sample from featureCounts + STRING")
-  parser$add_argument("-c", "--counts", required = TRUE, type = "character",
-                      help = "featureCounts count matrix TSV")
+    description = "Signalling entropy rate per sample from TPM matrix + STRING")
+  parser$add_argument("-e", "--expression", required = TRUE, type = "character",
+                      help = "normalized TPM matrix TSV (gene_name, gene_id, samples)")
   parser$add_argument("-n", "--network", required = TRUE, type = "character",
                       help = "STRING gene edge list TSV(.gz): gene1, gene2[, combined_score]")
   parser$add_argument("-o", "--outdir", required = TRUE, type = "character",
@@ -409,7 +385,7 @@ main <- function() {
   validate_formats(formats)
   dir.create(args$outdir, recursive = TRUE, showWarnings = FALSE)
 
-  log_msg("INFO", "Counts:", args$counts)
+  log_msg("INFO", "Expression:", args$expression)
   log_msg("INFO", "Network:", args$network)
   log_msg("INFO", "Outdir:", args$outdir)
   log_msg("INFO", "score_cutoff:", args$score_cutoff,
@@ -417,10 +393,10 @@ main <- function() {
           "normalize_max_sr:", args$normalize_max_sr,
           "threads:", args$threads)
 
-  exp_mat <- read_counts_tpm(args$counts)
+  exp_mat <- read_expression_tpm(args$expression)
   adj <- read_network_adjacency(args$network, args$score_cutoff)
 
-  counts_stat <- file.info(args$counts)
+  counts_stat <- file.info(args$expression)
   network_stat <- file.info(args$network)
   fingerprint_base <- list(
     counts_size = counts_stat$size, counts_mtime = as.numeric(counts_stat$mtime),

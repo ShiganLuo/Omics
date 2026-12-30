@@ -12,8 +12,7 @@
 ##
 ## Usage:
 ##   Rscript husi.R \
-##       -c GRCm39_featureCounts.tsv \
-##       -g /data/16T/Database/Reference/mouse/GENCODE/GRCm39/geneIDAnnotation.csv \
+##       -e GRCm39_tpm.tsv \
 ##       -r SenOCLR_features.rdata \
 ##       -o outdir -m SSE --format png --format pdf
 
@@ -51,73 +50,28 @@ validate_formats <- function(formats) {
 }
 
 
-#' Strip a trailing Ensembl version suffix (ENSMUSG00000000001.5 -> ENSMUSG00000000001).
-strip_version <- function(x) sub("\\.[0-9]+$", "", x)
-
-
-#' Derive sample names from featureCounts column headers (BAM paths).
-extract_sample_name <- function(cols) {
-  base <- basename(cols)
-  out <- sub("\\.[^.]+$", "", base)
-  aligned <- grepl("\\.Aligned", base)
-  out[aligned] <- sub("(.*?)\\.Aligned.*", "\\1", base[aligned])
-  out
-}
-
-
-#' Read a gene_id -> gene_name map TSV (GENCODE geneIDAnnotation layout).
-read_gene_map <- function(path) {
-  dt <- data.table::fread(path, header = TRUE, data.table = FALSE)
-  if (all(c("gene_id", "gene_name") %in% colnames(dt))) {
-    ids <- as.character(dt$gene_id)
-    names_vec <- as.character(dt$gene_name)
-  } else {
-    if (ncol(dt) < 2) {
-      stop("gene map must have at least two columns: gene_id, gene_name")
-    }
-    ids <- as.character(dt[[1]])
-    names_vec <- as.character(dt[[2]])
-  }
-  keep <- !is.na(ids) & !is.na(names_vec) & nzchar(names_vec)
-  stats::setNames(names_vec[keep], ids[keep])
-}
-
-
-#' Read a featureCounts TSV, compute TPM and aggregate to gene symbols.
+#' Read a normalized TPM matrix (gene_name, gene_id, samples) and aggregate to gene symbols.
 #'
-#' TPM_i = (C_i / L_i) / sum_j (C_j / L_j) * 1e6 (L_i in kb from featureCounts
-#' ``Length`` bp).  Ensembl gene IDs are mapped to gene symbols with the gene
-#' map (versioned ID first, stripped ID as fallback); unmapped rows are
-#' dropped and rows sharing a symbol are summed.
-read_counts_symbol_tpm <- function(counts_path, gene_map_path) {
-  first <- readLines(counts_path, n = 1)
-  skip <- if (startsWith(first, "#")) 1 else 0
-  dt <- data.table::fread(counts_path, skip = skip, header = TRUE,
-                          data.table = FALSE)
-  if (!all(c("Geneid", "Length") %in% colnames(dt))) {
-    stop("featureCounts matrix must contain columns Geneid, Length")
+#' The normalization module emits gene_name in column 1 and gene_id in column 2.
+#' Rows whose gene_name equals gene_id are unmapped and dropped; rows sharing a
+#' symbol are summed.
+read_expression_symbol_tpm <- function(expr_path) {
+  dt <- data.table::fread(expr_path, header = TRUE, data.table = FALSE)
+  if (!all(c("gene_name", "gene_id") %in% colnames(dt))) {
+    stop("expression matrix must contain gene_name and gene_id columns")
   }
-  meta_cols <- c("Geneid", "Chr", "Start", "End", "Strand", "Length")
+  meta_cols <- c("gene_name", "gene_id")
   sample_cols <- setdiff(colnames(dt), meta_cols)
   if (length(sample_cols) == 0) {
-    stop("featureCounts matrix has no sample columns")
+    stop("expression matrix has no sample columns")
   }
-  counts <- as.matrix(dt[, sample_cols, drop = FALSE])
-  storage.mode(counts) <- "double"
-  counts[is.na(counts)] <- 0
-  length_kb <- as.numeric(dt$Length) / 1000
-  rpk <- counts / length_kb
-  tpm <- sweep(rpk, 2, colSums(rpk), "/") * 1e6
-  gene_ids <- as.character(dt$Geneid)
-
-  gene_map <- read_gene_map(gene_map_path)
-  symbols <- unname(gene_map[gene_ids])
-  missing_idx <- which(is.na(symbols))
-  if (length(missing_idx) > 0) {
-    symbols[missing_idx] <- unname(gene_map[strip_version(gene_ids[missing_idx])])
-  }
-  mapped <- !is.na(symbols)
-  log_msg("INFO", sprintf("Gene map: %d/%d featureCounts rows mapped to symbols",
+  tpm <- as.matrix(dt[, sample_cols, drop = FALSE])
+  storage.mode(tpm) <- "double"
+  tpm[is.na(tpm)] <- 0
+  symbols <- as.character(dt$gene_name)
+  gene_ids <- as.character(dt$gene_id)
+  mapped <- !is.na(symbols) & nzchar(symbols) & symbols != gene_ids
+  log_msg("INFO", sprintf("Expression matrix: %d/%d rows mapped to symbols",
                           sum(mapped), length(mapped)))
   tpm <- tpm[mapped, , drop = FALSE]
   symbols <- symbols[mapped]
@@ -128,7 +82,7 @@ read_counts_symbol_tpm <- function(counts_path, gene_map_path) {
   } else {
     rownames(tpm) <- symbols
   }
-  colnames(tpm) <- extract_sample_name(sample_cols)
+  colnames(tpm) <- sample_cols
   log_msg("INFO", sprintf("Expression matrix: %d gene symbols x %d samples (TPM)",
                           nrow(tpm), ncol(tpm)))
   tpm
@@ -300,12 +254,9 @@ write_tsv_atomic <- function(df, path) {
 
 parse_args <- function() {
   parser <- ArgumentParser(
-    description = "hUSI score and sensitivity class per sample from featureCounts + SenOCLR features")
-  parser$add_argument("-c", "--counts", required = TRUE, type = "character",
-                      help = "featureCounts count matrix TSV")
-  parser$add_argument("-g", "--gene-map", dest = "gene_map", required = TRUE,
-                      type = "character",
-                      help = "gene_id -> gene_name TSV (e.g. geneIDAnnotation.csv)")
+    description = "hUSI score and sensitivity class per sample from TPM matrix + SenOCLR features")
+  parser$add_argument("-e", "--expression", required = TRUE, type = "character",
+                      help = "normalized TPM matrix TSV (gene_name, gene_id, samples)")
   parser$add_argument("-r", "--features-rdata", dest = "features_rdata",
                       required = TRUE, type = "character",
                       help = "SenOCLR features RData file")
@@ -329,12 +280,11 @@ main <- function() {
   validate_formats(formats)
   dir.create(args$outdir, recursive = TRUE, showWarnings = FALSE)
 
-  log_msg("INFO", "Counts:", args$counts)
-  log_msg("INFO", "Gene map:", args$gene_map)
+  log_msg("INFO", "Expression:", args$expression)
   log_msg("INFO", "Features:", args$features_rdata)
   log_msg("INFO", "Method:", args$method)
 
-  profile <- read_counts_symbol_tpm(args$counts, args$gene_map)
+  profile <- read_expression_symbol_tpm(args$expression)
   weights <- load_features(args$features_rdata)
   husi_res <- cal_hUSI(profile, weights)
   scores <- husi_res$scores

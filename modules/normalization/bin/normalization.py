@@ -141,13 +141,17 @@ class RNASeqNormalizer:
             logger.info("No normalization applied, only dropped Length column")
 
         df = df.reset_index()
+        gene_ids = df[gene_id_col].astype(str)
         if convert_to_gene_name:
             if not target_gtf or not os.path.exists(target_gtf):
                 raise ValueError(f"GTF file missing or not found: {target_gtf}")
             df = convert_featurecounts_gene_ids(df, target_gtf)
+            df.insert(1, "gene_id", gene_ids.values)
         else:
             if remove_version:
-                df[gene_id_col] = df[gene_id_col].apply(lambda x: x.split('.')[0])
+                gene_ids = gene_ids.apply(lambda x: x.split('.')[0])
+            df = df.drop(columns=[gene_id_col])
+            df.insert(0, "gene_id", gene_ids.values)
 
         return df
 
@@ -195,7 +199,8 @@ def main() -> None:
 
     os.makedirs(os.path.dirname(os.path.abspath(args.output)), exist_ok=True)
     df.to_csv(args.output, sep="\t", index=False)
-    logger.info(f"Normalized expression saved to {args.output} ({df.shape[0]} genes × {df.shape[1] - 1} samples)")
+    n_samples = len([c for c in df.columns if c not in ("gene_id", "gene_name")])
+    logger.info(f"Normalized expression saved to {args.output} ({df.shape[0]} genes × {n_samples} samples)")
 
 
 if __name__ == "__main__":

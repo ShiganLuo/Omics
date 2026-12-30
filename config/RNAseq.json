@@ -14,6 +14,10 @@
     "sample_groups": {}
   },
   "Params": {
+    "normalization": {
+      "method": "tpm",
+      "convert_gene_name": true
+    },
     "workflow": {
       "aligner_TEtranscripts": "star",
       "trimmer": "trim_galore",
@@ -598,6 +602,7 @@
     "bowtie2": "/data/16T/Database/env/bowtie2/bowtie2.sif",
     "cutadapt": "/data/16T/Database/env/cutadapt/cutadapt.sif",
     "function": "/data/16T/Database/env/function/function.sif",
+    "normalization": "/data/16T/Database/env/function/function.sif",
     "gatk": "/data/16T/Database/env/gatk/gatk4.sif",
     "hisat2": "/data/16T/Database/env/hisat2/hisat2.sif",
     "star": "/data/16T/Database/env/star/star.sif",
@@ -795,6 +800,10 @@
     "function_gsva": {
       "threads": 1,
       "mem_mb": 5600
+    },
+    "normalization_run": {
+      "threads": 1,
+      "mem_mb": 4000
     },
     "pseudobulk_ora_gsea_go_kegg": {
       "threads": 1,

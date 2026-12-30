@@ -942,12 +942,13 @@ def _place_family_legend(fig, ax, groups, group_colors):
 			   markerfacecolor=group_colors[group], markeredgecolor='none')
 		for group in groups
 	]
-	legend = ax.legend(
-		handles, list(groups), loc='center', fontsize=8,
-		frameon=True, framealpha=1.0, edgecolor='0.85',
+	legend_kwargs = dict(
+		fontsize=8, frameon=True, framealpha=1.0, edgecolor='0.85',
 		handletextpad=0.3, borderpad=0.35, labelspacing=0.3,
 		ncol=1,
 	)
+	legend = ax.legend(handles, list(groups), loc='center',
+			   **legend_kwargs)
 	fig.canvas.draw()
 	renderer = fig.canvas.get_renderer()
 	inv = ax.transAxes.inverted()
@@ -991,8 +992,10 @@ def _place_family_legend(fig, ax, groups, group_colors):
 		if n_inside == 0:
 			break
 	if best is None or best[0] > 0:
+		legend.remove()
+		legend = ax.legend(handles, list(groups), loc='lower right',
+				   **legend_kwargs)
 		legend.set_bbox_to_anchor((1.0, 1.12), transform=ax.transAxes)
-		legend.set_loc('lower right')
 		logger.info(
 			"family legend: no point-free box inside the panel; "
 			"placed above the panel (best box covered %s points)",
@@ -1000,7 +1003,6 @@ def _place_family_legend(fig, ax, groups, group_colors):
 	else:
 		n_inside, cx, cy = best
 		legend.set_bbox_to_anchor((cx, cy), transform=ax.transAxes)
-		legend.set_loc('center')
 		logger.info(
 			"family legend inside panel at axes-frac (%.2f, %.2f); "
 			"points covered: %d", cx, cy, n_inside)
@@ -1033,10 +1035,11 @@ def plot_structure_figure(
 	House rules: no figure/axes titles and no footnote text; bold serif
 	panel letters just outside each axes; axis labels at 9 pt, tick
 	labels at 8 pt, panel letters at 12 pt. Figure width is 10.0 in
-	with 3.4 in of height per panel row (widened from the nominal
-	3.0 in so the full 9 pt y-axis labels stay inside the canvas
-	without clipping). Legends: one position-category legend in panel A
-	and one figure-level group legend at the bottom.
+	with 4.0 in of height per panel row, so the rotated group labels
+	below, the y-axis labels on the left and the above-panel family
+	legend all stay inside the canvas without clipping. Legends: one
+	position-category legend in panel A and one group legend for the
+	family panel.
 	"""
 	if image_formats is None:
 		image_formats = ["png"]
@@ -1061,20 +1064,22 @@ def plot_structure_figure(
 		for i, group in enumerate(ordered_groups)
 	}
 
-	row_height = 3.4
+	row_height = 4.0
 	fig_h = row_height * n_rows
 	fig, axes = plt.subplots(nrows=n_rows, ncols=4,
 							 figsize=(10.0, fig_h), squeeze=False,
 							 gridspec_kw={'width_ratios': [1, 1, 1.5, 1]})
 
 	# Explicit margins: 2.0 in tall axes with row centres at
-	# 1.69 + 3.40 * row index, so stacked y-axis labels fit the canvas.
+	# 2.0 + 4.0 * row index, leaving 1.0 in below the axes for the
+	# rotated tick labels and 1.0 in above for the above-panel family
+	# legend fallback, so nothing is clipped by the canvas.
 	# NOTE: subplots_adjust top/bottom are edge positions (0..1), so the
 	# top edge sits at (row centre + 1.0 in) / fig height.
-	centers = [1.69 + 3.40 * i for i in range(n_rows)]
+	centers = [2.0 + row_height * i for i in range(n_rows)]
 	bottom = (centers[0] - 1.0) / fig_h
 	top = (centers[-1] + 1.0) / fig_h
-	hspace = 0.70 if n_rows > 1 else 0.2
+	hspace = 1.0 if n_rows > 1 else 0.2
 	fig.subplots_adjust(left=0.085, right=0.975, bottom=bottom, top=top,
 						wspace=0.80, hspace=hspace)
 

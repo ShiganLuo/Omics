@@ -20,8 +20,131 @@ import csv
 import os
 import shutil
 import sys
+import time
 import tempfile
 from typing import List, Optional
+
+import logging
+
+
+def setup_logger(
+    logger_name: str,
+    level: int = logging.INFO,
+    log_file: Optional[str] = None,
+    stream=None,
+) -> logging.Logger:
+    """Create and configure a logger with stream/file handlers."""
+    logger = logging.getLogger(logger_name)
+    logger.propagate = True
+    logger.setLevel(level)
+    logger.handlers.clear()
+
+    fmt = logging.Formatter(
+        "%(asctime)s | %(levelname)s | %(name)s | %(message)s", datefmt="%Y-%m-%d %H:%M:%S"
+    )
+    if log_file:
+        file_handler = logging.FileHandler(log_file, encoding="utf-8")
+        file_handler.setLevel(level)
+        file_handler.setFormatter(fmt)
+        logger.addHandler(file_handler)
+
+    stream_handler = logging.StreamHandler(stream)
+    stream_handler.setLevel(level)
+    stream_handler.setFormatter(fmt)
+    logger.addHandler(stream_handler)
+
+    return logger
+
+
+LOGGER_NAME = "Bisulfite_report"
+logger = setup_logger(LOGGER_NAME, logging.INFO, stream=sys.stdout)
+
+EXCEL_MAX_ROWS = 1_048_576
+EXCEL_MAX_FILE_MB = 200
+
+
+def estimate_lines_size_mb(lines) -> float:
+    """Estimate the xlsx size (MB) a list of row strings expands to."""
+    return sum(len(str(line)) for line in lines) * 1.5 / 1024**2
+
+
+def sheet_row_capacity(header_rows: int = 1) -> int:
+    """Max data rows per sheet given rows already used by banner/header rows."""
+    return EXCEL_MAX_ROWS - header_rows
+
+
+def split_lines(lines, capacity: int) -> List[list]:
+    """Split a list of rows into consecutive chunks of at most *capacity* rows."""
+    if len(lines) <= capacity:
+        return [list(lines)]
+    return [list(lines[i:i + capacity]) for i in range(0, len(lines), capacity)]
+
+
+def part_path(output_path: str, part_index: int) -> str:
+    """Workbook path for *part_index* (1-based); part 1 keeps *output_path*."""
+    if part_index <= 1:
+        return output_path
+    root, ext = os.path.splitext(output_path)
+    return f"{root}_part{part_index}{ext}"
+
+
+def continuation_sheet_name(base: str, part_index: int, max_len: int = 31) -> str:
+    """Sheet name for the *part_index*-th row chunk (part 1 keeps *base*)."""
+    if part_index <= 1:
+        return base[:max_len]
+    suffix = f"_p{part_index}"
+    return base[:max_len - len(suffix)] + suffix
+
+
+def sanitize_sheet_name(name: str, max_len: int = 31) -> str:
+    """Strip characters Excel rejects in sheet names and cap the length."""
+    for ch in ":\\/?*[]":
+        name = name.replace(ch, "_")
+    return name[:max_len]
+
+
+def unique_sheet_name(name: str, used: set, max_len: int = 31) -> str:
+    """Return *name* (<= max_len chars) not yet in *used*; adds it to *used*."""
+    base = sanitize_sheet_name(name, max_len)
+    title = base
+    if title in used:
+        for n in range(1, 100):
+            suffix = str(n)
+            candidate = base[:max_len - len(suffix)] + suffix
+            if candidate not in used:
+                title = candidate
+                break
+    used.add(title)
+    return title
+
+
+def plan_workbook_parts(sheet_jobs, max_file_mb: float = EXCEL_MAX_FILE_MB):
+    """Group sheet jobs into workbooks by estimated xlsx size.
+
+    Each job dict must carry ``est_mb``; a job whose estimate alone exceeds
+    *max_file_mb* is placed in its own workbook. Order is preserved.
+    """
+    parts = []
+    current = []
+    current_mb = 0.0
+    for job in sheet_jobs:
+        est = float(job.get("est_mb", 0.0))
+        if est >= max_file_mb:
+            if current:
+                parts.append(current)
+                current, current_mb = [], 0.0
+            parts.append([job])
+            continue
+        if current and current_mb + est > max_file_mb:
+            parts.append(current)
+            current, current_mb = [], 0.0
+        current.append(job)
+        current_mb += est
+    if current or not parts:
+        parts.append(current)
+    return parts
+
+
 
 import matplotlib
 matplotlib.use("Agg")
@@ -558,25 +681,33 @@ def build_conclusion_slide(prs, metrics, contrasts, lang):
 
 def write_results_excel(output_path, metrics, sexcheck, qc_summary, contrasts,
                         meth_reports, samples):
-    import openpyxl
-    from openpyxl.utils import get_column_letter
+    """Write all result tables to Excel workbook(s) without truncating rows.
 
-    wb = openpyxl.Workbook()
-    _used = set()
+    Sheets over Excel's row limit continue in ``<name>_p2`` ...; sheets spill
+    into ``<output>_part2.xlsx`` ... when one workbook would exceed
+    EXCEL_MAX_FILE_MB.
+    """
+    logger.info(f"inventory: collecting result tables for {output_path}")
+    _jobs = []
 
-    def _sheet(name):
-        safe = name[:31]
-        for ch in "/\\?*[]:": safe = safe.replace(ch, "_")
-        if safe in _used:
-            for i in range(1, 100):
-                cand = f"{safe[:28]}_{i}"
-                if cand not in _used: safe = cand; break
-        _used.add(safe); return safe
+    class _Buf:
+        __slots__ = ("name", "source", "rows")
+
+        def __init__(self, name, source=""):
+            self.name = name
+            self.source = source
+            self.rows = []
+
+        def append(self, row):
+            self.rows.append(list(row))
+
+    def _new(name, source=""):
+        buf = _Buf(name, source)
+        _jobs.append(buf)
+        return buf
 
     def _auto_width(ws, max_w=40):
-        for col in ws.columns:
-            ml = max((len(str(c.value or "")) for c in col), default=8)
-            ws.column_dimensions[get_column_letter(col[0].column)].width = min(ml + 2, max_w)
+        pass
 
     def _write_dicts(ws, rows, keys=None):
         if not rows: return
@@ -586,7 +717,7 @@ def write_results_excel(output_path, metrics, sexcheck, qc_summary, contrasts,
             ws.append([r.get(k, "") for k in keys])
         _auto_width(ws)
 
-    ws = wb.active; ws.title = _sheet("Overview")
+    ws = _new("Overview")
     for row in [["Category", "Item", "Value"],
                 ["Analysis", "n_samples", str(len(metrics))],
                 ["Analysis", "n_contrasts", str(len(contrasts))],
@@ -594,24 +725,24 @@ def write_results_excel(output_path, metrics, sexcheck, qc_summary, contrasts,
         ws.append(row)
     _auto_width(ws)
 
-    ws2 = wb.create_sheet(_sheet("Methylation QC"))
+    ws2 = _new("Methylation QC")
     _write_dicts(ws2, metrics, ["sample_id", "total_cpgs", "mean_methylation",
                                 "cov_q25", "cov_q50", "cov_q75",
                                 "pct_cpgs_ge10x", "chh_methylation_rate"])
 
-    ws3 = wb.create_sheet(_sheet("Sexcheck"))
+    ws3 = _new("Sexcheck")
     _write_dicts(ws3, sexcheck)
 
-    ws4 = wb.create_sheet(_sheet("QC Summary"))
+    ws4 = _new("QC Summary")
     _write_dicts(ws4, qc_summary)
 
-    ws5 = wb.create_sheet(_sheet("DMR Summary"))
+    ws5 = _new("DMR Summary")
     ws5.append(["Contrast", "DMR (sig)", "DMC (sig)", "DMR total", "DMC total"])
     for name, c in contrasts.items():
         ws5.append([name, c["n_dmr_sig"], c["n_dmc_sig"], len(c["dmr"]), len(c["dmc"])])
     _auto_width(ws5)
 
-    ws6 = wb.create_sheet(_sheet("DMR Details"))
+    ws6 = _new("DMR Details")
     ws6.append(["Contrast", "Type", "Row"])
     for name, c in contrasts.items():
         for r in c["dmr"]:
@@ -620,15 +751,55 @@ def write_results_excel(output_path, metrics, sexcheck, qc_summary, contrasts,
             ws6.append([name, "DMC", " | ".join(f"{k}={v}" for k, v in r.items())])
     _auto_width(ws6)
 
-    ws7 = wb.create_sheet(_sheet("Methylation Call"))
+    ws7 = _new("Methylation Call")
     ws7.append(["Sample", "Context", "Methylated", "Unmethylated", "Rate"])
     for sample, ctxs in meth_reports.items():
         for ctx, c in ctxs.items():
             ws7.append([sample, ctx, c["meth"], c["unmeth"], c["rate"]])
     _auto_width(ws7)
 
-    wb.save(output_path)
-    print(f"Excel saved: {output_path}")
+    import openpyxl
+    from openpyxl.utils import get_column_letter
+
+    sheet_jobs = []
+    for buf in _jobs:
+        rows = buf.rows or [["(no data / 未运行)"]]
+        chunks = split_lines(rows, sheet_row_capacity(0))
+        if len(chunks) > 1:
+            logger.warning(f"sheet {buf.name}: {len(rows)} rows exceed Excel sheet limit; "
+                           f"split into {len(chunks)} continuation sheets")
+        for idx, chunk in enumerate(chunks, 1):
+            sheet_jobs.append({
+                "name": continuation_sheet_name(sanitize_sheet_name(buf.name), idx),
+                "rows": chunk, "source": buf.source,
+                "est_mb": estimate_lines_size_mb(
+                    ["\t".join(str(v) for v in r) for r in chunk])})
+    parts = plan_workbook_parts(sheet_jobs)
+    index_rows = [["sheet", "source", "workbook"]]
+    for i, part in enumerate(parts, 1):
+        used = set()
+        wb_name = os.path.basename(part_path(output_path, i))
+        for job in part:
+            job["title"] = unique_sheet_name(job["name"], used)
+            index_rows.append([job["title"], job["source"], wb_name])
+    for i, part in enumerate(parts, 1):
+        path = part_path(output_path, i)
+        wb = openpyxl.Workbook()
+        wb.remove(wb.active)
+        for job in part:
+            ws = wb.create_sheet(job["title"])
+            for row in job["rows"]:
+                ws.append(row)
+            for c_idx, col_cells in enumerate(
+                    ws.iter_cols(min_row=1, max_row=min(ws.max_row, 200)), 1):
+                ml = max((len(str(c.value or "")) for c in col_cells), default=8)
+                ws.column_dimensions[get_column_letter(c_idx)].width = min(ml + 2, 40)
+        ws_idx = wb.create_sheet("SheetIndex")
+        for row in index_rows:
+            ws_idx.append(row)
+        wb.save(path)
+        logger.info(f"inventory: saved {path} ({len(part)} sheets, "
+                    f"{os.path.getsize(path) / 1048576:.1f} MB)")
 
 
 def apply_deck_fonts(prs, latin: str = "Times New Roman", ea: str = "宋体") -> None:
@@ -680,7 +851,13 @@ def main():
     ap.add_argument("--top-n", type=int, default=5)
     ap.add_argument("--padj-cut", type=float, default=0.05)
     ap.add_argument("--lang", choices=["zh", "en"], default="zh")
+    ap.add_argument("--log", default="", help="Optional log file path")
     args = ap.parse_args()
+    global logger
+    if args.log:
+        os.makedirs(os.path.dirname(os.path.abspath(args.log)), exist_ok=True)
+        logger = setup_logger(LOGGER_NAME, logging.INFO, log_file=args.log, stream=sys.stdout)
+    t0 = time.time()
 
     image_formats = args.formats if args.formats else ["png"]
     bad = [f for f in image_formats if f not in VALID_FORMATS]
@@ -710,6 +887,7 @@ def main():
         for name, fname in FIG_MANIFEST:
             fh.write(f"{name}\t{fname}\n")
 
+    logger.info(f"{LOGGER_NAME}: start output={args.output} samples={args.samples}")
     prs = Presentation()
     prs.slide_width = Inches(SLIDE_W); prs.slide_height = Inches(SLIDE_H)
     build_title_slide(prs, args.title, args.subtitle, args.date, args.pipeline, lang)
@@ -723,7 +901,7 @@ def main():
     os.makedirs(os.path.dirname(os.path.abspath(args.output)), exist_ok=True)
     apply_deck_fonts(prs)
     prs.save(args.output)
-    print(f"Saved: {args.output} ({len(prs.slides)} slides)")
+    logger.info(f"saved report {args.output} ({len(prs.slides)} slides)")
     excel_path = args.excel_output or os.path.splitext(args.output)[0] + ".xlsx"
     os.makedirs(os.path.dirname(os.path.abspath(excel_path)), exist_ok=True)
     write_results_excel(excel_path, metrics, sexcheck, qc_summary, contrasts,
@@ -733,6 +911,7 @@ def main():
         if img and os.path.exists(img): os.unlink(img)
     if not args.img_dir:
         shutil.rmtree(FIG_DIR, ignore_errors=True)
+    logger.info(f"Bisulfite_report done in {{time.time() - t0:.1f}}s")
 
 
 if __name__ == "__main__":

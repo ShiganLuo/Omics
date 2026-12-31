@@ -37,6 +37,12 @@ logdir/RIPseq_report.log       # 运行日志
 
 `report_result` 规则无 output,作 DAG 终点锚点。
 
+Excel 全量写入、不截断:peak 表读取不设行数上限;单 sheet 超过 Excel
+行上限(1,048,576 行)时按行拆续页 `<name>_p2`…;各 sheet 估算体积合计超过
+单工作簿上限 200 MB 时按序拆额外工作簿 `<name>_part2.xlsx`…(第一册沿用输出
+路径)。`SheetIndex` sheet(sheet / source / workbook)记录每张 sheet 的来源与
+所在工作簿;`--log` 传日志文件路径(规则传入 log)。
+
 ### 1.3 参数
 
 | 参数 | CLI | 默认 | 说明 |

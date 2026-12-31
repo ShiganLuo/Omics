@@ -65,6 +65,8 @@ def get_input_for_generate_report(wildcards):
     gsea_fmt = config.get("Params", {}).get("function", {}).get(wildcards.genome, {}).get("generate_report", {}).get("gsea_formats") or ["jpeg"]
     if isinstance(gsea_fmt, str):
         gsea_fmt = [gsea_fmt]
+    in_dict["qc_summary"] = indir + "/QC/qc_summary/qc_summary.tsv"
+    in_dict["sexcheck"] = indir + "/QC/sexcheck/sexcheck.tsv"
     in_dict["te_sample_summary"] = indir + f"/transcripts/{wildcards.genome}/TE_chimeric/TE_chimeric_sample_summary.tsv"
     in_dict["te_group_summary"] = indir + f"/transcripts/{wildcards.genome}/TE_chimeric/TE_chimeric_group_summary.tsv"
     in_dict["te_type_counts"] = indir + f"/transcripts/{wildcards.genome}/TE_chimeric/TE_chimeric_te_type_counts.tsv"
@@ -171,6 +173,12 @@ rule generate_report:
                     script_only_touch(output)
                 else:
                     shell(f"mkdir -p $(dirname {dst}) && ln -sfn {src} {dst}")
+            qc_src = f"{indir}/QC"
+            qc_dst = f"{genome_dir}/QC"
+            if SCRIPT_ONLY:
+                script_only_touch(output)
+            else:
+                shell(f"mkdir -p $(dirname {qc_dst}) && ln -sfn {qc_src} {qc_dst}")
             cmd = [
                 "python3", params.script,
                 "--analysis-dir", genome_dir,
@@ -183,6 +191,7 @@ rule generate_report:
                 "--date", params.date,
                 "--lang", params.lang,
                 "--img-dir", params.img_dir,
+                "--log", log_path,
             ]
             if venn_dir:
                 cmd.extend(["--venn-dir", f"{venn_dir}/{wildcards.genome}"])

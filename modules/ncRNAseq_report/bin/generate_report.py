@@ -24,6 +24,7 @@ import shutil
 import subprocess
 import sys
 import tempfile
+import time
 from collections import OrderedDict, defaultdict
 from pathlib import Path
 from typing import Dict, List, Optional, Set, Any, Tuple
@@ -41,6 +42,168 @@ from pptx.enum.shapes import MSO_SHAPE
 from pptx.enum.text import MSO_ANCHOR, PP_ALIGN
 from pptx.util import Inches, Pt
 import openpyxl
+
+import logging
+
+
+def setup_logger(
+    logger_name: str,
+    level: int = logging.INFO,
+    log_file: Optional[str] = None,
+    stream=None,
+) -> logging.Logger:
+    """Create and configure a logger with stream/file handlers."""
+    logger = logging.getLogger(logger_name)
+    logger.propagate = True
+    logger.setLevel(level)
+    logger.handlers.clear()
+
+    fmt = logging.Formatter(
+        "%(asctime)s | %(levelname)s | %(name)s | %(message)s", datefmt="%Y-%m-%d %H:%M:%S"
+    )
+    if log_file:
+        file_handler = logging.FileHandler(log_file, encoding="utf-8")
+        file_handler.setLevel(level)
+        file_handler.setFormatter(fmt)
+        logger.addHandler(file_handler)
+
+    stream_handler = logging.StreamHandler(stream)
+    stream_handler.setLevel(level)
+    stream_handler.setFormatter(fmt)
+    logger.addHandler(stream_handler)
+
+    return logger
+
+
+LOGGER_NAME = "ncRNAseq_report"
+logger = setup_logger(LOGGER_NAME, logging.INFO, stream=sys.stdout)
+
+EXCEL_MAX_ROWS = 1_048_576
+EXCEL_MAX_FILE_MB = 200
+
+
+def estimate_df_size_mb(df: pd.DataFrame, sample_size: int = 10000) -> float:
+    """Estimate the xlsx size (MB) a DataFrame expands to."""
+    n = len(df)
+    m = len(df.columns)
+    if n == 0:
+        return 0.0
+    if n > sample_size:
+        sample = df.sample(sample_size, random_state=0)
+        scale = n / sample_size
+    else:
+        sample = df
+        scale = 1.0
+    total_bytes = 0.0
+    for col in sample.columns:
+        s = sample[col]
+        if pd.api.types.is_numeric_dtype(s):
+            total_bytes += len(s) * 8
+        elif pd.api.types.is_bool_dtype(s):
+            total_bytes += len(s) * 5
+        elif pd.api.types.is_datetime64_any_dtype(s):
+            total_bytes += len(s) * 19
+        else:
+            s = s.dropna()
+            if len(s) == 0:
+                continue
+            avg_len = s.map(lambda x: len(str(x))).mean()
+            unique_ratio = s.nunique() / len(s)
+            total_bytes += len(s) * unique_ratio * (avg_len + 10) + len(s) * 6
+    total_bytes *= scale
+    total_bytes += n * m * 6
+    total_bytes *= 0.3
+    return total_bytes / 1024**2
+
+
+def estimate_lines_size_mb(lines) -> float:
+    """Estimate the xlsx size (MB) a list of row strings expands to."""
+    return sum(len(str(line)) for line in lines) * 1.5 / 1024**2
+
+
+def sheet_row_capacity(header_rows: int = 1) -> int:
+    """Max data rows per sheet given rows already used by banner/header rows."""
+    return EXCEL_MAX_ROWS - header_rows
+
+
+def split_df_rows(df: pd.DataFrame, capacity: int) -> List[pd.DataFrame]:
+    """Split a DataFrame into consecutive chunks of at most *capacity* rows."""
+    if len(df) <= capacity:
+        return [df]
+    return [df.iloc[i:i + capacity] for i in range(0, len(df), capacity)]
+
+
+def split_lines(lines, capacity: int) -> List[list]:
+    """Split a list of rows into consecutive chunks of at most *capacity* rows."""
+    if len(lines) <= capacity:
+        return [list(lines)]
+    return [list(lines[i:i + capacity]) for i in range(0, len(lines), capacity)]
+
+
+def part_path(output_path: str, part_index: int) -> str:
+    """Workbook path for *part_index* (1-based); part 1 keeps *output_path*."""
+    if part_index <= 1:
+        return output_path
+    root, ext = os.path.splitext(output_path)
+    return f"{root}_part{part_index}{ext}"
+
+
+def continuation_sheet_name(base: str, part_index: int, max_len: int = 31) -> str:
+    """Sheet name for the *part_index*-th row chunk (part 1 keeps *base*)."""
+    if part_index <= 1:
+        return base[:max_len]
+    suffix = f"_p{part_index}"
+    return base[:max_len - len(suffix)] + suffix
+
+
+def sanitize_sheet_name(name: str, max_len: int = 31) -> str:
+    """Strip characters Excel rejects in sheet names and cap the length."""
+    for ch in ":\\/?*[]":
+        name = name.replace(ch, "_")
+    return name[:max_len]
+
+
+def unique_sheet_name(name: str, used: set, max_len: int = 31) -> str:
+    """Return *name* (<= max_len chars) not yet in *used*; adds it to *used*."""
+    base = sanitize_sheet_name(name, max_len)
+    title = base
+    if title in used:
+        for n in range(1, 100):
+            suffix = str(n)
+            candidate = base[:max_len - len(suffix)] + suffix
+            if candidate not in used:
+                title = candidate
+                break
+    used.add(title)
+    return title
+
+
+def plan_workbook_parts(sheet_jobs, max_file_mb: float = EXCEL_MAX_FILE_MB):
+    """Group sheet jobs into workbooks by estimated xlsx size.
+
+    Each job dict must carry ``est_mb``; a job whose estimate alone exceeds
+    *max_file_mb* is placed in its own workbook. Order is preserved.
+    """
+    parts = []
+    current = []
+    current_mb = 0.0
+    for job in sheet_jobs:
+        est = float(job.get("est_mb", 0.0))
+        if est >= max_file_mb:
+            if current:
+                parts.append(current)
+                current, current_mb = [], 0.0
+            parts.append([job])
+            continue
+        if current and current_mb + est > max_file_mb:
+            parts.append(current)
+            current, current_mb = [], 0.0
+        current.append(job)
+        current_mb += est
+    if current or not parts:
+        parts.append(current)
+    return parts
+
 
 _FONT_PREFERENCE = ["Times New Roman", "SimSun", "WenQuanYi Zen Hei",
                     "WenQuanYi Micro Hei", "Noto Sans CJK SC",
@@ -1204,12 +1367,40 @@ def build_conclusion_slide(prs: Presentation, samples_data: list[dict], lang: st
 def write_file_inventory(output_path: str, analysis_dir: str, samples: List[str],
                          paired_samples: List[str], single_samples: List[str],
                          samples_data: List[dict]) -> None:
-    """Generate Excel inventory containing run parameters, sample QC metrics and optional manifest details.
-    Missing/None values are output as empty strings, while percentages are rendered with openpyxl '0.00%' format.
+    """Write run parameters, sample QC metrics and per-sample tables to Excel.
+
+    Rows are never truncated: a sheet over Excel's row limit continues in
+    ``<name>_p2`` ... and sheets spill into ``<output>_part2.xlsx`` ... when
+    one workbook would exceed EXCEL_MAX_FILE_MB. Missing/None values become
+    empty strings; ``*_pct`` columns use the openpyxl '0.00%' format.
     """
-    wb = openpyxl.Workbook()
-    ws = wb.active
-    ws.title = "Overview"
+    jobs: List[dict] = []
+
+    def _add_rows(name: str, rows: List[list], widths: Dict[int, int], source: str = "") -> None:
+        if not rows:
+            return
+        for idx, chunk in enumerate(split_lines(rows, sheet_row_capacity(0)), 1):
+            jobs.append({
+                "name": continuation_sheet_name(sanitize_sheet_name(name), idx),
+                "kind": "rows", "rows": chunk, "widths": widths,
+                "source": source,
+                "est_mb": estimate_lines_size_mb(
+                    ["\t".join(str(v) for v in r) for r in chunk])})
+
+    def _add_df(name: str, df: pd.DataFrame, banner: str = "", source: str = "") -> None:
+        if df is None or df.empty:
+            return
+        capacity = sheet_row_capacity(1 + (1 if banner else 0))
+        chunks = split_df_rows(df, capacity)
+        if len(chunks) > 1:
+            logger.warning(f"sheet {name}: {len(df)} rows exceed Excel sheet limit; "
+                           f"split into {len(chunks)} continuation sheets")
+        for idx, chunk in enumerate(chunks, 1):
+            jobs.append({
+                "name": continuation_sheet_name(sanitize_sheet_name(name), idx),
+                "kind": "df", "df": chunk, "banner": banner, "source": source,
+                "est_mb": estimate_df_size_mb(chunk)})
+
     overview_rows = [
         ["Category", "Item", "Value"],
         ["Analysis", "analysis_dir", analysis_dir],
@@ -1218,72 +1409,84 @@ def write_file_inventory(output_path: str, analysis_dir: str, samples: List[str]
         ["Analysis", "n_single", str(len(single_samples))],
         ["Analysis", "samples", ", ".join(samples)],
     ]
-    for row in overview_rows:
-        ws.append(row)
-    ws.column_dimensions["A"].width = 12
-    ws.column_dimensions["B"].width = 18
-    ws.column_dimensions["C"].width = 60
+    _add_rows("Overview", overview_rows, {1: 12, 2: 18, 3: 60})
 
-    ws_stats = wb.create_sheet("Sample_Stats")
     stat_cols = [
             "sample", "raw_reads", "dedup_reads", "trimmed_reads",
-            "r1_adapter_counts", "r1_adapter_pct",     
-            "r2_adapter_counts", "r2_adapter_pct",     
-            "cutoff_threshold",  
-            "pairs_removed_counts", "pairs_removed_pct", 
+            "r1_adapter_counts", "r1_adapter_pct",
+            "r2_adapter_counts", "r2_adapter_pct",
+            "cutoff_threshold",
+            "pairs_removed_counts", "pairs_removed_pct",
             "star_input_reads", "unique", "multi", "unmapped",
             "unique_pct", "multi_pct", "unmapped_pct",
             "final_bam_reads", "n_genes", "total_assigned", "top_gene",
             "top_gene_reads", "total_tail_reads",
             "with_tail", "without_tail", "upstream", "at_end", "downstream"
         ]
-    
-    ws_stats.append(stat_cols)
-    
-    for r_idx, d in enumerate(samples_data, start=2):
-        for c_idx, c in enumerate(stat_cols, start=1):
-            val = d.get(c)
-            cell = ws_stats.cell(row=r_idx, column=c_idx)
-            
-            if val is None:
-                cell.value = ""
-            elif c.endswith("_pct") and isinstance(val, (int, float)):
-                cell.value = val / 100.0
-                cell.number_format = '0.00%'
-            else:
-                cell.value = val
-
-    for i, col in enumerate(stat_cols, 1):
-        ws_stats.column_dimensions[openpyxl.utils.get_column_letter(i)].width = min(max(len(col) + 2, 12), 30)
+    jobs.append({"name": "Sample_Stats", "kind": "stats", "cols": stat_cols,
+                 "data": samples_data, "source": "QC metrics",
+                 "est_mb": estimate_df_size_mb(pd.DataFrame(samples_data)) if samples_data else 0.001})
 
     for d in samples_data:
         manifest_path = os.path.join(analysis_dir, "common", "4_per_gene_bam", d["sample"], "genes.tsv")
         df = pd.read_csv(manifest_path, sep="\t") if os.path.isfile(manifest_path) else pd.DataFrame()
-        if df.empty:
-            continue
-        sheet_name = d["sample"][:28]
-        ws_gene = wb.create_sheet(sheet_name)
-        ws_gene.append([d["sample"]])
-        ws_gene.append(list(df.columns))
-        for _, row in df.iterrows():
-            ws_gene.append([str(row[col]) if pd.notna(row[col]) else "" for col in df.columns])
-
+        _add_df(d["sample"], df, banner=d["sample"], source=manifest_path)
     for d in samples_data:
         tail_path = os.path.join(analysis_dir, "common", "4_per_gene_bam", d["sample"], f"{d['sample']}_tail.csv")
         df = pd.read_csv(tail_path, skipinitialspace=True) if os.path.isfile(tail_path) else pd.DataFrame()
-        if df.empty:
-            continue
-        if len(df) > 5000:
-            df = df.head(5000)
-        sheet_name = f"tail_{d['sample']}"[:28]
-        ws_tail = wb.create_sheet(sheet_name)
-        ws_tail.append([d["sample"]])
-        ws_tail.append(list(df.columns))
-        for _, row in df.iterrows():
-            ws_tail.append([str(row[col]) if pd.notna(row[col]) else "" for col in df.columns])
+        _add_df(f"tail_{d['sample']}", df, banner=d["sample"], source=tail_path)
 
-    wb.save(output_path)
+    logger.info(f"inventory: {len(jobs)} sheets, estimated "
+                f"{sum(j['est_mb'] for j in jobs):.1f} MB")
+    parts = plan_workbook_parts(jobs)
+    index_rows = [["sheet", "source", "workbook"]]
+    for i, part in enumerate(parts, 1):
+        used: set = set()
+        wb_name = os.path.basename(part_path(output_path, i))
+        for job in part:
+            job["title"] = unique_sheet_name(job["name"], used)
+            index_rows.append([job["title"], job.get("source", ""), wb_name])
 
+    for i, part in enumerate(parts, 1):
+        path = part_path(output_path, i)
+        wb = openpyxl.Workbook()
+        wb.remove(wb.active)
+        for job in part:
+            ws = wb.create_sheet(job["title"])
+            if job["kind"] == "rows":
+                for row in job["rows"]:
+                    ws.append(["" if v is None else v for v in row])
+                for c_idx, width in job.get("widths", {}).items():
+                    ws.column_dimensions[openpyxl.utils.get_column_letter(c_idx)].width = width
+            elif job["kind"] == "stats":
+                ws.append(job["cols"])
+                for r_idx, d in enumerate(job["data"], start=2):
+                    for c_idx, c in enumerate(job["cols"], start=1):
+                        val = d.get(c)
+                        cell = ws.cell(row=r_idx, column=c_idx)
+                        if val is None:
+                            cell.value = ""
+                        elif c.endswith("_pct") and isinstance(val, (int, float)):
+                            cell.value = val / 100.0
+                            cell.number_format = '0.00%'
+                        else:
+                            cell.value = val
+                for c_idx, col in enumerate(job["cols"], 1):
+                    ws.column_dimensions[openpyxl.utils.get_column_letter(c_idx)].width = \
+                        min(max(len(col) + 2, 12), 30)
+            else:
+                if job.get("banner"):
+                    ws.append([job["banner"]])
+                df = job["df"]
+                ws.append(list(df.columns))
+                for _, row in df.iterrows():
+                    ws.append([str(row[col]) if pd.notna(row[col]) else "" for col in df.columns])
+        ws_idx = wb.create_sheet("SheetIndex")
+        for row in index_rows:
+            ws_idx.append(row)
+        wb.save(path)
+        logger.info(f"inventory: saved {path} ({len(part)} sheets, "
+                    f"{os.path.getsize(path) / 1048576:.1f} MB)")
 
 
 def apply_deck_fonts(prs, latin: str = "Times New Roman", ea: str = "宋体") -> None:
@@ -1313,6 +1516,7 @@ def apply_deck_fonts(prs, latin: str = "Times New Roman", ea: str = "宋体") ->
 
 
 def main():
+    global logger
     ap = argparse.ArgumentParser(description="Generate ncRNAseq PPT report")
     ap.add_argument("--analysis-dir", required=True)
     ap.add_argument("--output", required=True)
@@ -1327,6 +1531,7 @@ def main():
     ap.add_argument("--lang", default="zh")
     ap.add_argument("--img-dir", default="")
     ap.add_argument("--file-inventory", default="")
+    ap.add_argument("--log", default="", help="Optional log file path")
     ap.add_argument("--sample-groups", default="", help="JSON string mapping sample->group")
     ap.add_argument("--short-names", default="", help="JSON string mapping sample->display_name")
     ap.add_argument("--aligner", default="star_3pass_gene", help="Aligner type: hisat2, star, star_3pass, star_3pass_gene")
@@ -1348,6 +1553,12 @@ def main():
     analysis_dir = os.path.abspath(args.analysis_dir)
     output = os.path.abspath(args.output)
     os.makedirs(os.path.dirname(output), exist_ok=True)
+    if args.log:
+        os.makedirs(os.path.dirname(os.path.abspath(args.log)), exist_ok=True)
+        logger = setup_logger(LOGGER_NAME, logging.INFO, log_file=args.log, stream=sys.stdout)
+    t0 = time.time()
+    logger.info(f"ncRNAseq_report start: analysis_dir={analysis_dir} output={output} "
+                f"n_samples={len(args.samples)} aligner={args.aligner}")
 
     samples = args.samples
     if not samples:
@@ -1360,11 +1571,13 @@ def main():
         if os.path.isdir(bam_dir):
             samples = sorted([d for d in os.listdir(bam_dir)
                               if os.path.isdir(os.path.join(bam_dir, d))])
-    print(f"Detected samples: {samples}", file=sys.stderr)
+    logger.info(f"detected samples: {samples}")
 
     samples_data = collect_sample_data(analysis_dir, samples, aligner=args.aligner)
     if not samples_data:
-        print("WARNING: No sample data collected", file=sys.stderr)
+        logger.warning("no sample data collected")
+    else:
+        logger.info(f"collected metrics for {len(samples_data)} sample(s)")
 
     has_gene_data = any(d.get("n_genes") is not None for d in samples_data)
     has_tail_data = any(d.get("total_tail_reads") is not None for d in samples_data)
@@ -1387,6 +1600,7 @@ def main():
     prs.slide_width = Inches(SLIDE_W)
     prs.slide_height = Inches(SLIDE_H)
 
+    logger.info("building slides")
     build_title_slide(prs, title, subtitle, args.date, pipeline_text, args.lang)
     build_workflow_slide(prs, pipeline_text, args.lang)
 
@@ -1405,14 +1619,15 @@ def main():
     prs.save(output)
     img_store.cleanup()
     manifest_path = write_fig_manifest()
-    print(f"Report saved to {output}", file=sys.stderr)
-    print(f"figure manifest written to {manifest_path}", file=sys.stderr)
+    logger.info(f"saved report {output} ({len(prs.slides)} slides)")
+    logger.info(f"figure manifest written: {manifest_path}")
     if args.file_inventory:
         inventory_path = os.path.abspath(args.file_inventory)
         os.makedirs(os.path.dirname(inventory_path), exist_ok=True)
         write_file_inventory(inventory_path, analysis_dir, samples,
                              args.paired_samples, args.single_samples, samples_data)
-        print(f"data is saved to {inventory_path}", file=sys.stderr)
+        logger.info(f"inventory written: {inventory_path}")
+    logger.info(f"ncRNAseq_report done in {time.time() - t0:.1f}s")
 
 if __name__ == "__main__":
     main()

@@ -1,6 +1,10 @@
 #!/usr/bin/env python3
 """Generate comprehensive scRNA-seq analysis report PPT - Complete version."""
+import argparse
+import logging
 import os
+import sys
+import time
 from pathlib import Path
 
 import anndata as ad
@@ -43,6 +47,39 @@ SLIDE_H = 5.625
 HEADER_H = 0.65
 MARGIN_L = 0.45
 CONTENT_W = SLIDE_W - MARGIN_L - 0.45
+
+def setup_logger(
+    logger_name: str,
+    level: int = logging.INFO,
+    log_file=None,
+    stream=None,
+) -> logging.Logger:
+    """Create and configure a logger with stream/file handlers."""
+    logger = logging.getLogger(logger_name)
+    logger.propagate = True
+    logger.setLevel(level)
+    logger.handlers.clear()
+
+    fmt = logging.Formatter(
+        "%(asctime)s | %(levelname)s | %(name)s | %(message)s", datefmt="%Y-%m-%d %H:%M:%S"
+    )
+    if log_file:
+        file_handler = logging.FileHandler(log_file, encoding="utf-8")
+        file_handler.setLevel(level)
+        file_handler.setFormatter(fmt)
+        logger.addHandler(file_handler)
+
+    stream_handler = logging.StreamHandler(stream)
+    stream_handler.setLevel(level)
+    stream_handler.setFormatter(fmt)
+    logger.addHandler(stream_handler)
+
+    return logger
+
+
+LOGGER_NAME = "scRNAseq_report"
+logger = setup_logger(LOGGER_NAME, logging.INFO, stream=sys.stdout)
+
 
 BASE_DIR = Path("/home/luosg/Data/genomeStability/output/luancao/scRNAseq/cell_type_comparison")
 HYSTERA_DIR = Path("/home/luosg/Data/genomeStability/output/luancao/scRNAseq/common/5_combine_h5ad/Uterus")
@@ -461,10 +498,21 @@ def apply_deck_fonts(prs, latin: str = "Times New Roman", ea: str = "宋体") ->
 
 
 def main():
+    global logger
+    ap = argparse.ArgumentParser(description="Generate comprehensive scRNA-seq analysis report PPT")
+    ap.add_argument("--log", default="", help="Optional log file path")
+    args = ap.parse_args()
+    if args.log:
+        os.makedirs(os.path.dirname(os.path.abspath(args.log)), exist_ok=True)
+        logger = setup_logger(LOGGER_NAME, logging.INFO, log_file=args.log, stream=sys.stdout)
+    t0 = time.time()
+    logger.info(f"scRNAseq_report start: base_dir={BASE_DIR}")
+
     prs = Presentation()
     prs.slide_width = Inches(SLIDE_W)
     prs.slide_height = Inches(SLIDE_H)
-    
+
+    logger.info("building slides")
     create_title_slide(prs)
     create_workflow_slide(prs)
     create_Uterus_proportions_slide(prs)
@@ -475,11 +523,12 @@ def main():
     create_da_ovaries_slide(prs)
     create_da_Uterus_slide(prs)
     create_conclusion_slide(prs)
-    
+
     output_path = BASE_DIR / "scRNAseq_analysis_report.pptx"
     apply_deck_fonts(prs)
     prs.save(str(output_path))
-    print(f"Report saved to: {output_path}")
+    logger.info(f"saved report {output_path} ({len(prs.slides)} slides)")
+    logger.info(f"scRNAseq_report done in {time.time() - t0:.1f}s")
 
 
 if __name__ == "__main__":

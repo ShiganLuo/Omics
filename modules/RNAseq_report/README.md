@@ -13,6 +13,7 @@
 
 | 组 | 文件(均在 `outdir` 下) | 来源模块 |
 |---|---|---|
+| QC | `QC/qc_summary/qc_summary.tsv`、`QC/sexcheck/sexcheck.tsv` | qc_summary / sexcheck |
 | TE 嵌合转录本 | `transcripts/TE_chimeric/TE_chimeric_{sample_summary,group_summary,te_type_counts}.tsv` + 3 张 png | StringTie/bin TEChimeric 脚本 |
 | 定量矩阵 | `counts/TEtranscripts/{genome}_TEcount.tsv`、`{genome}_TEcount_name.tsv`、`counts/featureCounts/{genome}_featureCounts.tsv` | TEtranscripts / featureCounts |
 | GSVA | `function/gsva/gsva_heatmap.png`、`gsva_scores.tsv` | function |
@@ -31,12 +32,31 @@
 ### 1.2 输出
 
 ```
-{outdir}/RNAseq_report.pptx          # 汇总报告
-{outdir}/RNAseq_report_files.xlsx    # 文件清单
+{outdir}/RNAseq_report.pptx           # 汇总报告
+{outdir}/RNAseq_report_files.xlsx    # 文件清单(超过单工作簿上限时另出 _part2.xlsx …)
 {outdir}/figures/<name>.<fmt>        # 报告插图独立交付(chimeric_ratio、de_summary、venn_gene_up/down、venn_te_up/down;--img-dir)
 {outdir}/figures/manifest.tsv        # 插图文件清单(name<TAB>filename)
 {outdir}/RNAseq_report.sh            # 回执
 ```
+
+文件清单 sheet 以源文件名(stem)命名:全局产物直接用文件名;每 contrast 的
+function 表加 `<contrast>.` 前缀;DESeq2 表本身已带 contrast 前缀直接用文件名。
+文件名超 Excel 31 字符上限时对 contrast 段中间省略(`~`),文件类型后缀保留;
+`SheetIndex` sheet(Sheet / Source / Workbook 三列)记录每张 sheet 的源文件
+相对路径与所在工作簿。对比列表现取实际发现的 `diff_expression/*` 目录,
+不是 CLI 原始值。
+
+文件清单全量写入,不截断:任何 sheet 都不按行数丢数据,定量矩阵
+(TEcount / TEcount_name / featureCounts)不论体积都入表(featureCounts 首行
+`# Program:` banner 读入时跳过)。超过 Excel 硬限时改为切分:单个 sheet 行数
+超过 1,048,576 行时按行拆到续页 `<name>_p2`、`_p3`…(续页重复表头与
+contrast 行);各 sheet 估算体积合计超过单工作簿上限 `EXCEL_MAX_FILE_MB`
+(200 MB,算法同 `workflow/gene/report/cnc_sta.py`)时按 sheet 顺序拆到
+`RNAseq_report_files_part2.xlsx`、`_part3.xlsx`…,第一册沿用原名。
+
+QC 页(流程概览之后第一页)给 `qc_summary` 修剪/读段表与 `sexcheck` 表;两表按
+`samples` 过滤(多基因组共用一份 QC 表时只显示本基因组样本),页内最多列 12 个
+样本,完整数据见 Excel 的 `qc_summary` / `sexcheck` sheet(同样按 samples 过滤)。
 
 日志:`{logdir}/RNAseq_report.log`。`report_result` 为聚合规则。
 
@@ -54,6 +74,7 @@ config 位于 `Params.report` 下:
 | `Params.report.lang` | `--lang` | `zh` | 报告语言 |
 | `Params.report.formats` | `--format`(可重复) | `["png"]` | 图片格式(多种同时输出);合法值: png pdf svg ps eps tif tiff jpg jpeg pgf raw rgba |
 | `samples` 等 4 个列表 | `--samples` / `--paired-samples` / `--single-samples` / `--contrasts` | [] | 非空才传 |
+| (logging) | `--log` | "" | 日志文件(规则传入 log 路径;同时输出到 stdout) |
 | (outdir) | `--analysis-dir` | config `outdir` | 上游产物根 |
 | (threads) | — | 1 | `rule_res` 可覆盖 |
 | (mem_mb) | — | 8000 | 资源声明 |

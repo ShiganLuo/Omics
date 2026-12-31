@@ -9,6 +9,7 @@
 |---|---|
 | `bin/cell_type_composition.py` | `{label}_counts.tsv`、`{label}_pct.tsv`、`{label}_sample_composition.<fmt>`(stacked bar) |
 | `bin/pseudobulk_deg.py` | `{label}/{cell_type}_{comp}_deg.tsv`、`{label}/{cell_type}_{comp}_volcano.<fmt>`(火山图) |
+| `generate_report_complete.py` | `{BASE_DIR}/scRNAseq_analysis_report.pptx`(无 Excel 文件清单;脚本内嵌 `setup_logger` 与 `--log` 日志文件参数,无行数截断/表格清单输出) |
 
 ## 参数
 

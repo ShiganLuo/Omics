@@ -22,7 +22,7 @@ demux/修剪统计与 STAR 3-pass 比对日志(脚本内部按 `--analysis-dir` 
 
 ```
 {outdir}/ncRNAseq_report.pptx           # 多页 PPT 报告
-{outdir}/ncRNAseq_report_files.xlsx     # 文件清单(Excel)
+{outdir}/ncRNAseq_report_files.xlsx     # 文件清单(Excel;超过单工作簿上限另出 _part2.xlsx …)
 {outdir}/ppt_results/                   # 报告插图目录(--img-dir)
 {outdir}/figures/<name>.<fmt>           # 报告自有图(按 formats 每种格式一个文件)
 {outdir}/figures/manifest.tsv           # 图清单(name<TAB>filename)
@@ -31,6 +31,12 @@ logdir/ncRNAseq_report.log              # 运行日志
 ```
 
 `report_result` 规则无 output,作 DAG 终点锚点。
+
+文件清单全量写入,不截断:每样本 `genes.tsv` / `_tail.csv` 表整表入 sheet;
+单 sheet 超过 Excel 行上限(1,048,576 行)时按行拆续页 `<name>_p2`、`_p3`…;
+各 sheet 估算体积合计超过单工作簿上限 200 MB 时按 sheet 顺序拆到
+`ncRNAseq_report_files_part2.xlsx`、`_part3.xlsx`…(第一册沿用原名)。
+`SheetIndex` sheet(Sheet / Source / Workbook)记录每张 sheet 的来源与所在工作簿。
 
 ### 1.3 参数
 
@@ -49,6 +55,7 @@ logdir/ncRNAseq_report.log              # 运行日志
 | `Params.report.lang` | `--lang` | `zh` | 报告语言 |
 | `Params.report.formats` | `-f` / `--format`(可重复) | `png` | 报告自有图导出格式(多种同时输出),落 `figures/<name>.<fmt>` + `figures/manifest.tsv`(图名: read_flow/trimming/star_mapping/gene_assignments/tail_summary/tail_length/end_position);合法值: png pdf svg ps eps tif tiff jpg jpeg pgf raw rgba(matplotlib 全集) |
 | `ROOT_DIR` / `outdir` / `logdir` | `--analysis-dir` 等 | `.` / `output` / `log` | 基础键 |
+| (logging) | `--log` | "" | 日志文件(规则传入 log 路径;同时输出到 stdout) |
 
 线程/内存经 `rule_res("generate_report")` 配置:threads 1,mem_mb 8000。
 

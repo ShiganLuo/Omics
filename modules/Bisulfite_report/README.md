@@ -37,6 +37,12 @@
 
 日志：`{logdir}/Bisulfite_report.log`。
 
+Excel 全量写入、不截断:单 sheet 超过 Excel 行上限(1,048,576 行)时按行
+拆续页 `<name>_p2`…;各 sheet 估算体积合计超过单工作簿上限 200 MB 时按序拆
+额外工作簿 `<name>_part2.xlsx`…(第一册沿用输出路径)。`SheetIndex`
+sheet(sheet / source / workbook)记录每张 sheet 的来源与所在工作簿;`--log`
+传日志文件路径(规则传入 log)。
+
 ### 1.3 参数
 
 | 参数 | CLI（generate_report.py） | 默认 | 说明 |

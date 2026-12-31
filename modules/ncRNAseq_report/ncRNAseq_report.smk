@@ -96,6 +96,7 @@ rule generate_report:
                 "--lang", params.lang,
                 "--img-dir", params.img_dir,
                 "--aligner", params.aligner,
+                "--log", log_path,
             ]
             if params.samples:
                 cmd.extend(["--samples", *params.samples])

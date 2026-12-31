@@ -36,6 +36,7 @@ import gzip
 import os
 import sys
 import tempfile
+import time
 from typing import Dict, List, Optional, Tuple
 
 import matplotlib
@@ -111,6 +112,135 @@ def setup_logger(
     logger.addHandler(stream_handler)
 
     return logger
+
+
+logger = setup_logger("Mutation_report", stream=sys.stdout)
+
+EXCEL_MAX_ROWS = 1_048_576
+EXCEL_MAX_FILE_MB = 200
+
+
+def estimate_df_size_mb(df: pd.DataFrame, sample_size: int = 10000) -> float:
+    """Estimate the xlsx size (MB) a DataFrame expands to."""
+    n = len(df)
+    m = len(df.columns)
+    if n == 0:
+        return 0.0
+    if n > sample_size:
+        sample = df.sample(sample_size, random_state=0)
+        scale = n / sample_size
+    else:
+        sample = df
+        scale = 1.0
+    total_bytes = 0.0
+    for col in sample.columns:
+        s = sample[col]
+        if pd.api.types.is_numeric_dtype(s):
+            total_bytes += len(s) * 8
+        elif pd.api.types.is_bool_dtype(s):
+            total_bytes += len(s) * 5
+        elif pd.api.types.is_datetime64_any_dtype(s):
+            total_bytes += len(s) * 19
+        else:
+            s = s.dropna()
+            if len(s) == 0:
+                continue
+            avg_len = s.map(lambda x: len(str(x))).mean()
+            unique_ratio = s.nunique() / len(s)
+            total_bytes += len(s) * unique_ratio * (avg_len + 10) + len(s) * 6
+    total_bytes *= scale
+    total_bytes += n * m * 6
+    total_bytes *= 0.3
+    return total_bytes / 1024**2
+
+
+def estimate_lines_size_mb(lines) -> float:
+    """Estimate the xlsx size (MB) a list of row strings expands to."""
+    return sum(len(str(line)) for line in lines) * 1.5 / 1024**2
+
+
+def sheet_row_capacity(header_rows: int = 1) -> int:
+    """Max data rows per sheet given rows already used by banner/header rows."""
+    return EXCEL_MAX_ROWS - header_rows
+
+
+def split_df_rows(df: pd.DataFrame, capacity: int) -> List[pd.DataFrame]:
+    """Split a DataFrame into consecutive chunks of at most *capacity* rows."""
+    if len(df) <= capacity:
+        return [df]
+    return [df.iloc[i:i + capacity] for i in range(0, len(df), capacity)]
+
+
+def split_lines(lines, capacity: int) -> List[list]:
+    """Split a list of rows into consecutive chunks of at most *capacity* rows."""
+    if len(lines) <= capacity:
+        return [list(lines)]
+    return [list(lines[i:i + capacity]) for i in range(0, len(lines), capacity)]
+
+
+def part_path(output_path: str, part_index: int) -> str:
+    """Workbook path for *part_index* (1-based); part 1 keeps *output_path*."""
+    if part_index <= 1:
+        return output_path
+    root, ext = os.path.splitext(output_path)
+    return f"{root}_part{part_index}{ext}"
+
+
+def continuation_sheet_name(base: str, part_index: int, max_len: int = 31) -> str:
+    """Sheet name for the *part_index*-th row chunk (part 1 keeps *base*)."""
+    if part_index <= 1:
+        return base[:max_len]
+    suffix = f"_p{part_index}"
+    return base[:max_len - len(suffix)] + suffix
+
+
+def sanitize_sheet_name(name: str, max_len: int = 31) -> str:
+    """Strip characters Excel rejects in sheet names and cap the length."""
+    for ch in ":\\/?*[]":
+        name = name.replace(ch, "_")
+    return name[:max_len]
+
+
+def unique_sheet_name(name: str, used: set, max_len: int = 31) -> str:
+    """Return *name* (<= max_len chars) not yet in *used*; adds it to *used*."""
+    base = sanitize_sheet_name(name, max_len)
+    title = base
+    if title in used:
+        for n in range(1, 100):
+            suffix = str(n)
+            candidate = base[:max_len - len(suffix)] + suffix
+            if candidate not in used:
+                title = candidate
+                break
+    used.add(title)
+    return title
+
+
+def plan_workbook_parts(sheet_jobs, max_file_mb: float = EXCEL_MAX_FILE_MB):
+    """Group sheet jobs into workbooks by estimated xlsx size.
+
+    Each job dict must carry ``est_mb``; a job whose estimate alone exceeds
+    *max_file_mb* is placed in its own workbook. Order is preserved.
+    """
+    parts = []
+    current = []
+    current_mb = 0.0
+    for job in sheet_jobs:
+        est = float(job.get("est_mb", 0.0))
+        if est >= max_file_mb:
+            if current:
+                parts.append(current)
+                current, current_mb = [], 0.0
+            parts.append([job])
+            continue
+        if current and current_mb + est > max_file_mb:
+            parts.append(current)
+            current, current_mb = [], 0.0
+        current.append(job)
+        current_mb += est
+    if current or not parts:
+        parts.append(current)
+    return parts
 
 
 PlotFormat = str
@@ -500,35 +630,35 @@ def plot_somatic_counts(rows: List[List[str]],
 
 def write_results_excel(output_path: str, args: argparse.Namespace) -> None:
     """Write the results workbook: one sheet per analysis module plus an
-    overview and a file inventory (house pattern: PeakCalling_report's
-    per-module sheets + ncRNAseq_report's inventory sheet).
-
-    Missing modules leave an empty sheet (header only) — the run report
-    must not fail because an optional stage was not registered.
+    overview and a file inventory. Rows are never truncated; sheets split
+    over Excel's row limit into ``<name>_p2`` ... and into
+    ``<output>_part2.xlsx`` ... when one workbook would exceed
+    EXCEL_MAX_FILE_MB. Missing modules leave a header-only sheet.
     """
     import openpyxl
     from openpyxl.utils import get_column_letter
 
-    wb = openpyxl.Workbook()
-    _used = set()
+    logger.info(f"inventory: collecting result tables for {output_path}")
+    _jobs = []
 
-    def _sheet(name: str) -> str:
-        safe = name[:31]
-        for ch in "/\\?*[]:":
-            safe = safe.replace(ch, "_")
-        if safe in _used:
-            for i in range(1, 100):
-                cand = f"{safe[:28]}_{i}"
-                if cand not in _used:
-                    safe = cand
-                    break
-        _used.add(safe)
-        return safe
+    class _Buf:
+        __slots__ = ("name", "source", "rows")
+
+        def __init__(self, name, source=""):
+            self.name = name
+            self.source = source
+            self.rows = []
+
+        def append(self, row):
+            self.rows.append(list(row))
+
+    def _new(name, source=""):
+        buf = _Buf(name, source)
+        _jobs.append(buf)
+        return buf
 
     def _auto_width(ws, max_w: int = 40) -> None:
-        for col in ws.columns:
-            ml = max((len(str(c.value or "")) for c in col), default=8)
-            ws.column_dimensions[get_column_letter(col[0].column)].width = min(ml + 2, max_w)
+        pass
 
     def _write_rows(ws, header: List[str], rows: List[List]) -> None:
         ws.append(header)
@@ -536,8 +666,7 @@ def write_results_excel(output_path: str, args: argparse.Namespace) -> None:
             ws.append(r)
         _auto_width(ws)
 
-    ws = wb.active
-    ws.title = _sheet("Overview")
+    ws = _new("Overview")
     overview = [
         ["Category", "Item", "Value"],
         ["Analysis", "pipeline", args.pipeline or "Mutation"],
@@ -552,7 +681,7 @@ def write_results_excel(output_path: str, args: argparse.Namespace) -> None:
         ws.append(row)
     _auto_width(ws)
 
-    ws_qc = wb.create_sheet(_sheet("QC Summary"))
+    ws_qc = _new("QC Summary")
     qc_path = os.path.join(args.qc_dir, "qc_summary.tsv")
     if os.path.isfile(qc_path):
         qc_df = pd.read_csv(qc_path, sep="\t")
@@ -562,7 +691,7 @@ def write_results_excel(output_path: str, args: argparse.Namespace) -> None:
     else:
         _write_rows(ws_qc, ["note"], [["qc_summary.tsv not found — QC module not run"]])
 
-    ws_sv = wb.create_sheet(_sheet("Somatic Variants"))
+    ws_sv = _new("Somatic Variants")
     sv_rows: List[List] = []
     for tumor, normal in args.pairs:
         pair_label = f"{normal}_vs_{tumor}"
@@ -579,19 +708,19 @@ def write_results_excel(output_path: str, args: argparse.Namespace) -> None:
                     sv_rows.append([pair_label, tumor] + f[:7])
     _write_rows(ws_sv, ["pair", "tumor", "chrom", "pos", "id", "ref", "alt", "qual", "filter"], sv_rows)
 
-    ws_sc = wb.create_sheet(_sheet("Somatic Counts"))
+    ws_sc = _new("Somatic Counts")
     somatic_rows = collect_somatic(args.somatic_dir, args.pairs)
     _write_rows(ws_sc, ["pair", "tumor", "normal", "filtered_snv_indel"],
                 [r for r in somatic_rows])
 
-    ws_msi = wb.create_sheet(_sheet("MSI"))
+    ws_msi = _new("MSI")
     msi_rows = collect_msi(args.msi_dir)
     if msi_rows:
         _write_rows(ws_msi, ["sample", "msi_score"], msi_rows)
     else:
         _write_rows(ws_msi, ["note"], [["MSI not run (disabled or no paired design)"]])
 
-    ws_b = wb.create_sheet(_sheet("Burden"))
+    ws_b = _new("Burden")
     burden_df = load_burden_summary(args.burden_dir)
     if burden_df is not None and len(burden_df):
         _write_rows(ws_b, list(burden_df.columns),
@@ -600,7 +729,7 @@ def write_results_excel(output_path: str, args: argparse.Namespace) -> None:
     else:
         _write_rows(ws_b, ["note"], [["burden_summary.tsv not found — burden module not run"]])
 
-    ws_sp = wb.create_sheet(_sheet("Spectrum"))
+    ws_sp = _new("Spectrum")
     sp_path = os.path.join(args.spectrum_dir, "somatic_spectrum.csv")
     if os.path.isfile(sp_path):
         sp_df = pd.read_csv(sp_path)
@@ -610,7 +739,7 @@ def write_results_excel(output_path: str, args: argparse.Namespace) -> None:
     else:
         _write_rows(ws_sp, ["note"], [["somatic_spectrum.csv not found — no paired design"]])
 
-    ws_sr = wb.create_sheet(_sheet("Signature Refit"))
+    ws_sr = _new("Signature Refit")
     sig_summary, sig_family = load_signature_refit(args.spectrum_dir)
     if sig_summary is not None and len(sig_summary):
         _write_rows(ws_sr, list(sig_summary.columns), df_to_rows(sig_summary))
@@ -623,7 +752,7 @@ def write_results_excel(output_path: str, args: argparse.Namespace) -> None:
         _write_rows(ws_sr, ["note"],
                     [["signature_refit_summary.csv not found — signature refit not run"]])
 
-    ws_sn = wb.create_sheet(_sheet("Signature NMF"))
+    ws_sn = _new("Signature NMF")
     nmf_rank, nmf_best = load_signature_nmf(args.spectrum_dir)
     if nmf_rank is not None and len(nmf_rank):
         _write_rows(ws_sn, list(nmf_rank.columns), df_to_rows(nmf_rank))
@@ -635,7 +764,7 @@ def write_results_excel(output_path: str, args: argparse.Namespace) -> None:
         _write_rows(ws_sn, ["note"],
                     [["signature_nmf_rank_diagnostics.csv not found — signature NMF not run"]])
 
-    ws_fs = wb.create_sheet(_sheet("Fragment Size"))
+    ws_fs = _new("Fragment Size")
     fs_path = os.path.join(args.fragment_dir, "FragmentSize.txt")
     if os.path.isfile(fs_path):
         fs_df = pd.read_csv(fs_path, sep="\t")
@@ -645,7 +774,7 @@ def write_results_excel(output_path: str, args: argparse.Namespace) -> None:
     else:
         _write_rows(ws_fs, ["note"], [["FragmentSize.txt not found — fragment module not run"]])
 
-    ws_inv = wb.create_sheet(_sheet("File Inventory"))
+    ws_inv = _new("File Inventory")
     inv_rows: List[List] = []
     inventory: List[Tuple[str, str]] = [
         ("qc_summary", os.path.join(args.qc_dir, "qc_summary.tsv")),
@@ -692,8 +821,45 @@ def write_results_excel(output_path: str, args: argparse.Namespace) -> None:
         inv_rows.append([module, path, "yes" if exists else "no", size])
     _write_rows(ws_inv, ["module", "path", "exists", "bytes"], inv_rows)
 
-    os.makedirs(os.path.dirname(os.path.abspath(output_path)), exist_ok=True)
-    wb.save(output_path)
+    sheet_jobs = []
+    for buf in _jobs:
+        rows = buf.rows or [["(no data / 未运行)"]]
+        chunks = split_lines(rows, sheet_row_capacity(0))
+        if len(chunks) > 1:
+            logger.warning(f"sheet {buf.name}: {len(rows)} rows exceed Excel sheet limit; "
+                           f"split into {len(chunks)} continuation sheets")
+        for idx, chunk in enumerate(chunks, 1):
+            sheet_jobs.append({
+                "name": continuation_sheet_name(sanitize_sheet_name(buf.name), idx),
+                "rows": chunk, "source": buf.source,
+                "est_mb": estimate_lines_size_mb(
+                    ["\t".join(str(v) for v in r) for r in chunk])})
+    parts = plan_workbook_parts(sheet_jobs)
+    index_rows = [["sheet", "source", "workbook"]]
+    for i, part in enumerate(parts, 1):
+        used = set()
+        wb_name = os.path.basename(part_path(output_path, i))
+        for job in part:
+            job["title"] = unique_sheet_name(job["name"], used)
+            index_rows.append([job["title"], job["source"], wb_name])
+    for i, part in enumerate(parts, 1):
+        path = part_path(output_path, i)
+        wb = openpyxl.Workbook()
+        wb.remove(wb.active)
+        for job in part:
+            ws = wb.create_sheet(job["title"])
+            for row in job["rows"]:
+                ws.append(row)
+            for c_idx, col_cells in enumerate(
+                    ws.iter_cols(min_row=1, max_row=min(ws.max_row, 200)), 1):
+                ml = max((len(str(c.value or "")) for c in col_cells), default=8)
+                ws.column_dimensions[get_column_letter(c_idx)].width = min(ml + 2, 40)
+        ws_idx = wb.create_sheet("SheetIndex")
+        for row in index_rows:
+            ws_idx.append(row)
+        wb.save(path)
+        logger.info(f"inventory: saved {path} ({len(part)} sheets, "
+                    f"{os.path.getsize(path) / 1048576:.1f} MB)")
 
 
 
@@ -970,12 +1136,16 @@ def main(argv: Optional[List[str]] = None) -> int:
     args.pairs = pairs
     global FIG_DIR
     FIG_DIR = os.path.join(os.path.dirname(os.path.abspath(args.output)), "figures")
+    t0 = time.time()
+    logger.info(f"Mutation_report start: output={args.output} genome={args.genome} "
+                f"n_samples={len(args.sample)} pairs={args.pairs}")
     build_report(args, logger)
     manifest_path = write_fig_manifest()
     logger.info(f"figure manifest written: {manifest_path}")
     excel_path = args.excel_output or os.path.splitext(args.output)[0] + ".xlsx"
     write_results_excel(excel_path, args)
     logger.info(f"results workbook written: {excel_path}")
+    logger.info(f"Mutation_report done in {time.time() - t0:.1f}s")
     return 0
 
 

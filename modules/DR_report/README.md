@@ -61,6 +61,17 @@ input —— 报告排在其全部生产者之后,任一节产物刷新即重跑
 {outdir}/DR_report.sh            # 回执(RECEIPT_DIR 另有带时间戳历史副本)
 ```
 
+文件清单 sheet 以源文件名(stem)命名:DNA/RNA 链同名文件(qc_summary、sexcheck)加
+`DNA.`/`RNA.` 前缀;每 contrast 的 function 表加 `<contrast>.` 前缀;DESeq2 表
+本身带 contrast 前缀用文件名;综合汇总类(somatic_calls、msi_scores、file_inventory)
+保留固定名。文件名超 Excel 31 字符时对前缀段中间省略(`~`);`SheetIndex` sheet
+(Sheet / Source / Workbook)记录每张 sheet 的源文件相对路径与所在工作簿。
+
+文件清单全量写入、不截断(定量矩阵 TEcount / featureCounts 不论大小都入表):单
+sheet 超过 Excel 行上限(1,048,576 行)时按行拆续页 `<name>_p2`…;各 sheet 估算
+体积合计超过单工作簿上限 200 MB 时按 sheet 顺序拆到 `DR_report_files_part2.xlsx`…
+(第一册沿用输出路径)。
+
 日志:`{logdir}/DR_report.log`。`report_result` 为聚合规则。
 
 ### 1.3 参数
@@ -109,7 +120,7 @@ repeatable)、`-m/--log`。
 XLSX 逐产物多 sheet(dna_qc、somatic_calls、msi_scores、burden_summary、
 drclass_summary、drclass_<sample>_{dna,rna}_anchored、teffect_*、rna_qc、
 te_chimeric_*、de_<contrast>_*、func_<contrast>_*、fusion_*、file_inventory);
-多样本合并表首列带 sample_id;行数截断 5000。
+多样本合并表首列带 sample_id;全量写入(超 Excel 行上限切续页,工作簿超 200 MB 切 `_part2.xlsx`)。
 
 ## 3. 怎么算(算法与口径)
 

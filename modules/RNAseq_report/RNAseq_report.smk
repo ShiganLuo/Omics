@@ -55,6 +55,8 @@ _venn_shared = ([venn_dir + "/venn_%s_shared.tsv" % p
 
 rule generate_report:
     input:
+        qc_summary = outdir + "/QC/qc_summary/qc_summary.tsv",
+        sexcheck = outdir + "/QC/sexcheck/sexcheck.tsv",
         te_sample_summary = outdir + "/transcripts/TE_chimeric/TE_chimeric_sample_summary.tsv",
         te_group_summary = outdir + "/transcripts/TE_chimeric/TE_chimeric_group_summary.tsv",
         te_type_counts = outdir + "/transcripts/TE_chimeric/TE_chimeric_te_type_counts.tsv",
@@ -150,6 +152,7 @@ rule generate_report:
                 "--date", params.date,
                 "--lang", params.lang,
                 "--img-dir", params.img_dir,
+                "--log", log_path,
             ]
             if venn_dir:
                 cmd.extend(["--venn-dir", venn_dir])

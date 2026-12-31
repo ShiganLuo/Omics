@@ -136,6 +136,7 @@ rule generate_report:
                 "--img-dir", params.img_dir,
                 "--output", output.report,
                 "--excel-output", output.excel,
+                "--log", log_path,
                 "--title", params.title,
                 "--subtitle", params.subtitle,
                 "--pipeline", params.pipeline,

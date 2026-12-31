@@ -403,11 +403,21 @@ def collect_msi(msi_dir: str) -> List[List[str]]:
 
 
 def read_table(path: str, sep: str = "\t") -> Optional[pd.DataFrame]:
-    """Read a TSV/CSV into a DataFrame; None when absent or unparseable."""
+    """Read a TSV/CSV into a DataFrame; None when absent or unparseable.
+
+    Leading '#' comment lines (e.g. the featureCounts banner) are skipped.
+    """
     if not path or not os.path.isfile(path):
         return None
     try:
-        return pd.read_csv(path, sep=sep)
+        skip = 0
+        with open(path, encoding="utf-8", errors="ignore") as fh:
+            for line in fh:
+                if line.startswith("#"):
+                    skip += 1
+                else:
+                    break
+        return pd.read_csv(path, sep=sep, skiprows=skip, low_memory=False)
     except Exception:
         return None
 
@@ -659,7 +669,132 @@ def plot_de_updown(rows: List[List[str]],
 
 
 
-_MAX_ROWS = 5000
+EXCEL_MAX_ROWS = 1_048_576
+EXCEL_MAX_FILE_MB = 200
+
+
+def estimate_df_size_mb(df: pd.DataFrame, sample_size: int = 10000) -> float:
+    """Estimate the xlsx size (MB) a DataFrame expands to."""
+    n = len(df)
+    m = len(df.columns)
+    if n == 0:
+        return 0.0
+    if n > sample_size:
+        sample = df.sample(sample_size, random_state=0)
+        scale = n / sample_size
+    else:
+        sample = df
+        scale = 1.0
+    total_bytes = 0.0
+    for col in sample.columns:
+        s = sample[col]
+        if pd.api.types.is_numeric_dtype(s):
+            total_bytes += len(s) * 8
+        elif pd.api.types.is_bool_dtype(s):
+            total_bytes += len(s) * 5
+        elif pd.api.types.is_datetime64_any_dtype(s):
+            total_bytes += len(s) * 19
+        else:
+            s = s.dropna()
+            if len(s) == 0:
+                continue
+            avg_len = s.map(lambda x: len(str(x))).mean()
+            unique_ratio = s.nunique() / len(s)
+            total_bytes += len(s) * unique_ratio * (avg_len + 10) + len(s) * 6
+    total_bytes *= scale
+    total_bytes += n * m * 6
+    total_bytes *= 0.3
+    return total_bytes / 1024**2
+
+
+def estimate_lines_size_mb(lines) -> float:
+    """Estimate the xlsx size (MB) a list of row strings expands to."""
+    return sum(len(str(line)) for line in lines) * 1.5 / 1024**2
+
+
+def sheet_row_capacity(header_rows: int = 1) -> int:
+    """Max data rows per sheet given rows already used by banner/header rows."""
+    return EXCEL_MAX_ROWS - header_rows
+
+
+def split_df_rows(df: pd.DataFrame, capacity: int) -> List[pd.DataFrame]:
+    """Split a DataFrame into consecutive chunks of at most *capacity* rows."""
+    if len(df) <= capacity:
+        return [df]
+    return [df.iloc[i:i + capacity] for i in range(0, len(df), capacity)]
+
+
+def split_lines(lines, capacity: int) -> List[list]:
+    """Split a list of rows into consecutive chunks of at most *capacity* rows."""
+    if len(lines) <= capacity:
+        return [list(lines)]
+    return [list(lines[i:i + capacity]) for i in range(0, len(lines), capacity)]
+
+
+def part_path(output_path: str, part_index: int) -> str:
+    """Workbook path for *part_index* (1-based); part 1 keeps *output_path*."""
+    if part_index <= 1:
+        return output_path
+    root, ext = os.path.splitext(output_path)
+    return f"{root}_part{part_index}{ext}"
+
+
+def continuation_sheet_name(base: str, part_index: int, max_len: int = 31) -> str:
+    """Sheet name for the *part_index*-th row chunk (part 1 keeps *base*)."""
+    if part_index <= 1:
+        return base[:max_len]
+    suffix = f"_p{part_index}"
+    return base[:max_len - len(suffix)] + suffix
+
+
+def sanitize_sheet_name(name: str, max_len: int = 31) -> str:
+    """Strip characters Excel rejects in sheet names and cap the length."""
+    for ch in ":\\/?*[]":
+        name = name.replace(ch, "_")
+    return name[:max_len]
+
+
+def unique_sheet_name(name: str, used: set, max_len: int = 31) -> str:
+    """Return *name* (<= max_len chars) not yet in *used*; adds it to *used*."""
+    base = sanitize_sheet_name(name, max_len)
+    title = base
+    if title in used:
+        for n in range(1, 100):
+            suffix = str(n)
+            candidate = base[:max_len - len(suffix)] + suffix
+            if candidate not in used:
+                title = candidate
+                break
+    used.add(title)
+    return title
+
+
+def plan_workbook_parts(sheet_jobs, max_file_mb: float = EXCEL_MAX_FILE_MB):
+    """Group sheet jobs into workbooks by estimated xlsx size.
+
+    Each job dict must carry ``est_mb``; a job whose estimate alone exceeds
+    *max_file_mb* is placed in its own workbook. Order is preserved.
+    """
+    parts = []
+    current = []
+    current_mb = 0.0
+    for job in sheet_jobs:
+        est = float(job.get("est_mb", 0.0))
+        if est >= max_file_mb:
+            if current:
+                parts.append(current)
+                current, current_mb = [], 0.0
+            parts.append([job])
+            continue
+        if current and current_mb + est > max_file_mb:
+            parts.append(current)
+            current, current_mb = [], 0.0
+        current.append(job)
+        current_mb += est
+    if current or not parts:
+        parts.append(current)
+    return parts
+
 
 
 def _safe_sheet_name(name: str) -> str:
@@ -668,67 +803,123 @@ def _safe_sheet_name(name: str) -> str:
     return name[:31]
 
 
+def _file_sheet_name(path: str, prefix: str = "") -> str:
+    """Sheet name from the source file stem (contrast/chain-prefixed if needed).
+
+    Excel caps sheet names at 31 chars; when over budget the leading part
+    (contrast/chain name) is middle-elided so the file-type suffix survives.
+    """
+    stem = os.path.splitext(os.path.basename(path))[0]
+    if prefix and not stem.startswith(prefix):
+        stem = f"{prefix}.{stem}"
+    for ch in "[]:*?/\\ ":
+        stem = stem.replace(ch, "_")
+    if len(stem) > 31:
+        head, sep, rest = stem.partition(".")
+        budget = 31 - len(rest) - (1 if sep else 0)
+        if sep and budget >= 5:
+            keep = budget - 1
+            left = keep // 2
+            right = keep - left
+            stem = head[:left] + "~" + head[-right:] + "." + rest
+        else:
+            stem = stem[:31]
+    return stem
+
+
 class _SheetWriter:
-    """Multi-sheet workbook writer with unique sheet names and NaN-safe
-    column widths (pandas 3.x keeps NaN through astype(str), so an
-    all-NaN column must not reach int())."""
+    """Multi-sheet, multi-workbook writer with unique sheet names and
+    NaN-safe column widths (pandas 3.x keeps NaN through astype(str), so an
+    all-NaN column must not reach int()).
+
+    Rows are never truncated: a sheet over Excel's row limit continues in
+    ``<name>_p2`` ... and sheets spill into ``<output>_part2.xlsx`` ...
+    when one workbook would exceed EXCEL_MAX_FILE_MB.
+    """
 
     def __init__(self, output_path: str):
-        import openpyxl
-        self._openpyxl = openpyxl
-        self.wb = openpyxl.Workbook()
-        self.wb.remove(self.wb.active)
-        self._used: set = set()
         self.output_path = output_path
-
-    def unique_name(self, name: str) -> str:
-        base = _safe_sheet_name(name)
-        if base not in self._used:
-            self._used.add(base)
-            return base
-        for i in range(1, 100):
-            candidate = base[: 31 - len(str(i))] + str(i)
-            if candidate not in self._used:
-                self._used.add(candidate)
-                return candidate
-        return base
+        self._jobs: List[dict] = []
 
     def write_df(self, name: str, df: Optional[pd.DataFrame],
-                 first_col_note: str = "") -> None:
-        ws = self.wb.create_sheet(self.unique_name(name))
-        if first_col_note:
-            ws.append([first_col_note])
+                 first_col_note: str = "", source: str = "") -> None:
+        capacity = sheet_row_capacity(1 + (1 if first_col_note else 0))
         if df is None or df.empty:
-            ws.append(["(no data / 未运行)"])
+            self._jobs.append({"name": name, "kind": "empty",
+                               "first_col_note": first_col_note,
+                               "source": source, "est_mb": 0.001})
             return
-        if len(df) > _MAX_ROWS:
-            df = df.head(_MAX_ROWS)
-        ws.append([str(c) for c in df.columns])
-        for _, row in df.iterrows():
-            ws.append(["" if pd.isna(row[c]) else str(row[c]) for c in df.columns])
-        self._auto_width(ws, df)
+        chunks = split_df_rows(df, capacity)
+        if len(chunks) > 1:
+            logger.warning(f"sheet {name}: {len(df)} rows exceed Excel sheet limit; "
+                           f"split into {len(chunks)} continuation sheets")
+        for idx, chunk in enumerate(chunks, 1):
+            self._jobs.append({
+                "name": continuation_sheet_name(sanitize_sheet_name(name), idx),
+                "kind": "df", "df": chunk, "first_col_note": first_col_note,
+                "source": source, "est_mb": estimate_df_size_mb(chunk)})
 
-    def write_rows(self, name: str, rows: List[List[str]]) -> None:
-        ws = self.wb.create_sheet(self.unique_name(name))
+    def write_rows(self, name: str, rows: List[List[str]], source: str = "") -> None:
+        capacity = sheet_row_capacity(0)
         if not rows:
-            ws.append(["(no data / 未运行)"])
+            self._jobs.append({"name": name, "kind": "empty", "rows": [],
+                               "source": source, "est_mb": 0.001})
             return
-        for row in rows[: _MAX_ROWS + 1]:
-            ws.append([str(v) for v in row])
-        self._auto_width(ws)
+        for idx, chunk in enumerate(split_lines(rows, capacity), 1):
+            self._jobs.append({
+                "name": continuation_sheet_name(sanitize_sheet_name(name), idx),
+                "kind": "rows", "rows": chunk, "source": source,
+                "est_mb": estimate_lines_size_mb(
+                    ["\t".join(str(v) for v in r) for r in chunk])})
 
-    def _auto_width(self, ws, df: Optional[pd.DataFrame] = None) -> None:
-        openpyxl = self._openpyxl
+    def save(self) -> None:
+        import openpyxl
+        parts = plan_workbook_parts(self._jobs)
+        index_rows = [["sheet", "source", "workbook"]]
+        for part_i, part in enumerate(parts, 1):
+            used: set = set()
+            wb_name = os.path.basename(part_path(self.output_path, part_i))
+            for job in part:
+                job["title"] = unique_sheet_name(job["name"], used)
+                index_rows.append([job["title"], job["source"] or "", wb_name])
+        for part_i, part in enumerate(parts, 1):
+            path = part_path(self.output_path, part_i)
+            wb = openpyxl.Workbook()
+            wb.remove(wb.active)
+            for job in part:
+                ws = wb.create_sheet(job["title"])
+                if job["kind"] == "empty":
+                    if job.get("first_col_note"):
+                        ws.append([job["first_col_note"]])
+                    ws.append(["(no data / 未运行)"])
+                    continue
+                if job["kind"] == "df":
+                    if job.get("first_col_note"):
+                        ws.append([job["first_col_note"]])
+                    df = job["df"]
+                    ws.append([str(c) for c in df.columns])
+                    for _, row in df.iterrows():
+                        ws.append(["" if pd.isna(row[c]) else str(row[c]) for c in df.columns])
+                else:
+                    for row in job["rows"]:
+                        ws.append([str(v) for v in row])
+                self._auto_width(ws)
+            ws_idx = wb.create_sheet("SheetIndex")
+            for row in index_rows:
+                ws_idx.append(row)
+            self._auto_width(ws_idx)
+            wb.save(path)
+            logger.info(f"inventory: saved {path} ({len(part)} sheets, "
+                        f"{os.path.getsize(path) / 1048576:.1f} MB)")
+
+    def _auto_width(self, ws) -> None:
+        import openpyxl
         for i, col_cells in enumerate(ws.iter_cols(min_row=1, max_row=min(ws.max_row, 200)), 1):
             max_len = 0
             for cell in col_cells:
                 val = "" if cell.value is None else str(cell.value)
                 max_len = max(max_len, len(val))
             ws.column_dimensions[openpyxl.utils.get_column_letter(i)].width = min(max_len + 2, 50)
-
-    def save(self) -> None:
-        self.wb.save(self.output_path)
-
 
 
 def _qc_sexcheck_slide(slide, root: str, lang: str) -> None:
@@ -992,62 +1183,78 @@ def build_report(args: argparse.Namespace) -> None:
 def write_results_excel(output_path: str, args: argparse.Namespace) -> None:
     """Write the results workbook: one sheet per analysis output plus a
     file inventory. Missing stages leave a '(no data)' sheet — the report
-    must not fail because an optional stage was not registered."""
+    must not fail because an optional stage was not registered.
+
+    Sheet names follow the source file stem (chain / contrast prefixed);
+    the SheetIndex sheet maps each sheet back to its source path.
+    """
+    logger.info(f"inventory: collecting result files for {output_path}")
     w = _SheetWriter(output_path)
     gl = args.genome_label
 
-    w.write_df("dna_qc", read_table(os.path.join(args.dna_dir, "QC", "qc_summary", "qc_summary.tsv")))
-    w.write_df("dna_sexcheck", read_table(os.path.join(args.dna_dir, "QC", "sexcheck", "sexcheck.tsv")))
+    dna_qc = os.path.join(args.dna_dir, "QC", "qc_summary", "qc_summary.tsv")
+    w.write_df(_file_sheet_name(dna_qc, "DNA"), read_table(dna_qc), source=dna_qc)
+    dna_sex = os.path.join(args.dna_dir, "QC", "sexcheck", "sexcheck.tsv")
+    w.write_df(_file_sheet_name(dna_sex, "DNA"), read_table(dna_sex), source=dna_sex)
+    som_dir = os.path.join(args.dna_dir, "variation", "somatic_snv_indel")
     w.write_rows("somatic_calls",
                  [["pair", "tumor", "normal", "filtered_snv_indel"]] + collect_somatic(
-                     os.path.join(args.dna_dir, "variation", "somatic_snv_indel"), args.pairs))
-    w.write_rows("msi_scores", [["sample", "msi_score"]] + collect_msi(
-        os.path.join(args.dna_dir, "stability", "msi")))
+                     som_dir, args.pairs), source=som_dir)
+    msi_dir = os.path.join(args.dna_dir, "stability", "msi")
+    w.write_rows("msi_scores", [["sample", "msi_score"]] + collect_msi(msi_dir),
+                 source=msi_dir)
     spec_dir = os.path.join(args.dna_dir, "stability", "spectrum")
-    w.write_df("spectrum_sample_stats", read_table(os.path.join(spec_dir, "somatic_spectrum_sample_stats.csv"), ","))
-    w.write_df("signature_refit_summary", read_table(os.path.join(spec_dir, "signature_refit_summary.csv"), ","))
-    w.write_df("signature_nmf_best", read_table(os.path.join(spec_dir, "signature_nmf_cosmic_best_match.csv"), ","))
-    w.write_df("burden_summary", load_burden_summary(args.burden_dir))
+    for csv_name in ("somatic_spectrum_sample_stats.csv",
+                     "signature_refit_summary.csv",
+                     "signature_nmf_cosmic_best_match.csv"):
+        p = os.path.join(spec_dir, csv_name)
+        w.write_df(_file_sheet_name(p), read_table(p, ","), source=p)
+    burden_path = os.path.join(args.burden_dir, "burden_summary.tsv")
+    w.write_df(_file_sheet_name(burden_path), load_burden_summary(args.burden_dir),
+               source=burden_path)
 
-    w.write_df("drclass_summary", load_drclass_summary(args.drclass_dir))
+    drclass_path = os.path.join(args.drclass_dir, "DRclass_summary.tsv")
+    w.write_df(_file_sheet_name(drclass_path), load_drclass_summary(args.drclass_dir),
+               source=drclass_path)
     if os.path.isdir(args.drclass_dir):
         for sample in sorted(os.listdir(args.drclass_dir)):
             for kind in ("dna_anchored", "rna_anchored"):
                 p = os.path.join(args.drclass_dir, sample, f"{sample}.{kind}.tsv")
                 if os.path.isfile(p):
-                    w.write_df(f"drclass_{sample}_{kind}", read_table(p))
+                    w.write_df(_file_sheet_name(p), read_table(p), source=p)
     for stem, df in load_teffect_tables(args.teffect_dir).items():
-        w.write_df(f"teffect_{stem}", df)
+        p = os.path.join(args.teffect_dir, f"{stem}.tsv")
+        w.write_df(_file_sheet_name(p), df, source=p)
 
-    w.write_df("rna_qc", read_table(os.path.join(args.rna_dir, "QC", "qc_summary", "qc_summary.tsv")))
-    w.write_df("rna_sexcheck", read_table(os.path.join(args.rna_dir, "QC", "sexcheck", "sexcheck.tsv")))
+    rna_qc = os.path.join(args.rna_dir, "QC", "qc_summary", "qc_summary.tsv")
+    w.write_df(_file_sheet_name(rna_qc, "RNA"), read_table(rna_qc), source=rna_qc)
+    rna_sex = os.path.join(args.rna_dir, "QC", "sexcheck", "sexcheck.tsv")
+    w.write_df(_file_sheet_name(rna_sex, "RNA"), read_table(rna_sex), source=rna_sex)
     te_dir = os.path.join(args.rna_dir, "transcripts", gl, "TE_chimeric")
-    w.write_df("te_chimeric_sample", read_table(os.path.join(te_dir, "TE_chimeric_sample_summary.tsv")))
-    w.write_df("te_chimeric_group", read_table(os.path.join(te_dir, "TE_chimeric_group_summary.tsv")))
+    for name in ("TE_chimeric_sample_summary.tsv", "TE_chimeric_group_summary.tsv"):
+        p = os.path.join(te_dir, name)
+        w.write_df(_file_sheet_name(p), read_table(p), source=p)
     tecount = os.path.join(args.rna_dir, "counts", "TEtranscripts", gl, f"{gl}_TEcount.tsv")
-    if os.path.isfile(tecount) and os.path.getsize(tecount) < 10 * 1024 * 1024:
-        w.write_df("tecount_matrix", read_table(tecount))
+    w.write_df(_file_sheet_name(tecount), read_table(tecount), source=tecount)
     fc = os.path.join(args.rna_dir, "counts", "featureCounts", gl, f"{gl}_featureCounts.tsv")
-    if os.path.isfile(fc) and os.path.getsize(fc) < 10 * 1024 * 1024:
-        w.write_df("featurecounts_matrix", read_table(fc))
-    w.write_df("gsva_scores", read_table(os.path.join(args.rna_dir, "function", gl, "gsva", "gsva_scores.tsv")))
+    w.write_df(_file_sheet_name(fc), read_table(fc), source=fc)
+    gsva = os.path.join(args.rna_dir, "function", gl, "gsva", "gsva_scores.tsv")
+    w.write_df(_file_sheet_name(gsva), read_table(gsva), source=gsva)
     for contrast in args.contrasts:
         de_dir = os.path.join(args.rna_dir, "diff_expression", gl, contrast, "TEcount")
-        w.write_df(f"de_{contrast}_gene_name",
-                   read_table(os.path.join(de_dir, f"{contrast}.TEcount_Gene.name.tsv")))
+        p = os.path.join(de_dir, f"{contrast}.TEcount_Gene.name.tsv")
+        w.write_df(_file_sheet_name(p), read_table(p), source=p)
         fdir = os.path.join(args.rna_dir, "function", gl, contrast)
-        for csv_name, sheet in (("go_up.csv", "go_up"), ("go_down.csv", "go_down"),
-                                ("kegg_up.csv", "kegg_up"), ("kegg_down.csv", "kegg_down"),
-                                (os.path.join("GSEA", "TEcount_Gene_GSEA.csv"), "gsea")):
-            df = read_table(os.path.join(fdir, csv_name), ",")
-            w.write_df(f"func_{contrast}_{sheet}", df,
-                       first_col_note=contrast)
+        for csv_name in ("go_up.csv", "go_down.csv", "kegg_up.csv", "kegg_down.csv",
+                         os.path.join("GSEA", "TEcount_Gene_GSEA.csv")):
+            p = os.path.join(fdir, csv_name)
+            w.write_df(_file_sheet_name(p, contrast), read_table(p, ","),
+                       first_col_note=contrast, source=p)
     fu_dir = os.path.join(args.rna_dir, "fusion", gl, "arriba_report")
-    for name, sheet in (("per_sample_summary.tsv", "fusion_summary"),
-                        ("recurrent_fusions.tsv", "recurrent_fusions"),
-                        ("high_medium_confidence_fusions.tsv", "high_medium_fusions"),
-                        ("inframe_fusions.tsv", "inframe_fusions")):
-        w.write_df(sheet, read_table(os.path.join(fu_dir, name)))
+    for name in ("per_sample_summary.tsv", "recurrent_fusions.tsv",
+                 "high_medium_confidence_fusions.tsv", "inframe_fusions.tsv"):
+        p = os.path.join(fu_dir, name)
+        w.write_df(_file_sheet_name(p), read_table(p), source=p)
 
     inv: List[List[str]] = [["path"]]
     for root in (args.dna_dir, args.rna_dir, args.drclass_dir, args.teffect_dir):

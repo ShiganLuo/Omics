@@ -5,6 +5,7 @@ import os
 import shutil
 import sys
 import tempfile
+import time
 from collections import OrderedDict
 from pathlib import Path
 from typing import Dict, List, Optional
@@ -34,6 +35,168 @@ from pptx.enum.shapes import MSO_SHAPE
 from pptx.enum.text import MSO_ANCHOR, PP_ALIGN
 from pptx.util import Inches, Pt
 from PIL import Image as PILImage
+
+import logging
+
+
+def setup_logger(
+    logger_name: str,
+    level: int = logging.INFO,
+    log_file: Optional[str] = None,
+    stream=None,
+) -> logging.Logger:
+    """Create and configure a logger with stream/file handlers."""
+    logger = logging.getLogger(logger_name)
+    logger.propagate = True
+    logger.setLevel(level)
+    logger.handlers.clear()
+
+    fmt = logging.Formatter(
+        "%(asctime)s | %(levelname)s | %(name)s | %(message)s", datefmt="%Y-%m-%d %H:%M:%S"
+    )
+    if log_file:
+        file_handler = logging.FileHandler(log_file, encoding="utf-8")
+        file_handler.setLevel(level)
+        file_handler.setFormatter(fmt)
+        logger.addHandler(file_handler)
+
+    stream_handler = logging.StreamHandler(stream)
+    stream_handler.setLevel(level)
+    stream_handler.setFormatter(fmt)
+    logger.addHandler(stream_handler)
+
+    return logger
+
+
+LOGGER_NAME = "RNAseq_report"
+logger = setup_logger(LOGGER_NAME, logging.INFO, stream=sys.stdout)
+
+EXCEL_MAX_ROWS = 1_048_576
+EXCEL_MAX_FILE_MB = 200
+
+
+def estimate_df_size_mb(df: pd.DataFrame, sample_size: int = 10000) -> float:
+    """Estimate the xlsx size (MB) a DataFrame expands to."""
+    n = len(df)
+    m = len(df.columns)
+    if n == 0:
+        return 0.0
+    if n > sample_size:
+        sample = df.sample(sample_size, random_state=0)
+        scale = n / sample_size
+    else:
+        sample = df
+        scale = 1.0
+    total_bytes = 0.0
+    for col in sample.columns:
+        s = sample[col]
+        if pd.api.types.is_numeric_dtype(s):
+            total_bytes += len(s) * 8
+        elif pd.api.types.is_bool_dtype(s):
+            total_bytes += len(s) * 5
+        elif pd.api.types.is_datetime64_any_dtype(s):
+            total_bytes += len(s) * 19
+        else:
+            s = s.dropna()
+            if len(s) == 0:
+                continue
+            avg_len = s.map(lambda x: len(str(x))).mean()
+            unique_ratio = s.nunique() / len(s)
+            total_bytes += len(s) * unique_ratio * (avg_len + 10) + len(s) * 6
+    total_bytes *= scale
+    total_bytes += n * m * 6
+    total_bytes *= 0.3
+    return total_bytes / 1024**2
+
+
+def estimate_lines_size_mb(lines) -> float:
+    """Estimate the xlsx size (MB) a one-column list of strings expands to."""
+    return sum(len(str(line)) for line in lines) * 1.5 / 1024**2
+
+
+def sheet_row_capacity(header_rows: int = 1) -> int:
+    """Max data rows per sheet given rows already used by banner/header rows."""
+    return EXCEL_MAX_ROWS - header_rows
+
+
+def split_df_rows(df: pd.DataFrame, capacity: int) -> List[pd.DataFrame]:
+    """Split a DataFrame into consecutive chunks of at most *capacity* rows."""
+    if len(df) <= capacity:
+        return [df]
+    return [df.iloc[i:i + capacity] for i in range(0, len(df), capacity)]
+
+
+def split_lines(lines, capacity: int) -> List[list]:
+    """Split a list of lines into consecutive chunks of at most *capacity*."""
+    if len(lines) <= capacity:
+        return [list(lines)]
+    return [list(lines[i:i + capacity]) for i in range(0, len(lines), capacity)]
+
+
+def part_path(output_path: str, part_index: int) -> str:
+    """Workbook path for *part_index* (1-based); part 1 keeps *output_path*."""
+    if part_index <= 1:
+        return output_path
+    root, ext = os.path.splitext(output_path)
+    return f"{root}_part{part_index}{ext}"
+
+
+def continuation_sheet_name(base: str, part_index: int, max_len: int = 31) -> str:
+    """Sheet name for the *part_index*-th row chunk (part 1 keeps *base*)."""
+    if part_index <= 1:
+        return base[:max_len]
+    suffix = f"_p{part_index}"
+    return base[:max_len - len(suffix)] + suffix
+
+
+def sanitize_sheet_name(name: str, max_len: int = 31) -> str:
+    """Strip characters Excel rejects in sheet names and cap the length."""
+    for ch in ":\\/?*[]":
+        name = name.replace(ch, "_")
+    return name[:max_len]
+
+
+def unique_sheet_name(name: str, used: set, max_len: int = 31) -> str:
+    """Return *name* (<= max_len chars) not yet in *used*; adds it to *used*."""
+    base = sanitize_sheet_name(name, max_len)
+    title = base
+    if title in used:
+        for n in range(1, 100):
+            suffix = str(n)
+            candidate = base[:max_len - len(suffix)] + suffix
+            if candidate not in used:
+                title = candidate
+                break
+    used.add(title)
+    return title
+
+
+def plan_workbook_parts(sheet_jobs, max_file_mb: float = EXCEL_MAX_FILE_MB):
+    """Group sheet jobs into workbooks by estimated xlsx size.
+
+    Each job dict must carry ``est_mb``; a job whose estimate alone exceeds
+    *max_file_mb* is placed in its own workbook. Order is preserved.
+    """
+    parts = []
+    current = []
+    current_mb = 0.0
+    for job in sheet_jobs:
+        est = float(job.get("est_mb", 0.0))
+        if est >= max_file_mb:
+            if current:
+                parts.append(current)
+                current, current_mb = [], 0.0
+            parts.append([job])
+            continue
+        if current and current_mb + est > max_file_mb:
+            parts.append(current)
+            current, current_mb = [], 0.0
+        current.append(job)
+        current_mb += est
+    if current or not parts:
+        parts.append(current)
+    return parts
+
 
 PlotFormat = str
 
@@ -98,6 +261,13 @@ I18N = {
         "pipeline": "分析流程",
         "workflow": "流程概览",
         "sample_overview": "样本与转录本概览",
+        "qc_summary": "QC 概览",
+        "qc_reads": "原始读段数",
+        "qc_written": "读段保留比例",
+        "qc_quality": "质量修剪比例",
+        "sex": "性别",
+        "xist_rpkm": "Xist RPKM",
+        "y_rpkm": "Y 基因 RPKM",
         "te_summary": "TE 嵌合转录本概览",
         "te_detail": "TE 类型分布",
         "de_summary": "差异表达概览",
@@ -143,6 +313,13 @@ I18N = {
         "pipeline": "Pipeline",
         "workflow": "Workflow Overview",
         "sample_overview": "Sample and Transcript Overview",
+        "qc_summary": "QC Overview",
+        "qc_reads": "Reads In",
+        "qc_written": "Reads Written %",
+        "qc_quality": "Quality Trimmed %",
+        "sex": "Sex",
+        "xist_rpkm": "Xist RPKM",
+        "y_rpkm": "Y Genes RPKM",
         "te_summary": "TE-Chimeric Transcript Overview",
         "te_detail": "TE Type Distribution",
         "de_summary": "Differential Expression Overview",
@@ -277,6 +454,26 @@ def load_te_sample_summary(analysis_dir: str) -> pd.DataFrame:
     if "sample" in df.columns:
         df = df.drop_duplicates(subset=["sample"], keep="first").reset_index(drop=True)
     return df
+
+
+def load_qc_summary(analysis_dir: str, samples: list[str]) -> pd.DataFrame:
+    """qc_summary.tsv rows filtered to the report's samples."""
+    df = safe_read_tsv(os.path.join(analysis_dir, "QC", "qc_summary", "qc_summary.tsv"))
+    return _filter_samples(df, samples)
+
+
+def load_sexcheck(analysis_dir: str, samples: list[str]) -> pd.DataFrame:
+    """sexcheck.tsv rows filtered to the report's samples."""
+    df = safe_read_tsv(os.path.join(analysis_dir, "QC", "sexcheck", "sexcheck.tsv"))
+    return _filter_samples(df, samples)
+
+
+def _filter_samples(df: pd.DataFrame, samples: list[str]) -> pd.DataFrame:
+    if df.empty or not samples:
+        return df
+    col = "sample_id" if "sample_id" in df.columns else df.columns[0]
+    keep = df[df[col].astype(str).isin(set(samples))]
+    return keep.reset_index(drop=True) if not keep.empty else df
 
 
 def load_te_group_summary(analysis_dir: str) -> pd.DataFrame:
@@ -670,6 +867,88 @@ def build_title_slide(prs: Presentation, title: str, subtitle: str, date: str, p
     band.line.fill.background()
 
 
+_QC_MAX_ROWS = 12
+
+
+def _pick_col(df: pd.DataFrame, *needles: str) -> str:
+    for needle in needles:
+        for col in df.columns:
+            if needle.lower() in str(col).lower():
+                return col
+    return ""
+
+
+def _fmt_pct(value) -> str:
+    try:
+        return f"{float(value):.1f}%"
+    except (TypeError, ValueError):
+        return "NA"
+
+
+def build_qc_slide(prs, qc_df: pd.DataFrame, sex_df: pd.DataFrame, lang: str):
+    """QC overview: trimmed-read summary table + sexcheck table."""
+    slide = prs.slides.add_slide(prs.slide_layouts[6])
+    slide.background.fill.solid()
+    slide.background.fill.fore_color.rgb = C_BG
+    _header(slide, t("qc_summary", lang))
+    panels = []
+    truncated = False
+    if not qc_df.empty:
+        s_col = "sample_id" if "sample_id" in qc_df.columns else qc_df.columns[0]
+        c_reads = _pick_col(qc_df, "reads_in")
+        c_written = _pick_col(qc_df, "written_pct")
+        c_quality = _pick_col(qc_df, "quality_trimmed")
+        c_sex = _pick_col(qc_df, "sex")
+        rows = [[t("sample", lang), t("qc_reads", lang), t("qc_written", lang),
+                 t("qc_quality", lang), t("sex", lang)]]
+        for _, row in qc_df.head(_QC_MAX_ROWS).iterrows():
+            reads = "NA"
+            if c_reads:
+                try:
+                    reads = f"{int(float(row[c_reads])):,}"
+                except (TypeError, ValueError):
+                    reads = "NA"
+            rows.append([
+                str(row[s_col]),
+                reads,
+                _fmt_pct(row[c_written]) if c_written else "NA",
+                _fmt_pct(row[c_quality]) if c_quality else "NA",
+                str(row[c_sex]) if c_sex else "NA",
+            ])
+        truncated = truncated or len(qc_df) > _QC_MAX_ROWS
+        panels.append(rows)
+    if not sex_df.empty:
+        s_col = "sample_id" if "sample_id" in sex_df.columns else sex_df.columns[0]
+        c_xist = _pick_col(sex_df, "xist_rpkm")
+        c_y = _pick_col(sex_df, "y_rpkm_sum")
+        c_sex = _pick_col(sex_df, "sex")
+        rows = [[t("sample", lang), t("xist_rpkm", lang), t("y_rpkm", lang), t("sex", lang)]]
+        for _, row in sex_df.head(_QC_MAX_ROWS).iterrows():
+            rows.append([
+                str(row[s_col]),
+                f"{float(row[c_xist]):.3f}" if c_xist and pd.notna(row[c_xist]) else "NA",
+                f"{float(row[c_y]):.3f}" if c_y and pd.notna(row[c_y]) else "NA",
+                str(row[c_sex]) if c_sex else "NA",
+            ])
+        truncated = truncated or len(sex_df) > _QC_MAX_ROWS
+        panels.append(rows)
+    if len(panels) == 2:
+        widths = [5.1, 4.15]
+        lefts = [0.45, 5.75]
+    else:
+        widths = [9.1]
+        lefts = [0.45]
+    top = 0.95
+    for rows, width, left in zip(panels, widths, lefts):
+        height = min(0.16 + 0.28 * len(rows), 4.2)
+        _table(slide, left, top, width, height, rows, font_size=9 if len(panels) == 2 else 10)
+    if truncated:
+        note = (f"表格仅列前 {_QC_MAX_ROWS} 个样本，完整数据见 Excel 的 qc_summary / sexcheck sheet。"
+                if lang == "zh" else
+                f"Table lists the first {_QC_MAX_ROWS} samples; see the qc_summary / sexcheck sheets in the Excel file for all samples.")
+        _textbox(slide, 0.55, 4.75, 8.9, 0.35, note, font_size=9, color=C_MUTED)
+
+
 def build_sample_slide(prs: Presentation, sample_df: pd.DataFrame, chimeric_plot: str, notes: list[str], lang: str):
     slide = prs.slides.add_slide(prs.slide_layouts[6])
     slide.background.fill.solid()
@@ -1020,18 +1299,186 @@ def build_sample_dataframe(samples: list[str], paired_samples: list[str], single
 def write_file_inventory(output_path: str, analysis_dir: str, contrasts: List[str],
                          samples: List[str], paired_samples: List[str],
                          single_samples: List[str],
-                         intersection_data: Optional[Dict[str, List[str]]] = None) -> None:
-    """Write all result data to an Excel workbook.
+                         intersection_data: Optional[Dict[str, List[str]]] = None,
+                         function_contrasts: Optional[List[str]] = None) -> None:
+    """Write all result data to Excel workbook(s) without dropping rows.
 
-    Each result TSV/CSV file becomes a sheet with its full contents.
-    Intersection gene lists from Venn diagrams become additional sheets.
+    Every TSV/CSV/TXT input becomes a sheet with its full rows. Rows are split
+    into continuation sheets (``<name>_p2`` ...) when a sheet would exceed the
+    Excel row limit, and sheets spill into extra workbooks
+    (``<name>_part2.xlsx`` ...) when one workbook would exceed
+    EXCEL_MAX_FILE_MB. The first workbook keeps *output_path*.
     """
     import openpyxl
 
-    wb = openpyxl.Workbook()
+    logger.info(f"inventory: collecting result files under {analysis_dir}")
+    specs: List[dict] = []
 
-    ws = wb.active
-    ws.title = "Overview"
+    def _read_tsv_skip_comments(tsv_path: str) -> pd.DataFrame:
+        """Read a TSV skipping leading '#' comment lines (e.g. featureCounts banner)."""
+        if not tsv_path or not os.path.isfile(tsv_path):
+            return pd.DataFrame()
+        skip = 0
+        with open(tsv_path, encoding="utf-8", errors="ignore") as fh:
+            for line in fh:
+                if line.startswith("#"):
+                    skip += 1
+                else:
+                    break
+        return pd.read_csv(tsv_path, sep="\t", skiprows=skip, low_memory=False)
+
+    def _add_tsv(tsv_path: str, contrast: str = "", prefix: str = "",
+                 only_samples: Optional[List[str]] = None):
+        if not tsv_path or not os.path.isfile(tsv_path):
+            logger.warning(f"inventory: missing TSV, sheet skipped: {tsv_path}")
+            return
+        df = _read_tsv_skip_comments(tsv_path)
+        if df.empty:
+            logger.warning(f"inventory: empty TSV, sheet skipped: {tsv_path}")
+            return
+        if only_samples:
+            col = "sample_id" if "sample_id" in df.columns else df.columns[0]
+            kept = df[df[col].astype(str).isin(set(only_samples))]
+            if not kept.empty:
+                df = kept
+        specs.append({"kind": "table", "path": tsv_path, "prefix": prefix,
+                      "contrast": contrast, "df": df})
+
+    def _add_csv(csv_path: str, contrast: str = "", prefix: str = ""):
+        if not csv_path or not os.path.isfile(csv_path):
+            logger.warning(f"inventory: missing CSV, sheet skipped: {csv_path}")
+            return
+        df = safe_read_csv(csv_path)
+        if df.empty:
+            logger.warning(f"inventory: empty CSV, sheet skipped: {csv_path}")
+            return
+        specs.append({"kind": "table", "path": csv_path, "prefix": prefix,
+                      "contrast": contrast, "df": df})
+
+    def _add_text(txt_path: str, contrast: str = "", prefix: str = ""):
+        if not os.path.isfile(txt_path):
+            logger.warning(f"inventory: missing TXT, sheet skipped: {txt_path}")
+            return
+        with open(txt_path, encoding="utf-8") as f:
+            lines = [line.strip() for line in f]
+        specs.append({"kind": "text", "path": txt_path, "prefix": prefix,
+                      "contrast": contrast, "lines": lines, "header": "Feature"})
+
+    te_base = os.path.join(analysis_dir, "transcripts", "TE_chimeric")
+    _add_tsv(os.path.join(analysis_dir, "QC", "qc_summary", "qc_summary.tsv"),
+             only_samples=samples)
+    _add_tsv(os.path.join(analysis_dir, "QC", "sexcheck", "sexcheck.tsv"),
+             only_samples=samples)
+    _add_tsv(os.path.join(te_base, "TE_chimeric_sample_summary.tsv"))
+    _add_tsv(os.path.join(te_base, "TE_chimeric_group_summary.tsv"))
+    _add_tsv(os.path.join(te_base, "TE_chimeric_te_type_counts.tsv"))
+
+    genome = os.path.basename(analysis_dir) if analysis_dir else ""
+    _add_tsv(os.path.join(analysis_dir, "counts", "TEtranscripts", f"{genome}_TEcount.tsv"))
+    _add_tsv(os.path.join(analysis_dir, "counts", "TEtranscripts", f"{genome}_TEcount_name.tsv"))
+    _add_tsv(os.path.join(analysis_dir, "counts", "featureCounts", f"{genome}_featureCounts.tsv"))
+
+    _add_tsv(os.path.join(analysis_dir, "function", "gsva", "gsva_scores.tsv"))
+
+    fusion_base = os.path.join(analysis_dir, "fusion", "arriba_report")
+    _add_tsv(os.path.join(fusion_base, "per_sample_summary.tsv"))
+    _add_tsv(os.path.join(fusion_base, "recurrent_fusions.tsv"))
+    _add_tsv(os.path.join(fusion_base, "high_medium_confidence_fusions.tsv"))
+    _add_tsv(os.path.join(fusion_base, "inframe_fusions.tsv"))
+
+    for contrast in contrasts:
+        de_root = _resolve_de_root(os.path.join(analysis_dir, "diff_expression", contrast))
+        contrast_prefix = "{}.".format(contrast)
+        for fname in [
+            "{}TEcount_Gene.name.tsv".format(contrast_prefix),
+            "{}TEcount_TE.name.tsv".format(contrast_prefix),
+            "{}TEcount_Gene_TE.name.tsv".format(contrast_prefix),
+        ]:
+            _add_tsv(os.path.join(de_root, fname), contrast=contrast)
+
+    for contrast in (function_contrasts if function_contrasts is not None else contrasts):
+        func_dir = os.path.join(analysis_dir, "function", contrast)
+        _add_csv(os.path.join(func_dir, "go_up.csv"), contrast=contrast, prefix=contrast)
+        _add_csv(os.path.join(func_dir, "go_down.csv"), contrast=contrast, prefix=contrast)
+        _add_csv(os.path.join(func_dir, "kegg_up.csv"), contrast=contrast, prefix=contrast)
+        _add_csv(os.path.join(func_dir, "kegg_down.csv"), contrast=contrast, prefix=contrast)
+        _add_text(os.path.join(func_dir, "up_genes.txt"), contrast=contrast, prefix=contrast)
+        _add_text(os.path.join(func_dir, "down_genes.txt"), contrast=contrast, prefix=contrast)
+        _add_csv(os.path.join(func_dir, "GSEA", "TEcount_Gene_GSEA.csv"), contrast=contrast, prefix=contrast)
+
+    if intersection_data:
+        for sheet_name, feature_ids in intersection_data.items():
+            specs.append({"kind": "text", "path": None, "prefix": "",
+                          "contrast": "", "lines": list(feature_ids),
+                          "header": "Feature_Name", "explicit_title": sheet_name,
+                          "source": "Venn shared feature list"})
+
+    def _base_sheet_name(path: str, prefix: str = "") -> str:
+        """Sheet name from the source file stem (contrast-prefixed if needed).
+
+        Excel caps sheet names at 31 chars; when over budget the contrast part
+        is middle-elided so the file-type suffix stays visible.
+        """
+        stem = os.path.splitext(os.path.basename(path))[0]
+        if prefix and not stem.startswith(prefix):
+            stem = f"{prefix}.{stem}"
+        stem = sanitize_sheet_name(stem, 10**6)
+        if len(stem) > 31:
+            head, sep, rest = stem.partition(".")
+            budget = 31 - len(rest) - (1 if sep else 0)
+            if sep and budget >= 5:
+                keep = budget - 1
+                left = keep // 2
+                right = keep - left
+                stem = head[:left] + "~" + head[-right:] + "." + rest
+            else:
+                stem = stem[:31]
+        return sanitize_sheet_name(stem, 31)
+
+    # Split rows over Excel's per-sheet row limit instead of truncating.
+    sheet_jobs: List[dict] = []
+    for spec in specs:
+        contrast_rows = 1 if spec["contrast"] else 0
+        capacity = sheet_row_capacity(1 + contrast_rows)
+        if spec["kind"] == "text":
+            rows_total = split_lines(spec["lines"], capacity)
+        else:
+            rows_total = split_df_rows(spec["df"], capacity)
+        if len(rows_total) > 1:
+            logger.info(f"inventory: sheet for {os.path.basename(spec['path'])} exceeds "
+                        f"Excel row limit {EXCEL_MAX_ROWS}; split into {len(rows_total)} continuation sheets")
+        source = spec.get("source") or (
+            os.path.relpath(spec["path"], analysis_dir) if analysis_dir else spec["path"])
+        for part_index, chunk in enumerate(rows_total, 1):
+            if spec["kind"] == "text":
+                est_mb = estimate_lines_size_mb(chunk)
+                base = spec.get("explicit_title") or _base_sheet_name(spec["path"], spec["prefix"])
+            else:
+                est_mb = estimate_df_size_mb(chunk)
+                base = _base_sheet_name(spec["path"], spec["prefix"])
+            base = continuation_sheet_name(sanitize_sheet_name(base), part_index)
+            sheet_jobs.append({"kind": spec["kind"], "chunk": chunk, "est_mb": est_mb,
+                               "contrast": spec["contrast"], "base": base,
+                               "header": spec.get("header", "Feature"), "source": source})
+
+    logger.info(f"inventory: {len(specs)} files -> {len(sheet_jobs)} sheets, "
+                f"estimated {sum(j['est_mb'] for j in sheet_jobs):.1f} MB")
+    parts = plan_workbook_parts(sheet_jobs)
+    for idx, part in enumerate(parts, 1):
+        logger.info(f"inventory: workbook part {idx}: {len(part)} sheets, "
+                    f"estimated {sum(j['est_mb'] for j in part):.1f} MB"
+                    + (" (single sheet exceeds workbook budget)" if len(part) == 1 and part[0]["est_mb"] >= EXCEL_MAX_FILE_MB else ""))
+
+    # Assign sheet titles (unique within a workbook) and workbook per sheet.
+    for i, part in enumerate(parts, 1):
+        used: set = set()
+        wb_file = os.path.basename(part_path(output_path, i))
+        for job in part:
+            job["title"] = unique_sheet_name(job["base"], used)
+            job["workbook"] = wb_file
+
+    index_rows = [[job["title"], job["source"], job["workbook"]] for job in sheet_jobs]
+
     overview_rows = [
         ["Category", "Item", "Value"],
         ["Analysis", "analysis_dir", analysis_dir],
@@ -1042,152 +1489,47 @@ def write_file_inventory(output_path: str, analysis_dir: str, contrasts: List[st
         ["Analysis", "contrasts", ", ".join(contrasts)],
         ["Analysis", "samples", ", ".join(samples)],
     ]
-    for row in overview_rows:
-        ws.append(row)
-    ws.column_dimensions["A"].width = 12
-    ws.column_dimensions["B"].width = 18
-    ws.column_dimensions["C"].width = 60
 
-    def _safe_sheet_name(name: str) -> str:
-        """Excel sheet name: max 31 chars, no : \\ / ? * [ ]"""
-        for ch in ":\\/?*[]":
-            name = name.replace(ch, "_")
-        return name[:31]
+    for i, part in enumerate(parts, 1):
+        path = part_path(output_path, i)
+        wb = openpyxl.Workbook()
+        ws = wb.active
+        ws.title = "Overview"
+        for row in overview_rows:
+            ws.append(row)
+        ws.column_dimensions["A"].width = 12
+        ws.column_dimensions["B"].width = 18
+        ws.column_dimensions["C"].width = 60
 
-    _used_names: set = set()
+        for job in part:
+            ws_data = wb.create_sheet(job["title"])
+            if job["contrast"]:
+                ws_data.append([job["contrast"]])
+            if job["kind"] == "text":
+                ws_data.append([job["header"]])
+                for line in job["chunk"]:
+                    ws_data.append([line])
+                ws_data.column_dimensions["A"].width = 30
+                continue
+            df = job["chunk"]
+            ws_data.append(list(df.columns))
+            for _, row in df.iterrows():
+                ws_data.append([str(row[col]) if pd.notna(row[col]) else "" for col in df.columns])
+            for c_i, col in enumerate(df.columns, 1):
+                col_max = df[col].astype(str).str.len().max()
+                max_len = max(len(str(col)), 0 if pd.isna(col_max) else int(col_max))
+                ws_data.column_dimensions[openpyxl.utils.get_column_letter(c_i)].width = min(max_len + 2, 50)
 
-    def _unique_sheet_name(name: str) -> str:
-        """Ensure sheet name is unique and <= 31 chars, auto-number on conflict."""
-        base = _safe_sheet_name(name)
-        if base not in _used_names:
-            _used_names.add(base)
-            return base
-        for i in range(1, 100):
-            suffix = str(i)
-            candidate = base[: 31 - len(suffix)] + suffix
-            if candidate not in _used_names:
-                _used_names.add(candidate)
-                return candidate
-        return base
+        ws_idx = wb.create_sheet("SheetIndex")
+        ws_idx.append(["Sheet", "Source", "Workbook"])
+        for row in index_rows:
+            ws_idx.append(row)
+        ws_idx.column_dimensions["A"].width = 40
+        ws_idx.column_dimensions["B"].width = 70
+        ws_idx.column_dimensions["C"].width = 24
 
-    _MAX_ROWS = 5000
-
-    def _write_tsv_sheet(sheet_name: str, tsv_path: str, contrast: str = ""):
-        """Write a TSV file's contents to a new sheet (capped at 5000 rows).
-
-        If *contrast* is given, it is written as the first row before the data.
-        """
-        df = safe_read_tsv(tsv_path)
-        if df.empty:
-            return
-        if len(df) > _MAX_ROWS:
-            df = df.head(_MAX_ROWS)
-        ws_data = wb.create_sheet(_unique_sheet_name(sheet_name))
-        if contrast:
-            ws_data.append([contrast])
-        ws_data.append(list(df.columns))
-        for _, row in df.iterrows():
-            ws_data.append([str(row[col]) if pd.notna(row[col]) else "" for col in df.columns])
-        for i, col in enumerate(df.columns, 1):
-            col_max = df[col].astype(str).str.len().max()
-            max_len = max(len(str(col)), 0 if pd.isna(col_max) else int(col_max))
-            ws_data.column_dimensions[openpyxl.utils.get_column_letter(i)].width = min(max_len + 2, 50)
-
-    def _write_csv_sheet(sheet_name: str, csv_path: str, contrast: str = ""):
-        """Write a CSV file's contents to a new sheet (capped at 5000 rows).
-
-        If *contrast* is given, it is written as the first row before the data.
-        """
-        df = safe_read_csv(csv_path)
-        if df.empty:
-            return
-        if len(df) > _MAX_ROWS:
-            df = df.head(_MAX_ROWS)
-        ws_data = wb.create_sheet(_unique_sheet_name(sheet_name))
-        if contrast:
-            ws_data.append([contrast])
-        ws_data.append(list(df.columns))
-        for _, row in df.iterrows():
-            ws_data.append([str(row[col]) if pd.notna(row[col]) else "" for col in df.columns])
-        for i, col in enumerate(df.columns, 1):
-            col_max = df[col].astype(str).str.len().max()
-            max_len = max(len(str(col)), 0 if pd.isna(col_max) else int(col_max))
-            ws_data.column_dimensions[openpyxl.utils.get_column_letter(i)].width = min(max_len + 2, 50)
-
-    def _write_text_sheet(sheet_name: str, txt_path: str, contrast: str = ""):
-        """Write a text file (one item per line) to a new sheet.
-
-        If *contrast* is given, it is written as the first row before the data.
-        """
-        if not os.path.isfile(txt_path):
-            return
-        ws_data = wb.create_sheet(_unique_sheet_name(sheet_name))
-        if contrast:
-            ws_data.append([contrast])
-        ws_data.append(["Feature"])
-        with open(txt_path, encoding="utf-8") as f:
-            for line in f:
-                ws_data.append([line.strip()])
-        ws_data.column_dimensions["A"].width = 30
-
-    te_base = os.path.join(analysis_dir, "transcripts", "TE_chimeric")
-    _write_tsv_sheet("te_sample_summary", os.path.join(te_base, "TE_chimeric_sample_summary.tsv"))
-    _write_tsv_sheet("te_group_summary", os.path.join(te_base, "TE_chimeric_group_summary.tsv"))
-    _write_tsv_sheet("te_type_counts", os.path.join(te_base, "TE_chimeric_te_type_counts.tsv"))
-
-    genome = os.path.basename(analysis_dir) if analysis_dir else ""
-    tecount_path = os.path.join(analysis_dir, "counts", "TEtranscripts", f"{genome}_TEcount.tsv")
-    tecount_name_path = os.path.join(analysis_dir, "counts", "TEtranscripts", f"{genome}_TEcount_name.tsv")
-    if os.path.isfile(tecount_path) and os.path.getsize(tecount_path) < 10 * 1024 * 1024:
-        _write_tsv_sheet("tecount_matrix", tecount_path)
-    if os.path.isfile(tecount_name_path) and os.path.getsize(tecount_name_path) < 10 * 1024 * 1024:
-        _write_tsv_sheet("tecount_name_matrix", tecount_name_path)
-
-    fc_path = os.path.join(analysis_dir, "counts", "featureCounts", f"{genome}_featureCounts.tsv")
-    if os.path.isfile(fc_path) and os.path.getsize(fc_path) < 10 * 1024 * 1024:
-        _write_tsv_sheet("featurecounts_matrix", fc_path)
-
-    gsva_scores_path = os.path.join(analysis_dir, "function", "gsva", "gsva_scores.tsv")
-    if os.path.isfile(gsva_scores_path):
-        _write_tsv_sheet("gsva_scores", gsva_scores_path)
-
-    fusion_base = os.path.join(analysis_dir, "fusion", "arriba_report")
-    _write_tsv_sheet("fusion_summary", os.path.join(fusion_base, "per_sample_summary.tsv"))
-    _write_tsv_sheet("recurrent_fusions", os.path.join(fusion_base, "recurrent_fusions.tsv"))
-    _write_tsv_sheet("high_medium_fusions", os.path.join(fusion_base, "high_medium_confidence_fusions.tsv"))
-    _write_tsv_sheet("inframe_fusions", os.path.join(fusion_base, "inframe_fusions.tsv"))
-
-    for contrast in contrasts:
-        de_dir = os.path.join(analysis_dir, "diff_expression", contrast)
-        contrast_prefix = "{}.".format(contrast)
-        for fname, sheet_name in [
-            ("{}TEcount_Gene.name.tsv".format(contrast_prefix), "contrast_gene_name"),
-            ("{}TEcount_TE.name.tsv".format(contrast_prefix), "contrast_te_name"),
-            ("{}TEcount_Gene_TE.name.tsv".format(contrast_prefix), "contrast_gene_te_name"),
-        ]:
-            _write_tsv_sheet(sheet_name, os.path.join(de_dir, fname), contrast=contrast)
-
-
-    for contrast in contrasts:
-        func_dir = os.path.join(analysis_dir, "function", contrast)
-        _write_csv_sheet("func_go_up", os.path.join(func_dir, "go_up.csv"), contrast=contrast)
-        _write_csv_sheet("func_go_down", os.path.join(func_dir, "go_down.csv"), contrast=contrast)
-        _write_csv_sheet("func_kegg_up", os.path.join(func_dir, "kegg_up.csv"), contrast=contrast)
-        _write_csv_sheet("func_kegg_down", os.path.join(func_dir, "kegg_down.csv"), contrast=contrast)
-        _write_text_sheet("func_up_genes", os.path.join(func_dir, "up_genes.txt"), contrast=contrast)
-        _write_text_sheet("func_down_genes", os.path.join(func_dir, "down_genes.txt"), contrast=contrast)
-        _write_csv_sheet("func_gsea_csv", os.path.join(func_dir, "GSEA", "TEcount_Gene_GSEA.csv"), contrast=contrast)
-
-    if intersection_data:
-        for sheet_name, feature_ids in intersection_data.items():
-            ws_inter = wb.create_sheet(_unique_sheet_name(sheet_name))
-            ws_inter.append(["Feature_Name"])
-            for fid in feature_ids:
-                ws_inter.append([fid])
-            ws_inter.column_dimensions["A"].width = min(
-                max(len(str(f)) for f in feature_ids) + 2, 40)
-
-    wb.save(output_path)
+        wb.save(path)
+        logger.info(f"inventory: saved {path} ({len(part)} sheets, {os.path.getsize(path) / 1048576:.1f} MB)")
 
 
 def apply_deck_fonts(prs, latin: str = "Times New Roman", ea: str = "宋体") -> None:
@@ -1217,6 +1559,7 @@ def apply_deck_fonts(prs, latin: str = "Times New Roman", ea: str = "宋体") ->
 
 
 def main():
+    global logger
     ap = argparse.ArgumentParser(description="Generate RNAseq PPT report")
     ap.add_argument("--analysis-dir", required=True)
     ap.add_argument("--output", required=True)
@@ -1236,6 +1579,7 @@ def main():
                          "(venn_gene_up.png etc.). Empty: skip Venn slides.")
     ap.add_argument("--file-inventory", default="",
                     help="If set, write all input file paths to this Excel file")
+    ap.add_argument("--log", default="", help="Optional log file path")
     ap.add_argument("--dpi", type=int, default=300,
                     help="Figure resolution in dpi (default: 300)")
     ap.add_argument("-f", "--format", action="append", dest="formats", metavar="FMT",
@@ -1246,13 +1590,24 @@ def main():
     analysis_dir = os.path.abspath(args.analysis_dir)
     output = os.path.abspath(args.output)
     os.makedirs(os.path.dirname(output), exist_ok=True)
+    if args.log:
+        os.makedirs(os.path.dirname(os.path.abspath(args.log)), exist_ok=True)
+        logger = setup_logger(LOGGER_NAME, logging.INFO, log_file=args.log, stream=sys.stdout)
+    t0 = time.time()
+    logger.info(f"RNAseq_report start: analysis_dir={analysis_dir} output={output} "
+                f"n_samples={len(args.samples)} contrasts={args.contrasts}")
 
     contrast_dirs = [os.path.join(analysis_dir, "diff_expression", c) for c in args.contrasts if os.path.isdir(os.path.join(analysis_dir, "diff_expression", c))]
     if not contrast_dirs and os.path.isdir(os.path.join(analysis_dir, "diff_expression")):
         contrast_dirs = [os.path.join(analysis_dir, "diff_expression", d) for d in sorted(os.listdir(os.path.join(analysis_dir, "diff_expression"))) if os.path.isdir(os.path.join(analysis_dir, "diff_expression", d))]
 
+    if not contrast_dirs:
+        logger.warning(f"no diff_expression contrast directory found under {analysis_dir}")
+    logger.info(f"loading summaries: {len(contrast_dirs)} contrast dirs")
     group_map = load_group_map(contrast_dirs)
     te_sample_df = load_te_sample_summary(analysis_dir)
+    qc_df = load_qc_summary(analysis_dir, args.samples)
+    sex_df = load_sexcheck(analysis_dir, args.samples)
     te_group_df = load_te_group_summary(analysis_dir)
     te_type_df = load_te_type_counts(analysis_dir)
     fusion_df = load_fusion_summary(analysis_dir)
@@ -1265,6 +1620,9 @@ def main():
     if not func_contrast_dirs and os.path.isdir(func_base_dir):
         func_contrast_dirs = [os.path.join(func_base_dir, d) for d in sorted(os.listdir(func_base_dir)) if os.path.isdir(os.path.join(func_base_dir, d))]
     func_summaries = [load_function_summary(cdir) for cdir in func_contrast_dirs]
+    logger.info(f"loaded: qc={len(qc_df)} sexcheck={len(sex_df)} te_samples={len(te_sample_df)} "
+                f"differences={len(diff_summaries)} function={len(func_summaries)} "
+                f"fusions={len(fusion_df)}")
 
     pipeline_text = args.pipeline or "FASTQ -> TrimGalore/Cutadapt -> STAR/HISAT2 -> TEcount/StringTie/Arriba -> DESeq2 + GO/KEGG/GSEA -> RNAseq_report"
     title = args.title or t("title", args.lang)
@@ -1284,8 +1642,14 @@ def main():
 
     venn_intersections: Dict[str, List[str]] = {}
 
+    logger.info("building slides")
     build_title_slide(prs, title, subtitle, args.date, pipeline_text, args.lang)
     build_workflow_slide(prs, pipeline_text, args.lang)
+
+    if not qc_df.empty or not sex_df.empty:
+        build_qc_slide(prs, qc_df, sex_df, args.lang)
+    else:
+        logger.warning("QC/sexcheck tables empty; QC slide skipped")
 
     if not sample_df.empty and not te_sample_df.empty:
         chimeric_plot = plot_chimeric_ratio(te_sample_df, img_store)
@@ -1301,6 +1665,7 @@ def main():
         build_te_detail_slide(prs, analysis_dir, te_group_df, te_type_df, args.lang)
 
     if diff_summaries:
+        logger.info(f"building differential expression slides for {len(diff_summaries)} contrast(s)")
         de_plot = plot_de_counts(diff_summaries, img_store)
         build_de_summary_slide(prs, de_plot, diff_summaries, args.lang)
         for item in diff_summaries:
@@ -1311,6 +1676,7 @@ def main():
         build_fusion_slide(prs, analysis_dir, fusion_df, recurrent_df, args.lang)
 
     if func_summaries:
+        logger.info(f"building enrichment slides for {len(func_summaries)} contrast(s)")
         build_function_summary_slide(prs, func_summaries, args.lang)
         for item in func_summaries:
             if os.path.isfile(item["go_plot"]) or os.path.isfile(item["kegg_plot"]):
@@ -1334,14 +1700,19 @@ def main():
     prs.save(output)
     img_store.write_manifest()
     img_store.cleanup()
+    logger.info(f"saved report {output} ({len(prs.slides)} slides)")
 
     if args.file_inventory:
         inventory_path = os.path.abspath(args.file_inventory)
         os.makedirs(os.path.dirname(inventory_path), exist_ok=True)
-        write_file_inventory(inventory_path, analysis_dir, args.contrasts,
+        inventory_contrasts = [os.path.basename(c) for c in contrast_dirs]
+        inventory_func_contrasts = [os.path.basename(c) for c in func_contrast_dirs]
+        write_file_inventory(inventory_path, analysis_dir, inventory_contrasts,
                              args.samples, args.paired_samples, args.single_samples,
-                             venn_intersections)
+                             venn_intersections, inventory_func_contrasts)
+        logger.info(f"inventory written: {inventory_path}")
 
+    logger.info(f"RNAseq_report done in {time.time() - t0:.1f}s")
     print(output)
 
 

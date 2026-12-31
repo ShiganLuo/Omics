@@ -184,7 +184,7 @@ sexcheck.tsv 为全流程一张表（每样本一行），解析时整表读入�
 sexcheck 支持两种判型逻辑，由 `Params.sexcheck.data_type` 选择：
 
 - **DNA（默认）**：性染色体长度归一化覆盖度（reads/Mb）比值判型；XY=Y 有覆盖且比值低于阈值、XX=Y 近零或比值高、unknown=参考无 chrY 或落在模糊带。明细列 `sex_ratio_x_to_y`、`sex_x_reads_per_mb`、`sex_y_reads_per_mb`、`sex_x_mapped` 等。注意该指标对转录组数据无效（Y 基因表达稀疏，雄性样本也会落进 XX 区）。
-- **RNA**（`data_type: "RNA"`，LRtranscriptome 流程默认启用）：XIST + Y 连锁标记基因（默认 Ddx3y/Eif2s3y/Kdm5d/Uty/Usp9y，按 GTF `gene_name` 大小写不敏感匹配，`xist_gene`/`y_genes` 可覆盖）表达量判型。XY=`y_rpkm_sum >= y_min_rpkm` 且 `xist_rpkm < xist_min_rpkm`、XX=镜像条件、unknown=两者皆有/皆无、标记基因缺失或样本无 BAM。明细列 `sex_xist_rpkm`、`sex_y_rpkm_sum`、`sex_y_rpkm_max`、`sex_y_rpkm_detail`、`sex_total_mapped` 等；阈值 `y_min_rpkm`（默认 0.5）、`xist_min_rpkm`（默认 0.1）可调。
+- **RNA**（`data_type: "RNA"`，LRtranscriptome 流程默认启用）：XIST + Y 连锁标记基因表达量判型。Y 标记默认从该基因组 GTF 自动取 Y 染色体上不在 X 染色体上的蛋白编码基因（优先常用标志基因、上限 20 个、排除 SRY；`y_genes` 可显式覆盖，自动取不到时退回内置 Ddx3y/Eif2s3y/Kdm5d/Uty/Usp9y）。XY=`y_rpkm_sum >= y_min_rpkm` 且 `xist_rpkm < xist_min_rpkm`、XX=镜像条件、unknown=两者皆有/皆无、标记基因缺失或样本无 BAM。unknown 且标记完全无信号时回退到 X/Y 覆盖比（DNA 模式阈值）再判，`sex_sex_source` 列标明 `marker`/`coverage_fallback`/`none`。明细列 `sex_xist_rpkm`、`sex_y_rpkm_sum`、`sex_y_rpkm_max`、`sex_y_rpkm_detail`、`sex_ratio_x_to_y`、`sex_total_mapped` 等；阈值 `y_min_rpkm`（默认 0.5）、`xist_min_rpkm`（默认 0.1）可调。
 
 
 ## 指标登记规范（新增指标时）

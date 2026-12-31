@@ -229,6 +229,17 @@ def call_sex(table: pd.DataFrame, y_min_frac: float, ratio_threshold: float,
 
 DEFAULT_XIST_GENE = "xist"
 DEFAULT_Y_GENES = ("ddx3y", "eif2s3y", "kdm5d", "uty", "usp9y")
+# Broadly expressed Y-linked markers ranked first when auto-selecting from a
+# GTF; AUTO_MAX_Y_GENES caps the per-sample samtools count calls.
+PRIORITY_Y_GENES = (
+    "ddx3y", "eif2s3y", "kdm5d", "uty", "usp9y", "rps4y1", "rps4y2",
+    "eif1ay", "zfy", "zfy1", "zfy2", "tmsb4y", "nlgn4y", "tbl1y", "amely",
+    "prky",
+)
+# SRY is a sex-determining gene expressed mainly in germline; in somatic
+# RNA-seq it only adds mapping noise (e.g. mouse female Sry background).
+EXCLUDE_Y_GENES = {"sry"}
+AUTO_MAX_Y_GENES = 20
 _GTF_ATTR_RE = re.compile(r'(\S+)\s+"([^"]+)"')
 
 def merge_spans(spans: List[Tuple[str, int, int]]) -> List[Tuple[str, int, int]]:
@@ -321,6 +332,65 @@ def parse_marker_spans(gtf: str, xist_gene: str, y_genes: Sequence[str],
             logger.warning(f"marker gene '{g}' not found in {gtf}")
     return result
 
+def discover_y_specific_genes(gtf: str, x_hint: Optional[str] = None,
+                              y_hint: Optional[str] = None,
+                              logger=None) -> List[str]:
+    """Y-chromosome-specific gene names present in a GTF annotation.
+
+    Species-agnostic alternative to the fixed marker list: every gene
+    annotated on the Y chromosome but not on the X chromosome (pseudo-
+    autosomal genes sit on both and are excluded). Falls back to merging
+    ``transcript`` features when the GTF carries no ``gene`` rows.
+    """
+    if not os.path.isfile(gtf):
+        raise FileNotFoundError(f"GTF not found: {gtf}")
+    y_names = {y_hint} if y_hint else set(Y_NAMES)
+    x_names = {x_hint} if x_hint else set(X_NAMES)
+
+    def _scan(feature: str) -> Tuple[dict, set]:
+        on_y, on_x = {}, set()
+        with open(gtf) as fh:
+            for line in fh:
+                if line.startswith("#"):
+                    continue
+                fields = line.rstrip("\n").split("\t")
+                if len(fields) < 9 or fields[2] != feature:
+                    continue
+                chrom = fields[0]
+                if chrom not in y_names and chrom not in x_names:
+                    continue
+                attrs = dict(_GTF_ATTR_RE.findall(fields[8]))
+                name = (attrs.get("gene_name") or "").strip()
+                if not name:
+                    continue
+                if chrom in x_names:
+                    on_x.add(name.lower())
+                    continue
+                gene_type = (attrs.get("gene_type")
+                             or attrs.get("gene_biotype") or "").strip()
+                if gene_type and gene_type != "protein_coding":
+                    continue
+                on_y.setdefault(name, name)
+        return on_y, on_x
+
+    on_y, on_x = _scan("gene")
+    if not on_y:
+        on_y, on_x = _scan("transcript")
+    candidates = [n for low, n in sorted(on_y.items())
+                  if low not in on_x and low not in EXCLUDE_Y_GENES]
+    by_lower = {n.lower(): n for n in candidates}
+    priority = [by_lower[g] for g in PRIORITY_Y_GENES if g in by_lower]
+    rest = [n for n in candidates if n.lower() not in
+            {g.lower() for g in priority}]
+    y_specific = (priority + rest)[:AUTO_MAX_Y_GENES]
+    if logger is not None:
+        logger.info(
+            f"auto Y markers from {gtf}: {len(candidates)} Y-specific "
+            f"protein-coding genes, using {len(y_specific)} "
+            f"({', '.join(y_specific[:10]) or 'none'})")
+    return y_specific
+
+
 def count_bam_reads(bam: str, spans: List[Tuple[str, int, int]],
                     samtools: str = "samtools") -> int:
     """Count primary alignments overlapping the given spans via samtools.
@@ -368,7 +438,7 @@ def count_bam_reads(bam: str, spans: List[Tuple[str, int, int]],
 
 def build_expression_table(df: pd.DataFrame, bam_map: Dict[str, str],
                            spans_by_sample: Dict[str, Optional[Dict[str, List[Tuple[str, int, int]]]]],
-                           xist_gene: str, y_genes: Sequence[str],
+                           xist_gene: str, y_genes: Optional[Sequence[str]],
                            samtools: str, logger) -> pd.DataFrame:
     """Per-sample XIST / Y-marker expression metrics from BAM read counts.
 
@@ -389,8 +459,9 @@ def build_expression_table(df: pd.DataFrame, bam_map: Dict[str, str],
         has no annotation (metrics come out NA -> unknown).
     xist_gene : str
         XIST marker gene name (case-insensitive lookup in marker_spans).
-    y_genes : sequence of str
-        Y-linked marker gene names (case-insensitive lookup).
+    y_genes : sequence of str, or None
+        Y-linked marker gene names (case-insensitive lookup); None uses
+        every non-XIST marker parsed into the sample's spans (auto Y genes).
     samtools : str
         samtools executable name/path.
 
@@ -436,7 +507,11 @@ def build_expression_table(df: pd.DataFrame, bam_map: Dict[str, str],
             y_reads = None
         else:
             x_key = _find(marker_spans, xist_gene)
-            y_keys = [k for g in y_genes if (k := _find(marker_spans, g))]
+            if y_genes is None:
+                y_keys = [k for k in marker_spans
+                          if k.lower() != str(xist_gene).strip().lower()]
+            else:
+                y_keys = [k for g in y_genes if (k := _find(marker_spans, g))]
             if x_key is not None:
                 x_reads = count_bam_reads(bam, marker_spans[x_key], samtools)
                 x_rpkm = _rpkm(x_reads, marker_spans[x_key], total_mapped)
@@ -516,7 +591,9 @@ def parse_args(argv: Optional[List[str]] = None) -> argparse.Namespace:
     p.add_argument("-o", "--outdir", required=True,
                    help="Output directory (sexcheck.tsv + sexcheck.done)")
     p.add_argument("--ratio-xy-threshold", type=float, default=2.0,
-                   help="x/y coverage-ratio decision threshold (XX above band, XY below)")
+                   help="x/y coverage-ratio decision threshold (XX above band, "
+                        "XY below); also the boundary used by the RNA "
+                        "unknown-sample coverage fallback")
     p.add_argument("--x-chrom", default=None,
                    help="Explicit X contig name (from genome sex_chroms; "
                         "default: sniff chrX/X)")
@@ -547,9 +624,11 @@ def parse_args(argv: Optional[List[str]] = None) -> argparse.Namespace:
                    help="samtools executable for marker counting (RNA mode)")
     p.add_argument("-x", "--xist-gene", default=DEFAULT_XIST_GENE,
                    help=f"XIST marker gene name (default: {DEFAULT_XIST_GENE})")
-    p.add_argument("-y", "--y-genes", default=",".join(DEFAULT_Y_GENES),
-                   help="Comma-separated Y-linked marker gene names "
-                        f"(default: {','.join(DEFAULT_Y_GENES)})")
+    p.add_argument("-y", "--y-genes", default=None,
+                   help="Comma-separated Y-linked marker gene names, or 'auto' "
+                        "(default) to use every Y-specific gene found in the "
+                        "GTF; falls back to the built-in human/mouse list "
+                        f"({','.join(DEFAULT_Y_GENES)}) when auto finds none")
     p.add_argument("-m", "--y-min-rpkm", type=float, default=0.5,
                    help="RNA mode: Y-marker expression floor for the male "
                         "signal (default: 0.5)")
@@ -570,27 +649,50 @@ def main(argv: Optional[List[str]] = None) -> int:
     if df.empty:
         logger.error("empty idxstats input")
         return 1
-    y_genes = [g.strip() for g in args.y_genes.split(",") if g.strip()]
+    explicit_y = None
+    if args.y_genes and args.y_genes.strip().lower() != "auto":
+        explicit_y = [g.strip() for g in args.y_genes.split(",") if g.strip()]
     sample_genomes = {}
     for pair in args.sample_genome:
         if "=" in pair:
             s, g = pair.split("=", 1)
             sample_genomes[s] = g
+    sex_chroms_map = json.loads(args.sex_chroms_map) if args.sex_chroms_map else {}
 
-    def _resolve_spans(gtf_path: str) -> Optional[Dict[str, List[Tuple[str, int, int]]]]:
-        """Parse and validate marker spans for one GTF; None when unusable."""
+    def _marker_genes_for(gtf_path: str, genome: Optional[str]) -> List[str]:
+        """Y markers for one GTF: explicit CLI list, else auto Y-specific genes."""
+        if explicit_y:
+            return explicit_y
+        if genome is not None and genome in sex_chroms_map:
+            gxy = sex_chroms_map.get(genome) or (None, None)
+        else:
+            gxy = (args.x_chrom, args.y_chrom)
         try:
-            spans = parse_marker_spans(gtf_path, args.xist_gene, y_genes, logger)
+            auto = discover_y_specific_genes(gtf_path, gxy[0], gxy[1], logger)
+        except FileNotFoundError:
+            auto = []
+        if auto:
+            return auto
+        logger.warning(
+            f"no Y-specific genes found in {gtf_path}; falling back to "
+            f"built-in markers {','.join(DEFAULT_Y_GENES)}")
+        return list(DEFAULT_Y_GENES)
+
+    def _resolve_spans(gtf_path: str, genome: Optional[str] = None):
+        """Parse and validate marker spans for one GTF; None when unusable."""
+        y_list = _marker_genes_for(gtf_path, genome)
+        try:
+            spans = parse_marker_spans(gtf_path, args.xist_gene, y_list, logger)
         except FileNotFoundError as e:
             logger.warning(f"{e} (config key genome.gtf / genome.gtf_map)")
             return None
         found = {k.lower() for k in spans}
         if (args.xist_gene.strip().lower() not in found
-                or not any(g.lower() in found for g in y_genes)):
+                or not any(g.lower() in found for g in y_list)):
             logger.warning(
                 f"marker genes missing from {gtf_path} (need {args.xist_gene} "
-                f"plus one of {y_genes}); override with --xist-gene/--y-genes "
-                "or fix the annotation")
+                f"plus one of {y_list[:8]}); override with --xist-gene/"
+                "--y-genes or fix the annotation")
             return None
         return spans
 
@@ -611,7 +713,7 @@ def main(argv: Optional[List[str]] = None) -> int:
         spans_by_sample: Dict[str, Optional[Dict[str, List[Tuple[str, int, int]]]]] = {}
         if gtf_map:
             spans_by_genome: Dict[str, Optional[Dict[str, List[Tuple[str, int, int]]]]] = {
-                g: _resolve_spans(str(p)) for g, p in gtf_map.items()}
+                g: _resolve_spans(str(p), g) for g, p in gtf_map.items()}
             for s in sorted(set(df["sample"])):
                 genome = sample_genomes.get(str(s))
                 if genome is None:
@@ -628,14 +730,59 @@ def main(argv: Optional[List[str]] = None) -> int:
                 spans_by_sample[str(s)] = spans
         try:
             table = build_expression_table(df, bam_map, spans_by_sample,
-                                           args.xist_gene, y_genes,
+                                           args.xist_gene, None,
                                            args.samtools, logger)
         except (RuntimeError, ValueError) as e:
             logger.error(str(e))
             return 1
         table = call_sex_rna(table, args.y_min_rpkm, args.xist_min_rpkm, logger)
+        table = table.reset_index(drop=True)
+        cov_table = build_table(df, args.x_chrom, args.y_chrom,
+                                sex_chroms_map=sex_chroms_map,
+                                sample_genomes=sample_genomes)
+        if not cov_table.empty:
+            cov_table = call_sex(cov_table, args.y_min_frac,
+                                 args.ratio_xy_threshold, logger)
+            cov_map = {str(rec["sample_id"]): rec
+                       for rec in cov_table.to_dict("records")}
+        else:
+            cov_map = {}
+        sources: List[str] = []
+        ratios: List[str] = []
+
+        def _below_floor(value, floor: float) -> bool:
+            if value == "NA":
+                return True
+            try:
+                return float(value) < floor
+            except (TypeError, ValueError):
+                return True
+
+        for i, rec in enumerate(table.to_dict("records")):
+            sid = str(rec["sample_id"])
+            cov = cov_map.get(sid, {})
+            ratio = cov.get("ratio_x_to_y", "NA")
+            ratios.append(ratio)
+            if rec["sex"] == "unknown":
+                # Coverage fallback only when the marker panel has no signal
+                # at all (both XIST and Y below floors). Conflicting signals
+                # (both present) stay unknown — coverage cannot arbitrate.
+                both_absent = (_below_floor(rec["xist_rpkm"], args.xist_min_rpkm)
+                               and _below_floor(rec["y_rpkm_sum"], args.y_min_rpkm))
+                cov_call = cov.get("sex", "unknown")
+                if both_absent and cov_call in ("XX", "XY"):
+                    table.at[i, "sex"] = cov_call
+                    sources.append("coverage_fallback")
+                    logger.info(
+                        f"{sid}: marker call unknown -> coverage fallback "
+                        f"{cov_call} (x/y ratio {ratio})")
+                else:
+                    sources.append("none")
+            else:
+                sources.append("marker")
+        table["sex_source"] = sources
+        table["ratio_x_to_y"] = ratios
     else:
-        sex_chroms_map = json.loads(args.sex_chroms_map) if args.sex_chroms_map else {}
         table = build_table(df, args.x_chrom, args.y_chrom,
                             sex_chroms_map=sex_chroms_map,
                             sample_genomes=sample_genomes)

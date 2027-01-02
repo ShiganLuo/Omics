@@ -4597,6 +4597,12 @@ def runLRtranscriptome(
     2. StringTie assembly (long-read mode, -L)
     3. StringTie merge (merge transcripts across samples)
     4. StringTie quantification (-e -B -L, re-estimate with merged GTF)
+    5. IsoQuant isoform discovery and quantification (reference-based gene/transcript
+       counts + TPM, novel transcript models, exon/splice-junction/intron-retention
+       counts, polyA prediction; Params.isoquant.enabled gates the step)
+    6. SQANTI3 QC/classification of the IsoQuant transcript models (FSM/ISM/NIC/NNC
+       categories + junction/QC tables; Params.sqanti3.enabled gates the step,
+       input overridable via Params.sqanti3.transcripts_gtf)
 
     Supports both PacBio (map-hifi) and ONT (map-ont) sequencing data.
     """
@@ -4628,6 +4634,25 @@ def runLRtranscriptome(
         for sample_id in samples:
             outfiles.append(f"{outdir}/quantification/{sample_id}/{sample_id}.gene_abund.tab")
             outfiles.append(f"{outdir}/quantification/{sample_id}/{sample_id}.quant.gtf")
+
+    if _enabled(datajson, "isoquant"):
+        iso_prefix = (datajson.get("Params", {}).get("isoquant") or {}).get("prefix") or "isoquant"
+        iso_sub = f"{outdir}/isoquant/{iso_prefix}"
+        outfiles.append(f"{iso_sub}/{iso_prefix}.transcript_models.gtf")
+        outfiles.append(f"{iso_sub}/{iso_prefix}.extended_annotation.gtf")
+        outfiles.append(f"{iso_sub}/{iso_prefix}.gene_grouped_file_name_counts.tsv")
+        outfiles.append(f"{iso_sub}/{iso_prefix}.transcript_grouped_file_name_counts.tsv")
+        outfiles.append(f"{iso_sub}/{iso_prefix}.gene_grouped_file_name_tpm.tsv")
+        outfiles.append(f"{iso_sub}/{iso_prefix}.transcript_grouped_file_name_tpm.tsv")
+        outfiles.append(f"{iso_sub}/{iso_prefix}.summary_stats.json")
+
+    if _enabled(datajson, "sqanti3"):
+        sq3_prefix = (datajson.get("Params", {}).get("sqanti3") or {}).get("prefix") or "sqanti3"
+        sq3_sub = f"{outdir}/sqanti3"
+        outfiles.append(f"{sq3_sub}/{sq3_prefix}_classification.txt")
+        outfiles.append(f"{sq3_sub}/{sq3_prefix}_corrected.gtf")
+        outfiles.append(f"{sq3_sub}/{sq3_prefix}_corrected.fasta")
+        outfiles.append(f"{sq3_sub}/{sq3_prefix}_junctions.txt")
 
     datajson["sample_params"]["samples"] = samples
     outfiles.append(f"{outdir}/QC/sexcheck/sexcheck.tsv")

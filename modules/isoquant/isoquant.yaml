@@ -1,0 +1,7 @@
+name: isoquant
+channels:
+  - conda-forge
+  - bioconda
+dependencies:
+  - python=3.12
+  - isoquant=4.2.0

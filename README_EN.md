@@ -171,7 +171,7 @@ Add `--dry-run` first to review the jobs before letting it run. To sanity-check 
 | --- | --- | --- | --- |
 | Transcriptomics | `RNAseq` | Bulk transcriptomics (quantification, differential analysis, fusion genes, variant calling) | count matrix, TE expression, DESeq2 differential analysis, GO/KEGG/GSEA enrichment, fusion genes (arriba), germline SNV/INDEL, transcript assembly (StringTie), HTML report |
 | Transcriptomics | `ncRNAseq` | Non-coding RNA analysis (incl. tailer and small RNA) | demultiplexer, trim_galore, hisat2/star alignment, gatk dedup, small RNA extraction, star 3pass, tailer analysis, ncRNA expression |
-| Transcriptomics | `LRtranscriptome` | Long-read transcriptome analysis | minimap2 alignment, quantification (skippable) |
+| Transcriptomics | `LRtranscriptome` | Long-read transcriptome analysis | minimap2 alignment, StringTie long-read assembly/merge/quantification (skippable), IsoQuant isoform discovery & quantification (count/TPM matrices, novel isoform GTF, exon/splice/intron-retention counts), SQANTI3 isoform structural classification & QC (FSM/ISM/NIC/NNC, classification/junctions/corrected GTF) |
 | Transcriptomics | `CoCulture` | Co-culture sample analysis (species separation + TE expression) | SOAPnuke QC, hisat2 alignment, ngs_disambiguate species separation, TEtranscripts quantification |
 | Epigenetics / modification | `MERIP` | MeRIP-seq / m6A-seq analysis | deduped BAM, peak results, IGV visualization |
 | Epigenetics / modification | `CLIP` | iCLIP / CLIP-seq analysis | QC, alignment, PureCLIP, bedGraph / bigWig, IGV pages |

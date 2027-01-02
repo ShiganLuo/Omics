@@ -10,6 +10,25 @@
       "logdir": "logs"
     },
     "skip_quant": false,
+    "isoquant": {
+      "enabled": true,
+      "prefix": "isoquant",
+      "data_type": "nanopore",
+      "stranded": "none",
+      "analysis": "quantification transcript_discovery exon_quantification",
+      "complete_genedb": true,
+      "fl_data": false,
+      "polya_trimmed": "none",
+      "extra": ""
+    },
+    "sqanti3": {
+      "enabled": true,
+      "prefix": "sqanti3",
+      "report": "html",
+      "include_ORF": false,
+      "lenient": false,
+      "extra": ""
+    },
     "minimap2": {
       "preset": "map-ont",
       "extra": ""
@@ -55,6 +74,8 @@
     "env_dir": "/data/16T/Database/env",
     "minimap2": "/data/16T/Database/env/minimap2/minimap2.sif",
     "StringTie": "/data/16T/Database/env/StringTie/StringTie.sif",
+    "isoquant": "/data/16T/Database/env/isoquant/isoquant.sif",
+    "sqanti3": "/data/16T/Database/env/sqanti3/sqanti3.sif",
     "sexcheck": "/data/16T/Database/env/fragment_size/fragment_size.sif",
     "qc_summary": "/data/16T/Database/env/report/report.sif"
   },
@@ -126,12 +147,29 @@
         "min_mem_mb": 8000,
         "max_mem_mb": 200000
       }
+    },
+    "isoquant_run": {
+      "threads": 16,
+      "mem_mb": 32000,
+      "scale": {
+        "size_metric": "bam_mb",
+        "ref_input_size": 500,
+        "fixed_frac": 0.2,
+        "min_mem_mb": 16000,
+        "max_mem_mb": 300000
+      }
+    },
+    "sqanti3_qc": {
+      "threads": 8,
+      "mem_mb": 32000
     }
   },
   "Procedure": {
     "minimap2": null,
     "samtools": null,
-    "stringtie": null
+    "stringtie": null,
+    "isoquant": null,
+    "sqanti3": null
   },
   "outfiles": [],
   "ROOT_DIR": null,

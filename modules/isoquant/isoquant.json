@@ -1,0 +1,29 @@
+{
+  "indir": "input",
+  "outdir": "output",
+  "logdir": "logs",
+  "samples": [],
+  "upstream_indir": null,
+  "Procedure": {
+    "isoquant": null
+  },
+  "Params": {
+    "isoquant": {
+      "prefix": "isoquant",
+      "data_type": "nanopore",
+      "stranded": "none",
+      "analysis": "quantification transcript_discovery exon_quantification",
+      "complete_genedb": true,
+      "fl_data": false,
+      "polya_trimmed": "none",
+      "extra": ""
+    }
+  },
+  "genome": {
+    "fasta": null,
+    "gtf": null
+  },
+  "env": {
+    "isoquant": "/data/16T/Database/env/isoquant/isoquant.sif"
+  }
+}

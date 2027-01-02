@@ -170,7 +170,7 @@ python workflow/Omics/run.py -m data/meta/fastq -w scRNAseq -o output \
 | --- | --- | --- | --- |
 | 转录组 | `RNAseq` | 常规转录组综合分析（表达定量、差异分析、融合基因、变异检测） | count 矩阵、TE 表达结果、DESeq2 差异分析、GO/KEGG/GSEA 富集、融合基因（arriba）、胚系 SNV/INDEL、转录本组装（StringTie）、HTML 报告 |
 | 转录组 | `ncRNAseq` | 非编码 RNA 分析（含 tailer 和小 RNA） | demultiplexer、trim_galore、hisat2/star 比对、gatk dedup、small RNA 提取、star 3pass、tailer 分析、ncRNA 表达量 |
-| 转录组 | `LRtranscriptome` | 长读长转录组分析 | minimap2 比对、表达定量（可跳过） |
+| 转录组 | `LRtranscriptome` | 长读长转录组分析 | minimap2 比对、StringTie 长读长组装/合并/定量（可跳过）、IsoQuant 异构体发现与定量（计数/TPM 矩阵、新异构体 GTF、外显子/剪接/内含子保留计数）、SQANTI3 异构体结构分类与 QC（FSM/ISM/NIC/NNC、classification/junctions/修正 GTF） |
 | 转录组 | `CoCulture` | 共培养样本分析（物种分离 + TE 表达） | SOAPnuke QC、hisat2 比对、ngs_disambiguate 物种分离、TEtranscripts 表达定量 |
 | 表观/修饰 | `MERIP` | MeRIP-seq / m6A-seq 分析 | dedup BAM、peak 结果、IGV 可视化 |
 | 表观/修饰 | `CLIP` | iCLIP / CLIP-seq 分析 | 质控、比对、PureCLIP、bedGraph / bigWig、IGV 页面 |

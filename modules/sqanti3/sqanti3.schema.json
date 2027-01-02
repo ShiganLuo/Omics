@@ -1,0 +1,97 @@
+{
+  "outdir": {
+    "type": "str",
+    "nullable": true,
+    "required": true
+  },
+  "logdir": {
+    "type": "str",
+    "nullable": true,
+    "required": true
+  },
+  "transcripts_gtf": {
+    "type": "str",
+    "nullable": true,
+    "required": true
+  },
+  "Procedure": {
+    "type": "dict",
+    "nullable": true,
+    "required": false,
+    "properties": {
+      "sqanti3": {
+        "type": "str",
+        "nullable": true,
+        "required": false
+      }
+    }
+  },
+  "Params": {
+    "type": "dict",
+    "nullable": true,
+    "required": false,
+    "properties": {
+      "sqanti3": {
+        "type": "dict",
+        "nullable": true,
+        "required": false,
+        "properties": {
+          "prefix": {
+            "type": "str",
+            "nullable": true,
+            "required": false
+          },
+          "report": {
+            "type": "str",
+            "nullable": true,
+            "required": false
+          },
+          "include_ORF": {
+            "type": "bool",
+            "nullable": true,
+            "required": false
+          },
+          "lenient": {
+            "type": "bool",
+            "nullable": true,
+            "required": false
+          },
+          "extra": {
+            "type": "str",
+            "nullable": true,
+            "required": false
+          }
+        }
+      }
+    }
+  },
+  "genome": {
+    "type": "dict",
+    "nullable": true,
+    "required": false,
+    "properties": {
+      "fasta": {
+        "type": "str",
+        "nullable": true,
+        "required": false
+      },
+      "gtf": {
+        "type": "str",
+        "nullable": true,
+        "required": false
+      }
+    }
+  },
+  "env": {
+    "type": "dict",
+    "nullable": true,
+    "required": false,
+    "properties": {
+      "sqanti3": {
+        "type": "str",
+        "nullable": true,
+        "required": false
+      }
+    }
+  }
+}

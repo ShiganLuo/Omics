@@ -1,0 +1,122 @@
+{
+  "indir": {
+    "type": "str",
+    "nullable": true,
+    "required": true
+  },
+  "outdir": {
+    "type": "str",
+    "nullable": true,
+    "required": true
+  },
+  "logdir": {
+    "type": "str",
+    "nullable": true,
+    "required": true
+  },
+  "samples": {
+    "type": "list",
+    "nullable": true,
+    "required": false
+  },
+  "upstream_indir": {
+    "type": "str",
+    "nullable": true,
+    "required": false
+  },
+  "Procedure": {
+    "type": "dict",
+    "nullable": true,
+    "required": false,
+    "properties": {
+      "isoquant": {
+        "type": "str",
+        "nullable": true,
+        "required": false
+      }
+    }
+  },
+  "Params": {
+    "type": "dict",
+    "nullable": true,
+    "required": false,
+    "properties": {
+      "isoquant": {
+        "type": "dict",
+        "nullable": true,
+        "required": false,
+        "properties": {
+          "prefix": {
+            "type": "str",
+            "nullable": true,
+            "required": false
+          },
+          "data_type": {
+            "type": "str",
+            "nullable": true,
+            "required": false
+          },
+          "stranded": {
+            "type": "str",
+            "nullable": true,
+            "required": false
+          },
+          "analysis": {
+            "type": "str",
+            "nullable": true,
+            "required": false
+          },
+          "complete_genedb": {
+            "type": "bool",
+            "nullable": true,
+            "required": false
+          },
+          "fl_data": {
+            "type": "bool",
+            "nullable": true,
+            "required": false
+          },
+          "polya_trimmed": {
+            "type": "str",
+            "nullable": true,
+            "required": false
+          },
+          "extra": {
+            "type": "str",
+            "nullable": true,
+            "required": false
+          }
+        }
+      }
+    }
+  },
+  "genome": {
+    "type": "dict",
+    "nullable": true,
+    "required": false,
+    "properties": {
+      "fasta": {
+        "type": "str",
+        "nullable": true,
+        "required": false
+      },
+      "gtf": {
+        "type": "str",
+        "nullable": true,
+        "required": false
+      }
+    }
+  },
+  "env": {
+    "type": "dict",
+    "nullable": true,
+    "required": false,
+    "properties": {
+      "isoquant": {
+        "type": "str",
+        "nullable": true,
+        "required": false
+      }
+    }
+  }
+}

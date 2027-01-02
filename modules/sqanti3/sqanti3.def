@@ -1,0 +1,39 @@
+# Auto-generated Apptainer definition file for sqanti3 conda environment
+# Source YAML: sqanti3.yaml
+# Build: apptainer build sqanti3.sif sqanti3.def
+# Or:   apptainer build <output.sif> <def_file>
+# Backend: micromamba
+# Install mode: explicit spec sqanti3.spec.txt
+
+Bootstrap: docker
+From: docker.1ms.run/mambaorg/micromamba:latest
+
+%files
+    sqanti3.spec.txt /opt/conda/sqanti3.spec.txt
+
+%post
+    /bin/bash << 'ENDOFSCRIPT'
+    set -euo pipefail
+    export MAMBA_ROOT_PREFIX="/opt/conda"
+    micromamba create -y -p /opt/conda/envs/sqanti3 -f /opt/conda/sqanti3.spec.txt < /dev/null
+    micromamba clean -afy
+    rm /opt/conda/sqanti3.spec.txt
+
+    echo 'export PATH="/opt/conda/envs/sqanti3/bin:$PATH"' >> /etc/profile.d/conda_sqanti3.sh
+    echo 'export CONDA_DEFAULT_ENV=sqanti3' >> /etc/profile.d/conda_sqanti3.sh
+ENDOFSCRIPT
+
+%environment
+    export PATH="/opt/conda/envs/sqanti3/bin:$PATH"
+    export CONDA_DEFAULT_ENV=sqanti3
+
+%runscript
+    exec "$@"
+
+%labels
+    Author genomestability
+    EnvName sqanti3
+
+%help
+    Apptainer image for conda environment 'sqanti3'.
+    Generated from sqanti3.yaml.

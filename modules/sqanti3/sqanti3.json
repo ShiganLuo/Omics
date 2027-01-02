@@ -1,0 +1,24 @@
+{
+  "outdir": "output",
+  "logdir": "logs",
+  "transcripts_gtf": null,
+  "Procedure": {
+    "sqanti3": null
+  },
+  "Params": {
+    "sqanti3": {
+      "prefix": "sqanti3",
+      "report": "html",
+      "include_ORF": false,
+      "lenient": false,
+      "extra": ""
+    }
+  },
+  "genome": {
+    "fasta": null,
+    "gtf": null
+  },
+  "env": {
+    "sqanti3": "/data/16T/Database/env/sqanti3/sqanti3.sif"
+  }
+}

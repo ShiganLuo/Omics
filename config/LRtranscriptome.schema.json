@@ -114,6 +114,34 @@
             "required": false
           }
         }
+      },
+      "isoquant_run": {
+        "type": "dict",
+        "required": false,
+        "properties": {
+          "threads": {
+            "type": "int",
+            "required": false
+          },
+          "mem_mb": {
+            "type": "int",
+            "required": false
+          }
+        }
+      },
+      "sqanti3_qc": {
+        "type": "dict",
+        "required": false,
+        "properties": {
+          "threads": {
+            "type": "int",
+            "required": false
+          },
+          "mem_mb": {
+            "type": "int",
+            "required": false
+          }
+        }
       }
     }
   },
@@ -170,6 +198,82 @@
           "path": "dir",
           "required": true,
           "nullable": false
+        }
+      }
+    },
+    "isoquant": {
+      "type": "dict",
+      "required": false,
+      "properties": {
+        "enabled": {
+          "type": "bool",
+          "required": false
+        },
+        "prefix": {
+          "type": "str",
+          "required": false
+        },
+        "data_type": {
+          "type": "str",
+          "required": false
+        },
+        "stranded": {
+          "type": "str",
+          "required": false
+        },
+        "analysis": {
+          "type": "str",
+          "required": false
+        },
+        "complete_genedb": {
+          "type": "bool",
+          "required": false
+        },
+        "fl_data": {
+          "type": "bool",
+          "required": false
+        },
+        "polya_trimmed": {
+          "type": "str",
+          "required": false
+        },
+        "extra": {
+          "type": "str",
+          "required": false
+        }
+      }
+    },
+    "sqanti3": {
+      "type": "dict",
+      "required": false,
+      "properties": {
+        "enabled": {
+          "type": "bool",
+          "required": false
+        },
+        "prefix": {
+          "type": "str",
+          "required": false
+        },
+        "report": {
+          "type": "str",
+          "required": false
+        },
+        "include_ORF": {
+          "type": "bool",
+          "required": false
+        },
+        "lenient": {
+          "type": "bool",
+          "required": false
+        },
+        "transcripts_gtf": {
+          "type": "str",
+          "required": false
+        },
+        "extra": {
+          "type": "str",
+          "required": false
         }
       }
     }

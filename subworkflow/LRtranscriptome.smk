@@ -151,3 +151,63 @@ if not skip_quant:
     logger.info(f"longread_quant_config: {longread_quant_config}")
     use rule stringtie_lr_quant from longread_quant as LRtranscriptome_stringtie_quant
     use rule stringtie_lr_result from longread_quant as LRtranscriptome_quant_result
+
+enable_isoquant = config.get("Params", {}).get("isoquant", {}).get("enabled", True)
+if enable_isoquant:
+    isoquant_config = {
+        "resources": config.get("resources", {}),
+        "indir": minimap2_config["outdir"],
+        "upstream_indir": minimap2_config["outdir"],
+        "outdir": f"{outdir}/isoquant",
+        "logdir": logdir,
+        "samples": samples,
+        "ROOT_DIR": ROOT_DIR,
+        "OUTDIR_ROOT": outdir,
+        "env": config.get("env", {}),
+        "Procedure": {
+            "isoquant": config.get("Procedure", {}).get("isoquant") or "isoquant"
+        },
+        "Params": {
+            "isoquant": config.get("Params", {}).get("isoquant", {})
+        },
+        "genome": {
+            "fasta": genome_ref.get("fasta"),
+            "gtf": genome_ref.get("gtf")
+        },
+    }
+    module isoquant:
+        snakefile: "../modules/isoquant/isoquant.smk"
+        config: isoquant_config
+    logger.info(f"isoquant_config: {isoquant_config}")
+    use rule isoquant_run from isoquant as LRtranscriptome_isoquant_run
+    use rule isoquant_result from isoquant as LRtranscriptome_isoquant_result
+
+enable_sqanti3 = config.get("Params", {}).get("sqanti3", {}).get("enabled", True)
+if enable_sqanti3:
+    iso_prefix = config.get("Params", {}).get("isoquant", {}).get("prefix") or "isoquant"
+    sq3_params = dict(config.get("Params", {}).get("sqanti3", {}) or {})
+    sq3_transcripts = sq3_params.get("transcripts_gtf") or \
+        f"{outdir}/isoquant/{iso_prefix}/{iso_prefix}.transcript_models.gtf"
+    sqanti3_config = {
+        "resources": config.get("resources", {}),
+        "outdir": f"{outdir}/sqanti3",
+        "logdir": logdir,
+        "transcripts_gtf": sq3_transcripts,
+        "ROOT_DIR": ROOT_DIR,
+        "OUTDIR_ROOT": outdir,
+        "env": config.get("env", {}),
+        "Procedure": {
+            "sqanti3": config.get("Procedure", {}).get("sqanti3") or "sqanti3_qc.py"
+        },
+        "Params": {"sqanti3": sq3_params},
+        "genome": {
+            "fasta": genome_ref.get("fasta"),
+            "gtf": genome_ref.get("gtf")
+        },
+    }
+    module sqanti3:
+        snakefile: "../modules/sqanti3/sqanti3.smk"
+        config: sqanti3_config
+    logger.info(f"sqanti3_config: {sqanti3_config}")
+    use rule sqanti3_qc from sqanti3 as LRtranscriptome_sqanti3_qc
+    use rule sqanti3_result from sqanti3 as LRtranscriptome_sqanti3_result

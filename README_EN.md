@@ -508,6 +508,16 @@ If a workflow has no corresponding test meta file, `run.py` skips it with a warn
 - `--key=value`
 - Nested fields: `--Params.trim_galore.quality 10`
 
+### Genome source and priority (`organism` vs `genome.default`)
+
+Every workflow resolves its reference genome through one helper, `node._resolve_genome_ref`, with this priority:
+
+1. An explicit `genome.default` (written in the config JSON, or overridden from the CLI with `--genome.default GRCh38`);
+2. The meta `organism` column (used when all samples share one organism; several organisms log a warning and the first one wins);
+3. Neither available: the run fails with an error telling you to fill in the config or the meta.
+
+The config templates ship `genome.default` as `null`, so by default the genome follows the meta `organism`. The resolved value is written to `<outdir>/<WF>/raw.json` as `genome.default`, with `genome.default_source` recording where it came from (`config` / `meta`). `CoCulture` (fixed dual genome) and `spatial_transcriptomics` (no reference genome) are exempt from this resolution.
+
 ### Execution status callback (BI platform)
 
 When the pipeline finishes or terminates abnormally, `run.py` sends one status message to the BI platform execution callback endpoint (POST, no login, authenticated by a per-execution token):

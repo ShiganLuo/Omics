@@ -244,7 +244,7 @@
     }
   },
   "genome": {
-    "default": "GRCh38",
+    "default": null,
     "references": {
       "GRCh38": {
         "fasta": "/data/16T/Database/Reference/human/GENCODE/GRCh38/GRCh38.primary_assembly.genome.fa",

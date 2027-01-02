@@ -488,8 +488,8 @@
     "properties": {
       "default": {
         "type": "str",
-        "nullable": false,
-        "required": true
+        "nullable": true,
+        "required": false
       },
       "references": {
         "type": "object",

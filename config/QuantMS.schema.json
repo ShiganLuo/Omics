@@ -814,6 +814,12 @@
     }
   },
   "genome": {
+
+    "default": {
+      "type": "str",
+      "nullable": true,
+      "required": false
+    },
     "fasta": {
       "type": "null",
       "nullable": true,

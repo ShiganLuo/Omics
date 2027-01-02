@@ -493,7 +493,7 @@
     }
   },
   "genome": {
-    "default": "GRCm39",
+    "default": null,
     "references": {
       "GRCm39": {
         "fasta": "/data/16T/Database/Reference/mouse/GENCODE/GRCm39/GRCm39.primary_assembly.genome.fa",

@@ -1511,7 +1511,7 @@ class MetadataUtils:
             self.samples_dict[sample_id].fastq_dir = str(fastq_dir)
             self.samples_dict[sample_id].sample_prefix = sample_prefix
 
-            for col in ("organism", "tissue"):
+            for col in ("tissue",):
                 if col in df.columns:
                     setattr(self.samples_dict[sample_id], col, row[col])
             self.samples_dict[sample_id].design, self.samples_dict[sample_id].group = self._parse_design(

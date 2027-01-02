@@ -619,7 +619,7 @@
     }
   },
   "genome": {
-    "default": "GRCm39",
+    "default": null,
     "references": {
       "GRCh38": {
         "fasta": "/data/16T/Database/Reference/human/GENCODE/GRCh38/GRCh38.primary_assembly.genome.fa",
@@ -730,6 +730,55 @@
           "X": "chrX",
           "Y": "chrY",
           "MT": "chrMT"
+        }
+      },
+      "T2T_mhaESC_v1.5": {
+        "fasta": "/data/16T/Database/Reference/mouse/NCBI/T2T_mhaESC_v1.5/GCA_056825265.1_T2T_mhaESC_v1.5_genomic.fa",
+        "subtel_ref": null,
+        "pbmm2_index": "/data/16T/Database/Reference/mouse/NCBI/T2T_mhaESC_v1.5/GCA_056825265.1_T2T_mhaESC_v1.5_genomic.fa.mmi",
+        "gtf": "/data/16T/Database/Reference/mouse/NCBI/T2T_mhaESC_v1.5/GCA_056825265.1_T2T_mhaESC_v1.5_vM38_liftoff.gtf",
+        "genes_bed": "/data/16T/Database/Reference/mouse/NCBI/T2T_mhaESC_v1.5/genes_tss.bed",
+        "repeat_bed": "/data/16T/Database/Reference/mouse/NCBI/T2T_mhaESC_v1.5/GRCm39_GENCODE_rmsk_TE.lifted.bed",
+        "censat_bed": null,
+        "motif_file": "/data/16T/Database/Reference/mulatta/NCBI/Mmul_T2T/JASPAR2026_CORE_vertebrates_meme.txt",
+        "custom_gtf": "/data/16T/Database/Reference/mouse/NCBI/T2T_mhaESC_v1.5/GCA_056825265.1_T2T_mhaESC_v1.5_vM38_liftoff.sorted.gtf.gz",
+        "custom_fasta": "/data/16T/Database/Reference/mouse/NCBI/T2T_mhaESC_v1.5/GCA_056825265.1_T2T_mhaESC_v1.5_genomic.fa",
+        "mcpg_pileup": null,
+        "geneIDAnno": null,
+        "te_lib": "/data/16T/Database/Reference/famdb/mouse_te_lib.fa",
+        "fai_index": "/data/16T/Database/Reference/mouse/NCBI/T2T_mhaESC_v1.5/GCA_056825265.1_T2T_mhaESC_v1.5_genomic.fa.fai",
+        "dict_index": "/data/16T/Database/Reference/mouse/NCBI/T2T_mhaESC_v1.5/GCA_056825265.1_T2T_mhaESC_v1.5_genomic.dict",
+        "telocen_bed": "/data/16T/Database/Reference/mouse/NCBI/T2T_mhaESC_v1.5/T2T_mhaESC_v1.5.telocen_regions.bed",
+        "sat_arrays_bed": "/data/16T/Database/Reference/mouse/NCBI/T2T_mhaESC_v1.5/T2T_mhaESC_v1.5.sat_arrays.bed",
+        "repeat_universe_bed": "/data/16T/Database/Reference/mouse/NCBI/T2T_mhaESC_v1.5/repeat_universe.bed",
+        "alphasat_panel": "/data/16T/Database/Reference/mouse/NCBI/T2T_mhaESC_v1.5/majorsat_panel_k17.npz",
+        "sex_chroms": [
+          "CM166267.1",
+          "CM166268.1"
+        ],
+        "chrom_alias": {
+          "CM166248.1": "chr1",
+          "CM166249.1": "chr2",
+          "CM166250.1": "chr3",
+          "CM166251.1": "chr4",
+          "CM166252.1": "chr5",
+          "CM166253.1": "chr6",
+          "CM166254.1": "chr7",
+          "CM166255.1": "chr8",
+          "CM166256.1": "chr9",
+          "CM166257.1": "chr10",
+          "CM166258.1": "chr11",
+          "CM166259.1": "chr12",
+          "CM166260.1": "chr13",
+          "CM166261.1": "chr14",
+          "CM166262.1": "chr15",
+          "CM166263.1": "chr16",
+          "CM166264.1": "chr17",
+          "CM166265.1": "chr18",
+          "CM166266.1": "chr19",
+          "CM166267.1": "chrX",
+          "CM166268.1": "chrY",
+          "CM166269.1": "chrMT"
         }
       }
     }

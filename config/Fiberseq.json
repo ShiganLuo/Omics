@@ -1201,7 +1201,7 @@
     }
   },
   "genome": {
-    "default": "Mmul_10",
+    "default": null,
     "references": {
       "Mmul_10": {
         "fasta": "/data/16T/Database/Reference/mulatta/ENSEMBL/Mmul_10/Macaca_mulatta.Mmul_10.dna.toplevel.fa",

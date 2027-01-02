@@ -735,7 +735,8 @@
     "properties": {
       "default": {
         "type": "str",
-        "required": true
+        "nullable": true,
+        "required": false
       },
       "references": {
         "type": "dict",

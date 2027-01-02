@@ -502,6 +502,16 @@ MODE 只有两个值（其它一律非法）：
 - `--key=value`
 - 嵌套字段：`--Params.trim_galore.quality 10`
 
+### 基因组来源与优先级（`organism` vs `genome.default`）
+
+所有工作流统一由 `node._resolve_genome_ref` 解析运行使用的参考基因组，优先级：
+
+1. 显式 `genome.default`（config JSON 写入，或 CLI `--genome.default GRCh38` 覆盖）；
+2. meta 的 `organism` 列（全样本唯一时使用；多个 organism 告警取第一个）；
+3. 两者都没有时直接报错（提示补 config 或 meta）。
+
+config 模板的 `genome.default` 均为 `null`，因此默认跟随 meta `organism`；解析结果写入 `<outdir>/<WF>/raw.json` 的 `genome.default`，`genome.default_source` 记录来源（`config` / `meta`）。`CoCulture`（固定双基因组）与 `spatial_transcriptomics`（不使用参考基因组）不参与该解析。
+
 ### 执行状态回调（BI 平台）
 
 `run.py` 在流程结束或异常终止时向 BI 平台的执行回调接口发一条状态消息（POST,免登录,凭每执行专属令牌）：

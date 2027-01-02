@@ -185,7 +185,7 @@
     "quantify_decoys": false
   },
   "genome": {
-    "default": "GRCm39",
+    "default": null,
     "references": {
       "GRCm39": {
         "protein_fasta": "/data/16T/Database/Reference/mouse/GENCODE/GRCm39/gencode.vM38.pc_translations.fa",

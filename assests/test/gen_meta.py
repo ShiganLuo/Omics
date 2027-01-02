@@ -8,7 +8,11 @@ Column patterns follow assests/test/meta_*.tsv; input file kinds follow
 src/common/util/MetaUtil.py (fastq / bam+pbi / ms_file):
   - fastq   : sample_id/data_id/design/fastq_1/fastq_2 (fastq_2 empty for SE)
   - bam_pbi : sample_id/data_id/design/bam/pbi (Fiberseq, PacBio)
+  - bam_bai : sample_id/data_id/design/bam/bai (Population_genomics)
   - ms      : sample_id/data_id/design/ms_file (QuantMS, .raw/.mzML/.mgf)
+  - sc_fastq_dir (scRNAseq): one row per (fastq dir, sample_prefix) pair —
+    the columns are fastq_dir/sample_prefix only, MetaUtil rescans the dir
+    and merges lanes itself
   - data_type column (DR): DNA/RNA, filled via --data-type / --data-type-map
     and routing raw staging into {outdir}/{DNA|RNA}/common/1_raw_data
   - organism column: genome version / species alias (e.g. GRCm39, mouse);
@@ -18,8 +22,10 @@ src/common/util/MetaUtil.py (fastq / bam+pbi / ms_file):
     --seq-method and the exome capture targets BED from it; DR fills it on DNA
     rows only (RNA rows empty) via --assay / --assay-map
   - ATACseq has no ip/input design (design/group stay empty; MACS3 runs per
-    sample); Bisulfite group/design feed the DMC/DMR comparisons, and the
-    WGBS/RRBS branch is Params.workflow.assay (config), not a meta column
+    sample); every other workflow emits a group column (node.py auto-fills
+    track-coloring sample_group_dict from it); Bisulfite group/design feed the
+    DMC/DMR comparisons, and the WGBS/RRBS branch is Params.workflow.assay
+    (config), not a meta column
 
 Rules:
   - data_id identifies one unique sequencing file (read pair / single file / bam / ms file)
@@ -51,31 +57,52 @@ except Exception:
     logger = logging.getLogger(__name__)
 
 FASTQ_COLS = ["sample_id", "data_id", "design", "fastq_1", "fastq_2"]
+GROUPED_FASTQ_COLS = ["sample_id", "organism", "group", "data_id", "design", "fastq_1", "fastq_2"]
 
 WORKFLOWS = {
     "ATACseq":        {"kind": "fastq", "columns": FASTQ_COLS + ["organism"]},
     "Bisulfite":      {"kind": "fastq", "columns": ["sample_id", "organism", "group", "data_id",
-                                                    "design", "fastq_1", "fastq_2"]},
-    "CoCulture":       {"kind": "fastq", "columns": FASTQ_COLS},
+                                                    "design", "assay", "fastq_1", "fastq_2"]},
+    "CLIP":            {"kind": "fastq", "columns": ["sample_id", "organism", "data_id", "design",
+                                                     "group", "fastq_1", "fastq_2"]},
+    "CoCulture":       {"kind": "fastq", "columns": ["sample_id", "organism", "data_id", "design",
+                                                     "group", "fastq_1", "fastq_2"]},
     "DR":              {"kind": "fastq", "columns": ["sample_id", "organism", "group", "data_id",
                                                      "design", "data_type", "assay", "fastq_1", "fastq_2",
                                                      "contaminated_organism", "strain"]},
-    "KARRseq":         {"kind": "fastq", "columns": FASTQ_COLS},
-    "MERIP":           {"kind": "fastq", "columns": FASTQ_COLS},
+    "KARRseq":         {"kind": "fastq", "columns": ["sample_id", "organism", "data_id", "design",
+                                                     "group", "fastq_1", "fastq_2"]},
+    "MERIP":           {"kind": "fastq", "columns": ["sample_id", "organism", "data_id", "design",
+                                                     "group", "fastq_1", "fastq_2"]},
     "Mutation":        {"kind": "fastq", "columns": ["sample_id", "organism", "data_id", "design",
-                                                     "group", "assay", "strain", "fastq_1", "fastq_2"]},
-    "ncRNAseq":        {"kind": "fastq", "columns": FASTQ_COLS},
-    "PeakCalling":     {"kind": "fastq", "columns": FASTQ_COLS},
-    "tRNAseq":         {"kind": "fastq", "columns": FASTQ_COLS},
-    "CLIP":            {"kind": "fastq", "columns": FASTQ_COLS},
+                                                     "group", "assay", "fastq_1", "fastq_2", "strain"]},
+    "ncRNAseq":        {"kind": "fastq", "columns": GROUPED_FASTQ_COLS + ["contaminated_organism"]},
+    "PeakCalling":     {"kind": "fastq", "columns": GROUPED_FASTQ_COLS + ["contaminated_organism"]},
+    "RIPseq":          {"kind": "fastq", "columns": GROUPED_FASTQ_COLS + ["contaminated_organism"]},
+    "tRNAseq":         {"kind": "fastq", "columns": ["sample_id", "organism", "data_id", "design",
+                                                     "group", "fastq_1", "fastq_2"]},
     "PacVar":          {"kind": "bam_pbi", "columns": ["sample_id", "organism", "data_id", "design", "group", "bam", "pbi"]},
-    "scRNAseq":        {"kind": "fastq", "columns": FASTQ_COLS},
-    "LRtranscriptome": {"kind": "fastq", "columns": FASTQ_COLS + ["organism"]},
-    "RNAseq":          {"kind": "fastq", "columns": ["sample_id", "organism", "group", "data_id",
-                                                     "design", "fastq_1", "fastq_2", "contaminated_organism"]},
+    "scRNAseq":        {"kind": "sc_fastq_dir", "columns": ["sample_id", "design", "group", "fastq_dir",
+                                                           "sample_prefix", "organism", "tissue"]},
+    "LRtranscriptome": {"kind": "fastq", "columns": ["sample_id", "data_id", "design", "group",
+                                                     "fastq_1", "fastq_2", "organism"]},
+    "RNAseq":          {"kind": "fastq", "columns": GROUPED_FASTQ_COLS + ["contaminated_organism"]},
     "Fiberseq":        {"kind": "bam_pbi", "columns": ["sample_id", "organism", "data_id", "design", "group", "bam", "pbi"]},
-    "QuantMS":         {"kind": "ms", "columns": ["sample_id", "data_id", "design", "ms_file"]},
+    "QuantMS":         {"kind": "ms", "columns": ["sample_id", "organism", "data_id", "design",
+                                                 "group", "ms_file"]},
+    "spatial_transcriptomics": {"kind": "fastq", "columns": GROUPED_FASTQ_COLS},
+    "Population_genomics": {"kind": "bam_bai", "columns": ["sample_id", "organism", "group", "data_id",
+                                                           "design", "bam", "bai"]},
 }
+
+KIND_FILE_COLS = {
+    "fastq": ["fastq_1", "fastq_2"],
+    "bam_pbi": ["bam", "pbi"],
+    "bam_bai": ["bam", "bai"],
+    "ms": ["ms_file"],
+    "sc_fastq_dir": ["fastq_dir", "sample_prefix"],
+}
+ALL_FILE_COLS = [c for cols in KIND_FILE_COLS.values() for c in cols]
 
 WORKFLOW_DEFAULT_ORGANISM = {
     "PacVar": "T2T_mhaESC_v1.5",
@@ -148,11 +175,64 @@ def find_bam_pbi_units(search_dir):
     return units
 
 
+def find_bam_bai_units(search_dir):
+    """Collect (data_id, bam, bai) units; bai is required by MetaUtil bam handling."""
+    units = []
+    for bam in sorted(search_dir.rglob("*.bam")):
+        if not bam.is_file():
+            continue
+        bai = next((c for c in (Path(str(bam) + ".bai"), bam.with_suffix(".bai")) if c.is_file()), None)
+        if bai is None:
+            logger.warning(f"{bam}: no .bai index found, skipping (required for BAM workflows)")
+            continue
+        units.append((bam.stem, bam, bai))
+    return units
+
+
+def find_sc_fastq_dir_units(search_dir):
+    """Collect (prefix, fastq_1, fastq_2) units grouped per directory + sample_prefix.
+
+    scRNAseq meta points meta at a fastq dir plus a sample_prefix; MetaUtil
+    rescans the dir and merges lanes itself, so one unit per (dir, prefix) is
+    enough and multi-lane files collapse into the same unit.
+    """
+    groups = defaultdict(lambda: {"1": [], "2": []})
+    for f in sorted(search_dir.rglob("*")):
+        if not f.is_file() or not f.name.lower().endswith(FQ_EXT):
+            continue
+        m = FQ_PE_RE.match(f.name)
+        if m:
+            prefix = m.group("base")
+            read = m.group("read_r") or m.group("read_d")
+        else:
+            prefix = re.sub(r"\.(?:f(?:ast)?q)(?:\.gz)?$", "", f.name, flags=re.IGNORECASE)
+            read = "1"
+        groups[(f.parent, prefix)][read].append(f)
+    units = []
+    for (pdir, prefix) in sorted(groups, key=lambda k: (str(k[0]), k[1])):
+        g = groups[(pdir, prefix)]
+        if not g["1"]:
+            logger.warning(f"{pdir}/{prefix}: no R1 fastq found, skipping")
+            continue
+        r1, r2 = sorted(g["1"])[0], (sorted(g["2"])[0] if g["2"] else None)
+        units.append((prefix, r1, r2))
+    return units
+
+
 def find_ms_units(search_dir):
     """Collect (data_id, ms_file) units from MS raw files."""
     return [(f.stem, f, None)
             for f in sorted(search_dir.rglob("*"))
             if f.is_file() and f.name.lower().endswith(MS_EXT)]
+
+
+FINDERS = {
+    "fastq": find_fastq_units,
+    "bam_pbi": find_bam_pbi_units,
+    "bam_bai": find_bam_bai_units,
+    "ms": find_ms_units,
+    "sc_fastq_dir": find_sc_fastq_dir_units,
+}
 
 
 def load_map(path):
@@ -175,14 +255,15 @@ def main():
                     help="one or more directories to scan recursively; repeatable "
                          "(-d A -d B == -d A B); tag with data_type as DIR=DNA / DIR=RNA")
     ap.add_argument("-o", "--out", default=None, help="output TSV (default meta_<workflow>.tsv)")
-    ap.add_argument("--kind", choices=["fastq", "bam_pbi", "ms"], default=None,
+    ap.add_argument("--kind", choices=sorted(KIND_FILE_COLS), default=None,
                     help="override default input kind (e.g. --kind fastq for QuantMS test data)")
     ap.add_argument("--layout", choices=["any", "pe", "se"], default="any",
                     help="fastq layout filter (any = auto-detect)")
     ap.add_argument("--organism", default="", help="fill organism column (workflows that have it); "
                     "when empty, defaults per workflow (PacVar/Fiberseq -> T2T_mhaESC_v1.5)")
+    ap.add_argument("--tissue", default="", help="fill tissue column (scRNAseq)")
     ap.add_argument("--contaminated-organism", default="", help="fill contaminated_organism (RNAseq)")
-    ap.add_argument("--group", default="", help="fill group column (RNAseq, Mutation, Bisulfite)")
+    ap.add_argument("--group", default="", help="fill group column (workflows that have it)")
     ap.add_argument("--assay", default="", help="fill assay column, e.g. WGS / Exome / Panel "
                                                "(Mutation, DR DNA rows; drives CNVkit --seq-method "
                                                "and exome capture targets)")
@@ -205,11 +286,11 @@ def main():
 
     spec = WORKFLOWS[args.workflow]
     kind = args.kind or spec["kind"]
-    file_cols = {"fastq": ["fastq_1", "fastq_2"], "bam_pbi": ["bam", "pbi"], "ms": ["ms_file"]}[kind]
+    file_cols = KIND_FILE_COLS[kind]
     columns = spec["columns"]
     if not set(file_cols) <= set(columns):
         base = ["sample_id", "data_id", "design"]
-        extras = [c for c in columns if c not in base + ["fastq_1", "fastq_2", "bam", "pbi", "ms_file"]]
+        extras = [c for c in columns if c not in base + ALL_FILE_COLS]
         columns = base + file_cols + extras
 
     search_specs = []
@@ -231,23 +312,23 @@ def main():
                 logger.warning(f"search directory listed twice, ignoring repeat: {sd}")
                 continue
             seen_dirs.add(sd)
-            for unit in {"fastq": find_fastq_units, "bam_pbi": find_bam_pbi_units, "ms": find_ms_units}[k](sd):
+            for unit in FINDERS[k](sd):
                 found.append(tuple(unit) + (dt,))
         return found
 
     units = scan_with(kind)
     if not units and not args.kind:
-        for alt in ("fastq", "bam_pbi", "ms"):
+        for alt in ("fastq", "bam_pbi", "bam_bai", "ms"):
             if alt == kind:
                 continue
             alt_units = scan_with(alt)
             if alt_units:
                 logger.warning(f"no {kind} files found, auto-detected {alt} input ({len(alt_units)} units)")
                 kind = alt
-                file_cols = {"fastq": ["fastq_1", "fastq_2"], "bam_pbi": ["bam", "pbi"], "ms": ["ms_file"]}[kind]
+                file_cols = KIND_FILE_COLS[kind]
                 if not set(file_cols) <= set(columns):
                     base = ["sample_id", "data_id", "design"]
-                    extras = [c for c in columns if c not in base + ["fastq_1", "fastq_2", "bam", "pbi", "ms_file"]]
+                    extras = [c for c in columns if c not in base + ALL_FILE_COLS]
                     columns = base + file_cols + extras
                 units = alt_units
                 break
@@ -328,11 +409,17 @@ def main():
             if kind == "fastq":
                 row["fastq_1"] = os.path.abspath(f1)
                 row["fastq_2"] = os.path.abspath(f2) if f2 else ""
+            elif kind == "sc_fastq_dir":
+                row["fastq_dir"] = os.path.dirname(os.path.abspath(f1))
+                row["sample_prefix"] = did
             elif kind == "bam_pbi":
                 row["bam"], row["pbi"] = os.path.abspath(f1), os.path.abspath(f2)
+            elif kind == "bam_bai":
+                row["bam"], row["bai"] = os.path.abspath(f1), os.path.abspath(f2)
             else:
                 row["ms_file"] = os.path.abspath(f1)
             row["organism"] = args.organism or WORKFLOW_DEFAULT_ORGANISM.get(args.workflow, "")
+            row["tissue"] = args.tissue
             row["assay"] = "" if dt == "RNA" else (assay_map.get(did) or assay_map.get(sid) or args.assay)
             row["strain"] = args.strain
             row["data_type"] = dt

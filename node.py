@@ -1049,28 +1049,36 @@ def _resolve_genome_ref(
         samples_info_dict: Dict[str, SampleInfo],
         workflow: str,
     ) -> Dict[str, Any]:
-    """Resolve and normalize ``genome.default``, return its reference block.
+    """Resolve ``genome.default`` once for every workflow, return its reference block.
 
-    ``genome.default`` (which may be null) is user input and may be any
-    species alias; it is normalized through ``resolve_genome()`` exactly like
-    ``sample_info.organism`` is during meta parsing (e.g. ``"mm39"`` ->
+    Priority (identical for all workflows): an explicit ``genome.default``
+    (config JSON value or CLI override) wins; when it is null/empty the
+    normalized sample organism recorded in the meta is used (several
+    organisms: first one wins with a warning; neither source available:
+    raise).
+
+    ``genome.default`` is normalized through ``resolve_genome()`` exactly like
+    ``sample_info.organism`` during meta parsing (e.g. ``"mm39"`` ->
     ``"GRCm39"``; species names resolve per workflow — ``"mouse"`` ->
-    ``"T2T_mhaESC_v1.5"`` under PacVar/Fiberseq) so it matches the
-    ``genome.references`` keys,
-    and unrecognised names fall back to the raw string so custom reference
-    keys (e.g. ``"T2T_mhaESC_v1.5"``) keep working. When ``genome.default``
-    is null, the normalized sample organism recorded in the meta is used as
-    the fallback. A mismatch between the two is reported but the config value
-    is kept.
+    ``"T2T_mhaESC_v1.5"`` under PacVar/Fiberseq); unrecognised names fall back
+    to the raw string so custom reference keys (e.g. ``"T2T_mhaESC_v1.5"``)
+    keep working. A mismatch between an explicit value and the meta organism
+    is reported but the explicit value is kept.
 
-    The normalized key is written back to ``datajson["genome"]["default"]``
-    so the subworkflow resolves the same reference entry.
+    Side effects: registers ``sample_params.organism_samples`` (every
+    workflow), mirrors the resolved genome into
+    ``Params.report.generate_report.genome`` when that block exists, auto-fills
+    ``fai_index``, validates the key against ``genome.references`` and writes
+    the normalized key plus ``genome.default_source`` (``config``/``meta``)
+    back so the subworkflow resolves the same reference entry.
 
     Raises
     ------
     ValueError
-        When neither source resolves to a ``genome.references`` entry.
+        When neither ``genome.default`` nor the meta organism resolves to a
+        ``genome.references`` entry.
     """
+    _fill_organism_samples(datajson, samples_info_dict)
     genome_cfg = datajson.get("genome") or {}
     references = genome_cfg.get("references") or {}
     raw_default = genome_cfg.get("default")
@@ -1079,27 +1087,29 @@ def _resolve_genome_ref(
         if info.organism and info.organism != "UNKNOWN"
     })
 
+    explicit = str(raw_default).strip() if raw_default is not None else ""
     normalized: Optional[str] = None
-    if raw_default:
+    source = "config"
+    if explicit:
         try:
-            normalized = resolve_genome(str(raw_default), workflow=workflow)
+            normalized = resolve_genome(explicit, workflow=workflow)
         except ValueError:
-            normalized = str(raw_default)
-        if normalized != str(raw_default):
+            normalized = explicit
+        if normalized != explicit:
             logger.info(
-                f"{workflow}: genome.default '{raw_default}' normalized to "
+                f"{workflow}: genome.default '{explicit}' normalized to "
                 f"'{normalized}' (sample_info.organism convention)"
             )
-        if (sample_genomes and normalized != str(raw_default)
-                and normalized not in sample_genomes):
+        if sample_genomes and normalized not in sample_genomes:
             logger.warning(
-                f"{workflow}: genome.default '{normalized}' does not match the "
-                f"sample organism(s) recorded in the meta {sample_genomes}; "
-                f"keeping the config value. Check the meta organism column or "
-                f"genome.default before trusting variant calls."
+                f"{workflow}: genome.default '{normalized}' (config) does not "
+                f"match the sample organism(s) recorded in the meta "
+                f"{sample_genomes}; keeping the config value. Check the meta "
+                f"organism column or genome.default before trusting results."
             )
     elif sample_genomes:
         normalized = sample_genomes[0]
+        source = "meta"
         if len(sample_genomes) > 1:
             logger.warning(
                 f"{workflow}: samples carry several organisms {sample_genomes}; "
@@ -1140,7 +1150,11 @@ def _resolve_genome_ref(
         )
 
     genome_cfg["default"] = normalized
+    genome_cfg["default_source"] = source
     datajson["genome"] = genome_cfg
+    report = (datajson.get("Params", {}) or {}).get("report", {}) or {}
+    if isinstance(report.get("generate_report"), dict):
+        report["generate_report"]["genome"] = normalized
     return ref
 
 def _replace_server_paths(obj: Any, foreign_dirs: List[str], current_db: str) -> None:
@@ -1345,6 +1359,7 @@ def runMERIP(
     - instance_json: Path to the generated input JSON file that will be used for the MERIP workflow.
     """
     root_dir = _init_raw_json(datajson, indir, outdir, raw_files)
+    _resolve_genome_ref(datajson, samples_info_dict, "MERIP")
 
     paired_samples = []
     single_samples = []
@@ -1398,6 +1413,7 @@ def runCLIP(
         raw_files: List[str],
     ):
     root_dir = _init_raw_json(datajson, indir, outdir, raw_files)
+    _resolve_genome_ref(datajson, samples_info_dict, "CLIP")
     outfiles = []
     paired_samples = []
     single_samples = []
@@ -1479,7 +1495,6 @@ def runPacVar(
     pairs.
     """
     root_dir = _init_raw_json(datajson, indir, outdir, raw_files, "PacVar")
-    _fill_organism_samples(datajson, samples_info_dict)
     outfiles: List[str] = []
     samples: List[str] = []
     params = datajson.get("Params", {})
@@ -2256,6 +2271,7 @@ def runKARRseq(
     ):
     """Prepare input JSON for KARRseq (Kethoxal-Assisted RNA-RNA interaction sequencing) workflow."""
     root_dir = _init_raw_json(datajson, indir, outdir, raw_files)
+    _resolve_genome_ref(datajson, samples_info_dict, "KARRseq")
 
     paired_samples = []
     single_samples = []
@@ -2317,20 +2333,7 @@ def runPeakCalling(
 
     paired_samples, single_samples = _classify_layouts(samples_info_dict)
 
-    organisms = set()
-    for sample_id, sample_info in samples_info_dict.items():
-        if sample_info.organism:
-            organisms.add(sample_info.organism)
-    if len(organisms) == 1:
-        try:
-            organism = resolve_genome(next(iter(organisms)))
-        except Exception as e:
-            logger.error(f"Failed to resolve genome for organism {next(iter(organisms))}: {e}")
-            raise ValueError(f"Failed to resolve genome for organism {next(iter(organisms))}: {e}")
-        datajson["genome"]["default"] = organism
-        datajson["Params"].setdefault("report", {}).setdefault("generate_report", {})["genome"] = organism
-    elif len(organisms) > 1:
-        logger.warning(f"Multiple organisms detected: {organisms}, using config default genome")
+    _resolve_genome_ref(datajson, samples_info_dict, "PeakCalling")
     datajson["Params"].setdefault("report", {}).setdefault("generate_report", {})["date"] = time.strftime("%Y-%m-%d", time.localtime())
 
     cm_params = datajson.get("Params", {}).get("computeMatrix", {})
@@ -2482,20 +2485,7 @@ def runATACseq(
     paired_samples, single_samples = _classify_layouts(samples_info_dict)
     samples = paired_samples + single_samples
 
-    organisms = set()
-    for sample_id, sample_info in samples_info_dict.items():
-        if sample_info.organism:
-            organisms.add(sample_info.organism)
-    if len(organisms) == 1:
-        try:
-            organism = resolve_genome(next(iter(organisms)))
-        except Exception as e:
-            logger.error(f"Failed to resolve genome for organism {next(iter(organisms))}: {e}")
-            raise ValueError(f"Failed to resolve genome for organism {next(iter(organisms))}: {e}")
-        datajson["genome"]["default"] = organism
-        datajson["Params"].setdefault("report", {}).setdefault("generate_report", {})["genome"] = organism
-    elif len(organisms) > 1:
-        logger.warning(f"Multiple organisms detected: {organisms}, using config default genome")
+    _resolve_genome_ref(datajson, samples_info_dict, "ATACseq")
     datajson["Params"].setdefault("report", {}).setdefault("generate_report", {})["date"] = time.strftime("%Y-%m-%d", time.localtime())
 
     outfiles = []
@@ -2701,20 +2691,7 @@ def runBisulfite(
         if _ext.get("ignore") is None:
             _ext["ignore"] = 2
 
-    organisms = set()
-    for sample_id, sample_info in samples_info_dict.items():
-        if sample_info.organism:
-            organisms.add(sample_info.organism)
-    if len(organisms) == 1:
-        try:
-            organism = resolve_genome(next(iter(organisms)))
-        except Exception as e:
-            logger.error(f"Failed to resolve genome for organism {next(iter(organisms))}: {e}")
-            raise ValueError(f"Failed to resolve genome for organism {next(iter(organisms))}: {e}")
-        datajson["genome"]["default"] = organism
-        datajson["Params"].setdefault("report", {}).setdefault("generate_report", {})["genome"] = organism
-    elif len(organisms) > 1:
-        logger.warning(f"Multiple organisms detected: {organisms}, using config default genome")
+    _resolve_genome_ref(datajson, samples_info_dict, "Bisulfite")
     datajson["Params"].setdefault("report", {}).setdefault("generate_report", {})["date"] = time.strftime("%Y-%m-%d", time.localtime())
 
     comparisons = {}
@@ -2812,20 +2789,7 @@ def runRIPseq(
 
     paired_samples, single_samples = _classify_layouts(samples_info_dict)
 
-    organisms = set()
-    for sample_id, sample_info in samples_info_dict.items():
-        if sample_info.organism:
-            organisms.add(sample_info.organism)
-    if len(organisms) == 1:
-        try:
-            organism = resolve_genome(next(iter(organisms)))
-        except Exception as e:
-            logger.error(f"Failed to resolve genome for organism {next(iter(organisms))}: {e}")
-            raise ValueError(f"Failed to resolve genome for organism {next(iter(organisms))}: {e}")
-        datajson["genome"]["default"] = organism
-        datajson["Params"].setdefault("report", {}).setdefault("generate_report", {})["genome"] = organism
-    elif len(organisms) > 1:
-        logger.warning(f"Multiple organisms detected: {organisms}, using config default genome")
+    _resolve_genome_ref(datajson, samples_info_dict, "RIPseq")
     datajson["Params"].setdefault("report", {}).setdefault("generate_report", {})["date"] = time.strftime("%Y-%m-%d", time.localtime())
 
     cm_params = datajson.get("Params", {}).get("computeMatrix", {})
@@ -2966,6 +2930,7 @@ def runQuantMS(
     Supports TMT, LFQ, DIA, and raw-to-mzML entry points.
     """
     root_dir = _init_raw_json(datajson, indir, outdir, raw_files, "QuantMS")
+    _resolve_genome_ref(datajson, samples_info_dict, "QuantMS")
 
     samples: List[str] = []
     outfiles: List[str] = []
@@ -3174,17 +3139,22 @@ def runRNAseq(
         else:
             logger.error(f"Unknown layout type for sample {sample_id}: {sample_info.layout}")
     datajson["Params"]["XenofilteR"]["sample_contamination"] = sample_contamination
-    datajson["genome"]["default"] = ""
-    datajson["Params"].setdefault("report", {}).setdefault("generate_report", {})["genome"] = ""
     rnaseq_ora_gsea_enabled = False
+    genome_explicit = str((datajson.get("genome") or {}).get("default") or "").strip()
+    genome_references = (datajson.get("genome") or {}).get("references") or {}
+    resolved_organisms = []
     for organism in Organisms:
         try:
-            organism = resolve_genome(organism)
+            organism = resolve_genome(organism, workflow="RNAseq")
         except Exception as e:
             logger.error(f"Failed to resolve organism {organism}: {e}")
             raise ValueError(f"Failed to resolve organism {organism}: {e}")
-        datajson["genome"]["default"] += organism
-        datajson["Params"].setdefault("report", {}).setdefault("generate_report", {})["genome"] += organism
+        if organism not in genome_references:
+            raise ValueError(
+                f"RNAseq: 'genome.references' has no entry '{organism}' "
+                f"(from the meta organism column); known entries: "
+                f"{sorted(genome_references)}")
+        resolved_organisms.append(organism)
         if organism in ["Homo sapiens", "human", "GRCh38", "CHM13"]:
             _fn_species = "human"
         elif organism in ["Mus musculus", "mouse", "GRCm39"]:
@@ -3197,6 +3167,23 @@ def runRNAseq(
         if (_fn_org.get("rnaseq_ora_gsea", {}) or {}).get("enabled"):
             _fill_rnaseq_ora_gsea_species(datajson, organism, "RNAseq")
             rnaseq_ora_gsea_enabled = True
+    resolved_organisms = sorted(set(resolved_organisms))
+    if genome_explicit:
+        try:
+            genome_norm = resolve_genome(genome_explicit, workflow="RNAseq")
+        except ValueError:
+            genome_norm = genome_explicit
+        if resolved_organisms != [genome_norm]:
+            raise ValueError(
+                f"RNAseq: genome.default '{genome_explicit}' (config) conflicts "
+                f"with the meta organism(s) {resolved_organisms}; a multi-genome "
+                f"RNAseq run derives genome.default from the meta organism set")
+        genome_default, genome_source = genome_norm, "config"
+    else:
+        genome_default, genome_source = "+".join(resolved_organisms), "meta"
+    datajson["genome"]["default"] = genome_default
+    datajson["genome"]["default_source"] = genome_source
+    datajson["Params"].setdefault("report", {}).setdefault("generate_report", {})["genome"] = genome_default
     if rnaseq_ora_gsea_enabled:
         outfiles.append(f"{outdir}/function/rnaseq_ora_gsea/enrichment.done")
     datajson["Params"].setdefault("report", {}).setdefault("generate_report", {})["date"] = time.strftime("%Y-%m-%d", time.localtime())
@@ -3323,6 +3310,7 @@ def runtRNAseq(
     The pipeline processes all samples together via a sample data sheet.
     """
     root_dir = _init_raw_json(datajson, indir, outdir, raw_files)
+    _resolve_genome_ref(datajson, samples_info_dict, "tRNAseq")
     if not (datajson.get("Params", {}).get("mimseq", {})
             .get("mimseq_tRNAtools", {}) or {}).get("data_dir"):
         datajson.setdefault("Params", {}).setdefault("mimseq", {}).setdefault(
@@ -3387,13 +3375,8 @@ def runncRNAseq(
             logger.error(f"Unknown layout type for sample {sample_id}: {sample_info.layout}")
     if len(organisms) != 1:
         raise ValueError(f"meta don't support multiple organsim temporarily, please check your meta file, found: {organisms}")
-    for organism in organisms:
-        try:
-            datajson["Params"]["track"]["igv"]["default"] = resolve_genome(organism)
-            datajson["genome"]["default"] = resolve_genome(organism)
-        except Exception as e:
-            logger.error(f"Failed to resolve genome for organism {organism}: {e}")
-            raise ValueError(f"Failed to resolve genome for organism {organism}: {e}")
+    _resolve_genome_ref(datajson, samples_info_dict, "ncRNAseq")
+    datajson["Params"]["track"]["igv"]["default"] = datajson["genome"]["default"]
     for layout in layouts:
         if layout == "PE":
             outfiles.append(f"{outdir}/counts/all_paired_featureCounts.tsv")
@@ -3484,13 +3467,8 @@ def runscRNAseq(
 
     if len(organisms) != 1:
         raise ValueError(f"meta don't support multiple organsim temporarily, please check your meta file, found: {organisms}")
-    try:
-        organism = resolve_genome(next(iter(organisms)))
-    except Exception as e:
-        logger.error(f"Failed to resolve genome for organism {next(iter(organisms))}: {e}")
-        raise ValueError(f"Failed to resolve genome for organism {next(iter(organisms))}: {e}")
-
-    datajson["genome"]["default"] = organism
+    _resolve_genome_ref(datajson, samples_info_dict, "scRNAseq")
+    organism = datajson["genome"]["default"]
     datajson["Params"]["scTE"]["genome"] = organism
     datajson["Params"]["cellranger"]["mkref"]["genome_name"] = organism
     datajson["Params"]["cellranger"]["mkref"]["version"] = time.strftime("%Y-%m-%d", time.localtime())
@@ -3733,7 +3711,6 @@ def runFiberseq(
     + sample name lists), derived from the design model group pairs.
     """
     root_dir = _init_raw_json(datajson, indir, outdir, raw_files, "Fiberseq")
-    _fill_organism_samples(datajson, samples_info_dict)
 
     outfiles = []
     samples = []
@@ -4617,6 +4594,7 @@ def runLRtranscriptome(
     if not datajson.get("tmp_dir"):
         os.makedirs(tmp_dir, exist_ok=True)
     datajson["tmp_dir"] = tmp_dir
+    _resolve_genome_ref(datajson, samples_info_dict, "LRtranscriptome")
 
     outfiles = []
     samples = []
@@ -4714,7 +4692,6 @@ def runDR(
         so only somatic tumors of the DNA design pairs get classified.
     """
     root_dir = _init_raw_json(datajson, indir, outdir, raw_files, workflow="DR")
-    _fill_organism_samples(datajson, samples_info_dict)
     _resolve_genome_ref(datajson, samples_info_dict, "DR")
 
     dna_samples: List[str] = []
@@ -5487,6 +5464,7 @@ def runPopulation_genomics(
     column for sample_bams, ``group`` column for populations).
     """
     root_dir = _init_raw_json(datajson, indir, outdir, raw_files)
+    _resolve_genome_ref(datajson, samples_info_dict, "Population_genomics")
     analysis = datajson.get("Params", {}).get("analysis", {}) or {}
 
     datajson["sample_params"]["samples"] = list(samples_info_dict) or sorted(datajson["sample_params"].get("sample_bams") or {})

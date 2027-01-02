@@ -157,4 +157,13 @@ python ${SCRIPT_DIR}/run.py \
 #   --genome.default Mmul_T2T \
 #   --forcerun repeatome_result \
 #   --dry-run
+
+python ${SCRIPT_DIR}/run.py \
+    -m /data/16T/luosg/data/meta_CLIP_HepG2_K562.tsv \
+    -w CLIP \
+    -o /data/16T/luosg/output/NCBP2 \
+    --log /data/16T/luosg/log/CLIP_HepG2_K562.log \
+    --sdm apptainer \
+    --rerun-triggers mtime \
+    --dry-run
 ##########################

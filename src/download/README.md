@@ -67,6 +67,61 @@ CNGB_download -> `table` example 2 (`run.tsv`, `DownLoad` columns).
 Note: substring condition matching is literal (no regex); use `--exact-match`
 for whole-cell equality.
 
+## gsa_download.py
+
+NGDC/GSA (CNCB, `PRJCA*` / `CRA*` / `CRR*`) batch downloader driven by a GSA
+`runinfo.tsv` (columns `Run`, `FileName`, `FileSize`, `Submission`).
+Files live at `https://download.cncb.ac.cn/<bucket>/<submission>/<run>/<file>`,
+where `<bucket>` is one of `gsa1..gsa8` depending on the submission — the
+script auto-probes the bucket from the first run (`-b/--bucket` to force).
+
+After downloading each file it verifies size, gzip integrity (`--no-gzip-test`
+to skip) and md5 against the submission's `md5sum.txt`
+(`<base>/<bucket>/<submission>/md5sum.txt`). Whole-file retries use
+`--attempts` / `--retry-wait`; aria2c resumes from its `.aria2` control file so
+an interrupted run continues where it stopped. A lock file
+(`<outdir>/.gsa_download.lock`) prevents two instances writing the same dir.
+
+Note: aria2c sets the destination to its FULL final size as soon as it starts
+(even with `--file-allocation=none`), so `ls -l` is not a progress indicator —
+a partial file still has `<file>.aria2` alongside it and the script resumes
+from that control file. Never delete a "full-size" file as corrupt unless it
+has no control file and fails verification. On GSA the aria2c process aborts
+with `SSL/TLS handshake failure` every ~30-60 s under connection resets when
+heartbeat retries are capped; the script therefore calls aria2c with
+`--max-tries 0 --retry-wait 5` (keep retrying dead connections instead of
+aborting the whole transfer) and bounds each aria2c invocation with
+`--attempt-timeout` (default 1800 s; on timeout aria2c is signalled to flush
+its control file, then the next attempt resumes).
+Failed files are listed in `<outdir>/download_failed.txt`, exit code 1.
+
+### Options
+
+- `-r/--runinfo` (required), `-o/--outdir` (required), `-l/--log`
+- `-m/--method` `aria2c` (default) or `curl`
+- `-j/--jobs` (default 2), `--connections` (aria2c per-file, default 8)
+- `--attempts` (default 5), `--retry-wait` (default 30s)
+- `-n/--dry-run`, `-w/--overwrite`, `--no-md5`, `--no-verify-md5`,
+  `--no-gzip-test`, `--submission`, `-b/--bucket`, `--base-url`, `--url-prefix`
+
+### Example
+
+```bash
+python gsa_download.py \
+    -r /data/16T/luosg/data/PRJCA044948/runinfo.tsv \
+    -o /data/Data1/Data/RNAseq_Oocyte_GC_YoungAged_PRJCA044948/fastq \
+    -l /data/Data1/Data/RNAseq_Oocyte_GC_YoungAged_PRJCA044948/gsa_download.log \
+    --method aria2c --jobs 2 --connections 8
+```
+
+Notes on NGDC transfers (measured from this host): single HTTPS connection is
+capped ~0.3-1 MB/s; aria2c with `-k 1M` scales to ~2 MB/s per 4 connections,
+but many simultaneous TLS handshakes (e.g. 2 files x 16 connections) get
+rejected with "SSL/TLS handshake failure" — keep total connections <= ~16.
+aria2c with `-k 8M` collapsed to one connection here, keep `-k 1M`. GSA's
+Aspera endpoint (aspera01@download.cncb.ac.cn) refuses the SSH handshake with
+ascp 4.4.7, and `ftp://` through the campus gateway resets — use HTTPS.
+
 ## SRS_metadata.py
 
 Fetch sample- and run-level metadata for SRA sample accessions (SRS...)

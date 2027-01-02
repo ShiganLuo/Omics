@@ -1,0 +1,23 @@
+{
+  "outdir": "motif_analysis",
+  "logdir": "log",
+  "regions": {},
+  "Params": {
+    "motif": {
+      "motif_scan": {
+        "pwm_threshold": 0.8
+      },
+      "motif_sites": {
+        "names": {}
+      }
+    }
+  },
+  "genome": {
+    "fasta": null,
+    "fai": null,
+    "motif_file": null
+  },
+  "env": {
+    "motif": "/data/16T/Database/env/fiberseq/fiberseq.sif"
+  }
+}

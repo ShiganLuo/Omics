@@ -1,0 +1,92 @@
+{
+  "outdir": {
+    "type": "str",
+    "nullable": true,
+    "required": true
+  },
+  "logdir": {
+    "type": "str",
+    "nullable": true,
+    "required": true
+  },
+  "regions": {
+    "type": "dict",
+    "nullable": true,
+    "required": false
+  },
+  "Params": {
+    "type": "dict",
+    "nullable": true,
+    "required": false,
+    "properties": {
+      "motif": {
+        "type": "dict",
+        "nullable": true,
+        "required": false,
+        "properties": {
+          "motif_scan": {
+            "type": "dict",
+            "nullable": true,
+            "required": false,
+            "properties": {
+              "pwm_threshold": {
+                "type": "float",
+                "nullable": true,
+                "required": false
+              }
+            }
+          },
+          "motif_sites": {
+            "type": "dict",
+            "nullable": true,
+            "required": false,
+            "properties": {
+              "names": {
+                "type": "dict",
+                "nullable": true,
+                "required": false
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  "genome": {
+    "type": "dict",
+    "nullable": true,
+    "required": false,
+    "properties": {
+      "fasta": {
+        "type": "str",
+        "path": "file",
+        "nullable": true,
+        "required": false
+      },
+      "fai": {
+        "type": "str",
+        "path": "file",
+        "nullable": true,
+        "required": false
+      },
+      "motif_file": {
+        "type": "str",
+        "path": "file",
+        "nullable": true,
+        "required": false
+      }
+    }
+  },
+  "env": {
+    "type": "dict",
+    "nullable": true,
+    "required": false,
+    "properties": {
+      "motif": {
+        "type": "str",
+        "nullable": true,
+        "required": false
+      }
+    }
+  }
+}

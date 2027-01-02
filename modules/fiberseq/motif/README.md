@@ -1,5 +1,9 @@
 # fiberseq/motif — FIRE peak 内基序扫描与基序中心谱图子模块
 
+> 通用 motif 扫描 / fiberhmm-footprint / 两组比较已独立为一级模块 `modules/motif/`；
+> 本子模块只保留 FIRE peak 上的基序扫描 + 基序中心谱图（motif_profile），
+> 引擎 `modules/fiberseq/bin/motif_scan.py` 已改为指向 `modules/motif/bin/motif_scan.py` 的转发壳。
+
 C 形态子模块(两规则:`motif_scan` → `motif_profile`,
 加 result 锚点):在 FIRE peak 序列里扫描 MEME 基序,再围绕基序位点汇总
 m6A/可及性/核小体谱并计算 footprint 分数。共享父目录环境
